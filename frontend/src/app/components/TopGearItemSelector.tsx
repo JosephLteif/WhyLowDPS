@@ -2,12 +2,24 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { API_URL, fetchJsonCached } from '../lib/api';
+import { pluralize } from '../lib/result-summary';
 import type { ResolvedItem, ResolveGearResponse } from '../lib/types';
-import { enchantAvailabilityItemKey, type ItemQuery, useItemInfo } from '../lib/useItemInfo';
+import { enchantAvailabilityItemKey, type ItemQuery, QUALITY_COLORS, useItemInfo } from '../lib/useItemInfo';
+import {
+  applyBoost,
+  boostWowheadUrl,
+  findAppliedBoost,
+  findEligibleBoost,
+  hasBoostMarker,
+  removeBoost,
+  withBoostMarker,
+  withSourceType,
+} from '../lib/itemBoosts';
+import { useItemBoosts } from '../lib/useGameContext';
 import { useWowheadTooltips } from '../lib/useWowheadTooltips';
 import AddItemModal from './AddItemModal';
 import OptimizeItemModal from './OptimizeItemModal';
-import { ASCENDANT_VOIDCORE_BADGE_CLASS, EMBELLISHMENT_BADGE_CLASS } from './shared/itemBadgeClasses';
+import { EMBELLISHMENT_BADGE_CLASS, ITEM_BOOST_BADGE_CLASS } from './shared/itemBadgeClasses';
 import { useSimContext } from './SimContext';
 import { getItemExtraEffects, useItemExtraEffects } from '../lib/itemExtraEffect';
 import TopGearItemContextMenu from './top-gear/TopGearItemContextMenu';
@@ -16,12 +28,8 @@ import TopGearSlotGroup from './top-gear/TopGearSlotGroup';
 import TopGearVariantStudio, { type SavedVariantStudioState } from './top-gear/TopGearVariantStudio';
 import type { BadgeDescriptor } from './top-gear/topGearItemUtils';
 import {
-  applyAscendantToSimc,
-  getAscendantModifierIlevelConfig,
   getWowheadData,
   getWowheadUrl,
-  isAscendantApplied,
-  isAscendantEligible,
   isCraftedSource,
   itemHasEmbellishment,
   makeIdentity,
@@ -266,6 +274,7 @@ export default function TopGearItemSelector({
   specName = null,
   comboError,
 }: TopGearItemSelectorProps) {
+  const itemBoosts = useItemBoosts();
   const { maxCombinations } = useSimContext();
   const effectiveMaxCombinations = maxCombinations ?? 500;
   const [gemInfoById, setGemInfoById] = useState<Record<number, GemInfo>>({});
@@ -483,7 +492,7 @@ export default function TopGearItemSelector({
         return {
           ...alt,
           tag: nextTag,
-          source_type: enabled ? 'wishlist' : '',
+          source_type: withSourceType(alt.source_type, enabled ? 'wishlist' : ''),
         };
       });
       if (!updated) return;
@@ -1098,7 +1107,7 @@ export default function TopGearItemSelector({
           effectiveQuality === 5
             ? '#ff8000'
             : effectiveQuality === 4
-              ? '#a335ee'
+              ? QUALITY_COLORS[4]
               : effectiveQuality === 3
                 ? '#0070dd'
                 : '#1eff00',
@@ -1114,7 +1123,9 @@ export default function TopGearItemSelector({
         encounter_id: Number.isFinite(item.encounter_id) ? item.encounter_id : undefined,
         instance_name: item.instance_name || '',
         instance_id: Number.isFinite(item.instance_id) ? item.instance_id : undefined,
-        source_type: item.source_type || '',
+        source_type: overrides?.boost
+          ? withBoostMarker(item.source_type, overrides.boost)
+          : item.source_type || '',
         is_catalyst: !!item.is_catalyst,
         can_catalyst: !!item.can_catalyst,
         off_spec: !!item.off_spec,
@@ -1912,16 +1923,17 @@ export default function TopGearItemSelector({
         color: EMBELLISHMENT_BADGE_CLASS,
       });
     }
-    if (isAscendantApplied(item)) {
+    const boost = findAppliedBoost(item, itemBoosts);
+    if (boost) {
       parts.push({
-        text: 'Ascendant Voidcore',
+        text: boost.item_name,
         kind: 'iconText',
         badgeVariant: 'mod',
-        icon: 'inv_1205_voidforge_sovereignvoidcores_cosmicvoid',
-        href: 'https://www.wowhead.com/item=268552/ascendant-voidcore',
-        wowheadData: 'item=268552',
-        tooltip: 'Ascendant Voidcore',
-        color: ASCENDANT_VOIDCORE_BADGE_CLASS,
+        icon: boost.item_icon,
+        href: boostWowheadUrl(boost),
+        wowheadData: `item=${boost.item_id}`,
+        tooltip: boost.item_name,
+        color: ITEM_BOOST_BADGE_CLASS,
       });
     }
     return parts.filter((part) => {
@@ -1973,26 +1985,20 @@ export default function TopGearItemSelector({
     [resolved.character.class_name, enchantAvailabilityBySlot, embellishmentOptionsByItem, specName]
   );
 
-  const getDisplayIlevel = useCallback((item: ResolvedItem): number => {
-    if (!isAscendantApplied(item)) return Number(item.ilevel || 0);
-    const { maxIlevelDelta } = getAscendantModifierIlevelConfig();
-    return Math.max(1, Number(item.ilevel || 0) - maxIlevelDelta);
-  }, []);
-
   const itemOverline = useCallback(
     (item: ResolvedItem): React.ReactNode => {
-      const displayedIlevel = getDisplayIlevel(item);
+      const displayedIlevel = Number(item.ilevel || 0);
       const trackLabel = parseUpgradeLabel(item.upgrade || '').segments.at(-1) || '';
       return (
         <>
           {displayedIlevel > 0 ? (
-            <span className="rounded border border-zinc-400/40 bg-zinc-500/10 px-2 py-0.5 text-[11px] font-semibold leading-none text-zinc-200/90">
+            <span className="rounded border border-zinc-400/40 bg-zinc-500/10 px-2 py-0.5 text-xs font-semibold leading-none text-zinc-200/90">
               iLvl {displayedIlevel}
             </span>
           ) : null}
           {trackLabel ? (
             <span
-              className={`rounded border px-2 py-0.5 text-[11px] font-semibold leading-none ${upgradeTierTagColor(
+              className={`rounded border px-2 py-0.5 text-xs font-semibold leading-none ${upgradeTierTagColor(
                 trackLabel
               )}`}
             >
@@ -2002,7 +2008,7 @@ export default function TopGearItemSelector({
         </>
       );
     },
-    [getDisplayIlevel]
+    []
   );
 
   const isEnchantAvailabilityPending = useCallback(
@@ -2117,7 +2123,7 @@ export default function TopGearItemSelector({
   );
   const comboBreakdown =
     !comboComputing && !comboLimitReached && comboCount > 0
-      ? `${Math.max(comboCount - 1, 0).toLocaleString()} normal combo(s) | +1 Currently Equipped`
+      ? `${pluralize(Math.max(comboCount - 1, 0), 'combination')} and your equipped gear`
       : null;
   const quickSelect = (
     <TopGearQuickSelect
@@ -2185,7 +2191,7 @@ export default function TopGearItemSelector({
         canAddEnchant={contextMenu?.availability.canAddEnchant || false}
         canAddGem={contextMenu?.availability.canAddGem || false}
         globalAffixesEnabled={globalAffixesEnabled}
-        canSetAscendant={Boolean(contextMenu?.item && isAscendantEligible(contextMenu.item))}
+        boost={contextMenu?.item ? findEligibleBoost(contextMenu.item, itemBoosts) : null}
         otherTierOptions={otherTierOptions}
         loadingOtherTierOptions={loadingOtherTierOptions}
         upgradeOptions={upgradeOptions}
@@ -2200,35 +2206,18 @@ export default function TopGearItemSelector({
         onOptimize={openOptimize}
         onSetOrigin={setItemOrigin}
         onSetWishlist={setItemWishlist}
-        onSetAscendant={(item, enabled) => {
-          if (!isAscendantEligible(item)) return;
-          const { maxIlevelDelta, maxIlevelCap } = getAscendantModifierIlevelConfig();
-          const currentApplied = isAscendantApplied(item);
-          if (!enabled && !currentApplied) return;
-          const nextIlevel = enabled
-            ? Math.min(maxIlevelCap, item.ilevel + (currentApplied ? 0 : maxIlevelDelta))
-            : Math.max(1, item.ilevel - (currentApplied ? maxIlevelDelta : 0));
-          const nextSourceType = enabled
-            ? `${String(item.source_type || '').replace(/\bascendant_voidcore\b/gi, '').replace(/\s+/g, ' ').trim()} mod:268552`.trim()
-            : String(item.source_type || '')
-                .replace(/\bmod:268552\b/gi, '')
-                .replace(/\bascendant_voidcore\b/gi, '')
-                .replace(/\s+/g, ' ')
-                .trim();
-          const nextTag = enabled ? 'Ascendant' : item.tag === 'Ascendant' ? 'Search' : item.tag;
-          const nextUpgrade = clampUpgradeArrowChain(
-            formatCanonicalUpgradeLabel(
-            item.upgrade,
-              String(resolved.slots[item.slot]?.equipped?.upgrade || ''))
-          );
+        onSetBoost={(item, enabled) => {
+          const boost = findEligibleBoost(item, itemBoosts);
+          if (!boost || enabled === hasBoostMarker(item, boost)) return;
           const nextItem: ResolvedItem = {
-            ...item,
+            ...(enabled ? applyBoost(item, boost) : removeBoost(item, boost)),
             origin: 'bags',
-            ilevel: nextIlevel,
-            simc_string: applyAscendantToSimc(item.simc_string, nextIlevel),
-            source_type: nextSourceType,
-            tag: nextTag,
-            upgrade: nextUpgrade,
+            upgrade: clampUpgradeArrowChain(
+              formatCanonicalUpgradeLabel(
+                item.upgrade,
+                String(resolved.slots[item.slot]?.equipped?.upgrade || '')
+              )
+            ),
           };
           const nextUid = makeUid({
             item_id: nextItem.item_id,
@@ -2279,8 +2268,8 @@ export default function TopGearItemSelector({
         className="mb-4"
         left={
           <div className="flex items-center gap-4">
-            <h2 className="text-[13px] font-semibold uppercase tracking-[0.18em] text-zinc-300">
-              Select Items
+            <h2 className="text-[15px] font-semibold text-zinc-100">
+              Select items
             </h2>
             <button
               onClick={() => openAddItem()}
@@ -2302,7 +2291,7 @@ export default function TopGearItemSelector({
             >
               Enchant & Gem Rules
               {savedVariantCount > 0 ? (
-                <span className="rounded-full bg-white/10 px-1.5 py-0.5 text-[11px]">
+                <span className="rounded-full bg-white/10 px-1.5 py-0.5 text-xs">
                   {savedVariantCount}
                 </span>
               ) : null}
@@ -2344,7 +2333,6 @@ export default function TopGearItemSelector({
             }
             itemDetails={itemDetails}
             itemOverline={itemOverline}
-            getDisplayIlevel={getDisplayIlevel}
             hasLimitWarning={hasEmbellishmentLimitWarning}
             isItemSelected={(item) => {
               const identity = makeIdentity(item);

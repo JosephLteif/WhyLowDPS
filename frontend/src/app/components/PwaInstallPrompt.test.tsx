@@ -28,6 +28,7 @@ describe('PwaInstallPrompt', () => {
   beforeEach(() => {
     mocks.isDesktopRuntime.mockReset().mockReturnValue(false);
     localStorage.clear();
+    localStorage.setItem('whylowdps_first_visit_at', String(Date.now() - 2 * 86_400_000));
     Object.defineProperty(window, 'isSecureContext', {
       configurable: true,
       value: true,
@@ -43,6 +44,16 @@ describe('PwaInstallPrompt', () => {
 
     await waitFor(() => expect(event.prompt).toHaveBeenCalledOnce());
     expect(screen.queryByRole('dialog', { name: 'Install WhyLowDPS' })).not.toBeInTheDocument();
+  });
+
+  it('waits until a later day before offering installation', () => {
+    localStorage.clear();
+    const { unmount } = render(<PwaInstallPrompt />);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    unmount();
+
+    render(<PwaInstallPrompt />);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
   it('does not offer installation in the desktop app', () => {

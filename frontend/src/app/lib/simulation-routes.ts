@@ -22,3 +22,21 @@ export function simulationTypeRoute(simType?: string | null): string {
   if (normalized.includes('external_buff_matrix')) return '/stat-weights';
   return match?.route ?? '/quick-sim';
 }
+
+const SIM_PAGE_TITLES: Record<string, string> = {
+  '/quick-sim': 'Quick Sim',
+  '/top-gear': 'Top Gear',
+  '/drop-finder': 'Drop Finder',
+  '/stat-weights': 'Stat Weights',
+  '/upgrade-compare': 'Crest Upgrades',
+  '/upgrade/trinkets': 'Trinkets',
+  '/analysis/quick-weights': 'Quick Weights',
+  '/analysis/stat-plot': 'Stat Plot',
+  '/analysis/consumable-matrix': 'Consumable Matrix',
+  '/analysis/tier-slot-matrix': 'Tier Slot Matrix',
+};
+
+/** Heading for the pages that share the sim setup panels. */
+export function simPageTitle(path: string): string {
+  return SIM_PAGE_TITLES[path] ?? 'Simulation';
+}

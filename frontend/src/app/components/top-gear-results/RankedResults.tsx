@@ -13,7 +13,6 @@ export interface ResultListProps {
   maxDps: number;
   baseDps: number;
   dpsError?: number;
-  iterations?: number;
   equippedGear?: Record<string, ResultItem>;
   baseAvgIlevel: number;
   itemInfoMap: Record<number, ItemInfo>;
@@ -42,7 +41,6 @@ export function ResultList({
   maxDps,
   baseDps,
   dpsError,
-  iterations,
   equippedGear,
   baseAvgIlevel,
   itemInfoMap,
@@ -91,7 +89,6 @@ export function ResultList({
               maxDps={maxDps}
               baseDps={baseDps}
               dpsError={dpsError}
-              iterations={iterations}
               equippedGear={equippedGear}
               baseAvgIlevel={baseAvgIlevel}
               isBest={

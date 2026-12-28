@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useId, useMemo, useState } from 'react';
 import {
   AlertTriangle,
   Check,
@@ -33,6 +33,9 @@ import { getAllAppDefaultOptions, getCharacterDefaultsKeyFromSimcInput } from '.
 import RaidBuffGrid from './shared/RaidBuffGrid';
 import ToggleOptionCard from './shared/ToggleOptionCard';
 import ConsumablePicker from './shared/ConsumablePicker';
+import SetupSection from './shared/SetupSection';
+import WowIcon from './shared/WowIcon';
+import { summarizeConsumables, summarizeFight } from '../lib/setup-summary';
 
 const EXPERT_TABS = [
   {
@@ -64,8 +67,15 @@ const EXPERT_TABS = [
 
 type ExpertTabKey = (typeof EXPERT_TABS)[number]['key'];
 
+/** SimC writes names in lower case with underscores, e.g. `night_elf`. */
+function readable(value: string | null): string | null {
+  return value && value.replace(/_/g, ' ').replace(/(^|[\s/])([a-z])/g, (match) => match.toUpperCase());
+}
+
 export function CharacterInfoBar({
   info,
+  changing = false,
+  onToggleChange,
 }: {
   info: {
     className: string;
@@ -85,14 +95,19 @@ export function CharacterInfoBar({
     savedLoadouts: number;
     checksum: string | null;
   };
+  /** True while the export below the bar is open for editing. */
+  changing?: boolean;
+  onToggleChange?: () => void;
 }) {
-  const [expanded, setExpanded] = useState(false);
+  const [showDetails, setShowDetails] = useState(false);
+  const detailsId = useId();
   const profileUrl =
     info.region && info.server && info.name
       ? characterHref(info.region, info.server, info.name)
       : null;
 
-  const classColor = CLASS_COLORS[info.className.toLowerCase().replace(/\s+/g, '')] || '#fff';
+  const classToken = info.className.toLowerCase().replace(/[^a-z]/g, '');
+  const classColor = CLASS_COLORS[classToken] || '#fff';
   const gameContext = useGameContext();
   const currentWowPatch =
     normalizeWowVersion(gameContext?.source?.raidbots_build) || getCurrentWowPatch();
@@ -100,156 +115,95 @@ export function CharacterInfoBar({
   const oldPatchMessage = hasOldPatch
     ? `This SimC export is from WoW ${info.wowVersion}. Current supported patch: ${currentWowPatch}.`
     : undefined;
+  const realm = [info.server, info.region?.toUpperCase()].filter(Boolean).join(' ');
+  const details = [
+    ['Race', readable(info.race)],
+    ['Role', readable(info.role)],
+    ['Loot spec', readable(info.lootSpec)],
+    ['Professions', readable(info.professions)],
+    ['Talent builds', String(info.talentsCount)],
+    ['Saved loadouts', String(info.savedLoadouts)],
+    ['WoW version', info.wowVersion],
+    ['Addon version', info.addonVersion],
+    ['Checksum', info.checksum],
+  ].filter((entry): entry is [string, string] => Boolean(entry[1]));
+  const quietButton =
+    'rounded-md px-2.5 py-1.5 text-[13px] font-medium text-zinc-300 transition-colors hover:bg-white/5 hover:text-white';
 
   return (
-    <div className="group relative flex flex-col overflow-hidden rounded-xl border border-white/5 bg-white/[0.03] transition-all hover:border-white/10 hover:bg-white/[0.05]">
-      <div className="flex items-center justify-between gap-4 p-3">
-        <div className="flex min-w-0 items-center gap-3">
-          <div
-            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-white/10 bg-black/40 text-[10px] font-bold uppercase tracking-tighter shadow-inner"
-            style={{ color: classColor }}
-          >
-            {info.spec.slice(0, 3)}
-          </div>
+    <div>
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
+        <div className="flex min-w-0 flex-1 basis-56 items-center gap-3.5">
+          <WowIcon
+            icon={`classicon_${classToken}`}
+            width={44}
+            height={44}
+            className="h-11 w-11 shrink-0 rounded-md border-2 object-cover"
+            style={{ borderColor: classColor }}
+          />
           <div className="min-w-0">
-            <div className="flex items-center gap-2">
-              <span className="truncate text-[15px] font-bold tracking-tight text-white">
-                {info.name}
+            <p className="truncate text-lg leading-tight font-semibold text-white">{info.name}</p>
+            <p className="text-sm text-zinc-300">
+              {info.level && `Level ${info.level} `}
+              <span className="capitalize" style={{ color: classColor }}>
+                {specDisplayName(info.spec)} {info.className}
               </span>
-              {info.level && (
-                <span className="shrink-0 rounded bg-white/5 px-1.5 py-0.5 font-mono text-[10px] font-medium text-zinc-500">
-                  L{info.level}
-                </span>
-              )}
-            </div>
-            <div className="flex items-center gap-1.5 truncate text-[12px] font-medium">
-              <span style={{ color: classColor }}>{specDisplayName(info.spec)}</span>
-              <span className="text-zinc-500">{info.className}</span>
-              <span className="mx-0.5 h-1 w-1 rounded-full bg-zinc-700" />
-              <span className="text-zinc-400">
-                {info.region?.toUpperCase()}·{info.server}
-              </span>
-            </div>
+              {realm && <span className="text-zinc-400">, {realm}</span>}
+            </p>
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex shrink-0 flex-wrap items-center gap-1">
           {hasOldPatch && (
             <span
               role="status"
               title={oldPatchMessage}
               aria-label={oldPatchMessage}
-              className="inline-flex shrink-0 items-center gap-1 rounded-md border border-red-500/35 bg-red-500/15 px-2 py-1 text-[10px] font-black uppercase tracking-wider text-red-300"
+              className="mr-1 inline-flex items-center gap-1 rounded-md border border-red-500/35 bg-red-500/15 px-2 py-1 text-xs font-semibold text-red-300"
             >
               <AlertTriangle className="h-3.5 w-3.5" strokeWidth={2.5} />
-              Old Patch
+              Old patch
             </span>
-          )}
-          {profileUrl && (
-            <Link
-              href={profileUrl}
-              className="hidden rounded-md border border-gold/45 bg-gold/[0.12] px-2.5 py-1 text-[12px] font-semibold text-gold transition-colors hover:bg-gold/[0.2] sm:block"
-            >
-              Profile
-            </Link>
           )}
           <button
             type="button"
-            onClick={() => setExpanded((v) => !v)}
-            className={`rounded-lg p-2 text-zinc-400 transition-colors hover:bg-white/5 hover:text-white ${expanded ? 'bg-white/5 text-white' : ''}`}
+            onClick={() => setShowDetails((shown) => !shown)}
+            aria-expanded={showDetails}
+            aria-controls={detailsId}
+            className={quietButton}
           >
-            <ChevronDown
-              className={`h-4 w-4 transition-transform duration-200 ${expanded ? 'rotate-180' : ''}`}
-              strokeWidth={2.5}
-            />
+            {showDetails ? 'Hide details' : 'Details'}
           </button>
+          {profileUrl && (
+            <Link href={profileUrl} className={quietButton}>
+              Profile
+            </Link>
+          )}
+          {onToggleChange && (
+            <button
+              type="button"
+              onClick={onToggleChange}
+              aria-expanded={changing}
+              className="border-border bg-surface-2 ml-1 rounded-md border px-3 py-1.5 text-[13px] font-semibold text-zinc-100 transition-colors hover:border-zinc-500"
+            >
+              {changing ? 'Done' : 'Change character'}
+            </button>
+          )}
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 border-t border-white/5 bg-black/20 px-4 py-2 text-[11px] font-medium">
-        {info.role && (
-          <div className="flex items-center gap-1.5">
-            <span className="text-[9px] font-black uppercase tracking-widest text-zinc-600">
-              Role
-            </span>
-            <span className="text-zinc-300">{info.role}</span>
+      <dl
+        id={detailsId}
+        hidden={!showDetails}
+        className="border-border/70 mt-3 grid grid-cols-2 gap-x-6 gap-y-3 border-t pt-4 sm:grid-cols-3 lg:grid-cols-5 [&[hidden]]:hidden"
+      >
+        {details.map(([label, value]) => (
+          <div key={label} className="min-w-0">
+            <dt className="text-xs text-zinc-400">{label}</dt>
+            <dd className="text-sm break-words text-zinc-100">{value}</dd>
           </div>
-        )}
-        {info.race && (
-          <div className="flex items-center gap-1.5">
-            <span className="text-[9px] font-black uppercase tracking-widest text-zinc-600">
-              Race
-            </span>
-            <span className="text-zinc-300">{info.race}</span>
-          </div>
-        )}
-        {info.lootSpec && (
-          <div className="flex items-center gap-1.5">
-            <span className="text-[9px] font-black uppercase tracking-widest text-zinc-600">
-              Loot
-            </span>
-            <span className="text-zinc-300">{info.lootSpec}</span>
-          </div>
-        )}
-      </div>
-
-      {expanded && (
-        <div className="grid grid-cols-2 gap-x-8 gap-y-3 border-t border-white/5 bg-black/40 p-4">
-          <div className="space-y-3">
-            <div>
-              <p className="mb-1 text-[9px] font-black uppercase tracking-[0.2em] text-zinc-600">
-                Addon Info
-              </p>
-              <div className="space-y-1 text-[11px]">
-                <div className="flex justify-between border-b border-white/[0.03] pb-1">
-                  <span className="text-zinc-500">Version</span>
-                  <span className="text-zinc-300">{info.addonVersion || 'Unknown'}</span>
-                </div>
-                <div className="flex justify-between border-b border-white/[0.03] pb-1">
-                  <span className="text-zinc-500">WoW Version</span>
-                  <span className="text-zinc-300">{info.wowVersion || 'Unknown'}</span>
-                </div>
-              </div>
-            </div>
-            <div>
-              <p className="mb-1 text-[9px] font-black uppercase tracking-[0.2em] text-zinc-600">
-                Sim Info
-              </p>
-              <div className="space-y-1 text-[11px]">
-                <div className="flex justify-between border-b border-white/[0.03] pb-1">
-                  <span className="text-zinc-500">Talent Blocks</span>
-                  <span className="text-zinc-300">{info.talentsCount}</span>
-                </div>
-                <div className="flex justify-between border-b border-white/[0.03] pb-1">
-                  <span className="text-zinc-500">Saved Loadouts</span>
-                  <span className="text-zinc-300">{info.savedLoadouts}</span>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <div className="space-y-3">
-            {info.professions && (
-              <div>
-                <p className="mb-1 text-[9px] font-black uppercase tracking-[0.2em] text-zinc-600">
-                  Professions
-                </p>
-                <p className="text-[11px] leading-relaxed text-zinc-300">{info.professions}</p>
-              </div>
-            )}
-            {info.checksum && (
-              <div>
-                <p className="mb-1 text-[9px] font-black uppercase tracking-[0.2em] text-zinc-600">
-                  Verification
-                </p>
-                <div className="rounded border border-emerald-500/10 bg-emerald-500/5 px-2 py-1 font-mono text-[10px] text-emerald-400/80">
-                  {info.checksum}
-                </div>
-              </div>
-            )}
-          </div>
-        </div>
-      )}
+        ))}
+      </dl>
     </div>
   );
 }
@@ -290,13 +244,13 @@ export function DungeonInfoBar({
                 {info.dungeon || 'Unknown Dungeon'}
               </span>
               {info.level && (
-                <span className="shrink-0 rounded bg-sky-500/10 px-1.5 py-0.5 font-mono text-[10px] font-black text-sky-400">
+                <span className="shrink-0 rounded bg-sky-500/10 px-1.5 py-0.5 font-mono text-xs font-black text-sky-400">
                   +{info.level}
                 </span>
               )}
               {hasBloodlust && (
                 <span
-                  className="shrink-0 rounded bg-red-500/10 px-1.5 py-0.5 text-[9px] font-black uppercase tracking-wider text-red-400"
+                  className="shrink-0 rounded bg-red-500/10 px-1.5 py-0.5 text-xs font-black uppercase tracking-wider text-red-400"
                   title="Route includes Bloodlust/Heroism"
                 >
                   BL
@@ -309,7 +263,7 @@ export function DungeonInfoBar({
                   e.stopPropagation();
                   onViewDetails?.();
                 }}
-                className="flex shrink-0 items-center gap-1.5 rounded-md border border-white/10 bg-white/5 px-2 py-1 text-[11px] font-bold text-zinc-300 transition-all hover:border-white/20 hover:bg-white/10 hover:text-white"
+                className="flex shrink-0 items-center gap-1.5 rounded-md border border-white/10 bg-white/5 px-2 py-1 text-xs font-bold text-zinc-300 transition-all hover:border-white/20 hover:bg-white/10 hover:text-white"
               >
                 View Details
               </button>
@@ -317,7 +271,7 @@ export function DungeonInfoBar({
                 <button
                   onClick={onSave}
                   disabled={isSaving || isAlreadySaved}
-                  className={`flex shrink-0 items-center gap-1.5 rounded-md border px-2 py-1 text-[11px] font-bold transition-all ${
+                  className={`flex shrink-0 items-center gap-1.5 rounded-md border px-2 py-1 text-xs font-bold transition-all ${
                     isAlreadySaved
                       ? 'cursor-default border-emerald-500/20 bg-emerald-500/5 text-emerald-400/80'
                       : 'border-white/10 bg-white/5 text-zinc-300 hover:border-white/20 hover:bg-white/10 hover:text-white disabled:opacity-50'
@@ -361,7 +315,7 @@ export function DungeonInfoBar({
           {info.extras.map((extra) => (
             <span
               key={extra}
-              className="text-[10px] font-bold uppercase tracking-wider text-zinc-500"
+              className="text-xs font-bold uppercase tracking-wider text-zinc-500"
             >
               {extra}
             </span>
@@ -373,7 +327,9 @@ export function DungeonInfoBar({
 }
 
 export function FightSetupOptions() {
+  const [isOpen, setIsOpen] = useState(false);
   const {
+    scenarios,
     simcInput,
     simcFooter,
     fightStyle,
@@ -405,14 +361,18 @@ export function FightSetupOptions() {
   const showTargetCount = fightStyleRules.usesTargetCount;
 
   return (
-    <div data-tour="fight-setup" className="card space-y-4 p-5">
-      <div className="flex items-start justify-between gap-3">
-        <div>
-          <p className="text-[15px] font-medium text-zinc-100">Fight Setup</p>
-          <p className="text-[14px] text-zinc-300">
-            Configure fight style and scenario variants together.
-          </p>
-        </div>
+    <SetupSection
+      title="Fight"
+      summary={summarizeFight({
+        fightStyle,
+        fightLength,
+        targetCount,
+        scenarios: scenarios.length,
+      })}
+      open={isOpen}
+      onToggle={() => setIsOpen((value) => !value)}
+      dataTour="fight-setup"
+      actions={
         <button
           type="button"
           onClick={() => {
@@ -427,15 +387,16 @@ export function FightSetupOptions() {
         >
           Apply Defaults
         </button>
-      </div>
-
+      }
+    >
+      <div className="space-y-4">
       <div
         className={`grid gap-4 ${
           showFightLength && showTargetCount
-            ? 'grid-cols-3'
+            ? 'md:grid-cols-3'
             : showFightLength || showTargetCount
-              ? 'grid-cols-2'
-              : 'grid-cols-1'
+              ? 'md:grid-cols-2'
+              : ''
         }`}
       >
         <div className="space-y-2">
@@ -494,12 +455,12 @@ export function FightSetupOptions() {
       </div>
 
       <ScenarioBuilder />
-    </div>
+      </div>
+    </SetupSection>
   );
 }
 
 export function ConsumablesAndRaidBuffsOptions() {
-  const collapseStorageKey = 'whylowdps_consumables_raid_buffs_collapsed';
   const pathname = usePathname();
   const multiSelectAllowed =
     pathname.startsWith('/top-gear') ||
@@ -610,13 +571,7 @@ export function ConsumablesAndRaidBuffsOptions() {
       return false;
     }
   });
-  const [isCollapsed, setIsCollapsed] = useState(() => {
-    try {
-      return localStorage.getItem(collapseStorageKey) === 'true';
-    } catch {
-      return false;
-    }
-  });
+  const [isOpen, setIsOpen] = useState(false);
   const [matrixFlasks, setMatrixFlasks] = useState<string[]>(() => readStoredTokens('whylowdps_matrix_flasks'));
   const [matrixFoods, setMatrixFoods] = useState<string[]>(() => readStoredTokens('whylowdps_matrix_foods'));
   const [matrixPotions, setMatrixPotions] = useState<string[]>(() => readStoredTokens('whylowdps_matrix_potions'));
@@ -735,12 +690,6 @@ export function ConsumablesAndRaidBuffsOptions() {
     setConsumableAugmentation,
     setConsumableTemporaryEnchant,
   ]);
-  useEffect(() => {
-    try {
-      localStorage.setItem(collapseStorageKey, String(isCollapsed));
-    } catch {}
-  }, [collapseStorageKey, isCollapsed]);
-
 
   const setBuffManual = (key: string, value: boolean) => {
     const binding = raidBuffBindings[key];
@@ -799,13 +748,11 @@ export function ConsumablesAndRaidBuffsOptions() {
   }
 
   const selectedConsumableCount = multiConsumableMode
-    ? [
-        matrixFlasks.length,
-        matrixPotions.length,
-        matrixAugments.length,
-        matrixTempEnchants.length,
-        matrixFoods.length,
-      ].filter((count) => count > 0).length
+    ? matrixFlasks.length +
+      matrixPotions.length +
+      matrixAugments.length +
+      matrixTempEnchants.length +
+      matrixFoods.length
     : [
         consumableFlask,
         consumablePotion,
@@ -814,21 +761,16 @@ export function ConsumablesAndRaidBuffsOptions() {
         consumableFood,
       ].filter(Boolean).length;
   const enabledRaidBuffCount = Object.values(raidBuffBindings).filter((binding) => binding.checked).length;
-  const collapsedSummary = `${selectedConsumableCount} consumable categories set - ${enabledRaidBuffCount} raid buffs enabled`;
+  const summary = summarizeConsumables(selectedConsumableCount, enabledRaidBuffCount);
 
   return (
-    <div data-tour="consumables-raid-buffs" className="card p-5">
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0 flex-1">
-          <p className="text-[15px] font-medium text-zinc-100">Consumables &amp; Raid Buffs</p>
-          <p className="text-[14px] text-zinc-300">
-            Manage consumable picks and raid buff assumptions outside of Advanced Options.
-          </p>
-          {isCollapsed && (
-            <p className="mt-3 text-[13px] font-medium text-gold">{collapsedSummary}</p>
-          )}
-        </div>
-        <div className="flex shrink-0 items-start gap-2">
+    <SetupSection
+      title="Consumables and raid buffs"
+      summary={summary}
+      open={isOpen}
+      onToggle={() => setIsOpen((value) => !value)}
+      dataTour="consumables-raid-buffs"
+      actions={
           <button
             type="button"
             onClick={() => {
@@ -869,37 +811,8 @@ export function ConsumablesAndRaidBuffsOptions() {
           >
             Apply Defaults
           </button>
-          <button
-            type="button"
-            onClick={() => setIsCollapsed((prev) => !prev)}
-            data-tour="consumables-raid-buffs-toggle"
-            className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-border bg-surface-2 text-zinc-300 transition-colors hover:border-zinc-500 hover:text-white"
-            aria-expanded={!isCollapsed}
-            aria-label={isCollapsed ? 'Expand consumables and raid buffs' : 'Collapse consumables and raid buffs'}
-            title={isCollapsed ? 'Expand' : 'Collapse'}
-          >
-            <svg
-              viewBox="0 0 16 16"
-              className={`h-3.5 w-3.5 transition-transform duration-200 ${isCollapsed ? '' : 'rotate-180'}`}
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            >
-              <path d="M4 6l4 4 4-4" />
-            </svg>
-          </button>
-        </div>
-      </div>
-
-      <div
-        data-tour="consumables-raid-buffs-content"
-        className={`grid transition-[grid-template-rows,opacity,margin] duration-300 ease-out ${
-          isCollapsed ? 'mt-0 grid-rows-[0fr] opacity-0' : 'mt-5 grid-rows-[1fr] opacity-100'
-        }`}
-      >
-        <div className="min-h-0 overflow-hidden">
+      }
+    >
           <div className="space-y-5 pt-1">
             <div className="space-y-3 rounded-lg border border-border/70 bg-surface-2/70 p-3.5">
               <div>
@@ -1025,9 +938,7 @@ export function ConsumablesAndRaidBuffsOptions() {
               </p>
             </div>
           </div>
-        </div>
-      </div>
-    </div>
+    </SetupSection>
   );
 }
 
@@ -1087,7 +998,7 @@ export function AdvancedOptions() {
       >
         <div className="flex items-center gap-2.5">
           <SlidersHorizontal className="h-4 w-4 text-zinc-400" strokeWidth={1.5} />
-          <span className="text-[15px] font-medium text-zinc-100">Advanced Options</span>
+          <span className="text-[15px] font-medium text-zinc-100">Advanced options</span>
           {!open && !isDefault && (
             <span className="rounded-md bg-gold/10 px-1.5 py-0.5 text-[12px] font-medium text-gold">
               Modified

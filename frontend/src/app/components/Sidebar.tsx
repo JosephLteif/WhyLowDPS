@@ -21,12 +21,12 @@ import {
   X,
 } from 'lucide-react';
 import { useAuth } from './AuthContext';
+import { DISCORD_INVITE_URL } from '../lib/links';
 import { APP_VERSION_WITH_PREFIX } from '../lib/version';
 import { useDismissOnOutside } from '../lib/useDismissOnOutside';
 import { API_URL, fetchJson, isHostedPrivate } from '../lib/api';
 import { SIMC_RUNTIME_UPDATED_EVENT } from '../lib/simc-runtime-release';
 
-const DISCORD_INVITE_URL = 'https://discord.gg/ZjxQv5kFxe';
 const APP_WEBSITE_URL = 'https://josephlteif.github.io/WhyLowDPS/';
 
 type SimcRuntimeSidebarStatus = {
@@ -477,9 +477,9 @@ export default function Sidebar() {
       )}
       <aside
         aria-label="App navigation"
-        className={`border-border bg-surface/95 fixed bottom-0 left-0 z-50 flex flex-col justify-between border-r pt-3 pb-4 shadow-2xl transition-all duration-200 ${
+        className={`border-border bg-surface fixed bottom-0 left-0 z-50 flex flex-col justify-between border-r pt-3 pb-4 shadow-2xl transition-all duration-200 ${
           isCollapsed ? 'w-20' : 'w-[min(18rem,calc(100vw-1rem))] xl:w-72'
-        } ${isNarrowViewport ? (isMobileOpen ? 'translate-x-0' : '-translate-x-full') : 'translate-x-0'}`}
+        } ${isMobileOpen ? 'translate-x-0' : '-translate-x-full xl:translate-x-0'}`}
         style={{ top: 'var(--app-header-height)' }}
       >
         <nav className={`flex min-h-0 flex-1 flex-col px-4 ${draggingLabel ? 'select-none' : ''}`}>
@@ -658,7 +658,7 @@ export default function Sidebar() {
                         if (isNarrowViewport) setIsMobileOpen(false);
                       }}
                       draggable={false}
-                      className={`group flex min-w-0 flex-1 items-center gap-3 rounded-lg px-4 py-3 transition-all duration-150 ${
+                      className={`group flex min-w-0 flex-1 items-center gap-3 rounded-lg px-4 py-2.5 transition-all duration-150 ${
                         draggingLabel === item.label ? 'scale-[0.98] opacity-25' : ''
                       } ${
                         isActive
@@ -672,14 +672,7 @@ export default function Sidebar() {
                         strokeWidth={2}
                       />
                       {!isCollapsed && (
-                        <div className="flex min-w-0 flex-1 flex-col">
-                          <span className="text-[15px] font-medium">{item.label}</span>
-                          <span
-                            className={`text-[13px] leading-snug ${isActive ? 'text-gold/80' : 'text-zinc-300'}`}
-                          >
-                            {item.description}
-                          </span>
-                        </div>
+                        <span className="min-w-0 flex-1 text-[15px] font-medium">{item.label}</span>
                       )}
                     </Link>
                     {isEditMode && !isCollapsed && (
@@ -760,7 +753,7 @@ export default function Sidebar() {
               <button
                 type="button"
                 onClick={() => setIsCollapsed((v) => !v)}
-                className="rounded-md border border-white/15 bg-white/[0.04] px-2 py-1 text-[11px] font-semibold text-zinc-200 transition-colors hover:bg-white/[0.1] hover:text-white"
+                className="rounded-md border border-white/15 bg-white/[0.04] px-2 py-1 text-xs font-semibold text-zinc-200 transition-colors hover:bg-white/[0.1] hover:text-white"
                 title={isCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
               >
                 {isCollapsed ? '>>' : '<<'}
@@ -776,7 +769,7 @@ export default function Sidebar() {
           {!isCollapsed && simcRuntimeStatus && (
             <div
               aria-label="SimC runtime status"
-              className="px-2 text-center text-[11px] leading-tight text-zinc-500"
+              className="px-2 text-center text-xs leading-tight text-zinc-500"
             >
               <div className="font-medium text-zinc-300">
                 SimC {simcRuntimeStatus.channel === 'nightly' ? 'Nightly' : 'Weekly'}

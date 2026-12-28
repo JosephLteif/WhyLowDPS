@@ -826,12 +826,7 @@ export default function UpgradeTrinketsPage() {
         />
       ) : null}
 
-      <div className="space-y-1">
-        <h2 className="text-xl font-bold tracking-tight text-zinc-100">Upgrade Trinkets</h2>
-        <p className="text-sm text-zinc-400">
-          Sim trinket pair upgrades by source and target item level.
-        </p>
-      </div>
+      <p className="text-sm text-zinc-400">Sim trinket pair upgrades by source and target item level.</p>
 
       <ErrorAlert message={error} />
 

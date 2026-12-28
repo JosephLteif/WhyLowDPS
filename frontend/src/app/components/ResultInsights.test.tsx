@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import ResultInsights from './ResultInsights';
+import ResultInsights, { MeaningfulDifferenceIndicator } from './ResultInsights';
 
 describe('ResultInsights', () => {
   it('starts closed and reveals the analysis on demand', () => {
@@ -16,5 +16,14 @@ describe('ResultInsights', () => {
 
     expect(toggle).toHaveAttribute('aria-expanded', 'true');
     expect(screen.getByRole('img', { name: /Estimated DPS distribution/i })).toBeInTheDocument();
+  });
+
+  it('says whether a clear difference is a gain or a loss', () => {
+    const { rerender } = render(<MeaningfulDifferenceIndicator delta={500} dpsError={100} />);
+    expect(screen.getByText('Clear gain')).toBeInTheDocument();
+
+    rerender(<MeaningfulDifferenceIndicator delta={-500} dpsError={100} />);
+    const loss = screen.getByText('Clear loss');
+    expect(loss.closest('[aria-label]')).toHaveClass('text-red-400');
   });
 });

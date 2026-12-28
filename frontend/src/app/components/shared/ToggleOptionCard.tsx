@@ -1,6 +1,6 @@
 'use client';
 
-import { type ReactNode } from 'react';
+import { type ReactNode, useId } from 'react';
 
 interface ToggleOptionCardProps {
   checked: boolean;
@@ -31,10 +31,13 @@ export default function ToggleOptionCard({
   inactiveKnobClassName = 'bg-gray-500',
   note,
 }: ToggleOptionCardProps) {
+  const id = useId();
   return (
     <div className="group flex flex-1 items-center gap-3">
       <button
         type="button"
+        aria-labelledby={`${id}-title`}
+        aria-describedby={`${id}-description`}
         aria-pressed={checked}
         aria-disabled={disabled}
         onClick={onToggle}
@@ -50,10 +53,12 @@ export default function ToggleOptionCard({
         />
       </button>
       <div>
-        <span className={titleClassName}>
+        <span id={`${id}-title`} className={titleClassName}>
           {title}
         </span>
-        <p className={descriptionClassName}>{description}</p>
+        <p id={`${id}-description`} className={descriptionClassName}>
+          {description}
+        </p>
         {note ? <div className="mt-1 text-[12px]">{note}</div> : null}
       </div>
     </div>

@@ -171,16 +171,17 @@ async fn main() {
     let base_dir = choose_base_dir(std::path::Path::new("backend/resources").exists());
 
     let data_dir_default = format!("{}/data", base_dir);
-    let data_dir = PathBuf::from(env_or("DATA_DIR", &data_dir_default));
+    let base_data_dir = PathBuf::from(env_or("DATA_DIR", &data_dir_default));
+    let data_dir = whylowdps_core::raidbots_channel::server_data_dir(&base_data_dir);
     let data_seed_dir = std::env::var("DATA_SEED_DIR").ok().map(PathBuf::from);
     let frontend_dir = std::env::var("FRONTEND_DIR").ok().map(PathBuf::from);
 
     bootstrap_data_dir(data_seed_dir.as_deref(), &data_dir)
         .unwrap_or_else(|error| panic!("failed to bootstrap data directory: {error}"));
-    ensure_persistent_secret(&data_dir, "JWT_SECRET", ".jwt-secret")
+    ensure_persistent_secret(&base_data_dir, "JWT_SECRET", ".jwt-secret")
         .unwrap_or_else(|error| panic!("failed to initialize JWT secret: {error}"));
     ensure_persistent_secret(
-        &data_dir,
+        &base_data_dir,
         "SESSION_ENCRYPTION_KEY",
         ".session-encryption-key",
     )
@@ -254,10 +255,11 @@ async fn main() {
                 simc_runtime.simc_path()
             }
             Err(err) => {
-                panic!(
+                eprintln!(
                     "Failed to initialize SimC runtime at {}: {err}",
                     simc_runtime.simc_path().display()
                 );
+                std::process::exit(1);
             }
         },
         (None, None) => unreachable!("managed SimC runtime must exist without a path override"),

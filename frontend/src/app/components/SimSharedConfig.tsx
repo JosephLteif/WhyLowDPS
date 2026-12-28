@@ -25,6 +25,10 @@ import {
   FightSetupOptions,
 } from './SimSharedConfigSections';
 import { useSimcProfileSelector } from './useSimcProfileSelector';
+import { useGuidedTour } from './GuidedTour';
+import { pluralize } from '../lib/result-summary';
+import { SAMPLE_CHARACTER_SIMC } from '../lib/sample-character';
+import { simPageTitle } from '../lib/simulation-routes';
 import { normalizeClipboardTextPayload, splitSimcProfiles, validateChecksum } from '../lib/simc-input-utils';
 
 async function withTimeout<T>(promise: Promise<T>, timeoutMs: number): Promise<T> {
@@ -89,6 +93,9 @@ export default function SimSharedConfig() {
   const { lightMode } = useAuth();
   const { simcInput, setSimcInput, simcFooter, setSimcFooter, autoClipboardPasteSimc } =
     useSimContext();
+  const [isExportOpen, setIsExportOpen] = useState(false);
+  // A tour points at the export box, so it has to be on screen while one runs.
+  const tourRunning = useGuidedTour().activeTour != null;
   const checksumStatus = useMemo(() => validateChecksum(simcInput), [simcInput]);
 
   const detectedCharacterInfo = useMemo(() => {
@@ -194,8 +201,18 @@ export default function SimSharedConfig() {
     }
   };
 
+  // Typing keeps the export open, so the box does not close and lose focus as soon
+  // as the text is a valid character. Pasting a whole export is a finished change.
+  const pastedCharacterRef = useRef(false);
+  const handleEditExport = (value: string) => {
+    handleSetSimcInput(value);
+    setIsExportOpen(!pastedCharacterRef.current);
+    pastedCharacterRef.current = false;
+  };
+
   const handleSimcPaste = useCallback(
     (pastedText: string) => {
+      pastedCharacterRef.current = parseCharacterInfo(pastedText)?.kind === 'character';
       const profile = splitSimcProfiles(pastedText)[0] || pastedText.trim();
       if (!profile) return;
       void saveCharacterProfileFromSimc(profile, lightMode).catch((error) => {
@@ -370,16 +387,32 @@ export default function SimSharedConfig() {
 
   if (!showConfig) return null;
 
+  const showExport = !detectedCharacterInfo || isExportOpen || tourRunning;
+
   return (
-    <div className="mb-6 space-y-4">
+    <div className="mb-6 space-y-3">
+      <h1 className="text-2xl font-semibold tracking-tight text-white">
+        {simPageTitle(normalizedPath)}
+      </h1>
       {banner && (
         <div className="pointer-events-none fixed bottom-4 right-4 z-[90]">
           <ClipboardBanner message={banner.text} onDismiss={() => setBanner(null)} />
         </div>
       )}
-      <div data-tour="simc-input" className="card space-y-3 p-5">
+      <div data-tour="simc-input" className="card flex flex-col gap-3 px-5 py-4">
+        {detectedCharacterInfo && (
+          <CharacterInfoBar
+            info={detectedCharacterInfo}
+            changing={showExport}
+            onToggleChange={() => setIsExportOpen(!showExport)}
+          />
+        )}
+        <div
+          hidden={!showExport}
+          className={`space-y-3 ${detectedCharacterInfo ? 'border-border/70 border-t pt-4' : ''}`}
+        >
         <div className="flex items-center justify-between">
-          <label className="label-text">SimC Addon Export</label>
+          <h2 className="text-[15px] font-medium text-zinc-100">SimC addon export</h2>
           <SimcProfileDropdown
             historyDropdownRef={historyDropdownRef}
             historyDropdownOpen={historyDropdownOpen}
@@ -391,19 +424,42 @@ export default function SimSharedConfig() {
             simcInputHistory={simcInputHistory}
             selectedSavedId={selectedSavedId}
             selectedHistoryIdx={selectedHistoryIdx}
-            onSelectSavedProfile={handleSelectSavedProfile}
+            onSelectSavedProfile={(profile) => {
+              handleSelectSavedProfile(profile);
+              setIsExportOpen(false);
+            }}
             onRequestDeleteSavedProfile={setDeleteProfileId}
-            onSelectHistoryProfile={handleSelectHistoryProfile}
+            onSelectHistoryProfile={(idx) => {
+              handleSelectHistoryProfile(idx);
+              setIsExportOpen(false);
+            }}
             onDeleteHistoryProfile={handleDeleteHistoryProfile}
             onClearHistory={handleClearHistory}
           />
         </div>
         <SimcInputEditor
           value={simcInput}
-          onChange={handleSetSimcInput}
+          onChange={handleEditExport}
           onPaste={handleSimcPaste}
-          placeholder="Paste your SimC addon export here..."
+          placeholder="In game, type /simc, copy the text, and paste it here."
         />
+        {!detectedCharacterInfo && !simcInput.trim() && (
+          <p className="text-sm text-zinc-300">
+            No export to hand?{' '}
+            <button
+              type="button"
+              onClick={() => {
+                handleSetSimcInput(SAMPLE_CHARACTER_SIMC);
+                setIsExportOpen(false);
+              }}
+              className="text-gold hover:text-gold-light font-semibold underline underline-offset-2"
+            >
+              Try a sample character
+            </button>
+            . It has no talents, so its DPS is low.
+          </p>
+        )}
+        </div>
         {checksumStatus === 'invalid' && (
           <div className="flex items-center gap-2 rounded-lg border border-amber-500/20 bg-amber-500/5 px-3 py-2">
             <AlertTriangle className="h-4 w-4 shrink-0 text-amber-400" strokeWidth={1.5} />
@@ -413,7 +469,6 @@ export default function SimSharedConfig() {
             </p>
           </div>
         )}
-        {detectedCharacterInfo && <CharacterInfoBar info={detectedCharacterInfo} />}
         {detectedDungeonInfo && (
           <DungeonInfoBar
             info={detectedDungeonInfo}
@@ -431,20 +486,23 @@ export default function SimSharedConfig() {
           />
         )}
 
-        <div className="flex items-center justify-between gap-4 border-t border-white/5 pt-3">
+        <div
+          hidden={!showExport && savedRoutes.length === 0}
+          className="border-border/70 border-t pt-3"
+        >
+        <div className="flex items-center justify-between gap-4">
           <div className="flex items-center gap-2">
             <Package className="h-4 w-4 text-zinc-500" strokeWidth={2} />
-            <span className="text-[13px] font-bold tracking-tight text-zinc-400">
-              Dungeon Route
-            </span>
+            <span className="text-[13px] font-medium text-zinc-300">Dungeon route</span>
           </div>
           <button
             onClick={() => setIsRouteModalOpen(true)}
-            className="flex items-center gap-1.5 rounded-md border border-white/10 bg-white/5 px-2.5 py-1 text-[11px] font-bold text-zinc-300 transition-all hover:border-white/20 hover:bg-white/10 hover:text-white"
+            className="flex items-center gap-1.5 rounded-md border border-white/10 bg-white/5 px-2.5 py-1 text-[13px] font-medium text-zinc-200 transition-all hover:border-white/20 hover:bg-white/10 hover:text-white"
           >
-            <span>{savedRoutes.length} Saved Routes</span>
+            <span>{pluralize(savedRoutes.length, 'saved route')}</span>
             <ChevronDown className="h-3.5 w-3.5" strokeWidth={2} />
           </button>
+        </div>
         </div>
 
         <RouteSelectorModal

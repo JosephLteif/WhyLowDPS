@@ -6,7 +6,8 @@ export interface UpgradePreviewLabelArgs {
   itemIlevel?: number;
   equippedIlevel?: number;
   upgradeLevels?: number;
-  sourceType?: string | null;
+  /** Item levels added by a seasonal boost on top of the upgrade track. */
+  boostIlevelDelta?: number;
 }
 
 export interface UpgradeTierLevel {
@@ -47,7 +48,6 @@ function collapseUpgradeLabelPath(
   const equipped = normalizeUpgradeLabel(equippedUpgradeLabel);
   const equippedTier = normalizeUpgradeLabel(equippedTierLevelLabel);
 
-  if (!target && !equipped) return '';
   if (segments.length > 1) {
     const current = [equippedTier, equipped.split('->')[0]?.trim() || ''].find((candidate) =>
       segments.some((segment) => labelsEqual(segment, candidate))
@@ -75,7 +75,6 @@ function collapseUpgradeLabelPath(
     }
     return target;
   }
-  if (!target) return equipped;
   return labelsEqual(equipped, target) ? target : `${equipped} -> ${target}`;
 }
 
@@ -102,8 +101,12 @@ export function formatUpgradePreviewLabel({
   itemIlevel = 0,
   equippedIlevel = 0,
   upgradeLevels = 0,
-  sourceType,
+  boostIlevelDelta = 0,
 }: UpgradePreviewLabelArgs): string {
+  // An item that is not on a track has no step to show. The equipped item's own
+  // label would describe the wrong item.
+  if (!normalizeUpgradeLabel(upgradeLabel)) return '';
+
   const collapsed = collapseUpgradeLabelPath(
     upgradeLabel,
     equippedUpgradeLabel,
@@ -138,15 +141,9 @@ export function formatUpgradePreviewLabel({
     return `${target.tier} ${target.level - levels}/${target.max} -> ${target.tier} ${target.level}/${target.max}`;
   }
 
-  if (equippedIlevel <= 0 || itemIlevel <= 0 || equippedIlevel === itemIlevel) return collapsed;
+  const ilevelDelta = itemIlevel - boostIlevelDelta - equippedIlevel;
+  if (equippedIlevel <= 0 || ilevelDelta <= 0) return collapsed;
 
-  const ascendantDelta = /(?:^|\s)mod:268552(?:\s|$)|ascendant_voidcore/i.test(
-    String(sourceType || '')
-  )
-    ? 9
-    : 0;
-  const targetBaseIlevel = Math.max(equippedIlevel, itemIlevel - ascendantDelta);
-  const ilevelDelta = targetBaseIlevel - equippedIlevel;
   const inferredLevelDelta = Math.min(target.level - 1, Math.max(1, Math.round(ilevelDelta / 3.5)));
   const previousLevel = target.level - inferredLevelDelta;
 

@@ -45,6 +45,11 @@ struct RecoveryFile {
     size: u64,
 }
 
+/// The published snapshot is built from live data only.
+fn covers_channel(channel: &str) -> bool {
+    channel == "live"
+}
+
 pub(super) async fn restore_missing_raidbots_files<F>(
     client: &reqwest::Client,
     root: &Path,
@@ -54,6 +59,9 @@ pub(super) async fn restore_missing_raidbots_files<F>(
 where
     F: FnMut(RepairProgress),
 {
+    if !covers_channel(crate::raidbots_channel::channel()) {
+        return Ok(Vec::new());
+    }
     restore_missing_raidbots_files_with_downloader(
         root,
         entries,
@@ -584,6 +592,13 @@ mod tests {
                 })
                 .collect(),
         }
+    }
+
+    #[test]
+    fn the_live_snapshot_is_never_used_for_a_test_realm() {
+        assert!(covers_channel("live"));
+        assert!(!covers_channel("ptr"));
+        assert!(!covers_channel("xptr"));
     }
 
     #[test]

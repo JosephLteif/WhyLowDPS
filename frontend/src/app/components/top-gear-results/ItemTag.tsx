@@ -1,13 +1,17 @@
 import { useRouter } from 'next/navigation';
 import type { CSSProperties } from 'react';
 import type { EnchantInfo, GemInfo, ItemInfo } from '../../lib/useItemInfo';
-import { getIconUrl, getWowheadData, getWowheadUrl, QUALITY_COLORS } from '../../lib/useItemInfo';
+import { getWowheadData, getWowheadUrl, QUALITY_COLORS } from '../../lib/useItemInfo';
 import type { ResultItem } from '../../lib/types';
 import { SLOT_LABELS } from '../../lib/types';
 import { getItemExtraEffects, useItemExtraEffects } from '../../lib/itemExtraEffect';
 import ItemBadge from '../shared/ItemBadge';
+import WowIcon from '../shared/WowIcon';
 import type { Instance } from '../../drop-finder/types';
 import { buildSourceTagLinks } from '../../lib/source-navigation';
+import { boostWowheadUrl, findAppliedBoost } from '../../lib/itemBoosts';
+import { useItemBoosts } from '../../lib/useGameContext';
+import { ITEM_BOOST_BADGE_CLASS } from '../shared/itemBadgeClasses';
 
 interface ItemTagProps {
   item: ResultItem;
@@ -42,13 +46,7 @@ export default function ItemTag({
   sourceInstances = [],
 }: ItemTagProps) {
   const router = useRouter();
-  const sourceTypeRaw = String(item.source_type || '').toLowerCase();
-  const hasAscendantVoidcore =
-    sourceTypeRaw.includes('mod:268552') ||
-    sourceTypeRaw.includes('ascendant_voidcore') ||
-    String(item.tag || '')
-      .toLowerCase()
-      .includes('ascendant');
+  const boost = findAppliedBoost(item, useItemBoosts());
 
   const qc = info ? QUALITY_COLORS[info.quality] || '#fff' : '#fff';
   const name = info?.name || item.name || `Item ${item.item_id}`;
@@ -103,8 +101,8 @@ export default function ItemTag({
         rel="noopener noreferrer"
         onClick={(e) => e.preventDefault()}
       >
-        <img
-          src={getIconUrl(icon)}
+        <WowIcon
+          icon={icon}
           alt=""
           width={32}
           height={32}
@@ -118,7 +116,7 @@ export default function ItemTag({
           {ilevelTagText && (
             <span
               title={ilevelTooltip}
-              className={`inline-flex shrink-0 items-center rounded border px-2 py-0.5 text-[11px] font-semibold leading-none ${
+              className={`inline-flex shrink-0 items-center rounded border px-2 py-0.5 text-xs font-semibold leading-none ${
                 ilevelHighlightClass?.includes('emerald')
                   ? 'border-emerald-400/45 bg-emerald-500/10 text-emerald-200/90'
                   : ilevelHighlightClass?.includes('red')
@@ -132,7 +130,7 @@ export default function ItemTag({
           {tierText && (
             <span
               title={ilevelTooltip}
-              className={`inline-flex shrink-0 items-center rounded border px-2 py-0.5 text-[11px] font-semibold leading-none ${tierClassName || 'border-zinc-400/40 bg-zinc-500/10 text-zinc-200/90'}`}
+              className={`inline-flex shrink-0 items-center rounded border px-2 py-0.5 text-xs font-semibold leading-none ${tierClassName || 'border-zinc-400/40 bg-zinc-500/10 text-zinc-200/90'}`}
               style={tierStyle}
             >
               {tierText}
@@ -146,20 +144,20 @@ export default function ItemTag({
                 event.stopPropagation();
                 router.push(tag.path);
               }}
-              className="inline-flex max-w-full items-center rounded border border-amber-400/45 bg-amber-500/10 px-2 py-0.5 text-[11px] font-semibold leading-none text-amber-200 transition-colors hover:bg-amber-500/20"
+              className="inline-flex max-w-full items-center rounded border border-amber-400/45 bg-amber-500/10 px-2 py-0.5 text-xs font-semibold leading-none text-amber-200 transition-colors hover:bg-amber-500/20"
             >
               <span className="whitespace-normal break-words text-left leading-tight">{tag.text}</span>
             </button>
           ))}
-          <span className="shrink-0 text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
+          <span className="shrink-0 text-xs font-semibold uppercase tracking-wider text-zinc-400">
             {slotName}
           </span>
           {item.upgrade_levels ? (
-            <span className="shrink-0 text-[11px] font-bold uppercase tracking-wider text-emerald-400">
+            <span className="shrink-0 text-xs font-bold uppercase tracking-wider text-emerald-400">
               +{item.upgrade_levels}
             </span>
           ) : item.origin === 'vault' ? (
-            <span className="shrink-0 text-[11px] font-bold uppercase tracking-wider text-amber-400">
+            <span className="shrink-0 text-xs font-bold uppercase tracking-wider text-amber-400">
               V
             </span>
           ) : null}
@@ -210,14 +208,14 @@ export default function ItemTag({
           />
         )}
 
-        {hasAscendantVoidcore && (
+        {boost && (
           <ItemBadge
-            text="Ascendant Voidcore"
+            text={boost.item_name}
             variant="mod"
-            icon="inv_1205_voidforge_sovereignvoidcores_cosmicvoid"
-            href="https://www.wowhead.com/item=268552/ascendant-voidcore"
-            wowheadData="item=268552"
-            className="bg-amber-500/18 border-amber-400/50 text-amber-200"
+            icon={boost.item_icon}
+            href={boostWowheadUrl(boost)}
+            wowheadData={`item=${boost.item_id}`}
+            className={ITEM_BOOST_BADGE_CLASS}
             iconSize={14}
           />
         )}

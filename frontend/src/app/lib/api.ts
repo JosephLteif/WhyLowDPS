@@ -1,5 +1,6 @@
 import { SavedRoute, SimSummary, SystemStats } from './types';
 import { Instance } from '../drop-finder/types';
+import type { ItemBoost } from './itemBoosts';
 
 export function isDesktopRuntime(): boolean {
   const desktopBuild =
@@ -928,6 +929,7 @@ export type GameContext = {
     catalyst_currency_id?: number;
     item_conversion_id?: number | null;
     dps_enchant_slots?: string[];
+    item_boosts?: ItemBoost[];
     upgrade_track_fingerprint?: string[];
   };
   source?: Record<string, unknown>;

@@ -204,62 +204,6 @@ export function getUpgradeDiscountIlevel(
   return Math.max(...levels, 0);
 }
 
-interface SeasonalItemModifierRule {
-  maxIlevelDelta: number;
-  maxIlevelCap: number;
-  isEligible: (item: ResolvedItem) => boolean;
-}
-
-const SEASONAL_ITEM_MODIFIERS = {
-  ascendantVoidcore: {
-    maxIlevelDelta: 9,
-    maxIlevelCap: 298,
-    isEligible: (item: ResolvedItem): boolean => {
-      if (!isWeaponOrTrinket(item) || !item.upgrade) return false;
-      const low = item.upgrade
-        .split(/\s*->\s*/g)
-        .map((segment) => segment.trim())
-        .filter(Boolean)
-        .at(-1)
-        ?.toLowerCase() || '';
-      const match = low.match(/(\d+)\s*\/\s*(\d+)/);
-      const isAtMaxUpgrade = !!match && Number(match[1]) >= Number(match[2]);
-      const isHeroOrMythTrack = low.includes('hero') || low.includes('myth');
-      return isAtMaxUpgrade && isHeroOrMythTrack;
-    },
-  },
-} satisfies Record<string, SeasonalItemModifierRule>;
-
-export function getAscendantModifierIlevelConfig(): Pick<SeasonalItemModifierRule, 'maxIlevelDelta' | 'maxIlevelCap'> {
-  const rule = SEASONAL_ITEM_MODIFIERS.ascendantVoidcore;
-  return {
-    maxIlevelDelta: rule.maxIlevelDelta,
-    maxIlevelCap: rule.maxIlevelCap,
-  };
-}
-
-export function isAscendantEligible(item: ResolvedItem): boolean {
-  return SEASONAL_ITEM_MODIFIERS.ascendantVoidcore.isEligible(item);
-}
-
-export function isAscendantApplied(item: ResolvedItem): boolean {
-  if (
-    hasModifierItemId(item.source_type, 268552) ||
-    String(item.source_type || '').toLowerCase().includes('ascendant_voidcore') ||
-    String(item.tag || '').toLowerCase().includes('ascendant')
-  ) {
-    return true;
-  }
-  if (!isAscendantEligible(item)) return false;
-  const { maxIlevelCap } = getAscendantModifierIlevelConfig();
-  return Number(item.ilevel || 0) >= maxIlevelCap;
-}
-
-export function applyAscendantToSimc(simc: string, ilvl: number): string {
-  if (/(?:^|,)ilevel=\d+/.test(simc)) return simc.replace(/((?:^|,)ilevel=)\d+/, `$1${ilvl}`);
-  return `${simc},ilevel=${ilvl}`;
-}
-
 export function makeUid(item: {
   item_id: number;
   bonus_ids: number[];

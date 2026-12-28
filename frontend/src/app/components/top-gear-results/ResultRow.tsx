@@ -11,6 +11,8 @@ import {
   labelsEqual,
   parseUpgradeTierLevel,
 } from '../../lib/upgrade-preview';
+import { boostDelta, findAppliedBoost } from '../../lib/itemBoosts';
+import { useItemBoosts } from '../../lib/useGameContext';
 import ItemTag from './ItemTag';
 import { MeaningfulDifferenceIndicator } from '../ResultInsights';
 import {
@@ -156,7 +158,6 @@ interface ResultRowProps {
   maxDps: number;
   baseDps: number;
   dpsError?: number;
-  iterations?: number;
   equippedGear?: Record<string, ResultItem>;
   baseAvgIlevel: number;
   isBest: boolean;
@@ -233,7 +234,6 @@ export default function ResultRow({
   maxDps,
   baseDps,
   dpsError,
-  iterations,
   equippedGear,
   baseAvgIlevel,
   isBest,
@@ -336,6 +336,7 @@ export default function ResultRow({
 
   });
 
+  const itemBoosts = useItemBoosts();
   const itemReasonState = useMemo(() => {
     const bySlot: Record<
       string,
@@ -380,13 +381,14 @@ export default function ResultRow({
           : null;
 
       const tierText = formatUpgradePreviewLabel({
-        upgradeLabel: String(it.upgrade || ''),
+        upgradeLabel: String(it.upgrade || '') || extractTierLevelLabel(it) || '',
         equippedUpgradeLabel: String(equipped?.upgrade || ''),
         equippedTierLevelLabel: extractTierLevelLabel(equipped) || baselineTierBySlot[it.slot] || '',
         itemTierLevelLabel: extractTierLevelLabel(it),
         itemIlevel: Number(it.ilevel || 0),
         equippedIlevel: Number(equipped?.ilevel || 0),
         upgradeLevels: Number(it.upgrade_levels || 0),
+        boostIlevelDelta: boostDelta(findAppliedBoost(it, itemBoosts)),
       });
       const nextTierLevel = parseUpgradeTierLevel(tierText.split(/\s*->\s*/).pop() || '');
 
@@ -418,7 +420,7 @@ export default function ResultRow({
       };
     }
     return bySlot;
-  }, [changedItems, equippedGear, dropBaselineIlevelByKey, baselineTierBySlot]);
+  }, [changedItems, equippedGear, dropBaselineIlevelByKey, baselineTierBySlot, itemBoosts]);
 
   const ilvlGain = useMemo(() => {
     if (!equippedGear || !baseAvgIlevel) return 0;
@@ -467,7 +469,7 @@ export default function ResultRow({
             <a
               key={cid}
               href={`https://www.wowhead.com/currency=${cid}`}
-              className="flex items-center gap-1 text-[11px] text-gold/70 no-underline"
+              className="flex items-center gap-1 text-xs text-gold/70 no-underline"
               title={meta.name}
               data-wowhead={`currency=${cid}`}
               target="_blank"
@@ -571,7 +573,7 @@ export default function ResultRow({
                           return (
                             <a
                               key={`${category}:${token}`}
-                              className="inline-flex items-center gap-1.5 rounded border border-gold/25 bg-gold/[0.07] px-1.5 py-0.5 text-[11px] text-gold/90"
+                              className="inline-flex items-center gap-1.5 rounded border border-gold/25 bg-gold/[0.07] px-1.5 py-0.5 text-xs text-gold/90"
                               title={`${category}: ${label}`}
                               data-wowhead={itemId > 0 ? `item=${itemId}` : undefined}
                               href={
@@ -659,7 +661,7 @@ export default function ResultRow({
                         return (
                           <a
                             key={`${category}:${token}`}
-                            className="inline-flex items-center gap-1.5 rounded border border-gold/25 bg-gold/[0.07] px-1.5 py-0.5 text-[11px] text-gold/90"
+                            className="inline-flex items-center gap-1.5 rounded border border-gold/25 bg-gold/[0.07] px-1.5 py-0.5 text-xs text-gold/90"
                             title={`${category}: ${label}`}
                             data-wowhead={itemId > 0 ? `item=${itemId}` : undefined}
                             href={itemId > 0 ? `https://www.wowhead.com/item=${itemId}` : undefined}
@@ -691,7 +693,7 @@ export default function ResultRow({
                   </div>
                 ) : consumableSetLabel ? (
                   <div className="basis-full pt-0.5">
-                    <span className="rounded bg-gold/10 px-2 py-0.5 text-[11px] text-gold">
+                    <span className="rounded bg-gold/10 px-2 py-0.5 text-xs text-gold">
                       {consumableSetLabel}
                     </span>
                   </div>
@@ -700,7 +702,7 @@ export default function ResultRow({
             );
             })()}
             {isBest && (
-              <span className="mt-1 inline-flex rounded bg-gold/10 px-2 py-0.5 text-[11px] font-bold uppercase tracking-wider text-gold">
+              <span className="mt-1 inline-flex rounded bg-gold/10 px-2 py-0.5 text-xs font-bold uppercase tracking-wider text-gold">
                 Best
               </span>
             )}
@@ -708,7 +710,7 @@ export default function ResultRow({
         </div>
         <div className="grid min-w-0 grid-cols-3 gap-3 xl:grid-cols-[8rem_5rem_7rem_13rem]">
           <span
-            className={`flex min-w-0 items-center justify-start gap-1.5 font-mono text-[14px] tabular-nums xl:justify-end xl:text-[15px] ${
+            className={`flex min-w-0 flex-wrap items-center justify-start gap-x-1.5 font-mono text-[14px] tabular-nums xl:justify-end xl:text-[15px] ${
               !isEquipped && result.delta > 0
                 ? 'text-emerald-400'
                 : !isEquipped && result.delta < 0
@@ -730,9 +732,8 @@ export default function ResultRow({
             {!isEquipped && result.delta !== 0 && (
               <MeaningfulDifferenceIndicator
                 delta={result.delta}
-                standardDeviation={dpsError}
-                iterations={iterations}
-                compact
+                dpsError={dpsError}
+                resultError={result.dps_error}
               />
             )}
           </span>

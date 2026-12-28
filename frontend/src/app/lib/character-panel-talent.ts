@@ -1,4 +1,4 @@
-import { decodeHeader, type NodeSelection } from './talentDecode';
+import { decodeHeader, isOutdatedTalentString, type NodeSelection } from './talentDecode';
 import { encodeTalentString, normalizeTalentString } from './talentEncode';
 import type { TalentTreeData } from './useTalentTree';
 import type { CharacterSpecialization, CharacterTalentLoadout } from './character-domain-types';
@@ -52,6 +52,16 @@ function findTalentExportString(input: unknown, expectedSpecId?: number | null):
   return null;
 }
 
+/**
+ * Normalizing re-encodes the string for the current tree. For an outdated build
+ * that would lock in wrong talents and hide the warning, so leave it as it is.
+ */
+function normalizeCurrentTalents(talentString: string, tree: TalentTreeData): string {
+  return isOutdatedTalentString(talentString, tree)
+    ? talentString
+    : normalizeTalentString(talentString, tree);
+}
+
 export function buildCharacterTalentString({
   tree,
   specId,
@@ -75,11 +85,11 @@ export function buildCharacterTalentString({
       activeSpec?.talentLoadoutCode,
     ].filter((v): v is string => typeof v === 'string');
     const direct = directCandidates.find((v) => isTalentExportString(v, specId));
-    if (direct) return normalizeTalentString(direct, tree);
+    if (direct) return normalizeCurrentTalents(direct, tree);
 
     const discovered =
       findTalentExportString(activeLoadout, specId) ?? findTalentExportString(activeSpec, specId);
-    if (discovered) return normalizeTalentString(discovered, tree);
+    if (discovered) return normalizeCurrentTalents(discovered, tree);
 
     const selections = new Map<number, NodeSelection>();
     const selectedTalents = [

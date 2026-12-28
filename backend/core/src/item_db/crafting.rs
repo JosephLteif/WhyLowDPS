@@ -229,7 +229,7 @@ pub fn load_crafting(data_dir: &Path) {
         if reagent.id == 0 {
             continue;
         }
-        if reagent.item_id.unwrap_or(0) == 0 {
+        if reagent.item_id.unwrap_or(0) == 0 && reagent.reagent_type != "currency" {
             reagent.item_id = Some(reagent.id);
         }
 
@@ -696,6 +696,29 @@ mod tests {
         assert_eq!(defaults.len(), 6);
         assert_eq!(defaults[0]["token"], "crit/haste");
         assert_eq!(defaults[5]["token"], "mastery/versatility");
+
+        snapshot.restore();
+    }
+
+    #[test]
+    fn currency_reagents_are_not_treated_as_items() {
+        let _lock = crate::item_db::state::TEST_STATE_LOCK.lock().unwrap();
+        let snapshot = StateSnapshot::capture();
+        let dir = tempfile::tempdir().expect("temp dir");
+        fs::write(
+            dir.path().join("crafting.json"),
+            json!({"slots": {}, "reagents": [
+                {"id": 3626, "name": "Spark of Shadows", "currencyId": 3626, "reagentType": "currency"},
+                {"id": 274476, "name": "Spark of Tides", "reagentType": "item"}
+            ]})
+            .to_string(),
+        )
+        .expect("write crafting");
+
+        load_crafting(dir.path());
+        let reagents = CRAFTING_REAGENTS.read().unwrap().clone();
+        assert_eq!(reagents[&3626].item_id, None);
+        assert_eq!(reagents[&274476].item_id, Some(274476));
 
         snapshot.restore();
     }

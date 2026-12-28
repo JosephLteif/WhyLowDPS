@@ -1,3 +1,4 @@
+import { RAID_TRACK_BY_DIFFICULTY } from '../../lib/loot-track';
 import { ExternalItem } from './useAddItemState';
 
 export const CRAFTED_ALL_ITEMS_ID = -100;
@@ -137,7 +138,10 @@ export function deduplicateGems(raw: RawGem[]): GemDisplay[] {
   const byBase = new Map<string, RawGem>();
   for (const gem of raw) {
     const baseName =
-      gem.itemName || gem.displayName || gem.name || `gem-${gem.item_id ?? gem.itemId ?? gem.id ?? 0}`;
+      gem.itemName ||
+      gem.displayName ||
+      gem.name ||
+      `gem-${gem.item_id ?? gem.itemId ?? gem.id ?? 0}`;
     const existing = byBase.get(baseName);
     if (!existing || (gem.craftingQuality ?? 0) > (existing.craftingQuality ?? 0)) {
       byBase.set(baseName, gem);
@@ -158,4 +162,52 @@ export function deduplicateGems(raw: RawGem[]): GemDisplay[] {
       if (b.quality !== a.quality) return b.quality - a.quality;
       return a.name.localeCompare(b.name);
     });
+}
+
+interface DropInfo {
+  track?: string;
+  level?: number;
+  ilvl?: number;
+  bonus_id?: number;
+  quality?: number;
+  /** Set for Mythic drops above the top track, which cannot be upgraded. */
+  fixed?: boolean;
+}
+
+export function getMappedTrackName(
+  selectedDifficulty: string,
+  info: DropInfo | null | undefined
+): string {
+  if (info?.fixed) return '';
+  return info?.track || RAID_TRACK_BY_DIFFICULTY[selectedDifficulty?.toLowerCase()] || '';
+}
+
+/**
+ * The upgrade level to use for one item: its own choice first, then the level shared by the whole
+ * list, then the level it drops at. The shared level never lowers an item below its drop level.
+ * Only an item's own choice may go one past `maxLevel`, which selects the seasonal boost.
+ */
+export function resolveUpgradeLevel(
+  tier: { level: number; maxLevel: number },
+  itemLevel: number | undefined,
+  sharedLevel: number | null
+): number {
+  if (itemLevel) return itemLevel;
+  if (sharedLevel == null) return tier.level;
+  return Math.max(tier.level, Math.min(tier.maxLevel, sharedLevel));
+}
+
+/** The single rank of a fixed drop, or null when the drop follows a track. */
+export function getFixedDropTier(info: DropInfo | null | undefined) {
+  if (!info?.fixed || !info.ilvl) return null;
+  return {
+    track: '',
+    level: 1,
+    maxLevel: 1,
+    ilvl: info.ilvl,
+    baseLevel: 1,
+    baseIlvl: info.ilvl,
+    bonus_id: info.bonus_id || 0,
+    quality: info.quality,
+  };
 }

@@ -21,7 +21,6 @@ interface StatPlotPoint {
 interface StatPlotChartProps {
   statPlots: Record<string, StatPlotPoint[]>;
   dpsError?: number;
-  iterations?: number;
 }
 
 const STAT_DISPLAY_NAMES: Record<string, string> = {
@@ -51,7 +50,7 @@ function keyForDelta(v: number): string {
   return Number(v).toFixed(4);
 }
 
-export default function StatPlotChart({ statPlots, dpsError, iterations }: StatPlotChartProps) {
+export default function StatPlotChart({ statPlots, dpsError }: StatPlotChartProps) {
   const statKeys = useMemo(() => Object.keys(statPlots), [statPlots]);
   const [visibleStats, setVisibleStats] = useState<string[]>(statKeys);
 
@@ -96,7 +95,7 @@ export default function StatPlotChart({ statPlots, dpsError, iterations }: StatP
     return baselineValues.reduce((sum, value) => sum + value, 0) / baselineValues.length;
   }, [statKeys, statPlots]);
 
-  const meaningfulThreshold = calculateMeaningfulDifferenceThreshold(dpsError, iterations);
+  const meaningfulThreshold = calculateMeaningfulDifferenceThreshold(dpsError);
 
   if (statKeys.length === 0) {
     return null;

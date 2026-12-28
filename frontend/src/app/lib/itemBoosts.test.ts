@@ -6,7 +6,9 @@ import {
   findBoostForTrack,
   findEligibleBoost,
   type ItemBoost,
+  hasBoostMarker,
   removeBoost,
+  withSourceType,
 } from './itemBoosts';
 
 const boost = (overrides: Partial<ItemBoost>): ItemBoost => ({
@@ -83,6 +85,30 @@ describe('item boosts', () => {
     expect(restored.ilevel).toBe(334);
     expect(restored.source_type).toBe('raid');
     expect(restored.simc_string).toBe('trinket1=,id=1,bonus_id=12854,ilevel=334');
+  });
+
+  it('ignores a finished track of an older season with the same name', () => {
+    const current = boost({ track_bonus_ids: [12849, 12854] });
+    const old = item({ ilevel: 170, upgrade: 'Myth 8/8', bonus_ids: [13446] });
+    expect(findEligibleBoost(old, [current])).toBeNull();
+    expect(findEligibleBoost(item(), [current])).toBe(current);
+  });
+
+  it('never offers a crafted boost for a track item', () => {
+    expect(findEligibleBoost(item(), [boost({ crafted: true })])).toBeNull();
+  });
+
+  it('still knows an app boost after the gear is resolved again', () => {
+    const resolvedAgain = { ...applyBoost(item(), MYTH), source_type: '' };
+    expect(findAppliedBoost(resolvedAgain, BOOSTS)).toBe(MYTH);
+    expect(hasBoostMarker(resolvedAgain, MYTH)).toBe(true);
+    expect(removeBoost(resolvedAgain, MYTH).ilevel).toBe(334);
+  });
+
+  it('keeps the boost when the source of an item changes', () => {
+    expect(withSourceType('raid mod:280562', 'wishlist')).toBe('wishlist mod:280562');
+    expect(withSourceType('wishlist mod:280562', '')).toBe('mod:280562');
+    expect(withSourceType('raid', '')).toBe('');
   });
 
   it('matches loot by inventory type and track', () => {

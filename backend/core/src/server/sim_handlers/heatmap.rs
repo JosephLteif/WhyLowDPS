@@ -519,6 +519,20 @@ mod tests {
     }
 
     #[test]
+    fn fixed_drops_also_offer_the_track_level_they_replace() {
+        let info = json!({
+            "heroic": {"ilvl": 315, "bonus_id": 12844},
+            "mythic": {"ilvl": 344, "bonus_id": 13848, "fixed": true,
+                "replaces": {"ilvl": 328, "bonus_id": 12852}}
+        });
+        let levels: Vec<i64> = difficulty_entries(info.as_object().expect("object"))
+            .iter()
+            .filter_map(|entry| entry.get("ilvl")?.as_i64())
+            .collect();
+        assert_eq!(levels, vec![315, 328, 344]);
+    }
+
+    #[test]
     fn build_heatmap_profileset_input_generates_locked_trinket_matrix_from_fallback_drops() {
         let _state_guard = state::TEST_STATE_LOCK
             .lock()
@@ -860,6 +874,19 @@ fn append_fallback_trinkets_from_encounter_drops(
 }
 
 #[allow(clippy::too_many_arguments)]
+/// Every level a trinket can drop at. A fixed drop above the track hides the
+/// normal one, which is still the right pick for a lower target item level.
+fn difficulty_entries(
+    difficulty_info: &serde_json::Map<String, Value>,
+) -> Vec<&serde_json::Map<String, Value>> {
+    ["lfr", "normal", "heroic", "mythic"]
+        .iter()
+        .filter_map(|key| difficulty_info.get(*key)?.as_object())
+        .flat_map(|entry| [entry.get("replaces").and_then(Value::as_object), Some(entry)])
+        .flatten()
+        .collect()
+}
+
 fn build_heatmap_profileset_input(
     simc_input: &str,
     class_name: &str,
@@ -1173,10 +1200,7 @@ fn build_heatmap_profileset_input(
             };
 
             if let Some(diff_obj) = difficulty_info {
-                for diff_key in ["lfr", "normal", "heroic", "mythic"] {
-                    let Some(entry) = diff_obj.get(diff_key).and_then(|v| v.as_object()) else {
-                        continue;
-                    };
+                for entry in difficulty_entries(diff_obj) {
                     add_from_entry(entry);
                 }
             }

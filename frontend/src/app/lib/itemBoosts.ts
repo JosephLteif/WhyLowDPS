@@ -2,9 +2,10 @@
  * Late-season item boosts (Voidforged, Venomforged, ...).
  *
  * The rules come from the synced season data through `/api/game-context`, so a
- * new season needs no code change. A boost counts as applied only when the item
- * has its bonus ID or the marker this app adds. It is never guessed from item
- * level, because other drops can share the same level.
+ * new season needs no code change. A boost counts as applied when the item has
+ * its bonus ID, the marker this app adds, or a finished track label together with
+ * exactly the boosted item level, which the track alone cannot reach. Item level
+ * by itself proves nothing, because other drops can share the same level.
  */
 export interface ItemBoost {
   item_id: number;
@@ -16,6 +17,8 @@ export interface ItemBoost {
   slots: string[];
   track?: string | null;
   base_item_level?: number | null;
+  /** Bonus IDs of the upgrade track this boost extends. */
+  track_bonus_ids?: number[];
   crafted: boolean;
   /** False for boosts from earlier seasons, kept so old results stay readable. */
   active: boolean;
@@ -71,6 +74,13 @@ function matchesTrack(boost: ItemBoost, track: string): boolean {
   return String(boost.track || '').toLowerCase() === track.toLowerCase();
 }
 
+/** An older season can use the same track name, so the item's bonus IDs decide. */
+function isOnBoostTrack(item: BoostableItem, boost: ItemBoost, track: string): boolean {
+  if (!matchesTrack(boost, track)) return false;
+  const trackIds = boost.track_bonus_ids ?? [];
+  return !trackIds.length || trackIds.some((id) => item.bonus_ids?.includes(id));
+}
+
 export function boostDelta(boost: ItemBoost | null | undefined): number {
   if (!boost?.base_item_level) return 0;
   return Math.max(0, boost.item_level - boost.base_item_level);
@@ -104,16 +114,22 @@ export function findEligibleBoost(item: BoostableItem, boosts: ItemBoost[]): Ite
       (boost) =>
         boost.active &&
         !boost.crafted &&
-        matchesTrack(boost, upgrade.track) &&
+        isOnBoostTrack(item, boost, upgrade.track) &&
         boost.slots.includes(slot)
     ) ?? null
   );
 }
 
-export function findAppliedBoost(
-  item: Pick<BoostableItem, 'bonus_ids' | 'source_type' | 'upgrade'>,
-  boosts: ItemBoost[]
-): ItemBoost | null {
+/** Resolving gear again keeps the boosted item level but drops the marker. */
+function isAtBoostedLevel(item: BoostableItem, boost: ItemBoost): boolean {
+  return (
+    boostDelta(boost) > 0 &&
+    Number(item.ilevel || 0) === boost.item_level &&
+    findEligibleBoost(item, [boost]) !== null
+  );
+}
+
+export function findAppliedBoost(item: BoostableItem, boosts: ItemBoost[]): ItemBoost | null {
   const byBonus = boosts.find((boost) => item.bonus_ids?.includes(boost.bonus_id));
   if (byBonus) return byBonus;
 
@@ -121,12 +137,28 @@ export function findAppliedBoost(
     markerPattern(boost.item_id).test(String(item.source_type || ''))
   );
   const track = finalUpgrade(item.upgrade)?.track ?? '';
-  return marked.find((boost) => matchesTrack(boost, track)) ?? marked[0] ?? null;
+  return (
+    marked.find((boost) => matchesTrack(boost, track)) ??
+    marked[0] ??
+    boosts.find((boost) => isAtBoostedLevel(item, boost)) ??
+    null
+  );
 }
 
 /** True when this app added the boost, so it can also remove it again. */
 export function hasBoostMarker(item: BoostableItem, boost: ItemBoost): boolean {
-  return markerPattern(boost.item_id).test(String(item.source_type || ''));
+  return (
+    markerPattern(boost.item_id).test(String(item.source_type || '')) ||
+    isAtBoostedLevel(item, boost)
+  );
+}
+
+/** Replace the source of an item without losing the boosts applied to it. */
+export function withSourceType(current: string | undefined, sourceType: string): string {
+  const markers = String(current || '')
+    .split(/\s+/)
+    .filter((token) => /^mod:\d+$/i.test(token));
+  return [sourceType, ...markers].filter(Boolean).join(' ');
 }
 
 export function withBoostMarker(sourceType: string | undefined, boost: ItemBoost): string {

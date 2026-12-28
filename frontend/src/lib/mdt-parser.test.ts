@@ -85,10 +85,49 @@ describe('MDT routes', () => {
     [20, 'Temple of Sethraliss'],
     [42, 'Ruby Life Pools'],
     [45, "Algeth'ar Academy"],
+    [115, 'Priory of the Sacred Flame'],
     [164, 'Altar of Fangs'],
   ])('names dungeon index %i', (index, name) => {
     const text = exportV2({ value: { currentDungeonIdx: index, pulls: [] } });
     expect(parseRoute(text)?.dungeon).toBe(name);
+  });
+
+  it('reads routes with drawings, whose coordinates can be 16-bit numbers', () => {
+    // {"value": {"currentDungeonIdx": 160, "pulls": [], "x": <half float 12.5>}}
+    const key = (text: string) => [0x60 | text.length, ...new TextEncoder().encode(text)];
+    const bytes = [
+      ...[0xa1, ...key('value'), 0xa3],
+      ...[...key('currentDungeonIdx'), 0x18, 160],
+      ...[...key('pulls'), 0x80],
+      ...[...key('x'), 0xf9, 0x4a, 0x40],
+    ];
+    const packed = pako.deflateRaw(new Uint8Array(bytes));
+    const text = `!~MDT2~${btoa(String.fromCharCode(...packed))}`;
+    expect(parseRoute(text)?.dungeon).toBe('Murder Row');
+  });
+
+  it('reads the older v1 export format', () => {
+    const lua =
+      '^1^T^Sdifficulty^N10^Svalue^T^ScurrentDungeonIdx^N42^Spulls^T^N1^T^N3^T^N1^N2^N2^N5^t^t^t^t^t^^';
+    const alphabet = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789()';
+    let bits = 0;
+    let count = 0;
+    let encoded = '';
+    for (const byte of pako.deflateRaw(new TextEncoder().encode(lua))) {
+      bits |= byte << count;
+      count += 8;
+      while (count >= 6) {
+        encoded += alphabet[bits & 63];
+        bits >>>= 6;
+        count -= 6;
+      }
+    }
+    if (count > 0) encoded += alphabet[bits & 63];
+
+    const route = parseRoute(`!${encoded}`);
+    expect(route?.dungeon).toBe('Ruby Life Pools');
+    expect(route?.level).toBe('10');
+    expect(route?.pulls[0].enemies).toEqual([{ name: 'MDT Enemy 3', count: 2 }]);
   });
 
   it('falls back to a neutral label for a dungeon it does not know', () => {

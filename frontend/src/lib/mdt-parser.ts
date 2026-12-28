@@ -28,6 +28,7 @@ const MDT_DUNGEON_MAP: Record<number, string> = {
   21: 'The MOTHERLODE!!',
   22: 'The Underrot',
   23: 'Tol Dagor',
+  24: 'Waycrest Manor',
   25: 'Operation: Mechagon - Junkyard',
   26: 'Operation: Mechagon - Workshop',
   29: 'De Other Side',
@@ -56,6 +57,7 @@ const MDT_DUNGEON_MAP: Record<number, string> = {
   100: "Dawn of the Infinite: Galakrond's Fall",
   101: "Dawn of the Infinite: Murozond's Rise",
   102: 'Waycrest Manor',
+  103: 'Black Rook Hold',
   104: 'The Everbloom',
   105: 'Throne of the Tides',
   110: 'The Stonevault',
@@ -63,6 +65,24 @@ const MDT_DUNGEON_MAP: Record<number, string> = {
   112: 'Grim Batol',
   113: 'Ara-Kara, City of Echoes',
   114: 'City of Threads',
+  115: 'Priory of the Sacred Flame',
+  116: 'Cinderbrew Meadery',
+  117: 'Darkflame Cleft',
+  118: 'The Rookery',
+  119: 'Operation: Floodgate',
+  120: 'The MOTHERLODE!!',
+  121: 'Theater of Pain',
+  122: 'Operation: Mechagon - Workshop',
+  123: "Eco-Dome Al'dani",
+  130: 'Gate of the Setting Sun',
+  131: "Mogu'shan Palace",
+  132: 'Scarlet Halls',
+  133: 'Scarlet Monastery',
+  134: 'Scholomance',
+  135: 'Shado-Pan Monastery',
+  136: 'Siege of Niuzao Temple',
+  137: 'Stormstout Brewery',
+  138: 'Temple of the Jade Serpent',
   150: 'Pit of Saron',
   151: 'Skyreach',
   152: 'Windrunner Spire',
@@ -186,6 +206,16 @@ function luaTable(value: any): Record<string, any> {
   return value && typeof value === 'object' ? value : {};
 }
 
+/** CBOR stores a number in the shortest exact form, which can be 16 bits. */
+function readFloat16(raw: number): number {
+  const sign = raw & 0x8000 ? -1 : 1;
+  const exponent = (raw >> 10) & 0x1f;
+  const fraction = raw & 0x3ff;
+  if (exponent === 0) return sign * fraction * 2 ** -24;
+  if (exponent === 31) return fraction ? NaN : sign * Infinity;
+  return sign * (1 + fraction / 1024) * 2 ** (exponent - 15);
+}
+
 /** Decoder for the CBOR subset that MDT v2 exports contain. */
 function decodeCbor(bytes: Uint8Array): any {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
@@ -216,6 +246,7 @@ function decodeCbor(bytes: Uint8Array): any {
       if (info === 20) return false;
       if (info === 21) return true;
       if (info === 22 || info === 23) return null;
+      if (info === 25) return readFloat16(view.getUint16(take(2)));
       if (info === 26) return view.getFloat32(take(4));
       if (info === 27) return view.getFloat64(take(8));
       throw new Error('Unsupported MDT data');

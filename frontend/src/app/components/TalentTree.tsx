@@ -6,7 +6,7 @@ import {
   decodeHeader,
   decodeNodes,
   decodeNodeSelections,
-  isTalentLayoutCompatible,
+  isOutdatedTalentString,
 } from '../lib/talentDecode';
 import { encodeTalentString } from '../lib/talentEncode';
 import {
@@ -116,13 +116,8 @@ export default function TalentTree({
   }, [header, tree]);
 
   const isOutdatedBuild = useMemo(
-    () =>
-      Boolean(
-        header &&
-          decodeMeta &&
-          !isTalentLayoutCompatible(header.bits, header.offset, decodeMeta.orderedIds)
-      ),
-    [header, decodeMeta]
+    () => Boolean(talentString && header && tree && isOutdatedTalentString(talentString, tree)),
+    [header, talentString, tree]
   );
 
   // Decode selections from the (stable) talent string.

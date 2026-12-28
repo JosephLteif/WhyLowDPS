@@ -662,6 +662,40 @@ mod tests {
     }
 
     #[test]
+    fn a_dungeon_that_shares_an_id_with_a_raid_boss_keeps_its_dungeon_ranks() {
+        let _state_guard = state::TEST_STATE_LOCK
+            .lock()
+            .unwrap_or_else(|err| err.into_inner());
+        let snapshot = GameDataSnapshot::capture();
+        install_raid_level_fixture();
+        *state::INSTANCES.write().unwrap() = vec![
+            json!({"id": 457, "name": "Blackrock Foundry", "type": "raid", "encounters": [
+                {"id": 1202, "name": "Oregorger"}
+            ]}),
+            json!({"id": 1202, "name": "Ruby Life Pools", "type": "dungeon", "encounters": []}),
+            json!({"id": -1, "name": "Mythic+ Dungeons", "type": "mplus-chest", "encounters": [
+                {"id": 1202, "name": "Ruby Life Pools"}
+            ]}),
+        ];
+        *state::DROPS_BY_ENCOUNTER.write().unwrap() = Arc::new(HashMap::from([(
+            1202,
+            vec![game_item(1, "Dungeon Helm", 4, 1, 4, 0, 1)],
+        )]));
+
+        let drops = get_instance_drops(-1, None, None).expect("pool drops");
+        let item = drops
+            .values()
+            .filter_map(Value::as_array)
+            .flatten()
+            .find(|item| item["item_id"] == 1)
+            .expect("dungeon item");
+        assert_eq!(item["instance_name"], "Ruby Life Pools");
+        assert!(item["dungeon_info"]["normal"].is_object(), "{item}");
+
+        snapshot.restore();
+    }
+
+    #[test]
     fn final_tier_and_very_rare_mythic_drops_use_the_fixed_above_track_level() {
         let _state_guard = state::TEST_STATE_LOCK
             .lock()

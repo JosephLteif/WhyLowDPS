@@ -11,6 +11,8 @@ import {
   labelsEqual,
   parseUpgradeTierLevel,
 } from '../../lib/upgrade-preview';
+import { boostDelta, findAppliedBoost } from '../../lib/itemBoosts';
+import { useItemBoosts } from '../../lib/useGameContext';
 import ItemTag from './ItemTag';
 import { MeaningfulDifferenceIndicator } from '../ResultInsights';
 import {
@@ -336,6 +338,7 @@ export default function ResultRow({
 
   });
 
+  const itemBoosts = useItemBoosts();
   const itemReasonState = useMemo(() => {
     const bySlot: Record<
       string,
@@ -380,13 +383,14 @@ export default function ResultRow({
           : null;
 
       const tierText = formatUpgradePreviewLabel({
-        upgradeLabel: String(it.upgrade || ''),
+        upgradeLabel: String(it.upgrade || '') || extractTierLevelLabel(it) || '',
         equippedUpgradeLabel: String(equipped?.upgrade || ''),
         equippedTierLevelLabel: extractTierLevelLabel(equipped) || baselineTierBySlot[it.slot] || '',
         itemTierLevelLabel: extractTierLevelLabel(it),
         itemIlevel: Number(it.ilevel || 0),
         equippedIlevel: Number(equipped?.ilevel || 0),
         upgradeLevels: Number(it.upgrade_levels || 0),
+        boostIlevelDelta: boostDelta(findAppliedBoost(it, itemBoosts)),
       });
       const nextTierLevel = parseUpgradeTierLevel(tierText.split(/\s*->\s*/).pop() || '');
 
@@ -418,7 +422,7 @@ export default function ResultRow({
       };
     }
     return bySlot;
-  }, [changedItems, equippedGear, dropBaselineIlevelByKey, baselineTierBySlot]);
+  }, [changedItems, equippedGear, dropBaselineIlevelByKey, baselineTierBySlot, itemBoosts]);
 
   const ilvlGain = useMemo(() => {
     if (!equippedGear || !baseAvgIlevel) return 0;

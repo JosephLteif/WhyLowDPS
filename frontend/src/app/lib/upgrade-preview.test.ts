@@ -40,6 +40,26 @@ describe('formatUpgradePreviewLabel', () => {
     ).toBe('Hero 3/6 -> Hero 6/6');
   });
 
+  it('shows nothing for an item that is not on an upgrade track', () => {
+    expect(
+      formatUpgradePreviewLabel({
+        upgradeLabel: '',
+        equippedUpgradeLabel: 'Hero 6/6',
+        equippedTierLevelLabel: 'Hero 6/6',
+        itemIlevel: 344,
+        equippedIlevel: 321,
+      })
+    ).toBe('');
+  });
+
+  it('does not count item levels from a seasonal boost as upgrade steps', () => {
+    const boosted = { upgradeLabel: 'Myth 6/6', itemIlevel: 341, boostIlevelDelta: 7 };
+    expect(formatUpgradePreviewLabel({ ...boosted, equippedIlevel: 334 })).toBe('Myth 6/6');
+    expect(formatUpgradePreviewLabel({ ...boosted, equippedIlevel: 327 })).toBe(
+      'Myth 4/6 -> Myth 6/6'
+    );
+  });
+
   it('does not invent an upgrade step for an item below the equipped item level', () => {
     expect(
       formatUpgradePreviewLabel({

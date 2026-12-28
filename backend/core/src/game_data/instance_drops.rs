@@ -306,12 +306,20 @@ pub fn get_instance_drops(
         })
         .collect();
 
+    // Dungeon pools list instance IDs where raid pools list boss IDs, and the two
+    // ranges overlap (Ruby Life Pools and Oregorger are both 1202).
+    let lists_dungeons = instance
+        .get("type")
+        .and_then(Value::as_str)
+        .is_some_and(|kind| kind.starts_with("mplus") || kind == "expansion-dungeon");
+
     // Raidbots publishes the loot tier of each boss. Boss order is only a
     // fallback for bundled content that has no sequence level.
     let raid_progression_levels: HashMap<i64, u64> = instances
         .iter()
         .filter(|inst| {
-            inst.get("type").and_then(|t| t.as_str()) == Some("raid")
+            !lists_dungeons
+                && inst.get("type").and_then(|t| t.as_str()) == Some("raid")
                 && inst.get("id").and_then(|id| id.as_i64()).unwrap_or(0) > 0
         })
         .flat_map(|inst| {
@@ -378,6 +386,9 @@ pub fn get_instance_drops(
                 let iid = inst.get("id").and_then(|v| v.as_i64()).unwrap_or(0);
                 if iid <= 0 {
                     return false;
+                }
+                if lists_dungeons {
+                    return iid == *eid;
                 }
                 iid == *eid
                     || inst

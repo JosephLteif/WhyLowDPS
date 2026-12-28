@@ -12,6 +12,7 @@ import {
   hasBoostMarker,
   removeBoost,
   withBoostMarker,
+  withSourceType,
 } from '../lib/itemBoosts';
 import { useItemBoosts } from '../lib/useGameContext';
 import { useWowheadTooltips } from '../lib/useWowheadTooltips';
@@ -490,7 +491,7 @@ export default function TopGearItemSelector({
         return {
           ...alt,
           tag: nextTag,
-          source_type: enabled ? 'wishlist' : '',
+          source_type: withSourceType(alt.source_type, enabled ? 'wishlist' : ''),
         };
       });
       if (!updated) return;

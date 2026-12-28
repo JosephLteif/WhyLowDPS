@@ -30,6 +30,21 @@ export interface DecodedHeader {
   specId: number;
 }
 
+interface TalentLayoutNode {
+  id: number;
+  type: string;
+  maxRanks?: number;
+  entries: unknown[];
+}
+
+interface TalentLayoutTree {
+  classNodes: TalentLayoutNode[];
+  specNodes: TalentLayoutNode[];
+  heroNodes: TalentLayoutNode[];
+  subTreeNodes?: TalentLayoutNode[];
+  fullNodeOrder?: number[];
+}
+
 /** Convert a base64 talent string into an array of bits (LSB-first per character). */
 function toBits(exportString: string): boolean[] {
   const bits: boolean[] = [];
@@ -157,13 +172,19 @@ export function decodeNodeSelections(
  * layout change shows up as a stream that ends early, or as selections left
  * after the last node. Zero bits at the end are only padding.
  *
+ * A change in the middle can still end cleanly, because the last nodes often
+ * belong to other specs. `specNodes` catches those: a shifted string buys talents
+ * of another spec, too many ranks, or a choice on a node that has none.
+ *
  * Talents that were swapped inside an unchanged layout cannot be detected.
  */
 export function isTalentLayoutCompatible(
   bits: boolean[],
   offset: number,
-  sortedNodeIds: number[]
+  sortedNodeIds: number[],
+  specNodes?: TalentLayoutNode[]
 ): boolean {
+  const byId = specNodes && new Map(specNodes.map((node) => [node.id, node]));
   let pos = offset;
   for (let node = 0; node < sortedNodeIds.length; node++) {
     let flag: number;
@@ -171,10 +192,31 @@ export function isTalentLayoutCompatible(
     if (!flag) continue;
     [flag, pos] = readBits(bits, pos, 1); // purchased
     if (!flag) continue;
+    let ranks = 0;
     [flag, pos] = readBits(bits, pos, 1); // partially ranked
-    if (flag) pos += 6;
+    if (flag) [ranks, pos] = readBits(bits, pos, 6);
     [flag, pos] = readBits(bits, pos, 1); // choice node
     if (flag) pos += 2;
+
+    if (byId) {
+      const spec = byId.get(sortedNodeIds[node]);
+      if (!spec || ranks > (spec.maxRanks ?? 1)) return false;
+      const hasChoice =
+        (spec.type === 'choice' || spec.type === 'subtree') && spec.entries.length > 1;
+      if (Boolean(flag) !== hasChoice) return false;
+    }
   }
   return pos <= bits.length && !bits.slice(pos).includes(true);
+}
+
+/** Whether a talent string was made for an older version of this spec's tree. */
+export function isOutdatedTalentString(talentString: string, tree: TalentLayoutTree): boolean {
+  if (!tree.fullNodeOrder) return false;
+  const { bits, offset } = decodeHeader(talentString);
+  return !isTalentLayoutCompatible(bits, offset, tree.fullNodeOrder, [
+    ...tree.classNodes,
+    ...tree.specNodes,
+    ...tree.heroNodes,
+    ...(tree.subTreeNodes ?? []),
+  ]);
 }

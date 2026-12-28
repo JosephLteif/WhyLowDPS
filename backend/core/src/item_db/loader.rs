@@ -1115,6 +1115,17 @@ fn season_item_boosts(season: &Value, bonuses: &HashMap<u64, BonusData>) -> Vec<
                     .filter(|upgrade| upgrade.group == Some(group))
                     .max_by_key(|upgrade| upgrade.level)
             });
+            // An older season can use the same track name, so the item's own bonus
+            // IDs decide whether it belongs to the track this boost extends.
+            let mut track_bonus_ids: Vec<u64> = bonuses
+                .iter()
+                .filter(|(_, bonus)| {
+                    group.is_some()
+                        && bonus.upgrade.as_ref().and_then(|upgrade| upgrade.group) == group
+                })
+                .map(|(id, _)| *id)
+                .collect();
+            track_bonus_ids.sort_unstable();
             Some(json!({
                 "item_id": item_id,
                 "item_name": boost.get("itemName").and_then(Value::as_str).unwrap_or(label),
@@ -1125,6 +1136,7 @@ fn season_item_boosts(season: &Value, bonuses: &HashMap<u64, BonusData>) -> Vec<
                 "slots": boost.get("slots").cloned().unwrap_or_else(|| json!([])),
                 "track": top_rank.and_then(|upgrade| upgrade.name.clone()),
                 "base_item_level": top_rank.and_then(|upgrade| upgrade.ilevel),
+                "track_bonus_ids": track_bonus_ids,
                 "crafted": boost.get("sparkId").is_some(),
                 "active": season.get("active").and_then(Value::as_bool).unwrap_or(false),
             }))
@@ -2601,6 +2613,7 @@ mod tests {
             ]
         });
         let bonuses: HashMap<u64, BonusData> = serde_json::from_value(json!({
+            "13446": {"upgrade": {"group": 518, "level": 8, "max": 8, "name": "Myth", "itemLevel": 170}},
             "12853": {"upgrade": {"group": 618, "level": 5, "max": 6, "name": "Myth", "itemLevel": 331}},
             "12854": {"upgrade": {"group": 618, "level": 6, "max": 6, "name": "Myth", "itemLevel": 334}}
         }))
@@ -2611,6 +2624,8 @@ mod tests {
         assert_eq!(boosts[0]["track"], "Myth");
         assert_eq!(boosts[0]["base_item_level"], 334);
         assert_eq!(boosts[0]["item_level"], 341);
+        assert_eq!(boosts[0]["track_bonus_ids"], json!([12853, 12854]));
+        assert_eq!(boosts[1]["track_bonus_ids"], json!([]));
         assert_eq!(boosts[0]["label"], "Venomforged");
         assert_eq!(boosts[0]["active"], true);
         assert_eq!(boosts[1]["crafted"], true);

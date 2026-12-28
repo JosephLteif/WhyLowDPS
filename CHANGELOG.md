@@ -30,6 +30,9 @@ The format is based on Keep a Changelog and this project uses semantic versionin
   specialization name with Death Knights.
 - Fixed the Add Item raid list opening with dungeon loot instead of the current raid.
 - Fixed wrong dungeon names on imported Mythic Dungeon Tools routes.
+- Fixed Mythic+ loot for dungeons that share an ID with a raid boss, such as Ruby Life Pools.
+- Fixed trinket heatmaps using the Hero version of trinkets that also drop above the Myth track.
+- Fixed data repair filling a test realm folder with live data.
 
 ## [6.2.2] - 2026-11-03
 

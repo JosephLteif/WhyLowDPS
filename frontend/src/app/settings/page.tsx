@@ -18,6 +18,7 @@ import {
 } from '../lib/api';
 import { useSimContext } from '../components/SimContext';
 import DefaultOptionsSettingsCard from '../components/DefaultOptionsSettingsCard';
+import SidebarLayoutPicker from '../components/sidebar/SidebarLayoutPicker';
 import DataCacheSettingsSection from './components/DataCacheSettingsSection';
 import DataFilePreviewModal from './components/DataFilePreviewModal';
 import DataFileStateModal from './components/DataFileStateModal';
@@ -1460,6 +1461,19 @@ export default function SettingsPage() {
               </div>
             </div>
           </div>
+        </section>
+      )}
+
+      {activeTab === 'application' && (
+        <section className="border-border/50 bg-surface/30 rounded-xl border p-6 backdrop-blur-sm">
+          <h2 className="mb-3 text-xl font-semibold text-white">Sidebar</h2>
+          <p className="mb-5 max-w-2xl text-sm text-zinc-400">
+            Pages in view lists the most used pages, so you can open them in one click. Menus is
+            shorter and keeps pages inside their section. Slim rail is a thin bar that leaves more
+            room for results. To reorder or hide sections, use the customize button at the bottom of
+            the sidebar.
+          </p>
+          <SidebarLayoutPicker />
         </section>
       )}
 

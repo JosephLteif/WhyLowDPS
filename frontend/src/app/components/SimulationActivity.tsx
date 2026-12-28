@@ -15,6 +15,7 @@ import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { parseCharacterInfo } from '@/lib/simc-parser';
 import { API_URL, fetchJson, getQueue } from '../lib/api';
+import { setQueueCount } from '../lib/queue-count';
 import { simResultHref } from '../lib/routes';
 import {
   loadTrackedSimulations,
@@ -271,6 +272,7 @@ export default function SimulationActivity() {
           }
         });
         setSimulations(queued);
+        setQueueCount(queued.length);
         saveTrackedSimulationState(queued);
       } catch {
         // The tracked polling path remains available while the queue endpoint is unavailable.

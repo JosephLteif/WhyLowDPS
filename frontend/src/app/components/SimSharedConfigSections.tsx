@@ -517,7 +517,8 @@ export function ConsumablesAndRaidBuffsOptions() {
     lockSingleConsumableOptions,
   } = useSimContext();
 
-  const { flasks, foods, potions, augments, tempEnchants } = useConsumableOptions();
+  const { flasks, foods, potions, augments, tempEnchants, status: optionsStatus } =
+    useConsumableOptions();
   const raidBuffBindings = useMemo(
     (): Record<string, { checked: boolean; setChecked: (v: boolean) => void }> => ({
       bloodlust: { checked: raidBuffBloodlust, setChecked: setRaidBuffBloodlust },
@@ -636,6 +637,8 @@ export function ConsumablesAndRaidBuffsOptions() {
   ]);
 
   useEffect(() => {
+    // Until the server's lists are here, a choice missing from them may still be valid.
+    if (optionsStatus !== 'ready') return;
     const allowed = (options: { token?: string; key: string }[]) =>
       new Set(options.map((opt) => opt.token || opt.key).filter(Boolean));
     const prune = (values: string[], options: { token?: string; key: string }[]) => {
@@ -685,6 +688,7 @@ export function ConsumablesAndRaidBuffsOptions() {
       );
     }
   }, [
+    optionsStatus,
     flasks,
     foods,
     potions,

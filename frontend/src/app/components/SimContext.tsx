@@ -18,7 +18,7 @@ import {
 import { parseCharacterInfo } from '@/lib/simc-parser';
 import { useActiveCharacter } from './ActiveCharacterContext';
 
-interface SimContextType {
+export interface SimContextType {
   simcInput: string;
   setSimcInput: (v: string) => void;
   fightStyle: string;
@@ -101,6 +101,7 @@ interface SimContextType {
   setTalentBuilds: (v: { name: string; talentString: string }[]) => void;
   // Multi-sim scenarios
   scenarios: FightScenario[];
+  setScenarios: (v: FightScenario[]) => void;
   addScenario: () => void;
   removeScenario: (id: string) => void;
   clearScenarios: () => void;
@@ -847,6 +848,7 @@ export function SimProvider({ children }: { children: ReactNode }) {
         talentBuilds,
         setTalentBuilds,
         scenarios,
+        setScenarios,
         addScenario,
         removeScenario,
         clearScenarios,

@@ -11,6 +11,7 @@ vi.mock('@tauri-apps/api/core', () => ({ invoke: vi.fn().mockResolvedValue('') }
 vi.mock('./AuthContext', () => ({ useAuth: () => ({ lightMode: true }) }));
 vi.mock('./GuidedTour', () => ({ useGuidedTour: () => ({ activeTour: state.activeTour }) }));
 vi.mock('./TalentPicker', () => ({ default: () => null }));
+vi.mock('./SimSetupPicker', () => ({ default: () => null }));
 vi.mock('./SimcProfileDropdown', () => ({
   default: ({ onSelectHistoryProfile }: { onSelectHistoryProfile: (idx: number) => void }) => (
     <button onClick={() => onSelectHistoryProfile(0)}>Pick recent</button>

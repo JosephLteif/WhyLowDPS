@@ -17,6 +17,7 @@ import SimcProfileDropdown from './SimcProfileDropdown';
 import RouteDetailsModal from './RouteDetailsModal';
 import RouteSelectorModal from './RouteSelectorModal';
 import ConfirmModal from './ConfirmModal';
+import SimSetupPicker from './SimSetupPicker';
 import {
   AdvancedOptions,
   CharacterInfoBar,
@@ -560,6 +561,7 @@ export default function SimSharedConfig() {
         />
       </div>
       <TalentPicker />
+      <SimSetupPicker />
       <FightSetupOptions />
       <ConsumablesAndRaidBuffsOptions />
       <AdvancedOptions />

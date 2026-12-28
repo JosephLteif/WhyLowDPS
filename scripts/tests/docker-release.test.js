@@ -43,12 +43,11 @@ test('release workflow publishes latest and versioned tags and records rollback 
   assert.match(workflow, /whylowdps:latest.*docker-image\.txt/);
   assert.match(workflow, /whylowdps:%s.*docker-image\.txt/);
   assert.match(workflow, /whylowdps@%s.*docker-image\.txt/);
-  assert.match(workflow, /name: Publish multi-platform image\s+id: published_image/);
+  // Reading the plain text output of inspect broke a release, so read the JSON instead.
   assert.match(
     workflow,
-    /name: Record published image digest[\s\S]*IMAGE_DIGEST: \$\{\{ steps\.published_image\.outputs\.digest \}\}/
+    /name: Record published image digest[\s\S]*imagetools inspect "\$\{IMAGE\}" --format '\{\{json \.Manifest\}\}'/
   );
-  assert.doesNotMatch(workflow, /docker buildx imagetools inspect/);
   assert.match(workflow, /Published image digest is missing or invalid/);
   assert.match(
     workflow,
@@ -61,21 +60,44 @@ test('release workflow publishes latest and versioned tags and records rollback 
   assert.match(workflow, /finalize-release:[\s\S]*if:[\s\S]*always\(\) &&/);
 });
 
-test('release workflow builds and smoke-tests both Linux container architectures', () => {
+function releaseJob(name) {
   const workflow = readRepositoryFile('.github/workflows/release.yml');
+  const start = workflow.indexOf(`\n  ${name}:\n`);
+  assert.notEqual(start, -1, `${name} job is missing`);
+  const rest = workflow.slice(start + 1);
+  const next = rest.slice(1).search(/\n  [a-z_-]+:\n/);
+  return next === -1 ? rest : rest.slice(0, next + 1);
+}
 
-  assert.match(workflow, /docker\/setup-qemu-action@v4/);
-  assert.match(workflow, /platforms: linux\/amd64,linux\/arm64/);
-  assert.match(workflow, /--platform "\$\{platform\}"/);
-  assert.match(workflow, /whylowdps-release-smoke:arm64/);
+test('release workflow builds and smoke-tests each architecture on its own runner', () => {
+  const build = releaseJob('build-container');
+
+  assert.match(build, /arch: amd64\s+runner: ubuntu-latest\s+platform: linux\/amd64/);
+  assert.match(build, /arch: arm64\s+runner: ubuntu-24\.04-arm\s+platform: linux\/arm64/);
+  assert.match(build, /runs-on: \$\{\{ matrix\.runner \}\}/);
+  assert.match(build, /--platform "\$\{PLATFORM\}"/);
+  assert.match(build, /simc display_build=2/);
+  assert.doesNotMatch(readRepositoryFile('.github/workflows/release.yml'), /setup-qemu-action/);
+});
+
+test('release workflow only tags images after both architectures pass', () => {
+  const build = releaseJob('build-container');
+  const publish = releaseJob('publish-container');
+
+  assert.match(build, /name: Smoke test container[\s\S]*name: Push image by digest/);
+  assert.match(build, /push-by-digest=true,name-canonical=true,push=true/);
+  assert.doesNotMatch(build, /tags: \$\{\{ steps\.meta\.outputs\.tags \}\}/);
+  assert.match(publish, /if: always\(\) && needs\.build-container\.result == 'success'/);
+  assert.match(
+    publish,
+    /name: Publish multi-platform image[\s\S]*imagetools create[\s\S]*digests\/amd64[\s\S]*digests\/arm64/
+  );
 });
 
 test('release workflow publishes an explicit ARM64 fallback image', () => {
-  const workflow = readRepositoryFile('.github/workflows/release.yml');
-
   assert.match(
-    workflow,
-    /name: Publish ARM64 fallback image[\s\S]*platforms: linux\/arm64[\s\S]*push: true[\s\S]*ghcr\.io\/josephlteif\/whylowdps:latest-arm64[\s\S]*ghcr\.io\/josephlteif\/whylowdps:\$\{\{ steps\.meta\.outputs\.version \}\}-arm64/
+    releaseJob('publish-container'),
+    /name: Publish ARM64 fallback image[\s\S]*--tag "\$\{IMAGE\}:latest-arm64"[\s\S]*--tag "\$\{IMAGE\}:\$\{VERSION\}-arm64"[\s\S]*digests\/arm64/
   );
 });
 

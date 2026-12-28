@@ -111,7 +111,7 @@ export function ResultList({
                   ? 'Simulating…'
                   : exact.status === 'ready'
                     ? 'Open stats sim'
-                    : 'Get exact stats'
+                    : 'Get stats'
               }
               exactStatsButtonDisabled={exact.status === 'loading'}
               onAddToWishlist={

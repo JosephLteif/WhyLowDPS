@@ -4,19 +4,19 @@ import Link from 'next/link';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import {
   type MouseEvent,
-  type ReactNode,
   useCallback,
   useEffect,
   useMemo,
   useRef,
   useState,
 } from 'react';
-import { ChevronDown, CircleAlert, Download, X } from 'lucide-react';
+import { CircleAlert, Download, X } from 'lucide-react';
 import DpsHeroCard from '../../components/DpsHeroCard';
 import type { GearItem } from '../../components/GearOverview';
 import GearOverview from '../../components/GearOverview';
 import ResultsChart from '../../components/ResultsChart';
-import SimStatsComparisonCard from '../../components/SimStatsComparisonCard';
+import StatsRow from '../../components/StatsRow';
+import CollapsibleSection from '../../components/shared/CollapsibleSection';
 import SimStatus from '../../components/SimStatus';
 import StatPlotChart from '../../components/StatPlotChart';
 import StatWeightsTable from '../../components/StatWeightsTable';
@@ -410,35 +410,6 @@ function buildTimelineFromRaw(raw: any): { timeline: any | null; apl: any | null
   };
 
   return { timeline, apl };
-}
-
-function CollapsibleSection({
-  title,
-  defaultOpen = true,
-  children,
-}: {
-  title: string;
-  defaultOpen?: boolean;
-  children: ReactNode;
-}) {
-  const [open, setOpen] = useState(defaultOpen);
-  return (
-    <div className="card overflow-hidden">
-      <button
-        type="button"
-        onClick={() => setOpen((v) => !v)}
-        aria-expanded={open}
-        className="border-border/60 flex w-full items-center justify-between border-b bg-white/[0.01] px-5 py-3.5 text-left transition-colors hover:bg-white/[0.03]"
-      >
-        <h2 className="section-title">{title}</h2>
-        <ChevronDown
-          className={`h-3.5 w-3.5 text-zinc-400 transition-transform duration-200 ${open ? 'rotate-180' : ''}`}
-          strokeWidth={2}
-        />
-      </button>
-      {open && <div className="p-5">{children}</div>}
-    </div>
-  );
 }
 
 interface SimResultClientProps {
@@ -1454,7 +1425,21 @@ export default function SimResultClient({ initialJob, shared = false }: SimResul
         : null;
   const characterBackgroundUrl = !lightMode ? buildCharacterBackgroundUrl(playerClass) : null;
   const hasEquippedGear = Boolean(equippedGear && Object.keys(equippedGear).length > 0);
-  const hasStatsPanel = Boolean(baselineLiveStats || simulatedStats);
+  const statsRow =
+    baselineLiveStats || simulatedStats ? (
+      <StatsRow
+        title={simulatedStats ? 'Stats in this sim' : 'Your live stats'}
+        note={
+          !simulatedStats
+            ? undefined
+            : baselineLiveStats
+              ? 'Change from your live character. Includes the raid buffs and consumables you chose.'
+              : 'Includes the raid buffs and consumables you chose.'
+        }
+        stats={simulatedStats || baselineLiveStats}
+        comparedWith={simulatedStats ? baselineLiveStats : null}
+      />
+    ) : null;
 
   return (
     <div className="space-y-6">
@@ -1544,17 +1529,7 @@ export default function SimResultClient({ initialJob, shared = false }: SimResul
               </div>
             )
           )}
-          {(baselineLiveStats || simulatedStats) && (
-            <CollapsibleSection title="Character panel">
-              <SimStatsComparisonCard
-                current={baselineLiveStats}
-                simulated={simulatedStats}
-                title="Live and simulated stats"
-                description="The simulated values reflect the active run setup, including raid buffs, consumables, and other selected sim modifiers."
-                framed={false}
-              />
-            </CollapsibleSection>
-          )}
+          {statsRow && <div className="card">{statsRow}</div>}
           {r.dps != null && (
             <ResultInsights
               dps={r.dps as number}
@@ -1643,43 +1618,25 @@ export default function SimResultClient({ initialJob, shared = false }: SimResul
               .
             </p>
           )}
-          {(hasStatsPanel || hasEquippedGear) && (
-            <div
-              className={
-                hasStatsPanel && hasEquippedGear
-                  ? 'grid gap-6 xl:grid-cols-[minmax(0,7fr)_minmax(320px,3fr)] xl:items-start'
-                  : undefined
-              }
-            >
-              {hasEquippedGear && (
-                <CollapsibleSection title="Character panel">
-                  <div className="-m-5">
-                    <GearOverview
-                      gear={equippedGear as Record<string, GearItem>}
-                      characterRenderUrl={
-                        !lightMode && r.realm && r.player_name
-                          ? `${API_URL}/api/blizzard/character/${encodeURIComponent((r.realm as string).toLowerCase())}/${encodeURIComponent((r.player_name as string).toLowerCase())}/media/render${r.region ? `?region=${(r.region as string).toLowerCase()}` : ''}`
-                          : null
-                      }
-                      characterBackgroundUrl={characterBackgroundUrl}
-                      showTitle={false}
-                      currencies={r.currencies as any}
-                      framed={false}
-                    />
-                  </div>
-                </CollapsibleSection>
-              )}
-              {hasStatsPanel && (
-                <div className="xl:sticky xl:top-6 xl:mt-12">
-                  <SimStatsComparisonCard
-                    current={baselineLiveStats}
-                    simulated={simulatedStats}
-                    title="Live and simulated stats"
-                    description="The simulated values reflect the active run setup, including raid buffs, consumables, and other selected sim modifiers."
-                  />
-                </div>
-              )}
-            </div>
+          {hasEquippedGear ? (
+            <CollapsibleSection title="Character panel" pinned={statsRow}>
+              <div className="-m-5">
+                <GearOverview
+                  gear={equippedGear as Record<string, GearItem>}
+                  characterRenderUrl={
+                    !lightMode && r.realm && r.player_name
+                      ? `${API_URL}/api/blizzard/character/${encodeURIComponent((r.realm as string).toLowerCase())}/${encodeURIComponent((r.player_name as string).toLowerCase())}/media/render${r.region ? `?region=${(r.region as string).toLowerCase()}` : ''}`
+                      : null
+                  }
+                  characterBackgroundUrl={characterBackgroundUrl}
+                  showTitle={false}
+                  currencies={r.currencies as any}
+                  framed={false}
+                />
+              </div>
+            </CollapsibleSection>
+          ) : (
+            statsRow && <div className="card">{statsRow}</div>
           )}
           {typeof r.talent_string === 'string' && r.talent_string && (
             <CollapsibleSection title="Talents" defaultOpen={false}>

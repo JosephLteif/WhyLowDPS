@@ -17,13 +17,14 @@ export function summarizeFight({
   targetCount: number;
   scenarios?: number;
 }): string {
+  // With scenarios added, the sim runs those and ignores the settings below them.
+  if (scenarios > 0) return pluralize(scenarios, 'scenario');
   const rules = getFightStyleParamRules(fightStyle);
   const parts = [fightStyleName(fightStyle)];
   if (rules.usesFightLength) {
     parts.push(`${Math.floor(fightLength / 60)}:${String(fightLength % 60).padStart(2, '0')}`);
   }
   if (rules.usesTargetCount) parts.push(pluralize(targetCount, 'boss', 'bosses'));
-  if (scenarios > 0) parts.push(pluralize(scenarios, 'scenario'));
   return parts.join(', ');
 }
 

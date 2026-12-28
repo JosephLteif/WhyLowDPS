@@ -17,10 +17,10 @@ describe('setup summaries', () => {
     );
   });
 
-  it('mentions extra scenarios so they are not forgotten', () => {
+  it('describes only the scenarios when there are any, because the sim runs just those', () => {
     expect(
       summarizeFight({ fightStyle: 'Patchwerk', fightLength: 300, targetCount: 1, scenarios: 2 })
-    ).toBe('Patchwerk, 5:00, 1 boss, 2 scenarios');
+    ).toBe('2 scenarios');
   });
 
   it('counts consumables and raid buffs', () => {

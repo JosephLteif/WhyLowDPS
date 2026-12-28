@@ -201,8 +201,18 @@ export default function SimSharedConfig() {
     }
   };
 
+  // Typing keeps the export open, so the box does not close and lose focus as soon
+  // as the text is a valid character. Pasting a whole export is a finished change.
+  const pastedCharacterRef = useRef(false);
+  const handleEditExport = (value: string) => {
+    handleSetSimcInput(value);
+    setIsExportOpen(!pastedCharacterRef.current);
+    pastedCharacterRef.current = false;
+  };
+
   const handleSimcPaste = useCallback(
     (pastedText: string) => {
+      pastedCharacterRef.current = parseCharacterInfo(pastedText)?.kind === 'character';
       const profile = splitSimcProfiles(pastedText)[0] || pastedText.trim();
       if (!profile) return;
       void saveCharacterProfileFromSimc(profile, lightMode).catch((error) => {
@@ -389,23 +399,18 @@ export default function SimSharedConfig() {
           <ClipboardBanner message={banner.text} onDismiss={() => setBanner(null)} />
         </div>
       )}
-      <div data-tour="simc-input" className="card flex flex-col gap-3 p-3">
+      <div data-tour="simc-input" className="card flex flex-col gap-3 px-5 py-4">
         {detectedCharacterInfo && (
-          <div className="flex flex-col gap-2 lg:flex-row lg:items-center">
-            <div className="min-w-0 flex-1">
-              <CharacterInfoBar info={detectedCharacterInfo} />
-            </div>
-            <button
-              type="button"
-              onClick={() => setIsExportOpen((open) => !open)}
-              aria-expanded={showExport}
-              className="border-border bg-surface-2 shrink-0 rounded-md border px-3 py-2 text-[13px] font-semibold text-zinc-100 transition-colors hover:border-zinc-500"
-            >
-              {showExport ? 'Hide export' : 'Change character'}
-            </button>
-          </div>
+          <CharacterInfoBar
+            info={detectedCharacterInfo}
+            changing={showExport}
+            onToggleChange={() => setIsExportOpen(!showExport)}
+          />
         )}
-        <div hidden={!showExport} className="space-y-3">
+        <div
+          hidden={!showExport}
+          className={`space-y-3 ${detectedCharacterInfo ? 'border-border/70 border-t pt-4' : ''}`}
+        >
         <div className="flex items-center justify-between">
           <h2 className="text-[15px] font-medium text-zinc-100">SimC addon export</h2>
           <SimcProfileDropdown
@@ -419,16 +424,22 @@ export default function SimSharedConfig() {
             simcInputHistory={simcInputHistory}
             selectedSavedId={selectedSavedId}
             selectedHistoryIdx={selectedHistoryIdx}
-            onSelectSavedProfile={handleSelectSavedProfile}
+            onSelectSavedProfile={(profile) => {
+              handleSelectSavedProfile(profile);
+              setIsExportOpen(false);
+            }}
             onRequestDeleteSavedProfile={setDeleteProfileId}
-            onSelectHistoryProfile={handleSelectHistoryProfile}
+            onSelectHistoryProfile={(idx) => {
+              handleSelectHistoryProfile(idx);
+              setIsExportOpen(false);
+            }}
             onDeleteHistoryProfile={handleDeleteHistoryProfile}
             onClearHistory={handleClearHistory}
           />
         </div>
         <SimcInputEditor
           value={simcInput}
-          onChange={handleSetSimcInput}
+          onChange={handleEditExport}
           onPaste={handleSimcPaste}
           placeholder="In game, type /simc, copy the text, and paste it here."
         />
@@ -437,7 +448,10 @@ export default function SimSharedConfig() {
             No export to hand?{' '}
             <button
               type="button"
-              onClick={() => handleSetSimcInput(SAMPLE_CHARACTER_SIMC)}
+              onClick={() => {
+                handleSetSimcInput(SAMPLE_CHARACTER_SIMC);
+                setIsExportOpen(false);
+              }}
               className="text-gold hover:text-gold-light font-semibold underline underline-offset-2"
             >
               Try a sample character
@@ -473,8 +487,8 @@ export default function SimSharedConfig() {
         )}
 
         <div
-          hidden={!showExport}
-          className="border-t border-white/5 pt-3"
+          hidden={!showExport && savedRoutes.length === 0}
+          className="border-border/70 border-t pt-3"
         >
         <div className="flex items-center justify-between gap-4">
           <div className="flex items-center gap-2">

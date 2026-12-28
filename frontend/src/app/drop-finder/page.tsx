@@ -17,6 +17,7 @@ import {
   consumeSimReturnNotice,
   type SimReturnNotice as SimReturnNoticeType,
 } from '../lib/sim-return';
+import { buildDropPool } from '../lib/drop-pool';
 import { getAppDefaultOption, getCharacterDefaultsKeyFromSimcInput } from '../lib/default-options';
 import type { DifficultyDef } from '../lib/types';
 import CategorySelector from './CategorySelector';
@@ -655,6 +656,7 @@ export default function DropFinderPage() {
     if (!drops || selected.size === 0) return null;
     const dropItems: SimDropItem[] = [];
     const seenCandidates = new Set<string>();
+    const catalystIds = new Map<number, number>();
     const dedupeKey = (candidate: SimDropItem) => {
       const bonus = [...(candidate.bonus_ids ?? [])].sort((a, b) => a - b).join(':');
       return [
@@ -722,6 +724,7 @@ export default function DropFinderPage() {
                       }),
                     }
                   );
+                  catalystIds.set(item.item_id, catalyzed.item_id);
                   pushCandidate({
                     ...catalyzed,
                     slot: catalyzed.slot || convertSlot,
@@ -738,6 +741,16 @@ export default function DropFinderPage() {
     return {
       simc_input: simcInput,
       drop_items: dropItems,
+      drop_pool: buildDropPool({
+        drops,
+        activeSpecIds,
+        classId,
+        ilevelsFor: (item) =>
+          simulationUpgradeLevels.map(
+            (level) => resolveUpgrade(item, difficulty, dungeonDiff, level, upgradeTracks).ilvl
+          ),
+        catalystIds,
+      }),
       copy_enchants: copyEnchantsGems,
     };
   }, [

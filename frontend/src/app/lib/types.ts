@@ -55,6 +55,8 @@ export interface ResultItem extends ResolvedItem {
   encounter?: string;
   instance_name?: string;
   __kind?: string;
+  /** The drop this was made from, such as a tier token. Missing in older results. */
+  drop_item_id?: number;
   costs?: Record<string, number>;
   upgrade_costs?: Record<string, number>;
 }

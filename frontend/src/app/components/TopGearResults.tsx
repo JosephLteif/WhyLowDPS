@@ -1022,7 +1022,7 @@ export default function TopGearResults({
             iterations={iterations}
             elapsedTime={elapsedTime}
             stageTimings={stageTimings}
-            itemName={(item) => itemInfoMap[item.item_id]?.name}
+            itemInfo={itemInfoMap}
           />
           {rankings}
           {gearDetails}
@@ -1051,7 +1051,7 @@ export default function TopGearResults({
                 baseDps={baseDps}
                 dpsError={dpsError}
                 isTopResult={viewsTopResult}
-                itemName={(item) => itemInfoMap[item.item_id]?.name}
+                itemInfo={itemInfoMap}
               />
             )}
           </DpsHeroCard>

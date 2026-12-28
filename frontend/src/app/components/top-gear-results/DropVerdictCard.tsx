@@ -4,7 +4,9 @@ import Link from 'next/link';
 import { getDropVerdict } from '../../lib/drop-verdict';
 import { pluralize } from '../../lib/result-summary';
 import ResultBanner, { type BannerStat } from '../ResultBanner';
-import type { ResultItem, TopGearResult } from '../../lib/types';
+import ItemNameLink from '../shared/ItemNameLink';
+import type { TopGearResult } from '../../lib/types';
+import type { ItemInfo } from '../../lib/useItemInfo';
 
 interface DropVerdictCardProps {
   playerName: string;
@@ -18,7 +20,8 @@ interface DropVerdictCardProps {
   iterations?: number;
   elapsedTime?: number;
   stageTimings?: Array<{ name: string; elapsed: number }>;
-  itemName?: (item: ResultItem) => string | undefined;
+  /** Names and qualities by item id, for results that only carry an id. */
+  itemInfo?: Record<number, ItemInfo>;
 }
 
 function formatClock(seconds: number): string {
@@ -43,9 +46,9 @@ export default function DropVerdictCard({
   iterations,
   elapsedTime,
   stageTimings,
-  itemName,
+  itemInfo,
 }: DropVerdictCardProps) {
-  const verdict = getDropVerdict({ results, baseDps, dpsError, itemName });
+  const verdict = getDropVerdict({ results, baseDps, dpsError });
   const { margin } = verdict;
   const showsGain = verdict.kind === 'upgrade' || verdict.kind === 'close';
   const stats: BannerStat[] = [];
@@ -112,6 +115,11 @@ export default function DropVerdictCard({
       </p>
       <h1 className="mt-3 text-xl font-semibold tracking-tight text-balance text-white">
         {verdict.title}
+        {verdict.item && (
+          <>
+            : <ItemNameLink item={verdict.item} info={itemInfo?.[verdict.item.item_id]} />
+          </>
+        )}
       </h1>
       <p className="mt-1 max-w-[60ch] text-sm text-zinc-300">{verdict.detail}</p>
     </ResultBanner>

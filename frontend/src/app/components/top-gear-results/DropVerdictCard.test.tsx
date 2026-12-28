@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import type { TopGearResult } from '../../lib/types';
+import type { ItemInfo } from '../../lib/useItemInfo';
 import DropVerdictCard from './DropVerdictCard';
 
 vi.mock('next/link', () => ({
@@ -29,7 +30,7 @@ describe('DropVerdictCard', () => {
         results={results}
         baseDps={100_000}
         dpsError={100}
-        itemName={(item) => (item.item_id === 7 ? 'Sunfire Ring' : undefined)}
+        itemInfo={{ 7: { name: 'Sunfire Ring', quality: 4 } as ItemInfo }}
       />
     );
 

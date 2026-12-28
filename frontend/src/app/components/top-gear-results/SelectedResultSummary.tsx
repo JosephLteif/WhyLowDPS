@@ -1,18 +1,21 @@
+import { Fragment, type ReactNode } from 'react';
 import { MeaningfulDifferenceIndicator } from '../ResultInsights';
+import ItemNameLink from '../shared/ItemNameLink';
 import {
   calculateMeaningfulDifferenceThreshold,
   classifyDpsDifference,
 } from '../../lib/result-insights';
 import { pluralize } from '../../lib/result-summary';
-import type { ResultItem, TopGearResult } from '../../lib/types';
+import type { TopGearResult } from '../../lib/types';
+import type { ItemInfo } from '../../lib/useItemInfo';
 
 interface SelectedResultSummaryProps {
   result: TopGearResult;
   baseDps: number;
   dpsError?: number;
   isTopResult: boolean;
-  /** Looks up a display name for results that only carry an item id. */
-  itemName?: (item: ResultItem) => string | undefined;
+  /** Names and qualities by item id, for results that only carry an id. */
+  itemInfo?: Record<number, ItemInfo>;
 }
 
 const MAX_NAMED_ITEMS = 2;
@@ -21,18 +24,26 @@ const MAX_NAMED_ITEMS = 2;
 function getAdvice(
   result: TopGearResult,
   margin: number | null,
-  itemName: SelectedResultSummaryProps['itemName']
-): string {
+  itemInfo: SelectedResultSummaryProps['itemInfo']
+): ReactNode {
   if (result.delta <= 0) return 'Keep your current gear';
   if (classifyDpsDifference(result.delta, margin) === 'within-noise') {
     return 'Your current gear is about as good';
   }
   const changed = result.items.filter((item) => !item.is_kept && item.item_id > 0);
-  const names = changed.map((item) => itemName?.(item) || item.name).filter(Boolean);
-  if (names.length === 0) return 'Best gear combination';
-  return names.length <= MAX_NAMED_ITEMS
-    ? `Equip ${names.join(' and ')}`
-    : `Equip these ${pluralize(names.length, 'item')}`;
+  if (changed.length === 0) return 'Best gear combination';
+  if (changed.length > MAX_NAMED_ITEMS) return `Equip these ${pluralize(changed.length, 'item')}`;
+  return (
+    <>
+      Equip{' '}
+      {changed.map((item, index) => (
+        <Fragment key={`${item.slot}:${item.item_id}`}>
+          {index > 0 && ' and '}
+          <ItemNameLink item={item} info={itemInfo?.[item.item_id]} />
+        </Fragment>
+      ))}
+    </>
+  );
 }
 
 /** How the selected gear compares with the equipped gear, and how sure the sim is. */
@@ -41,9 +52,16 @@ export default function SelectedResultSummary({
   baseDps,
   dpsError,
   isTopResult,
-  itemName,
+  itemInfo,
 }: SelectedResultSummaryProps) {
   const margin = calculateMeaningfulDifferenceThreshold(dpsError, result.dps_error);
+  // Colour only a difference that is bigger than chance. Anything else gets a label instead.
+  const isClear = classifyDpsDifference(result.delta, margin) === 'meaningful';
+  const deltaColor = !isClear
+    ? 'text-white'
+    : result.delta > 0
+      ? 'text-emerald-400'
+      : 'text-red-400';
   const sign = result.delta > 0 ? '+' : '';
 
   return (
@@ -53,7 +71,7 @@ export default function SelectedResultSummary({
           <span className="font-semibold text-zinc-200">Current gear</span>
         ) : (
           <>
-            <span className="font-semibold text-white">
+            <span className={`text-base font-semibold ${deltaColor}`}>
               {sign}
               {Math.round(result.delta).toLocaleString()} DPS
               {baseDps > 0 && ` (${sign}${((result.delta / baseDps) * 100).toFixed(1)}%)`}
@@ -63,19 +81,21 @@ export default function SelectedResultSummary({
                 ± {Math.round(margin).toLocaleString()}
               </span>
             )}
-            <MeaningfulDifferenceIndicator
-              delta={result.delta}
-              dpsError={dpsError}
-              resultError={result.dps_error}
-            />
+            {!isClear && (
+              <MeaningfulDifferenceIndicator
+                delta={result.delta}
+                dpsError={dpsError}
+                resultError={result.dps_error}
+              />
+            )}
           </>
         )}
       </div>
       {!isTopResult ? (
         <span className="text-xs text-zinc-300">Viewing: {result.name}</span>
       ) : (
-        <span className="text-gold text-base font-semibold">
-          {getAdvice(result, margin, itemName)}
+        <span className="text-base font-semibold text-white">
+          {getAdvice(result, margin, itemInfo)}
         </span>
       )}
     </div>

@@ -5,6 +5,8 @@ import { pluralize } from './result-summary';
 export interface DropVerdict {
   kind: 'upgrade' | 'keep' | 'close' | 'none';
   title: string;
+  /** The drop to name in the title, when there is a clear upgrade. */
+  item?: ResultItem;
   detail: string;
   /** DPS difference of the best drop against the equipped gear. */
   delta: number;
@@ -17,27 +19,14 @@ interface DropVerdictInput {
   results: TopGearResult[];
   baseDps: number;
   dpsError?: number;
-  /** Looks up a display name for results that only carry an item id. */
-  itemName?: (item: ResultItem) => string | undefined;
 }
 
 function formatDps(value: number): string {
   return `${Math.round(Math.abs(value)).toLocaleString()} DPS`;
 }
 
-function upgradeTitle(result: TopGearResult, itemName: DropVerdictInput['itemName']): string {
-  const drop = result.items.find((item) => !item.is_kept && item.item_id > 0);
-  const name = drop && (itemName?.(drop) || drop.name);
-  return name ? `Best drop: ${name}` : 'These drops have an upgrade';
-}
-
 /** Says whether a list of possible drops holds an upgrade, and which one is best. */
-export function getDropVerdict({
-  results,
-  baseDps,
-  dpsError,
-  itemName,
-}: DropVerdictInput): DropVerdict {
+export function getDropVerdict({ results, baseDps, dpsError }: DropVerdictInput): DropVerdict {
   const [best, ...others] = results
     .filter((result) => result.delta !== 0)
     .sort((a, b) => b.delta - a.delta);
@@ -90,10 +79,12 @@ export function getDropVerdict({
     status === 'meaningful'
       ? 'This gain is larger than the margin of error.'
       : 'This sim did not report a margin of error, so treat small gains with care.';
+  const item = best.items.find((entry) => !entry.is_kept && entry.item_id > 0);
   return {
     ...shared,
     kind: 'upgrade',
-    title: upgradeTitle(best, itemName),
+    title: item ? 'Best drop' : 'These drops have an upgrade',
+    item,
     detail: equals
       ? `${certainty} ${pluralize(equals, 'other drop is', 'other drops are')} about as good.`
       : certainty,

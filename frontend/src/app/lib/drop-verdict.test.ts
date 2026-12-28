@@ -28,7 +28,8 @@ describe('getDropVerdict', () => {
       results: [result(500, ['Band']), result(2_000, ['Sunfire Ring']), result(0)],
     });
     expect(verdict.kind).toBe('upgrade');
-    expect(verdict.title).toBe('Best drop: Sunfire Ring');
+    expect(verdict.title).toBe('Best drop');
+    expect(verdict.item?.name).toBe('Sunfire Ring');
     expect(verdict.delta).toBe(2_000);
     expect(verdict.percent).toBeCloseTo(2);
     expect(verdict.detail).toBe('This gain is larger than the margin of error.');
@@ -38,7 +39,7 @@ describe('getDropVerdict', () => {
     const best = result(2_000, ['Kept', 'Flask', 'New']);
     best.items[0].is_kept = true;
     best.items[1].item_id = 0;
-    expect(getDropVerdict({ ...base, results: [best, result(0)] }).title).toBe('Best drop: New');
+    expect(getDropVerdict({ ...base, results: [best, result(0)] }).item?.name).toBe('New');
   });
 
   it('mentions other drops that are about as good', () => {

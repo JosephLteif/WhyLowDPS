@@ -1415,6 +1415,15 @@ fn spawn_reader<R: AsyncReadExt + Unpin + Send + 'static>(
     });
 }
 
+/// The item id in SimC's note that it could not find an item. The sim goes on without that item.
+pub fn unknown_item_id(line: &str) -> Option<u64> {
+    let (_, rest) = line.split_once("unable to download item id=")?;
+    rest.split(|c: char| !c.is_ascii_digit())
+        .next()?
+        .parse()
+        .ok()
+}
+
 fn format_simc_failure_message(message: String) -> String {
     // The notice below is harmless when SimC stopped for another reason, so lead with that one.
     if let Some(cause) = message
@@ -2049,6 +2058,17 @@ mod tests {
         assert!(is_dungeon_route_input("fight_style=\"DungeonRoute\"\n"));
         assert!(!is_dungeon_route_input("fight_style=Patchwerk\n"));
         assert!(!is_dungeon_route_input("fight_style = DungeonRoute\n"));
+    }
+
+    #[test]
+    fn unknown_item_id_reads_only_the_missing_item_note() {
+        assert_eq!(
+            unknown_item_id(
+                "Trivial: Player A unable to download item id=268291 information from Blizzard, reason: The document is empty."
+            ),
+            Some(268291)
+        );
+        assert_eq!(unknown_item_id("Player A enchant 'X' (id=7987) requires"), None);
     }
 
     #[test]

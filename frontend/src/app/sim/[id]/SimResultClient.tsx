@@ -54,6 +54,7 @@ import {
 import { simResultHref } from '../../lib/routes';
 import { simulationTypeRoute } from '../../lib/simulation-routes';
 import { buildCharacterBackgroundUrl } from '../../lib/profile-format';
+import SkippedItemsWarning from '../../components/SkippedItemsWarning';
 import { simulationEndTitle, trackSimulations, simTypeLabel } from '../../lib/sim-tracking';
 import {
   getSimReturnTarget,
@@ -1459,6 +1460,7 @@ export default function SimResultClient({ initialJob, shared = false }: SimResul
     <div className="space-y-6">
       {statusErrorBanner}
       {scenarioToolbar}
+      <SkippedItemsWarning items={r.skipped_items} />
 
       {isTopGear && isTrinketTierHeatmap ? (
         <TrinketTierHeatmap

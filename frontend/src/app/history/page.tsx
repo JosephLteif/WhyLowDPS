@@ -25,6 +25,7 @@ import {
 import { useAuth } from '../components/AuthContext';
 import { useNotifications } from '../components/shared/NotificationSystem';
 import { trackSimulations, SIM_TYPE_LABELS } from '../lib/sim-tracking';
+import { getDpsMetric } from '../lib/dps-metric';
 import { decodeHistoryCharacterFilter, encodeHistoryCharacterFilter } from './utils';
 
 interface JobSummary {
@@ -39,6 +40,7 @@ interface JobSummary {
   player_class: string | null;
   realm: string | null;
   dps: number | null;
+  dps_metric?: string | null;
   batch_id: string | null;
   size_bytes: number;
   upgrades?: number | null;
@@ -133,6 +135,8 @@ function formatDateHeader(dateStr: string): string {
 function SimulationComparison({ sims, onClose }: { sims: JobSummary[]; onClose: () => void }) {
   if (sims.length !== 2) return null;
   const [left, right] = sims;
+  const leftMetric = getDpsMetric({ result: { dps_metric: left.dps_metric } });
+  const sameMetric = leftMetric === getDpsMetric({ result: { dps_metric: right.dps_metric } });
   const dpsDelta = (left.dps ?? 0) - (right.dps ?? 0);
   const renderValue = (value: string | number | null | undefined) =>
     value == null || value === '' ? '—' : String(value);
@@ -169,7 +173,9 @@ function SimulationComparison({ sims, onClose }: { sims: JobSummary[]; onClose: 
               {sim.player_name || 'Unnamed character'}
             </p>
             <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-1 text-xs">
-              <dt className="text-zinc-400">DPS</dt>
+              <dt className="text-zinc-400">
+                {getDpsMetric({ result: { dps_metric: sim.dps_metric } }).label}
+              </dt>
               <dd className="text-right text-zinc-200 tabular-nums">
                 {sim.dps == null ? '—' : Math.round(sim.dps).toLocaleString()}
               </dd>
@@ -188,11 +194,17 @@ function SimulationComparison({ sims, onClose }: { sims: JobSummary[]; onClose: 
         ))}
       </div>
       <p className="mt-3 text-xs text-zinc-400">
-        DPS difference:{' '}
-        <span className={dpsDelta >= 0 ? 'text-emerald-300' : 'text-red-300'}>
-          {dpsDelta >= 0 ? '+' : ''}
-          {Math.round(dpsDelta).toLocaleString()}
-        </span>
+        {sameMetric ? (
+          <>
+            {leftMetric.label} difference:{' '}
+            <span className={dpsDelta >= 0 ? 'text-emerald-300' : 'text-red-300'}>
+              {dpsDelta >= 0 ? '+' : ''}
+              {Math.round(dpsDelta).toLocaleString()}
+            </span>
+          </>
+        ) : (
+          'One result shows Group DPS and the other your own DPS, so they cannot be compared.'
+        )}
       </p>
     </section>
   );
@@ -337,6 +349,11 @@ function SimRow({
         </div>
         <span className="w-16 shrink-0 text-right text-sm text-zinc-200 tabular-nums sm:w-20">
           {sim.dps ? Math.round(sim.dps).toLocaleString() : '—'}
+          {sim.dps && sim.dps_metric ? (
+            <span className="text-2xs block text-zinc-400">
+              {getDpsMetric({ result: { dps_metric: sim.dps_metric } }).label}
+            </span>
+          ) : null}
         </span>
         <span className="hidden w-20 shrink-0 text-right text-xs text-zinc-400 sm:block">
           {FIGHT_STYLE_SHORT[sim.fight_style] || sim.fight_style}

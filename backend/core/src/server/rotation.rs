@@ -3,6 +3,7 @@
 use super::player_lines::{option_line, player_keys};
 use serde::{Deserialize, Deserializer};
 use serde_json::{json, Value};
+use std::collections::BTreeSet;
 
 const ASSISTED: &str = "assisted_combat";
 const ONE_BUTTON: &str = "one_button";
@@ -40,8 +41,9 @@ pub(super) fn apply(simc_input: &str, rotation: &str) -> String {
     lines.join("\n")
 }
 
-/// The rotation the first player used, read from the input that was simmed.
-fn detect(simc_input: &str) -> &'static str {
+/// The rotation the first player used, read from the input that was simmed. `ignored` holds the
+/// options SimC did not know.
+fn detect(simc_input: &str, ignored: &BTreeSet<String>) -> &'static str {
     let keys = player_keys();
     let (mut players, mut blizzard, mut one_button) = (0, false, false);
     for (key, value) in simc_input.lines().filter_map(option_line) {
@@ -50,6 +52,9 @@ fn detect(simc_input: &str) -> &'static str {
             if players > 1 {
                 break;
             }
+        }
+        if ignored.contains(&key) {
+            continue;
         }
         match key.as_str() {
             "use_blizzard_action_list" => blizzard = value == "1",
@@ -65,11 +70,18 @@ fn detect(simc_input: &str) -> &'static str {
 }
 
 /// Notes the rotation in the result, so a low number is not misread. Nothing is added for SimC's
-/// own rotation.
-pub(super) fn inject_result(parsed: &mut Value, simc_input: &str) {
-    let rotation = detect(simc_input);
-    if !rotation.is_empty() && parsed.is_object() {
+/// own rotation. When SimC no longer has an option, the result says which rotation is missing.
+pub(super) fn inject_result(parsed: &mut Value, simc_input: &str, ignored: &BTreeSet<String>) {
+    if !parsed.is_object() {
+        return;
+    }
+    let rotation = detect(simc_input, ignored);
+    if !rotation.is_empty() {
         parsed["rotation"] = json!(rotation);
+    }
+    let wanted = detect(simc_input, &BTreeSet::new());
+    if wanted != rotation {
+        parsed["rotation_unsupported"] = json!(wanted);
     }
 }
 
@@ -106,12 +118,12 @@ mod tests {
         let assisted = apply(INPUT, ASSISTED);
         assert!(assisted.contains("mage=\"A\"\nuse_blizzard_action_list=1\nspec=fire"));
         assert!(!assisted.contains("one_button_mode"));
-        assert_eq!(detect(&assisted), ASSISTED);
+        assert_eq!(detect(&assisted, &BTreeSet::new()), ASSISTED);
 
         let one_button = apply(INPUT, ONE_BUTTON);
         assert!(one_button
             .contains("mage=\"A\"\nuse_blizzard_action_list=1\none_button_mode=1\nspec=fire"));
-        assert_eq!(detect(&one_button), ONE_BUTTON);
+        assert_eq!(detect(&one_button, &BTreeSet::new()), ONE_BUTTON);
     }
 
     #[test]
@@ -120,10 +132,35 @@ mod tests {
         inject_result(
             &mut parsed,
             "mage=\"A\"\npriest=\"B\"\nuse_blizzard_action_list=1",
+            &BTreeSet::new(),
         );
         assert!(parsed.get("rotation").is_none());
 
-        inject_result(&mut parsed, "mage=\"A\"\nuse_blizzard_action_list=1");
+        inject_result(
+            &mut parsed,
+            "mage=\"A\"\nuse_blizzard_action_list=1",
+            &BTreeSet::new(),
+        );
         assert_eq!(parsed["rotation"], ASSISTED);
+        assert!(parsed.get("rotation_unsupported").is_none());
+    }
+
+    #[test]
+    fn a_rotation_simc_no_longer_has_is_not_claimed() {
+        let input = apply(INPUT, ONE_BUTTON);
+        let result = |ignored: &[&str]| {
+            let mut parsed = json!({});
+            let ignored = ignored.iter().map(ToString::to_string).collect();
+            inject_result(&mut parsed, &input, &ignored);
+            parsed
+        };
+        assert_eq!(
+            result(&["use_blizzard_action_list"]),
+            json!({ "rotation_unsupported": ONE_BUTTON })
+        );
+        assert_eq!(
+            result(&["one_button_mode"]),
+            json!({ "rotation": ASSISTED, "rotation_unsupported": ONE_BUTTON })
+        );
     }
 }

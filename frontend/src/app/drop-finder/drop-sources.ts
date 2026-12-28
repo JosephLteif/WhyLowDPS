@@ -195,7 +195,8 @@ export function prepareSourceDrops(
       instance_name:
         item.instance_name ||
         poolNames.get(Number(item.instance_id)) ||
-        (source.kind === 'crafted' ? source.cat.label : source.instances[0].name),
+        // The game data lists crafted items by profession.
+        (source.kind === 'crafted' ? item.encounter || source.cat.label : source.instances[0].name),
       encounter: item.encounter || source.cat.label,
       difficulty_info: undefined,
     };

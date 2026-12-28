@@ -208,10 +208,18 @@ struct OwnedTrait {
 /// The active choices in an export that the tree knows. `None` when the export has no such line.
 fn equipped_traits(tree: &TraitTree, simc_input: &str) -> Option<Vec<OwnedTrait>> {
     // SimC keeps the last value when an option is repeated.
-    let value = simc_input
+    let (line, value) = simc_input
         .lines()
         .rev()
-        .find_map(|line| guard::option_value(line.trim()))?;
+        .find_map(|line| Some((line, guard::option_value(line.trim())?)))?;
+    // Names and lines in pieces cannot be read completely. A comparison would lose the rest.
+    let has_name = |part: &str| {
+        let id = part.split(':').next().unwrap_or_default().trim();
+        id.parse::<u64>().is_err()
+    };
+    if line.contains("+=") || guard::split_value(value).any(has_name) {
+        return None;
+    }
     Some(
         guard::split_value(value)
             .filter_map(|part| {
@@ -382,6 +390,15 @@ pub(crate) mod tests {
         assert_eq!(info["nodes"][0]["equipped_entry_id"], json!(101));
         assert_eq!(info["nodes"][1]["equipped_entry_id"], json!(302));
         assert_eq!(info["nodes"][2]["equipped_entry_id"], Value::Null);
+
+        // A comparison would lose what cannot be read.
+        for partly_read in [
+            "omnium_talents=101:1/fire_rune:1",
+            "omnium_talents=101:1\nomnium_talents+=/201:1",
+        ] {
+            let info = describe_choices(&available, partly_read);
+            assert_eq!(info["in_export"], json!(false), "{partly_read}");
+        }
 
         let no_line = describe_choices(&available, "# omnium_talents=101:1\nspec=fury");
         assert_eq!(no_line["in_export"], json!(false));

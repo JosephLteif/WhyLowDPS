@@ -7,6 +7,7 @@ import {
   getCharacterDefaultsKeyFromSimcInput,
 } from '../lib/default-options';
 import {
+  emptiedLabels,
   isDungeonRoute,
   readCurrentValues,
   resolveSetup,
@@ -48,6 +49,12 @@ type Panel =
 
 // Outlives the page, so undo still works after looking at a result and coming back.
 let lastApplied: Applied | null = null;
+if (typeof window !== 'undefined') {
+  // Also when no sim page is open, or the next user could undo to someone else's settings.
+  window.addEventListener(BROWSER_USER_SCOPE_CHANGED_EVENT, () => {
+    lastApplied = null;
+  });
+}
 
 function isMultiSelectOn(): boolean {
   try {
@@ -123,7 +130,10 @@ export default function SimSetupPicker() {
   const [waitingId, setWaitingId] = useState<string | null>(null);
   const [applied, setAppliedState] = useState<Applied | null>(null);
   const [error, setError] = useState('');
+  const [confirmSave, setConfirmSave] = useState(false);
   const manageId = useId();
+  const manageRef = useRef<HTMLButtonElement>(null);
+  const saveAsNewRef = useRef<HTMLButtonElement>(null);
 
   const setApplied = (next: Applied | null) => {
     lastApplied = next;
@@ -140,6 +150,7 @@ export default function SimSetupPicker() {
       setApplied(null);
       setPanel(null);
       setDeleteId(null);
+      setConfirmSave(false);
       setWaitingId(null);
       setError('');
     };
@@ -263,9 +274,17 @@ export default function SimSetupPicker() {
   };
 
   const closeDelete = useCallback(() => setDeleteId(null), []);
+  const closeConfirmSave = useCallback(() => setConfirmSave(false), []);
   const closePanel = () => {
+    // The focused field goes away, so keep the keyboard position close to it.
+    if (panel) (panel.kind === 'new' ? saveAsNewRef : manageRef).current?.focus();
     setPanel(null);
     setError('');
+  };
+  // Fights are cleared once they are simmed, and SimC text after a restart.
+  const emptied = activeSetup ? emptiedLabels(activeSetup.values, current) : [];
+  const overwriteActive = () => {
+    if (activeSetup) save((values) => overwriteSimSetup(activeSetup.id, values));
   };
   const openPanel = (next: Panel) => {
     setError('');
@@ -298,16 +317,22 @@ export default function SimSetupPicker() {
           {activeSetup && edited && (
             <button
               type="button"
-              onClick={() => save((values) => overwriteSimSetup(activeSetup.id, values))}
+              onClick={() => (emptied.length > 0 ? setConfirmSave(true) : overwriteActive())}
               className="btn-sm"
             >
               Save
             </button>
           )}
-          <button type="button" onClick={() => openPanel({ kind: 'new' })} className="btn-sm">
+          <button
+            ref={saveAsNewRef}
+            type="button"
+            onClick={() => openPanel({ kind: 'new' })}
+            className="btn-sm"
+          >
             Save as new
           </button>
           <button
+            ref={manageRef}
             type="button"
             onClick={() => {
               setManaging((open) => !open);
@@ -469,11 +494,24 @@ export default function SimSetupPicker() {
         isOpen={deleteId !== null}
         onClose={closeDelete}
         onConfirm={() => {
-          if (deleteId) change(() => deleteSimSetup(deleteId));
+          if (deleteId && change(() => deleteSimSetup(deleteId))) {
+            // The Delete button is gone by the time the dialog gives the focus back.
+            window.setTimeout(() => manageRef.current?.focus(), 0);
+          }
         }}
         title="Delete sim setup"
         message={`Delete ${setups.find((setup) => setup.id === deleteId)?.name ?? 'this setup'}? Your current settings stay as they are. This can't be undone.`}
         confirmLabel="Delete"
+        cancelLabel="Cancel"
+        variant="danger"
+      />
+      <ConfirmModal
+        isOpen={confirmSave}
+        onClose={closeConfirmSave}
+        onConfirm={overwriteActive}
+        title="Save with less?"
+        message={`${activeSetup?.name ?? 'This setup'} has settings that are empty now: ${emptied.join(', ')}. Saving removes them from the setup. To get them back instead, cancel and apply the setup again.`}
+        confirmLabel="Save anyway"
         cancelLabel="Cancel"
         variant="danger"
       />

@@ -290,6 +290,13 @@ pub fn token_inventory_types(item_id: u64) -> Vec<u64> {
     types
 }
 
+/// Whether a token can be exchanged for this item.
+pub fn token_gives(token_id: u64, item_id: u64) -> bool {
+    items()
+        .get(&token_id)
+        .is_some_and(|token| token.contains.contains(&item_id))
+}
+
 pub(crate) fn get_raw_item(item_id: u64) -> Option<GameItem> {
     items().get(&item_id).cloned()
 }
@@ -546,6 +553,9 @@ mod tests {
         let mut curio = token.clone();
         curio.id = 910;
         curio.contains = vec![901, 902, 999];
+        let mut last_season = token.clone();
+        last_season.id = 930;
+        last_season.contains = vec![903];
         let mut malformed: GameItem = serde_json::from_value(serde_json::json!({
             "id": 920, "contains": "nothing"
         }))
@@ -557,6 +567,8 @@ mod tests {
                 token,
                 curio,
                 malformed,
+                last_season,
+                game_item_with_inventory(903, 10),
                 game_item_with_inventory(901, 10),
                 game_item_with_inventory(902, 20),
             ]
@@ -571,7 +583,7 @@ mod tests {
             ..Default::default()
         };
         *state::CATALYST.write().unwrap() = Arc::new(state::CatalystData {
-            tier_items: HashMap::from([((8, 10), tier(701)), ((8, 5), tier(702))]),
+            tier_items: HashMap::from([((8, 10), tier(901)), ((8, 5), tier(902))]),
             ..Default::default()
         });
 
@@ -589,6 +601,7 @@ mod tests {
             .0
         };
         let (one_slot, any_slot, nothing) = (sim(900), sim(910), sim(920));
+        let old_token = sim(930);
         let types = (token_inventory_types(910), token_inventory_types(12345));
 
         *state::CATALYST.write().unwrap() = old_catalyst;
@@ -596,11 +609,12 @@ mod tests {
         class_data::set_class_wow_ids(old_class_ids);
         snapshot.restore();
 
-        assert!(one_slot.contains("+=hands=,id=701"), "{one_slot}");
+        assert!(one_slot.contains("+=hands=,id=901"), "{one_slot}");
         assert!(!one_slot.contains("+=chest="), "{one_slot}");
-        assert!(any_slot.contains("+=hands=,id=701"), "{any_slot}");
-        assert!(any_slot.contains("+=chest=,id=702"), "{any_slot}");
+        assert!(any_slot.contains("+=hands=,id=901"), "{any_slot}");
+        assert!(any_slot.contains("+=chest=,id=902"), "{any_slot}");
         assert!(!nothing.contains("profileset."), "{nothing}");
+        assert!(!old_token.contains("profileset."), "{old_token}");
         assert_eq!(types, (vec![5, 10], vec![]));
     }
 

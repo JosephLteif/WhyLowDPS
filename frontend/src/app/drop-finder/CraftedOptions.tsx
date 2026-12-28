@@ -15,6 +15,7 @@ export default function CraftedOptions({ crafted, onChange }: CraftedOptionsProp
           <div>
             <p className="label-text">Item level</p>
             <CustomSelect
+              ariaLabel="Item level"
               value={String(crafted.level ?? '')}
               options={crafted.levels.map((level) => ({
                 value: String(level),
@@ -27,6 +28,7 @@ export default function CraftedOptions({ crafted, onChange }: CraftedOptionsProp
         <div>
           <p className="label-text">Secondary stats</p>
           <CustomSelect
+            ariaLabel="Secondary stats"
             value={crafted.pair?.token ?? ''}
             placeholder="Choose stats"
             options={crafted.pairOptions.map((option) => ({
@@ -41,6 +43,7 @@ export default function CraftedOptions({ crafted, onChange }: CraftedOptionsProp
           <div>
             <p className="label-text">Items with one stat</p>
             <CustomSelect
+              ariaLabel="Items with one stat"
               value={crafted.single?.token ?? ''}
               placeholder="Choose a stat"
               options={crafted.singleOptions.map((option) => ({
@@ -55,6 +58,7 @@ export default function CraftedOptions({ crafted, onChange }: CraftedOptionsProp
           <div>
             <p className="label-text">Embellishment</p>
             <CustomSelect
+              ariaLabel="Embellishment"
               value={String(crafted.embellishmentId ?? '')}
               options={[
                 { value: '', label: 'None' },

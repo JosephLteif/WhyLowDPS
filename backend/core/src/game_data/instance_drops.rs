@@ -328,10 +328,12 @@ pub fn get_instance_drops(
         .iter()
         .filter_map(|e| {
             let id = e.get("id")?.as_i64()?;
+            let source = e.get("sourceInstanceId").and_then(Value::as_i64);
             if is_bonus_roll_pool {
-                Some((id, e.get("sourceInstanceId")?.as_i64()?))
+                Some((id, source?))
             } else {
-                (is_meta && id < 0).then_some((id, instance_id))
+                // Raid pools list trash drops with the raid they come from.
+                (is_meta && id < 0).then_some((id, source.unwrap_or(instance_id)))
             }
         })
         .collect();

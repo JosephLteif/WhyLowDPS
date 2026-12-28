@@ -3,6 +3,7 @@ use regex::Regex;
 use serde_json::Value;
 use std::collections::{HashMap, HashSet};
 use std::path::Path;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 use sysinfo::{Pid, ProcessRefreshKind, ProcessesToUpdate, System};
@@ -38,8 +39,7 @@ static RUNNING_PROCESSES: Lazy<Mutex<HashMap<String, u32>>> =
 static CANCELLED_JOBS: Lazy<Mutex<HashSet<String>>> = Lazy::new(|| Mutex::new(HashSet::new()));
 static JOB_CONTROLS: Lazy<Mutex<HashMap<String, Arc<SimulationControl>>>> =
     Lazy::new(|| Mutex::new(HashMap::new()));
-static SYSINFO: Lazy<Mutex<Option<System>>> =
-    Lazy::new(|| Mutex::new(System::new_all().ok()));
+static SYSINFO: Lazy<Mutex<Option<System>>> = Lazy::new(|| Mutex::new(System::new_all().ok()));
 
 struct AdmissionState {
     limit: usize,
@@ -1382,7 +1382,7 @@ async fn run_simc_subprocess(
         } else {
             Some(out_collected.join("\n"))
         },
-        without_expansion_traits: None,
+        expansion_trait_retry: None,
     })
 }
 
@@ -1425,6 +1425,13 @@ pub fn unknown_item_id(line: &str) -> Option<u64> {
         .next()?
         .parse()
         .ok()
+}
+
+/// The option in SimC's note that it does not know it. The sim goes on without that option.
+pub fn ignored_option(line: &str) -> Option<&str> {
+    let (_, rest) = line.split_once("Unknown option '")?;
+    let (name, rest) = rest.split_once('\'')?;
+    rest.trim_end().ends_with("ignoring").then_some(name)
 }
 
 fn format_simc_failure_message(message: String) -> String {
@@ -1483,16 +1490,48 @@ pub fn filter_simc_input(input: &str, keep: &HashSet<String>) -> String {
     out.join("\n")
 }
 
-/// The input to run once more when SimC refused the expansion trait choices.
-fn expansion_trait_retry(
-    result: &Result<SimcOutput>,
+/// Runs a sim, and again when SimC could not use the expansion trait choices.
+async fn with_expansion_trait_retries<F, Fut>(
     simc_input: &str,
-    on_l: &impl Fn(&str),
-) -> Option<(String, usize)> {
-    let error = result.as_ref().err()?;
-    let retry = crate::expansion_traits::guard::retry_input(&error.to_string(), simc_input)?;
-    on_l("SimC does not know these expansion trait choices. Running again without them.");
-    Some(retry)
+    option_ignored: &AtomicBool,
+    on_l: impl Fn(&str),
+    run: F,
+) -> Result<SimcOutput>
+where
+    F: Fn(String, usize) -> Fut,
+    Fut: std::future::Future<Output = Result<SimcOutput>>,
+{
+    use crate::expansion_traits::guard::{problem_of, retry_input, Problem, Retried};
+
+    let mut input = simc_input.to_string();
+    let mut retried: Option<Retried> = None;
+    loop {
+        option_ignored.store(false, Ordering::Relaxed);
+        let skipped = retried.map_or(0, |retried| retried.skipped);
+        let mut result = run(input.clone(), skipped).await;
+        let error = result.as_ref().err().map(ToString::to_string);
+        let problem = problem_of(error.as_deref(), option_ignored.load(Ordering::Relaxed));
+        let next = problem
+            .as_ref()
+            .and_then(|problem| retry_input(problem, &input, retried));
+        match next {
+            // Without comparisons the finished sim is already the one without the choices.
+            Some((_, next)) if problem == Some(Problem::Ignored) && next.skipped == skipped => {
+                retried = Some(next);
+            }
+            Some((next_input, next)) => {
+                on_l("SimC could not use all expansion trait choices. Running again without them.");
+                input = next_input;
+                retried = Some(next);
+                continue;
+            }
+            None => {}
+        }
+        if let Ok(output) = &mut result {
+            output.expansion_trait_retry = retried;
+        }
+        return result;
+    }
 }
 
 pub async fn run_simc(
@@ -1503,18 +1542,23 @@ pub async fn run_simc(
     on_p: impl Fn(usize, usize),
     on_l: impl Fn(&str),
 ) -> Result<SimcOutput> {
-    // Held across both tries, so a pause or cancel in between still counts.
+    // Held across all tries, so a pause or cancel in between still counts.
     let _control_guard = JobControlGuard {
         job_id: job_id.to_string(),
     };
     let _cancellation = CancellationGuard::new(job_id);
-    let first = run_simc_once(simc_path, job_id, simc_input, options, &on_p, &on_l).await;
-    let Some((input, skipped)) = expansion_trait_retry(&first, simc_input, &on_l) else {
-        return first;
+    let option_ignored = AtomicBool::new(false);
+    let on_line = |line: &str| {
+        if crate::expansion_traits::guard::is_ignored(line) {
+            option_ignored.store(true, Ordering::Relaxed);
+        }
+        on_l(line);
     };
-    let mut output = run_simc_once(simc_path, job_id, &input, options, &on_p, &on_l).await?;
-    output.without_expansion_traits = Some(skipped);
-    Ok(output)
+    let (on_p, on_line) = (&on_p, &on_line);
+    with_expansion_trait_retries(simc_input, &option_ignored, &on_l, |input, _| async move {
+        run_simc_once(simc_path, job_id, &input, options, on_p, on_line).await
+    })
+    .await
 }
 
 async fn run_simc_once(
@@ -1625,38 +1669,38 @@ pub async fn run_simc_staged(
     on_sc: impl Fn(&str),
     on_l: impl Fn(&str) + Clone,
 ) -> Result<SimcOutput> {
-    // Held across both tries, so a pause or cancel in between still counts.
+    // Held across all tries, so a pause or cancel in between still counts.
     let _control_guard = JobControlGuard {
         job_id: job_id.to_string(),
     };
     let _cancellation = CancellationGuard::new(job_id);
-    let first = run_simc_staged_once(
-        simc_path,
-        job_id,
-        simc_input,
-        options,
-        combo_count,
-        &on_p,
-        &on_sc,
-        &on_l,
-    )
-    .await;
-    let Some((input, skipped)) = expansion_trait_retry(&first, simc_input, &on_l) else {
-        return first;
+    let option_ignored = AtomicBool::new(false);
+    let on_line = |line: &str| {
+        if crate::expansion_traits::guard::is_ignored(line) {
+            option_ignored.store(true, Ordering::Relaxed);
+        }
+        on_l(line);
     };
-    let mut output = run_simc_staged_once(
-        simc_path,
-        job_id,
-        &input,
-        options,
-        combo_count.saturating_sub(skipped),
-        &on_p,
-        &on_sc,
+    let (on_p, on_sc, on_line) = (&on_p, &on_sc, &on_line);
+    with_expansion_trait_retries(
+        simc_input,
+        &option_ignored,
         &on_l,
+        |input, skipped| async move {
+            run_simc_staged_once(
+                simc_path,
+                job_id,
+                &input,
+                options,
+                combo_count.saturating_sub(skipped),
+                on_p,
+                on_sc,
+                on_line,
+            )
+            .await
+        },
     )
-    .await?;
-    output.without_expansion_traits = Some(skipped);
-    Ok(output)
+    .await
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -2016,7 +2060,10 @@ mod tests {
 
         tokio::time::sleep(Duration::from_millis(20)).await;
         cancelled_control.cancel();
-        assert!(waiting.await.expect("cancelled waiter should finish").is_err());
+        assert!(waiting
+            .await
+            .expect("cancelled waiter should finish")
+            .is_err());
 
         let (started_tx, started_rx) = tokio::sync::oneshot::channel();
         let next_admission = admission.clone();
@@ -2135,6 +2182,49 @@ mod tests {
     }
 
     #[test]
+    fn ignored_option_reads_only_the_unknown_option_note() {
+        assert_eq!(
+            ignored_option(
+                "Trivial: Warning: Unknown option 'one_button_mode' with value '1', ignoring"
+            ),
+            Some("one_button_mode")
+        );
+        assert_eq!(ignored_option("Unknown option 'x' stops the sim"), None);
+    }
+
+    #[tokio::test]
+    async fn an_option_simc_ignores_only_needs_another_run_for_comparisons() {
+        let warning = "Warning: Unknown option 'omnium_talents' with value '1:1', ignoring";
+        let compared = format!("{TRAIT_INPUT}profileset.\"Combo 2\"+=omnium_talents=2:1\n");
+        for (input, runs, skipped) in [(TRAIT_INPUT, 1, 0), (compared.as_str(), 2, 1)] {
+            let count = Mutex::new(0);
+            let (count, ignored) = (&count, &AtomicBool::new(false));
+            let output = with_expansion_trait_retries(
+                input,
+                ignored,
+                |_| {},
+                |input, _| async move {
+                    *count.lock().unwrap() += 1;
+                    let warns = input.contains("omnium_talents")
+                        && crate::expansion_traits::guard::is_ignored(warning);
+                    ignored.store(warns, Ordering::Relaxed);
+                    Ok(SimcOutput {
+                        json: json!({}),
+                        html_report: None,
+                        text_output: None,
+                        expansion_trait_retry: None,
+                    })
+                },
+            )
+            .await
+            .expect("sim");
+            let retried = output.expansion_trait_retry.expect("noted");
+            assert_eq!((retried.skipped, retried.without_all), (skipped, true));
+            assert_eq!(*count.lock().unwrap(), runs);
+        }
+    }
+
+    #[test]
     fn unknown_item_id_reads_only_the_missing_item_note() {
         assert_eq!(
             unknown_item_id(
@@ -2142,7 +2232,10 @@ mod tests {
             ),
             Some(268291)
         );
-        assert_eq!(unknown_item_id("Player A enchant 'X' (id=7987) requires"), None);
+        assert_eq!(
+            unknown_item_id("Player A enchant 'X' (id=7987) requires"),
+            None
+        );
     }
 
     #[test]
@@ -2805,7 +2898,13 @@ fight_style=Patchwerk
         )
         .await
         .expect("direct sim");
-        assert_eq!(direct.without_expansion_traits, Some(0));
+        let without_all = |skipped| {
+            Some(crate::expansion_traits::guard::Retried {
+                skipped,
+                without_all: true,
+            })
+        };
+        assert_eq!(direct.expansion_trait_retry, without_all(0));
         assert_eq!(*runs.lock().unwrap(), 2);
 
         let staged = run_simc_staged(
@@ -2820,7 +2919,7 @@ fight_style=Patchwerk
         )
         .await
         .expect("staged sim");
-        assert_eq!(staged.without_expansion_traits, Some(1));
+        assert_eq!(staged.expansion_trait_retry, without_all(1));
         assert_eq!(*runs.lock().unwrap(), 4);
     }
 

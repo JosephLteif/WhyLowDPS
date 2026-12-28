@@ -86,6 +86,10 @@ pub fn plan<'a>(
 }
 
 impl ComparePlan<'_> {
+    pub fn name(&self) -> &str {
+        self.name
+    }
+
     /// How many setups there are, the equipped one included.
     pub fn setup_count(&self) -> usize {
         self.nodes

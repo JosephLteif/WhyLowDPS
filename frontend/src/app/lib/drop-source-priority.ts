@@ -227,10 +227,15 @@ function groupDrops(
   for (const entry of pool ?? []) {
     const source = sourceFor(entry, sourceInstances);
     if (!source) continue;
+    const own = byItemId.get(entry.item_id) ?? [];
+    const catalystId = entry.catalyst_item_id ?? 0;
+    // Set pieces keep the stats of the item they were made from, so only use another item's set
+    // piece when the result does not say what it was made from.
+    const hasOwnSetPiece = own.some((drop) => drop.itemId === catalystId);
     const matches = new Set(
-      [entry.item_id, entry.catalyst_item_id ?? 0]
-        .flatMap((id) => byItemId.get(id) ?? [])
-        .filter((drop) => drop.source.key === source.key || entry.ilevels.includes(drop.ilevel))
+      [...own, ...(hasOwnSetPiece ? [] : (byItemId.get(catalystId) ?? []))].filter(
+        (drop) => drop.source.key === source.key || entry.ilevels.includes(drop.ilevel)
+      )
     );
     for (const drop of matches) {
       if (drop.source.key === source.key) inPool.add(drop);

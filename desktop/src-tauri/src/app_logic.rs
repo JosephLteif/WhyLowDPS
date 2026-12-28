@@ -449,7 +449,13 @@ pub(crate) fn build_sim_notification_body(
 
     if status.status == "done" {
         match status.result.as_ref().and_then(extract_dps_from_result) {
-            Some(dps) => format!("{player} - {sim_type} - {} DPS", dps.round() as i64),
+            Some(dps) => {
+                let metric = status
+                    .result
+                    .as_ref()
+                    .map_or("DPS", whylowdps_core::dps_metric::label);
+                format!("{player} - {sim_type} - {} {metric}", dps.round() as i64)
+            }
             None => format!("{player} - {sim_type}"),
         }
     } else {
@@ -1037,6 +1043,18 @@ mod tests {
         assert_eq!(
             build_sim_notification_body(&status, &meta),
             "StatusLinked - Top Gear - 12345 DPS"
+        );
+
+        let group = SimStatusResponse {
+            status: "done".to_string(),
+            sim_type: "top_gear".to_string(),
+            simc_input: String::new(),
+            linked_name: Some("Aug".to_string()),
+            result: Some(json!({ "dps": 1105506.0, "dps_metric": "raid_dps" })),
+        };
+        assert_eq!(
+            build_sim_notification_body(&group, &meta),
+            "Aug - Top Gear - 1105506 Group DPS"
         );
 
         let status = SimStatusResponse {

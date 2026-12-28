@@ -4,7 +4,7 @@
 
 use once_cell::sync::Lazy;
 use regex::Regex;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::collections::BTreeSet;
 
@@ -15,6 +15,51 @@ static PROFILESET_RE: Lazy<Regex> =
 
 const SIMC_UNKNOWN_TRAIT: &str = "Unable to find expansion talent";
 
+/// What SimC did with the choices of a run that has to be repeated.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Problem {
+    /// SimC stopped because it does not know a choice, named by its id when it says so.
+    Refused(Option<u64>),
+    /// SimC no longer has the option and went on without it.
+    Ignored,
+    /// SimC died without an error. An unknown choice in a comparison can do that.
+    Crashed,
+}
+
+/// How a sim was run again after SimC could not use all choices.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Retried {
+    /// Compared setups that had to be left out.
+    pub skipped: usize,
+    /// No choice is left at all, not even the equipped ones.
+    pub without_all: bool,
+}
+
+/// Whether SimC says in this log line that it does not have the option.
+pub fn is_ignored(line: &str) -> bool {
+    crate::simc_runner::ignored_option(line) == Some(SIMC_OPTION)
+}
+
+/// What went wrong with the choices, or `None` for every other result.
+pub fn problem_of(error: Option<&str>, option_ignored: bool) -> Option<Problem> {
+    let Some(error) = error else {
+        return option_ignored.then_some(Problem::Ignored);
+    };
+    if let Some((_, rest)) = error.split_once(SIMC_UNKNOWN_TRAIT) {
+        let id = rest
+            .trim_start_matches([' ', '\''])
+            .split(|c: char| !c.is_ascii_digit())
+            .next()
+            .and_then(|id| id.parse().ok());
+        return Some(Problem::Refused(id));
+    }
+    // A crash has no exit code on Linux and macOS and a negative one on Windows.
+    let crashed = ["simc failed (exit None)", "simc failed (exit Some(-"]
+        .iter()
+        .any(|text| error.contains(text));
+    crashed.then_some(Problem::Crashed)
+}
+
 /// Why a sim ran without some of the player's choices.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
@@ -23,8 +68,10 @@ pub enum NoticeKind {
     Removed,
     /// Some choices are not in the game data.
     UnknownChoices,
-    /// The installed SimC build does not know the choices.
+    /// The installed SimC build does not know the choices, so none were used.
     UnsupportedBySimc,
+    /// The installed SimC build does not know some choices. The equipped ones were used.
+    UnsupportedChoices,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -132,6 +179,18 @@ fn rewrite(input: &str, keep: impl Fn(&str) -> Option<String>) -> Filtered {
     }
 }
 
+/// The value with only the parts `keep` accepts, or `None` when nothing is left.
+fn keep_parts(value: &str, keep: impl Fn(&str) -> bool) -> Option<String> {
+    let kept: Vec<&str> = split_value(value).filter(|part| keep(part)).collect();
+    // An appended value starts with the separator.
+    let lead = if value.starts_with('/') { "/" } else { "" };
+    (!kept.is_empty()).then(|| format!("{lead}{}", kept.join("/")))
+}
+
+fn has_choice(value: &str, id: u64) -> bool {
+    split_value(value).any(|part| part.split(':').next().map(str::trim) == Some(&id.to_string()))
+}
+
 fn without_option(input: &str) -> Filtered {
     rewrite(input, |_| None)
 }
@@ -158,12 +217,7 @@ pub fn prepare(input: &str, availability: &Availability) -> PreparedInput {
                 if split_value(value).all(|part| is_known(tree, part)) {
                     return Some(value.to_string());
                 }
-                let kept: Vec<&str> = split_value(value)
-                    .filter(|part| is_known(tree, part))
-                    .collect();
-                // An appended value starts with the separator.
-                let lead = if value.starts_with('/') { "/" } else { "" };
-                (!kept.is_empty()).then(|| format!("{lead}{}", kept.join("/")))
+                keep_parts(value, |part| is_known(tree, part))
             });
             (filtered, NoticeKind::UnknownChoices)
         }
@@ -178,39 +232,82 @@ pub fn prepare(input: &str, availability: &Availability) -> PreparedInput {
     }
 }
 
-/// The input for one more try after SimC refused these choices. `None` for every other error, and
-/// when there is nothing left to take out, so a second try cannot lead to a third.
-pub fn retry_input(error: &str, input: &str) -> Option<(String, usize)> {
-    if !error.contains(SIMC_UNKNOWN_TRAIT) {
-        return None;
+/// The input for another try after SimC could not use the choices. `None` when another try cannot
+/// help.
+///
+/// The first try only leaves out comparisons with the choice SimC named. Everything else is taken out
+/// together, because comparisons against a changed equipped setup would show wrong gains. Each try has
+/// fewer choices than the one before, and none are left after the second.
+pub fn retry_input(
+    problem: &Problem,
+    input: &str,
+    earlier: Option<Retried>,
+) -> Option<(String, Retried)> {
+    let skipped_before = earlier.map_or(0, |earlier| earlier.skipped);
+    if let (Problem::Refused(Some(id)), None) = (problem, earlier) {
+        let is_equipped = input
+            .lines()
+            .filter_map(|line| option_value(line.trim()))
+            .any(|value| has_choice(value, *id));
+        if !is_equipped {
+            let filtered = rewrite(input, |value| {
+                if has_choice(value, *id) {
+                    keep_parts(value, |part| !has_choice(part, *id))
+                } else {
+                    Some(value.to_string())
+                }
+            });
+            if filtered.changed {
+                let retried = Retried {
+                    skipped: filtered.skipped_comparisons,
+                    without_all: false,
+                };
+                return Some((filtered.input, retried));
+            }
+        }
     }
     let filtered = without_option(input);
-    filtered
-        .changed
-        .then_some((filtered.input, filtered.skipped_comparisons))
+    if *problem == Problem::Crashed && filtered.skipped_comparisons == 0 {
+        return None;
+    }
+    let retried = Retried {
+        skipped: skipped_before + filtered.skipped_comparisons,
+        without_all: true,
+    };
+    filtered.changed.then_some((filtered.input, retried))
 }
 
 /// Add the names of the used choices and any warning to a finished result.
 ///
-/// `skipped_by_retry` is set when SimC refused the choices and the sim ran again without them.
+/// `retried` is set when SimC could not use all choices and the sim ran again.
 pub fn annotate_result(
     parsed: &mut Value,
     job_metadata: Option<&Value>,
     notice: Option<Notice>,
-    skipped_by_retry: Option<usize>,
+    retried: Option<Retried>,
 ) {
-    let notice = match skipped_by_retry {
-        Some(skipped) => Some(Notice {
-            kind: NoticeKind::UnsupportedBySimc,
+    let notice = match retried {
+        Some(retried) => Some(Notice {
+            kind: if retried.without_all {
+                NoticeKind::UnsupportedBySimc
+            } else {
+                NoticeKind::UnsupportedChoices
+            },
+            skipped_comparisons: retried.skipped
+                + notice
+                    .as_ref()
+                    .map_or(0, |notice| notice.skipped_comparisons),
             name: notice.map_or_else(|| system_name(&super::current()), |notice| notice.name),
-            skipped_comparisons: skipped,
         }),
         None => notice,
     };
     // Rows only list choices that were really part of the sim.
-    let ran_without = notice
-        .as_ref()
-        .is_some_and(|notice| notice.kind != NoticeKind::UnknownChoices);
+    let ran_without = notice.as_ref().is_some_and(|notice| {
+        matches!(
+            notice.kind,
+            NoticeKind::Removed | NoticeKind::UnsupportedBySimc
+        )
+    });
     if !ran_without {
         if let Some(stored) = job_metadata.and_then(|meta| meta.get(super::compare::METADATA_KEY)) {
             super::compare::attach_choices(parsed, stored);
@@ -286,14 +383,63 @@ mod tests {
     }
 
     #[test]
-    fn retry_is_limited_to_this_error_and_to_one_try() {
-        let input = "mage=\"A\"\nomnium_talents=101:1\nprofileset.\"Combo 2\"+=omnium_talents=102:1\nprofileset.\"Combo 3\"+=head=,id=1\n";
-        assert_eq!(retry_input("simc failed: something else", input), None);
+    fn problems_are_told_apart() {
+        assert_eq!(
+            problem_of(Some(ERROR), false),
+            Some(Problem::Refused(Some(1)))
+        );
+        assert_eq!(problem_of(None, true), Some(Problem::Ignored));
+        assert_eq!(problem_of(None, false), None);
+        for crash in [
+            "simc failed (exit None): x",
+            "simc failed (exit Some(-1073741819)): x",
+        ] {
+            assert_eq!(problem_of(Some(crash), false), Some(Problem::Crashed));
+        }
+        assert_eq!(
+            problem_of(Some("simc failed (exit Some(1)): x"), true),
+            None
+        );
 
-        let (retried, skipped) = retry_input(ERROR, input).expect("retry");
-        assert_eq!(retried, "mage=\"A\"\nprofileset.\"Combo 3\"+=head=,id=1\n");
-        assert_eq!(skipped, 1);
-        assert_eq!(retry_input(ERROR, &retried), None);
+        let warning =
+            "Trivial: Warning: Unknown option 'omnium_talents' with value '1:1', ignoring";
+        assert!(is_ignored(warning));
+        assert!(!is_ignored(&warning.replace("omnium_talents", "head")));
+    }
+
+    const COMPARED: &str = "mage=\"A\"\nomnium_talents=101:1\nprofileset.\"Combo 2\"+=omnium_talents=102:1\nprofileset.\"Combo 3\"+=omnium_talents=103:1\nprofileset.\"Combo 4\"+=head=,id=1\n";
+
+    #[test]
+    fn a_refused_comparison_leaves_the_others_alone_and_a_second_refusal_drops_all() {
+        let refused = |id| Problem::Refused(Some(id));
+        let (input, first) = retry_input(&refused(102), COMPARED, None).expect("first retry");
+        assert_eq!(
+            input,
+            "mage=\"A\"\nomnium_talents=101:1\nprofileset.\"Combo 3\"+=omnium_talents=103:1\nprofileset.\"Combo 4\"+=head=,id=1\n"
+        );
+        assert_eq!((first.skipped, first.without_all), (1, false));
+
+        let (input, second) = retry_input(&refused(103), &input, Some(first)).expect("second");
+        assert_eq!(input, "mage=\"A\"\nprofileset.\"Combo 4\"+=head=,id=1\n");
+        assert_eq!((second.skipped, second.without_all), (2, true));
+        assert_eq!(retry_input(&refused(103), &input, Some(second)), None);
+    }
+
+    #[test]
+    fn a_problem_with_the_equipped_choices_drops_all() {
+        for problem in [
+            Problem::Refused(Some(101)),
+            Problem::Refused(None),
+            Problem::Ignored,
+            Problem::Crashed,
+        ] {
+            let (input, retried) = retry_input(&problem, COMPARED, None).expect("retry");
+            assert_eq!(input, "mage=\"A\"\nprofileset.\"Combo 4\"+=head=,id=1\n");
+            assert_eq!((retried.skipped, retried.without_all), (2, true));
+        }
+        // Without comparisons, a crash has another reason.
+        let plain = "mage=\"A\"\nomnium_talents=101:1\n";
+        assert_eq!(retry_input(&Problem::Crashed, plain, None), None);
     }
 
     #[test]
@@ -309,13 +455,34 @@ mod tests {
         assert!(normal.get("expansion_trait_warning").is_none());
 
         let mut retried = result();
-        annotate_result(&mut retried, Some(&meta), None, Some(2));
+        let without_all = Retried {
+            skipped: 2,
+            without_all: true,
+        };
+        annotate_result(&mut retried, Some(&meta), None, Some(without_all));
         assert!(retried["results"][0].get("expansion_traits").is_none());
         assert_eq!(
             retried["expansion_trait_warning"]["kind"],
             "unsupported_by_simc"
         );
         assert_eq!(retried["expansion_trait_warning"]["skipped_comparisons"], 2);
+
+        let mut partly = result();
+        let earlier = Notice {
+            kind: NoticeKind::UnknownChoices,
+            name: "Power".to_string(),
+            skipped_comparisons: 1,
+        };
+        let some_left_out = Retried {
+            skipped: 2,
+            without_all: false,
+        };
+        annotate_result(&mut partly, Some(&meta), Some(earlier), Some(some_left_out));
+        assert_eq!(partly["results"][0]["expansion_traits"]["name"], "Power");
+        assert_eq!(
+            partly["expansion_trait_warning"],
+            json!({ "kind": "unsupported_choices", "name": "Power", "skipped_comparisons": 3 })
+        );
 
         let mut unused = result();
         annotate_result(&mut unused, None, None, None);

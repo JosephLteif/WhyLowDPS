@@ -217,7 +217,8 @@ export default function DropSourcePriority({
           <p className="mt-1 max-w-[70ch] leading-5">
             It is what one item from that source gains you on average, if every item is equally
             likely to drop. Items that are worse, inside the margin of error or not simmed count as
-            no gain. Each item counts once, with its best result.
+            no gain. Each item counts once, with its best result. That can include a Catalyst change
+            or upgrades you still have to pay for. Pick one spec to match your loot spec.
           </p>
         </details>
       ) : null}

@@ -256,4 +256,20 @@ describe('prepareSourceDrops', () => {
     });
     expect(chosen.drops?.Head[1].dungeon_info?.c.ilvl).toBe(250);
   });
+
+  it('names crafted items by profession, so results do not list one name many times', () => {
+    const input = {
+      Head: ['Tailoring', 'Blacksmithing'].map((encounter, index) =>
+        item(index + 1, { crafted_levels: [331], encounter, instance_id: -33 - index })
+      ),
+    };
+    const pair = { token: 'haste/mastery', label: 'Haste / Mastery', bonus_ids: [88] };
+    for (const entry of input.Head) entry.stats = [{ id: 24 }, { id: 25 }];
+    const { drops } = prepareSourceDrops(input, source('crafted'), 'c', {
+      ...base,
+      craftedLevel: 331,
+      crafted: { ...crafted, pair },
+    });
+    expect(drops?.Head.map((entry) => entry.instance_name)).toEqual(['Tailoring', 'Blacksmithing']);
+  });
 });

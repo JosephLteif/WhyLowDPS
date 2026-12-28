@@ -213,6 +213,9 @@ export default function DropFinderPage() {
   const [category, setCategory] = useState<Category | ''>('');
   const browseCats = useMemo(() => [...dungeonCats, ...sources], [dungeonCats, sources]);
   const activeSource = sources.find((source) => source.kind === category);
+  // The list may not be loaded yet, or not at all. Its items have no item level without it.
+  const categoryKnown =
+    !category || category === 'raids' || browseCats.some(({ cat }) => cat.key === category);
   const {
     drops,
     leftOut,
@@ -223,7 +226,7 @@ export default function DropFinderPage() {
   } = useSourceDrops(
     activeSource,
     // While loading, the drops still belong to the previous selection.
-    activeSource && dropState === 'loading' ? null : rawDrops,
+    !categoryKnown || (activeSource && dropState === 'loading') ? null : rawDrops,
     upgradeTracks,
     simcInput
   );
@@ -519,9 +522,10 @@ export default function DropFinderPage() {
                 ? slotFromInventoryType(item.inventory_type)
                 : slotLabelToSimSlot(slot);
             if (!convertSlot) continue;
-            // Catalyst conversion for a given class/slot resolves to the same tier target item.
-            // Count one catalyst candidate per resulting slot+upgrade state, not per source item.
-            const catalystKey = [convertSlot, resolved.ilvl, baseBonusKey, 1].join('|');
+            // Items of one slot become the same set piece, but each keeps its own stats.
+            const catalystKey = [convertSlot, resolved.ilvl, baseBonusKey, item.item_id, 1].join(
+              '|'
+            );
             if (!seen.has(catalystKey)) {
               seen.add(catalystKey);
               autoCatalystCombos += 1;
@@ -717,7 +721,7 @@ export default function DropFinderPage() {
     const dropItems: SimDropItem[] = [];
     const seenCandidates = new Set<string>();
     const catalystIds = new Map<number, number>();
-    const dedupeKey = (candidate: SimDropItem) => {
+    const dedupeKey = (candidate: SimDropItem, originId: number) => {
       const bonus = [...(candidate.bonus_ids ?? [])].sort((a, b) => a - b).join(':');
       return [
         candidate.slot || '',
@@ -725,11 +729,12 @@ export default function DropFinderPage() {
         candidate.ilevel,
         bonus,
         candidate.inventory_type ?? 0,
-        candidate.is_catalyst ? 1 : 0,
+        // A Catalyst piece keeps the stats of the item it was made from.
+        originId,
       ].join('|');
     };
-    const pushCandidate = (candidate: SimDropItem) => {
-      const key = dedupeKey(candidate);
+    const pushCandidate = (candidate: SimDropItem, originId = 0) => {
+      const key = dedupeKey(candidate, originId);
       if (seenCandidates.has(key)) return;
       seenCandidates.add(key);
       dropItems.push(candidate);
@@ -785,10 +790,13 @@ export default function DropFinderPage() {
                     }
                   );
                   catalystIds.set(item.item_id, catalyzed.item_id);
-                  pushCandidate({
-                    ...catalyzed,
-                    slot: catalyzed.slot || convertSlot,
-                  });
+                  pushCandidate(
+                    {
+                      ...catalyzed,
+                      slot: catalyzed.slot || convertSlot,
+                    },
+                    item.item_id
+                  );
                 } catch {
                   // Keep original candidate only when conversion fails.
                 }
@@ -1098,6 +1106,7 @@ export default function DropFinderPage() {
             <div className="max-w-xs">
               <p className="label-text">Upgrade level</p>
               <CustomSelect
+                ariaLabel="Upgrade level"
                 value={String(upgradeLevel)}
                 options={upgradeLevelOptions.map((option) => ({
                   value: String(option.key),
@@ -1227,6 +1236,12 @@ export default function DropFinderPage() {
       )}
 
       {dropState === 'loading' && !drops && <Spinner />}
+
+      {!categoryKnown && !loading && rawDrops && (
+        <p className="py-6 text-center text-sm text-zinc-300" role="status">
+          The data for this source is not available right now. Choose another category.
+        </p>
+      )}
 
       {dropState === 'loading' && drops && (
         <div className="flex items-center justify-center py-2">

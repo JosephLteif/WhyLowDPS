@@ -706,6 +706,10 @@ pub fn generate_droptimizer_input(
                 let Some(tier_info) = crate::item_db::catalyst_tier_item(cid, inv_type) else {
                     continue;
                 };
+                // A token from an earlier season does not give this season's tier.
+                if !crate::item_db::token_gives(item.item_id, tier_info.item_id) {
+                    continue;
+                }
                 let converted = crate::gear_resolver::build_catalyst_item(item, &tier_info, slot);
                 candidates.push((slot.to_string(), converted));
             }
@@ -739,8 +743,13 @@ pub fn generate_droptimizer_input(
             }
 
             // Skip an item that would go over an equip limit, such as a third embellishment.
+            let removes_off_hand =
+                candidate_item.inventory_type == 17 && slot == "main_hand" && spec != "fury";
             let mut worn = equipped_set.clone();
             worn.insert(slot.clone(), candidate_item.clone());
+            if removes_off_hand {
+                worn.remove("off_hand");
+            }
             if equipped_is_valid && !crate::profileset::validation::validate_item_limits(&worn) {
                 continue;
             }
@@ -777,7 +786,7 @@ pub fn generate_droptimizer_input(
             let c_name = format!("Combo {}", combo_idx);
             lines.push(format!("### {}", c_name));
             lines.push(format!("profileset.\"{}\"+={}={}", c_name, slot, simc));
-            if candidate_item.inventory_type == 17 && slot == "main_hand" && spec != "fury" {
+            if removes_off_hand {
                 lines.push(format!("profileset.\"{}\"+=off_hand=,", c_name));
             }
             if !talents.is_empty() {
@@ -1044,8 +1053,17 @@ mod droptimizer_tests {
         // A third embellishment is not allowed; replacing one of the two is.
         let (input, count, _) =
             generate_droptimizer_input(profile, &[crafted(10, "legs"), crafted(11, "head")], false);
+        // A staff takes the off-hand away, and its embellishment with it.
+        let mut staff = crafted(12, "main_hand");
+        staff.inventory_type = 17;
+        let (with_staff, _, _) = generate_droptimizer_input(
+            "mage=\"T\"\nspec=fire\nhead=,id=1,bonus_id=77\nmain_hand=,id=4\noff_hand=,id=5,bonus_id=77\n",
+            &[staff],
+            false,
+        );
         *state::ITEM_LIMIT_CATS.write().unwrap() = previous;
 
+        assert!(with_staff.contains("+=main_hand=,id=12"), "{with_staff}");
         assert_eq!(count, 1);
         assert!(input.contains("head=,id=11,bonus_id=77,crafted_stats=36/49,ilevel=300"));
         assert!(!input.contains("id=10"));

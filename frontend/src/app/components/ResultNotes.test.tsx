@@ -17,6 +17,19 @@ describe('ResultNotes', () => {
     expect(screen.getByText('Rotation: One Button.')).toBeInTheDocument();
   });
 
+  it('says so when SimC could not play the chosen rotation', () => {
+    const { rerender } = render(<ResultNotes result={{ rotation_unsupported: 'one_button' }} />);
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Your SimC version cannot play One Button. This result uses the best rotation instead.'
+    );
+    rerender(
+      <ResultNotes result={{ rotation: 'assisted_combat', rotation_unsupported: 'one_button' }} />
+    );
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'This result uses Assisted Combat instead.'
+    );
+  });
+
   it('adds the group value to a quick sim', () => {
     render(<ResultNotes result={{ group_dps: 1106667 }} />);
     expect(screen.getByText('Group DPS: 1,106,667.')).toBeInTheDocument();

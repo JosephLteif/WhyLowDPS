@@ -352,6 +352,15 @@ export function unsavableLabels(values: SetupValues): string[] {
   );
 }
 
+/** Fights and SimC text that the setup has and the current settings do not. */
+export function emptiedLabels(saved: SetupValues, current: SetupValues): string[] {
+  const isFilled = (value: unknown) =>
+    typeof value === 'string' ? value.trim() !== '' : Array.isArray(value) && value.length > 0;
+  return SETUP_FIELDS.filter((field) => field.simcText || field.key === scenariosField.key)
+    .filter((field) => isFilled(saved[field.key]) && !isFilled(current[field.key]))
+    .map((field) => field.label);
+}
+
 /** Turns a saved setup into settings that work now, and says in plain words what was replaced. */
 export function resolveSetup(
   saved: SetupValues,

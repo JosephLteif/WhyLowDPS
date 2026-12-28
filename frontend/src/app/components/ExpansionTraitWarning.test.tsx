@@ -6,6 +6,7 @@ describe('ExpansionTraitWarning', () => {
   it.each([
     ['removed', 'This sim ran without Test Folio'],
     ['unknown_choices', 'Some Test Folio choices were left out'],
+    ['unsupported_choices', 'Some Test Folio choices were left out'],
     ['unsupported_by_simc', 'This sim ran without Test Folio'],
   ])('explains %s', (kind, title) => {
     render(

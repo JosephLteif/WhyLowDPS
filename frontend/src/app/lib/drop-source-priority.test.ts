@@ -324,6 +324,24 @@ describe('Catalyst pieces and tier tokens', () => {
     expect(source.expectedGain).toBeCloseTo(800 / 3);
   });
 
+  it('do not share a result when made from different items', () => {
+    const weaker: TopGearResult = {
+      ...result(200, [item({ item_id: 90, encounter: 'Boss Two' })]),
+      profileset_name: 'Combo 4',
+    };
+    const catalystOrigins = parseCatalystOrigins(
+      'profileset."Combo 3"+=head=,id=90,redirected_base_stats=1\nprofileset."Combo 4"+=head=,id=90,redirected_base_stats=2'
+    );
+    const sources = buildDropSourcePriorities([catalyst, weaker], [], undefined, {
+      catalystOrigins,
+      pool: [
+        poolItem(1, { catalyst_item_id: 90 }),
+        poolItem(2, { catalyst_item_id: 90, encounter: 'Boss Two' }),
+      ],
+    });
+    expect(sources.map((source) => source.expectedGain)).toEqual([500, 200]);
+  });
+
   it('are linked through the SimC input in results without a pool', () => {
     const catalystOrigins = parseCatalystOrigins(
       'profileset."Combo 2"+=head=,id=1\nprofileset."Combo 3"+=head=,id=90,redirected_base_stats=1'

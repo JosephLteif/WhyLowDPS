@@ -128,6 +128,12 @@ fn generate_top_gear_profilesets(
 
     let availability = expansion_traits::current();
     if let Some(plan) = compare::plan(&availability, &simc_input, &req.expansion_trait_choices) {
+        if combo_count == 0 && consumables.is_some() {
+            return Err(crate::error::AppError::SimcError(format!(
+                "Select at least one more item or talent build to compare consumables together with {}.",
+                plan.name()
+            )));
+        }
         let (combos, names) = compare::expand(
             &plan,
             compare::GearCombos {
@@ -346,10 +352,8 @@ mod tests {
             vec![json!({ "upgrade_costs": { "3008": 12 } })],
         )]);
 
-        let currencies = top_gear_currency_metadata(
-            &combo_metadata,
-            "# upgrade_currencies = c:3009:45",
-        );
+        let currencies =
+            top_gear_currency_metadata(&combo_metadata, "# upgrade_currencies = c:3009:45");
 
         assert_eq!(currencies["3008"]["id"].as_u64(), Some(3008));
         assert_eq!(currencies["3009"]["id"].as_u64(), Some(3009));
@@ -443,6 +447,17 @@ mod tests {
             .generated_input
             .contains("+=omnium_talents=12:1/21:1"));
         assert!(compared.expansion_traits.is_some());
+
+        let mut with_flasks = request;
+        with_flasks.items_by_slot = Some(HashMap::new());
+        with_flasks.selected_items = HashMap::new();
+        with_flasks.options.consumable_matrix_flasks = vec!["a".to_string(), "b".to_string()];
+        for include_input in [true, false] {
+            let error = generate_top_gear_profilesets(&with_flasks, include_input)
+                .err()
+                .expect("the flasks would be ignored");
+            assert!(error.to_string().contains("compare consumables together"));
+        }
 
         expansion_traits::load(empty.path());
     }

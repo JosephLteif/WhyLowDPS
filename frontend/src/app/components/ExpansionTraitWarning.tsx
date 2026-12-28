@@ -16,10 +16,13 @@ export default function ExpansionTraitWarning({ warning }: { warning?: unknown }
     title = `Some ${system} choices were left out`;
     detail =
       'The game data does not have them. Sync the game data, then export your character again.';
+  } else if (kind === 'unsupported_choices') {
+    title = `Some ${system} choices were left out`;
+    detail = 'Your SimC version does not know them. Updating SimC usually fixes this.';
   } else if (kind === 'unsupported_by_simc') {
     title = `This sim ran without ${system}`;
     detail =
-      'Your SimC version does not know one of your choices. Your real DPS is probably higher. Updating SimC usually fixes this.';
+      'Your SimC version could not use your choices. Your real DPS is probably higher. Updating SimC usually fixes this.';
   } else {
     return null;
   }

@@ -25,8 +25,10 @@ pub(crate) struct Measured {
 }
 
 pub(crate) struct Ranking {
-    /// SimC measured the candidates in group damage first.
-    ranked_by_group: bool,
+    /// SimC measured the candidates in the player's own DPS first.
+    ranked_by_own: bool,
+    /// SimC said which metric it used.
+    metric_named: bool,
     /// The result uses group damage. False when the baseline has none, so both sides fall back.
     uses_group: bool,
     pub baseline: Measured,
@@ -62,11 +64,11 @@ fn group_sample(sim: &Value) -> Option<Measured> {
 impl Ranking {
     pub fn new(sim: &Value, player: &Value) -> Self {
         let own = sample(player.get("collected_data").and_then(|c| c.get("dps")));
-        let ranked_by_group =
-            is_group_metric(sim.get("profilesets").and_then(|sets| sets.get("metric")));
-        let group = ranked_by_group.then(|| group_sample(sim)).flatten();
+        let metric = sim.get("profilesets").and_then(|sets| sets.get("metric"));
+        let group = is_group_metric(metric).then(|| group_sample(sim)).flatten();
         Self {
-            ranked_by_group,
+            ranked_by_own: is_own_metric(metric),
+            metric_named: metric.is_some_and(|metric| !metric.is_null()),
             uses_group: group.is_some(),
             baseline: group.unwrap_or(own),
             own,
@@ -76,14 +78,20 @@ impl Ranking {
     /// The candidate in the metric of the baseline. `None` when SimC did not report that metric,
     /// because comparing two different metrics would be worse than leaving the candidate out.
     pub fn candidate(&self, profileset: &Value) -> Option<Measured> {
-        let source = if self.ranked_by_group && !self.uses_group {
+        let own = || {
             profileset
                 .get("additional_metrics")?
                 .as_array()?
                 .iter()
-                .find(|entry| is_own_metric(entry.get("metric")))?
-        } else {
+                .find(|entry| is_own_metric(entry.get("metric")))
+        };
+        let source = if self.uses_group || self.ranked_by_own {
             profileset
+        } else if self.metric_named {
+            own()?
+        } else {
+            // Without a name, a separate own DPS value means the main one is something else.
+            own().unwrap_or(profileset)
         };
         Some(Measured {
             mean: source.get("mean").and_then(Value::as_f64).unwrap_or(0.0),
@@ -192,6 +200,22 @@ mod tests {
         let parsed = parse_top_gear_result(&raw(raid, "Damage per Second"), None);
         assert!(parsed.get("dps_metric").is_none());
         assert_eq!(parsed["base_dps"], 8753.0);
+    }
+
+    #[test]
+    fn an_unknown_ranking_metric_is_never_compared_with_own_dps() {
+        let raid = json!({ "mean": 1106667.0, "mean_std_dev": 900.0 });
+        let mut renamed = raw(raid, "Total Group Damage");
+        assert_eq!(
+            candidate(&parse_top_gear_result(&renamed, None))["dps"],
+            8429.0
+        );
+        // The same when SimC stops naming the metric.
+        renamed["sim"]["profilesets"]["metric"] = Value::Null;
+        assert_eq!(
+            candidate(&parse_top_gear_result(&renamed, None))["dps"],
+            8429.0
+        );
     }
 
     #[test]

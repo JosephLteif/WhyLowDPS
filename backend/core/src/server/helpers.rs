@@ -50,7 +50,7 @@ pub(super) fn resolve_simc_binary_for_request(simc_path: &Path) -> Result<PathBu
 pub(super) fn sanitize_custom_simc(input: &str) -> String {
     input
         .lines()
-        .filter(|line| !crate::simc_input_guard::has_blocked_option(line))
+        .filter(|line| !crate::simc_input_guard::has_file_option(line))
         .collect::<Vec<_>>()
         .join("\n")
 }
@@ -619,6 +619,8 @@ pub(super) fn spawn_staged_sim(
         let jid_logs = job_id.clone();
         let unknown_items = Arc::new(Mutex::new(BTreeSet::new()));
         let unknown_items_seen = unknown_items.clone();
+        let ignored_options = Arc::new(Mutex::new(BTreeSet::new()));
+        let ignored_options_seen = ignored_options.clone();
         let prepared = expansion_traits::guard::prepare(&simc_input, &expansion_traits::current());
         match simc_runner::run_simc_staged(
             &simc,
@@ -637,6 +639,10 @@ pub(super) fn spawn_staged_sim(
                     .lock()
                     .unwrap()
                     .extend(simc_runner::unknown_item_id(line));
+                ignored_options_seen
+                    .lock()
+                    .unwrap()
+                    .extend(simc_runner::ignored_option(line).map(str::to_string));
                 logs.push_line(&jid_logs, line.to_string());
             },
         )
@@ -681,13 +687,17 @@ pub(super) fn spawn_staged_sim(
                 }
 
                 inject_realm(&mut parsed, &simc_input);
-                super::rotation::inject_result(&mut parsed, &simc_input);
+                super::rotation::inject_result(
+                    &mut parsed,
+                    &simc_input,
+                    &ignored_options.lock().unwrap(),
+                );
                 inject_skipped_items(&mut parsed, &simc_input, &unknown_items.lock().unwrap());
                 expansion_traits::guard::annotate_result(
                     &mut parsed,
                     combo_meta_val.as_ref(),
                     prepared.notice,
-                    output.without_expansion_traits,
+                    output.expansion_trait_retry,
                 );
                 let result_str = serde_json::to_string(&parsed).unwrap_or_default();
                 let raw_str = serde_json::to_string(&output.json).ok();
@@ -737,6 +747,8 @@ pub(super) fn spawn_direct_sim(
         let log_job_id = job_id.clone();
         let unknown_items = Arc::new(Mutex::new(BTreeSet::new()));
         let unknown_items_seen = unknown_items.clone();
+        let ignored_options = Arc::new(Mutex::new(BTreeSet::new()));
+        let ignored_options_seen = ignored_options.clone();
 
         let prepared = expansion_traits::guard::prepare(&simc_input, &expansion_traits::current());
         match simc_runner::run_simc(
@@ -758,6 +770,10 @@ pub(super) fn spawn_direct_sim(
                     .lock()
                     .unwrap()
                     .extend(simc_runner::unknown_item_id(line));
+                ignored_options_seen
+                    .lock()
+                    .unwrap()
+                    .extend(simc_runner::ignored_option(line).map(str::to_string));
                 logs.push_line(&log_job_id, line.to_string());
             },
         )
@@ -781,13 +797,17 @@ pub(super) fn spawn_direct_sim(
                     }
                 }
                 inject_realm(&mut parsed, &simc_input);
-                super::rotation::inject_result(&mut parsed, &simc_input);
+                super::rotation::inject_result(
+                    &mut parsed,
+                    &simc_input,
+                    &ignored_options.lock().unwrap(),
+                );
                 inject_skipped_items(&mut parsed, &simc_input, &unknown_items.lock().unwrap());
                 expansion_traits::guard::annotate_result(
                     &mut parsed,
                     None,
                     prepared.notice,
-                    output.without_expansion_traits,
+                    output.expansion_trait_retry,
                 );
                 let result_str = serde_json::to_string(&parsed).unwrap_or_default();
                 let raw_str = serde_json::to_string(&output.json).ok();
@@ -901,11 +921,13 @@ mod tests {
     #[test]
     fn sanitize_custom_simc_strips_output_directives_and_keeps_safe_lines() {
         let sanitized = sanitize_custom_simc(
-            "actions+=/use_item,name=safe\n output=/tmp/out.simc\nHTML=report.html\njson2=report.json\nxml=report.xml\n# keep comment",
+            "actions+=/use_item,name=safe\nactions.$(list)+=/wait\n output=/tmp/out.simc\nHTML=report.html\njson2=report.json\nxml=report.xml\n# keep comment",
         );
 
         assert!(sanitized.contains("actions+=/use_item,name=safe"));
         assert!(sanitized.contains("# keep comment"));
+        // Not dropped in silence: the check before the run refuses it with a message.
+        assert!(sanitized.contains("actions.$(list)+=/wait"));
         assert!(!sanitized.contains("output=/tmp/out.simc"));
         assert!(!sanitized.contains("HTML=report.html"));
         assert!(!sanitized.contains("json2=report.json"));

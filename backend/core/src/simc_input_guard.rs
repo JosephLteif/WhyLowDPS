@@ -41,14 +41,16 @@ fn tokens(line: &str) -> Vec<String> {
 }
 
 fn is_comment(line: &str) -> bool {
-    line.trim_start_matches([' ', '\t', '\r']).starts_with('#')
+    line.trim_start_matches(['\u{feff}', ' ', '\t', '\r'])
+        .starts_with('#')
 }
 
 /// The name of the blocked option in `token`, if it has one.
 fn blocked_in_token(token: &str) -> Option<String> {
     let (name, value) = token.split_once('=')?;
     if name.starts_with("profileset.") {
-        // A profileset wraps another option: `profileset.a+=html=x`.
+        // A profileset wraps another option: `profileset.a+=html=x`. Parts after a space are checked
+        // too, in case SimC ever splits them.
         return tokens(value).iter().find_map(|t| blocked_in_token(t));
     }
     if name.starts_with("$(") && name.ends_with(')') {
@@ -69,15 +71,20 @@ fn file_in_token(token: &str) -> Option<String> {
     match token.split_once('=') {
         None => Some(token.to_string()),
         Some((name, value)) if name.starts_with("profileset.") => {
-            tokens(value).iter().find_map(|t| file_in_token(t))
+            // SimC keeps the value in one piece, also when it has spaces in quotes.
+            let value = value.trim();
+            (!value.is_empty()).then(|| file_in_token(value)).flatten()
         }
         Some(_) => None,
     }
 }
 
-/// Whether a line uses an option that reads or writes a file.
-pub fn has_blocked_option(line: &str) -> bool {
-    !is_comment(line) && tokens(line).iter().any(|t| blocked_in_token(t).is_some())
+/// Whether a line names an option that reads or writes a file. Lines `check` refuses for another
+/// reason are not included, so they can be reported instead of dropped.
+pub fn has_file_option(line: &str) -> bool {
+    let names_file_option =
+        |token: &String| blocked_in_token(token).is_some_and(|name| !name.contains("$("));
+    !is_comment(line) && tokens(line).iter().any(names_file_option)
 }
 
 /// Check a complete SimC input. The error is written for the user.
@@ -145,14 +152,18 @@ mod tests {
             $(target)=main\nactions+=/execute,if=buff.x.up&(a=1|b>2),target=$(target)\n\
             profileset.\"Combo 2\"+=off_hand=,\nprofileset.\"Combo 2\"+=talents=ABC=\n\
             main_hand=,id=1,bonus_id=2/3\noverride.bloodlust=1 optimal_raid=0\n\
-            raid_events+=/adds,count=3,name=\"save me\"\n";
+            raid_events+=/adds,count=3,name=\"save me\"\n\
+            profileset.\"Combo 3\"+=raid_events=\"/adds,name=Big Add\"\n";
         assert_eq!(check(input), Ok(()));
+        assert_eq!(check("\u{feff}# SimC Addon 12.1"), Ok(()));
     }
 
     #[test]
     fn finds_blocked_options_but_leaves_other_mistakes_to_the_full_check() {
-        assert!(has_blocked_option("a=1 html=x"));
-        assert!(!has_blocked_option("# html=x"));
-        assert!(!has_blocked_option("a typo"));
+        assert!(has_file_option("a=1 html=x"));
+        assert!(!has_file_option("# html=x"));
+        assert!(!has_file_option("a typo"));
+        assert!(!has_file_option("actions.$(list)+=/wait"));
+        assert!(check("actions.$(list)+=/wait").is_err());
     }
 }

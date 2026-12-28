@@ -5,6 +5,7 @@ import DropFinderPage from './page';
 
 type Payload = { drop_items: Record<string, unknown>[] } | null;
 const submitted = vi.hoisted(() => ({ build: null as null | (() => Promise<Payload>) }));
+const server = vi.hoisted(() => ({ tracksFail: false }));
 
 vi.mock('../components/SimContext', () => ({
   useSimContext: () => ({
@@ -72,6 +73,7 @@ vi.mock('../lib/api', async (importOriginal) => ({
       };
     }
     if (url.endsWith('/api/upgrade-tracks')) {
+      if (server.tracksFail) throw new Error('offline');
       return ['Champion', 'Hero'].flatMap((name, track) =>
         [1, 2, 3].map((level) => ({
           name,
@@ -102,7 +104,10 @@ const openCategory = async (name: string) =>
   fireEvent.click(await screen.findByRole('button', { name }));
 
 describe('Drop Finder sources', () => {
-  beforeEach(() => vi.mocked(consumeSimAgainState).mockReturnValue(null));
+  beforeEach(() => {
+    server.tracksFail = false;
+    vi.mocked(consumeSimAgainState).mockReturnValue(null);
+  });
 
   it('offers only the sources of the season and sends their item level and labels', async () => {
     render(<DropFinderPage />);
@@ -152,5 +157,18 @@ describe('Drop Finder sources', () => {
     render(<DropFinderPage />);
     expect(await screen.findByText('Delve Hood')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Delves' })).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('never sims a saved source whose reward ranks did not load', async () => {
+    server.tracksFail = true;
+    vi.mocked(consumeSimAgainState).mockReturnValue({
+      category: 'delves',
+      selectedId: '-801',
+      selected: [11],
+    });
+    render(<DropFinderPage />);
+    expect(await screen.findByText(/not available right now/)).toBeInTheDocument();
+    expect(screen.queryByText('Delve Hood')).toBeNull();
+    expect(await submitted.build?.()).toBeNull();
   });
 });

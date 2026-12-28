@@ -89,6 +89,30 @@ describe('SimSetupPicker', () => {
     expect(screen.queryByText('Edited')).toBeNull();
   });
 
+  it('asks before a save empties SimC text', async () => {
+    store([setup('a', 'Route', { customApl: 'actions=/wait' })], 'a');
+    const saved = () => JSON.parse(localStorage.getItem(SIM_SETUPS_STORAGE_KEY)!).setups[0].values;
+    // After a restart the setup is still in use, but the text is not.
+    await show();
+    click('Save');
+    expect(screen.getByText(/settings that are empty now: Custom APL/)).toBeInTheDocument();
+    expect(saved().customApl).toBe('actions=/wait');
+    click('Cancel');
+    expect(saved().customApl).toBe('actions=/wait');
+    click('Save');
+    click('Save anyway');
+    await waitFor(() => expect(saved().customApl).toBe(''));
+  });
+
+  it('keeps the keyboard position after a rename', async () => {
+    store([setup('a', 'Raid', {})]);
+    await show();
+    click('Manage setups');
+    click('Rename Raid');
+    click('Save');
+    expect(screen.getByRole('button', { name: 'Done managing setups' })).toHaveFocus();
+  });
+
   it('says what was replaced, keeps the saved setup and can undo', async () => {
     store([setup('a', 'Old raid', { targetCount: 3, consumableFlask: 'old_flask' })]);
     const before = JSON.parse(localStorage.getItem(SIM_SETUPS_STORAGE_KEY)!).setups;

@@ -1,4 +1,5 @@
 import { Fragment, type ReactNode } from 'react';
+import { useDpsMetric } from '../DpsMetricContext';
 import { MeaningfulDifferenceIndicator } from '../ResultInsights';
 import ItemNameLink from '../shared/ItemNameLink';
 import {
@@ -54,6 +55,7 @@ export default function SelectedResultSummary({
   isTopResult,
   itemInfo,
 }: SelectedResultSummaryProps) {
+  const { label: dpsLabel, percentDigits } = useDpsMetric();
   const margin = calculateMeaningfulDifferenceThreshold(dpsError, result.dps_error);
   // Colour only a difference that is bigger than chance. Anything else gets a label instead.
   const isClear = classifyDpsDifference(result.delta, margin) === 'meaningful';
@@ -73,8 +75,9 @@ export default function SelectedResultSummary({
           <>
             <span className={`text-base font-semibold ${deltaColor}`}>
               {sign}
-              {Math.round(result.delta).toLocaleString()} DPS
-              {baseDps > 0 && ` (${sign}${((result.delta / baseDps) * 100).toFixed(1)}%)`}
+              {Math.round(result.delta).toLocaleString()} {dpsLabel}
+              {baseDps > 0 &&
+                ` (${sign}${((result.delta / baseDps) * 100).toFixed(percentDigits)}%)`}
             </span>
             {margin != null && (
               <span className="text-zinc-400" title="Smaller differences may just be chance.">

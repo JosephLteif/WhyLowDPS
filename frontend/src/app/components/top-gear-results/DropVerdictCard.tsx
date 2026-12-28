@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { getDropVerdict } from '../../lib/drop-verdict';
 import { pluralize } from '../../lib/result-summary';
+import { useDpsMetric } from '../DpsMetricContext';
 import ResultBanner, { type BannerStat } from '../ResultBanner';
 import ItemNameLink from '../shared/ItemNameLink';
 import type { TopGearResult } from '../../lib/types';
@@ -48,19 +49,23 @@ export default function DropVerdictCard({
   stageTimings,
   itemInfo,
 }: DropVerdictCardProps) {
-  const verdict = getDropVerdict({ results, baseDps, dpsError });
+  const { label: dpsLabel, percentDigits } = useDpsMetric();
+  const verdict = getDropVerdict({ results, baseDps, dpsError, dpsLabel });
   const { margin } = verdict;
   const showsGain = verdict.kind === 'upgrade' || verdict.kind === 'close';
   const stats: BannerStat[] = [];
   if (margin != null) {
     stats.push({
       label: 'Margin of error',
-      value: `± ${Math.round(margin).toLocaleString()} DPS`,
+      value: `± ${Math.round(margin).toLocaleString()} ${dpsLabel}`,
       title: 'Smaller differences may just be chance.',
     });
   }
   if (showsGain) {
-    stats.push({ label: 'Current gear', value: `${Math.round(baseDps).toLocaleString()} DPS` });
+    stats.push({
+      label: 'Current gear',
+      value: `${Math.round(baseDps).toLocaleString()} ${dpsLabel}`,
+    });
   }
   if (fightLength) stats.push({ label: 'Fight length', value: formatClock(fightLength) });
   if (desiredTargets) {
@@ -106,8 +111,10 @@ export default function DropVerdictCard({
       <p className="mt-2 text-sm text-zinc-300 tabular-nums">
         {showsGain ? (
           <>
-            <span>+{verdict.percent.toFixed(1)}%</span>{' '}
-            <span>for {Math.round(baseDps + verdict.delta).toLocaleString()} DPS in total</span>
+            <span>+{verdict.percent.toFixed(percentDigits)}%</span>{' '}
+            <span>
+              for {Math.round(baseDps + verdict.delta).toLocaleString()} {dpsLabel} in total
+            </span>
           </>
         ) : (
           'with your current gear'

@@ -16,6 +16,8 @@ pub mod dungeon_source_blizzard;
 #[cfg(feature = "web")]
 mod game_data_handlers;
 #[cfg(feature = "web")]
+mod group_metric;
+#[cfg(feature = "web")]
 mod helpers;
 #[cfg(feature = "web")]
 mod integrations;
@@ -23,6 +25,10 @@ mod integrations;
 mod job_handlers;
 #[cfg(feature = "web")]
 mod lan_access;
+#[cfg(feature = "web")]
+mod player_lines;
+#[cfg(feature = "web")]
+mod rotation;
 #[cfg(feature = "web")]
 mod route_handlers;
 #[cfg(feature = "web")]

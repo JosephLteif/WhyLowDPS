@@ -2,6 +2,7 @@ use regex::Regex;
 use serde_json::{json, Value};
 use std::collections::{HashMap, HashSet};
 
+use crate::dps_metric::{extra_group_dps, Ranking};
 use crate::types::class_data::title_case;
 
 fn extract_version(raw: &Value) -> String {
@@ -749,6 +750,10 @@ pub fn parse_simc_result(raw: &Value, include_timeline: bool) -> Value {
         "simc_git_revision": raw.get("git_revision").and_then(|v| v.as_str()).unwrap_or(""),
     });
 
+    if let Some(group) = extra_group_dps(sim, player) {
+        result["group_dps"] = json!(round1(group.mean));
+    }
+
     // Ability breakdown (player + pets)
     let mut abilities: Vec<Value> = Vec::new();
     extract_stats_into(&mut abilities, player.get("stats"), None);
@@ -936,11 +941,8 @@ pub fn parse_top_gear_result(
     let player = &players[0];
     let empty2 = json!({});
     let collected = player.get("collected_data").unwrap_or(&empty2);
-    let base_dps = collected
-        .get("dps")
-        .and_then(|d| d.get("mean"))
-        .and_then(|m| m.as_f64())
-        .unwrap_or(0.0);
+    let ranking = Ranking::new(sim, player);
+    let base_dps = ranking.baseline.mean;
 
     let profilesets = sim
         .get("profilesets")
@@ -952,7 +954,10 @@ pub fn parse_top_gear_result(
     let mut results: Vec<Value> = Vec::new();
 
     for ps in &profilesets {
-        let mean_dps = ps.get("mean").and_then(|m| m.as_f64()).unwrap_or(0.0);
+        let Some(measured) = ranking.candidate(ps) else {
+            continue;
+        };
+        let mean_dps = measured.mean;
         let combo_name = ps.get("name").and_then(|n| n.as_str()).unwrap_or("Unknown");
 
         let items = combo_metadata.get(combo_name).cloned().unwrap_or_default();
@@ -977,7 +982,7 @@ pub fn parse_top_gear_result(
             "delta": round1(mean_dps - base_dps),
         });
         // Combinations dropped in an early stage keep the error of that shorter run.
-        if let Some(error) = ps.get("mean_stddev").and_then(|v| v.as_f64()) {
+        if let Some(error) = measured.error {
             entry["dps_error"] = json!(round1(error));
         }
         if !talent_build.is_empty() {
@@ -1095,18 +1100,14 @@ pub fn parse_top_gear_result(
         .get("max_time")
         .and_then(|v| v.as_f64())
         .unwrap_or(300.0);
-    let dps_error = collected
-        .get("dps")
-        .and_then(|d| d.get("mean_std_dev"))
-        .and_then(|v| v.as_f64())
-        .unwrap_or(0.0);
+    let dps_error = ranking.baseline.error.unwrap_or(0.0);
     let error_pct = if base_dps > 0.0 {
         (dps_error / base_dps) * 100.0
     } else {
         0.0
     };
 
-    json!({
+    let mut result = json!({
         "type": "top_gear",
         "base_dps": round1(base_dps),
         "dps_error": round1(dps_error),
@@ -1127,7 +1128,9 @@ pub fn parse_top_gear_result(
         "results": results,
         "equipped_gear": Value::Object(equipped_gear),
         "simulated_stats": extract_simulated_stats_snapshot(player).unwrap_or(Value::Null),
-    })
+    });
+    ranking.annotate(&mut result);
+    result
 }
 
 fn round1(v: f64) -> f64 {

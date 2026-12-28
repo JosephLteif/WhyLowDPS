@@ -164,6 +164,56 @@ describe('useSimSubmit light mode', () => {
     expect(submittedBody?.sim_idle_timeout_seconds).toBe(600);
   });
 
+  it.each([
+    ['one_button', 'mage="Alice"\nspec=fire\n', 'one_button'],
+    ['auto_pilot', 'mage="Alice"\nspec=fire\n', undefined],
+    ['one_button', 'priest="Alice"\nspec=holy\n', undefined],
+  ])('sends the rotation %s only when it is known and fits', async (rotation, input, expected) => {
+    let submittedBody: Record<string, unknown> | undefined;
+    simContextMock.mockReturnValue({ ...baseSimContext, simcInput: input, rotation });
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((url: string, init?: RequestInit) => {
+        if (url === '/api/sim') submittedBody = JSON.parse(String(init?.body));
+        return Promise.resolve(jsonResponse({ id: 'sim-rotation' }));
+      })
+    );
+
+    const { result } = renderHook(() =>
+      useSimSubmit({
+        endpoint: '/api/sim',
+        buildPayload: () => ({ sim_type: 'quick', simc_input: input }),
+      })
+    );
+    await act(async () => {
+      await result.current.submit();
+    });
+
+    expect(submittedBody).toBeDefined();
+    expect(submittedBody?.rotation).toBe(expected);
+  });
+
+  it('sends a rotation that was changed after the page opened', async () => {
+    let submittedBody: Record<string, unknown> | undefined;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((url: string, init?: RequestInit) => {
+        if (url === '/api/sim') submittedBody = JSON.parse(String(init?.body));
+        return Promise.resolve(jsonResponse({ id: 'sim-changed' }));
+      })
+    );
+    const options = { endpoint: '/api/sim', buildPayload: () => ({ sim_type: 'quick' }) };
+    const { result, rerender } = renderHook(() => useSimSubmit(options));
+
+    simContextMock.mockReturnValue({ ...baseSimContext, rotation: 'assisted_combat' });
+    rerender();
+    await act(async () => {
+      await result.current.submit();
+    });
+
+    expect(submittedBody?.rotation).toBe('assisted_combat');
+  });
+
   it('keeps successful scenario jobs and reports failed definitions for retry', async () => {
     const scenarios = [
       { id: 'scenario-1', fightStyle: 'Patchwerk', targetCount: 1, fightLength: 300 },

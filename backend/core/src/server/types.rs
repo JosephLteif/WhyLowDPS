@@ -39,6 +39,9 @@ pub struct SimOptions {
     /// Custom APL and SimC expansion options (e.g., actions=..., midnight.*, use_blizzard_action_list).
     #[serde(default)]
     pub custom_apl: String,
+    /// `assisted_combat`, `one_button`, or empty for SimC's own rotation.
+    #[serde(default, deserialize_with = "super::rotation::deserialize")]
+    pub rotation: String,
     // Batch grouping
     #[serde(default)]
     pub batch_id: Option<String>,
@@ -191,6 +194,7 @@ impl SimOptions {
             "consumable_matrix_temporary_enchants": self.consumable_matrix_temporary_enchants,
             "consumable_matrix_raid_buffs": self.consumable_matrix_raid_buffs,
         });
+        v["rotation"] = json!(self.rotation);
         v["heatmap_include_legacy_trinkets"] = json!(self.heatmap_include_legacy_trinkets);
         if let Some(stats) = &self.baseline_live_stats {
             v["baseline_live_stats"] = stats.clone();

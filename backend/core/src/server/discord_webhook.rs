@@ -515,7 +515,12 @@ fn completion_payload(job: &Job) -> Value {
             }
             _ => format!("{dps:.0}"),
         };
-        add_field(&mut fields, "DPS", dps_value, true);
+        add_field(
+            &mut fields,
+            crate::dps_metric::label(&result),
+            dps_value,
+            true,
+        );
     }
     add_field(&mut fields, "Fight style", job.fight_style.clone(), true);
     if let Some(fight_length) = result_number(&result, "fight_length") {

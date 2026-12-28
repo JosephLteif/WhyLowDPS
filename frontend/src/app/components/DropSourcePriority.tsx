@@ -4,6 +4,7 @@ import { useMemo } from 'react';
 import type { TopGearResult } from '../lib/types';
 import type { Instance } from '../drop-finder/types';
 import { buildDropSourcePriorities, isTrashSource } from '../lib/drop-source-priority';
+import { useDpsMetric } from './DpsMetricContext';
 
 interface DropSourcePriorityProps {
   results: TopGearResult[];
@@ -20,6 +21,7 @@ export default function DropSourcePriority({
   selectedSourceKey = null,
   onSelectSource,
 }: DropSourcePriorityProps) {
+  const { label: dpsLabel } = useDpsMetric();
   const priorities = useMemo(
     () => buildDropSourcePriorities(results, sourceInstances, dpsError),
     [results, sourceInstances, dpsError]
@@ -120,10 +122,10 @@ export default function DropSourcePriority({
                 </span>
                 {priority.bestDelta > 0 ? (
                   <span className="text-zinc-400">
-                    Best +{Math.round(priority.bestDelta).toLocaleString()} DPS
+                    Best +{Math.round(priority.bestDelta).toLocaleString()} {dpsLabel}
                   </span>
                 ) : (
-                  <span className="text-zinc-400">No positive DPS gain</span>
+                  <span className="text-zinc-400">No positive {dpsLabel} gain</span>
                 )}
               </div>
               {priority.bestItemName ? (

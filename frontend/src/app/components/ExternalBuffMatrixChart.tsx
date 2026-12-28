@@ -3,6 +3,7 @@
 import { useMemo } from 'react';
 import { useSpellIcons } from '../lib/useWowheadIcons';
 import { useWowheadTooltips } from '../lib/useWowheadTooltips';
+import { useDpsMetric } from './DpsMetricContext';
 
 interface MatrixResult {
   name: string;
@@ -27,6 +28,7 @@ export default function ExternalBuffMatrixChart({
   baseDps: number;
   results: MatrixResult[];
 }) {
+  const { label: dpsLabel } = useDpsMetric();
   const rows = useMemo(
     () =>
       results
@@ -67,7 +69,7 @@ export default function ExternalBuffMatrixChart({
     <div className="card p-5">
       <h3 className="mb-2 text-sm font-semibold text-zinc-100">External Buff Matrix</h3>
       <p className="mb-4 text-xs text-zinc-400">
-        Baseline DPS: {Math.round(baseDps).toLocaleString()}. Values below are gain/loss vs
+        Baseline {dpsLabel}: {Math.round(baseDps).toLocaleString()}. Values below are gain/loss vs
         baseline.
       </p>
 
@@ -98,7 +100,7 @@ export default function ExternalBuffMatrixChart({
               </span>
               <span className={row.delta >= 0 ? 'text-emerald-300' : 'text-red-300'}>
                 {row.delta >= 0 ? '+' : ''}
-                {Math.round(row.delta).toLocaleString()} DPS
+                {Math.round(row.delta).toLocaleString()} {dpsLabel}
               </span>
             </div>
             <div className="h-2 overflow-hidden rounded bg-black/30">

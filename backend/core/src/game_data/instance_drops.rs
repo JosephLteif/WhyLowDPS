@@ -313,6 +313,29 @@ pub fn get_instance_drops(
         .and_then(Value::as_str)
         .is_some_and(|kind| kind.starts_with("mplus") || kind == "expansion-dungeon");
 
+    // A mixed pool, such as bonus rolls, marks its dungeons entry by entry.
+    let is_bonus_roll_pool = instance.get("type").and_then(Value::as_str) == Some("bonus-roll");
+    let dungeon_entries: HashSet<i64> = encounters
+        .iter()
+        .filter(|e| {
+            lists_dungeons || e.get("encounterType").and_then(Value::as_str) == Some("dungeon")
+        })
+        .filter_map(|e| e.get("id")?.as_i64())
+        .collect();
+    // Seasonal pools of one kind share their entries (each crafted pool lists the
+    // same professions), so only items published for this pool belong to it.
+    let required_sources: HashMap<i64, i64> = encounters
+        .iter()
+        .filter_map(|e| {
+            let id = e.get("id")?.as_i64()?;
+            if is_bonus_roll_pool {
+                Some((id, e.get("sourceInstanceId")?.as_i64()?))
+            } else {
+                (is_meta && id < 0).then_some((id, instance_id))
+            }
+        })
+        .collect();
+
     // Raidbots publishes the loot tier of each boss. Boss order is only a
     // fallback for bundled content that has no sequence level.
     let raid_progression_levels: HashMap<i64, u64> = instances
@@ -355,6 +378,7 @@ pub fn get_instance_drops(
                     Some((id, level))
                 })
         })
+        .filter(|(id, _)| !dungeon_entries.contains(id))
         .collect();
 
     // The feed marks a raid's closing bosses with the final loot tier.
@@ -387,7 +411,7 @@ pub fn get_instance_drops(
                 if iid <= 0 {
                     return false;
                 }
-                if lists_dungeons {
+                if dungeon_entries.contains(eid) {
                     return iid == *eid;
                 }
                 iid == *eid
@@ -445,6 +469,18 @@ pub fn get_instance_drops(
         if let Some(items_list) = drops_map.get(eid) {
             for item in items_list {
                 let item_id = item.id;
+
+                if let Some(required) = required_sources.get(eid) {
+                    let from_pool = item.sources.as_ref().is_none_or(|sources| {
+                        sources.iter().any(|src| {
+                            src.encounter_id == Some(*eid)
+                                && src.instance_id.is_none_or(|id| id == *required)
+                        })
+                    });
+                    if !from_pool {
+                        continue;
+                    }
+                }
 
                 let inv_type = item.inventory_type.unwrap_or(0);
                 let item_class = item.class.unwrap_or(0);

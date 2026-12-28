@@ -12,6 +12,7 @@ import {
   type Instance,
   type UpgradeTracks,
 } from './types';
+import { buildDropSources, isWorldBossInstance } from './drop-sources';
 import { coerceDropsResponse, FALLBACK_SEASON_CONFIG, parseInstanceSelectionIds } from './utils';
 
 function errorMessage(error: unknown, fallback: string): string {
@@ -125,11 +126,12 @@ export function useDropFinderData(simcInput: string, activeSpecs: Set<string>) {
     };
   }, [catalogReloadKey]);
 
-  const { raids, dungeonCats } = useMemo(() => {
+  const { raids, dungeonCats, sources } = useMemo(() => {
     if (!seasonConfig) {
       return {
         raids: [] as Instance[],
         dungeonCats: [] as { cat: DungeonCategory; instances: Instance[] }[],
+        sources: [],
       };
     }
 
@@ -179,8 +181,12 @@ export function useDropFinderData(simcInput: string, activeSpecs: Set<string>) {
       dc.instances.sort((a, b) => a.name.localeCompare(b.name));
     }
 
-    return { raids: raidList, dungeonCats: dcList };
-  }, [gameContext, instances, seasonConfig]);
+    return {
+      raids: raidList.filter((raid) => !isWorldBossInstance(raid)),
+      dungeonCats: dcList.filter((dc) => dc.instances.length > 0),
+      sources: buildDropSources(instances, raidList, gameContext, seasonConfig, upgradeTracks),
+    };
+  }, [gameContext, instances, seasonConfig, upgradeTracks]);
 
   useEffect(() => {
     const requestId = ++dropRequestIdRef.current;
@@ -271,6 +277,7 @@ export function useDropFinderData(simcInput: string, activeSpecs: Set<string>) {
     retryCatalog,
     raids,
     dungeonCats,
+    sources,
     className,
     specName,
   };

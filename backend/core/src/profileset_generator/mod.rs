@@ -648,6 +648,27 @@ pub fn generate_droptimizer_input(
         oh.is_none() || oh == Some("") || oh == Some(",")
     };
 
+    let equipped_set: HashMap<String, ResolvedItem> = equipped_gear
+        .iter()
+        .map(|(slot, simc)| {
+            let bonus_ids = simc
+                .split(',')
+                .find_map(|part| part.trim().strip_prefix("bonus_id="))
+                .map(|raw| {
+                    raw.split(['/', ':'])
+                        .filter_map(|id| id.trim().parse().ok())
+                        .collect()
+                })
+                .unwrap_or_default();
+            let item = ResolvedItem {
+                bonus_ids,
+                ..ResolvedItem::default()
+            };
+            (slot.to_string(), item)
+        })
+        .collect();
+    let equipped_is_valid = crate::profileset::validation::validate_item_limits(&equipped_set);
+
     let mut combo_idx = 2;
     for item in drop_items {
         let mut candidates: Vec<(String, ResolvedItem)> = Vec::new();
@@ -715,6 +736,13 @@ pub fn generate_droptimizer_input(
                         continue;
                     }
                 }
+            }
+
+            // Skip an item that would go over an equip limit, such as a third embellishment.
+            let mut worn = equipped_set.clone();
+            worn.insert(slot.clone(), candidate_item.clone());
+            if equipped_is_valid && !crate::profileset::validation::validate_item_limits(&worn) {
+                continue;
             }
 
             let mut simc = build_item_simc_string(&candidate_item);
@@ -987,4 +1015,39 @@ fn calculate_total_profileset_count(gear_combo_count: usize, talent_count: usize
     gear_combo_count
         .saturating_add(1)
         .saturating_mul(talent_count.max(1))
+}
+
+#[cfg(test)]
+mod droptimizer_tests {
+    use super::*;
+    use crate::item_db::state;
+    use std::sync::Arc;
+
+    #[test]
+    fn drops_that_exceed_an_equip_limit_are_left_out() {
+        let _guard = state::TEST_STATE_LOCK
+            .lock()
+            .unwrap_or_else(|err| err.into_inner());
+        let previous = state::ITEM_LIMIT_CATS.read().unwrap().clone();
+        *state::ITEM_LIMIT_CATS.write().unwrap() = Arc::new(HashMap::from([(77, (9, 2))]));
+
+        let profile = "mage=\"T\"\nspec=fire\nhead=,id=1,bonus_id=77\nchest=,id=2,bonus_id=5/77\n\
+                       legs=,id=3,bonus_id=5\n";
+        let crafted = |id: u64, slot: &str| ResolvedItem {
+            item_id: id,
+            slot: slot.to_string(),
+            ilevel: 300,
+            bonus_ids: vec![77],
+            simc_string: format!(",id={id},bonus_id=77,crafted_stats=36/49"),
+            ..ResolvedItem::default()
+        };
+        // A third embellishment is not allowed; replacing one of the two is.
+        let (input, count, _) =
+            generate_droptimizer_input(profile, &[crafted(10, "legs"), crafted(11, "head")], false);
+        *state::ITEM_LIMIT_CATS.write().unwrap() = previous;
+
+        assert_eq!(count, 1);
+        assert!(input.contains("head=,id=11,bonus_id=77,crafted_stats=36/49,ilevel=300"));
+        assert!(!input.contains("id=10"));
+    }
 }

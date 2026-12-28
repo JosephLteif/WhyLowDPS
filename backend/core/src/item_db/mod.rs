@@ -10,6 +10,7 @@ pub mod bonuses;
 pub mod crafting;
 pub mod enchants;
 pub mod loader;
+mod loot_source_rules;
 pub mod missives;
 pub mod state;
 pub mod upgrades;

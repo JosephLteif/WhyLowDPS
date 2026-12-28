@@ -14,7 +14,9 @@ For the Blizzard-derived base files and generator usage, see [docs/wow-season-da
 
 These follow the synced Raidbots data and need no edits for a new season:
 
-- the active season, its raid, dungeon, delve, prey, PvP and Catalyst pools
+- the active season, its raid, dungeon, delve, prey, PvP, crafted, bonus roll and Catalyst pools, and with them the
+  Drop Finder categories (a missing or empty pool hides its category)
+- PvP and crafted item levels, crafting stats and embellishments
 - upgrade tracks, item levels and upgrade costs
 - raid loot ranks (`itemSequenceLevel`) and fixed Mythic drops above the top track
 - seasonal item boosts (`boostUpgrades` in `seasons.json`)
@@ -24,6 +26,19 @@ These are game rules that the feed does not publish. Check them when a season st
 
 - end-of-dungeon and Great Vault ranks per key level, in `generated_season_config`
   (`backend/core/src/item_db/loader.rs`)
+- the upgrade track and rank each other source rewards, in `SOURCE_RULES` (`backend/core/src/item_db/loot_source_rules.rs`).
+  Drop Finder and the Add Item window both use this table:
+
+  - Delves: tier 1-4 Adventurer 1, tier 5-6 Veteran 1, tier 8 and up Champion 2, bounty map Hero 1
+  - Prey: Normal Adventurer 1, Hard Veteran 1, Nightmare Champion 1
+  - World bosses: Champion 1
+  - Bonus rolls, same as the Great Vault: Raid Finder Champion 1, Normal raid or +2 key Hero 1, Heroic raid or +10 key
+    Myth 1, Mythic raid the top Myth rank (or the fixed item level of the final bosses)
+
+  A track that a season does not have is skipped.
+
+- which world bosses are current, in `worldBossInstanceIds` (`backend/resources/wow/wow-seasons.json`); without an update
+  the last listed ones stay visible
 - Mythic Dungeon Tools dungeon indexes, in `frontend/src/lib/mdt-parser.ts`
 - which source types drop a random item and which let the player choose, in
   `frontend/src/app/lib/drop-source-kinds.ts`. Only needed for a new kind of source: until then it shows

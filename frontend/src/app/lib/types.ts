@@ -167,10 +167,19 @@ export interface DungeonCategory {
   difficulties: DifficultyDef[];
 }
 
+/** One reward rank a loot source can give, from the rules table in the backend. */
+export interface SourceTrackDef extends DifficultyDef {
+  track: string;
+  /** Dungeon loot cannot drop at this rank. */
+  raidOnly?: boolean;
+}
+
 export interface SeasonConfigResponse {
   season: string;
   raid_difficulties: DifficultyDef[];
   dungeon_categories: DungeonCategory[];
+  /** Reward ranks by source kind (delves, prey, ...). Missing kinds have no known rank. */
+  source_tracks?: Record<string, SourceTrackDef[]>;
 }
 
 // Gear slots constant (matches backend)

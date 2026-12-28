@@ -3,6 +3,7 @@ use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::path::Path;
 
+use super::loot_source_rules;
 use super::state;
 use super::state::*;
 use crate::types::class_data;
@@ -947,6 +948,11 @@ fn generated_season_config(data_dir: &Path) -> Value {
     let hero_max = track_max_level(&hero_track);
     let myth_max = track_max_level(&myth_track);
 
+    let (world_boss_rule_track, world_boss_rule_level) =
+        loot_source_rules::default_rank(loot_source_rules::WORLD_BOSSES).unwrap_or(("Champion", 1));
+    let world_boss_track = pick_track_name(world_boss_rule_track, &available_tracks);
+    let world_boss_level = clamp_level(world_boss_rule_level, track_max_level(&world_boss_track));
+
     let heroic_level = clamp_level(4, adventurer_max);
     let mythic_zero_level = clamp_level(1, champion_max);
     let mplus2_level = clamp_level(2, champion_max);
@@ -1053,8 +1059,9 @@ fn generated_season_config(data_dir: &Path) -> Value {
       "dungeonNormal": { "ilvl": 0, "quality": 3 },
       "dungeonDifficultyTracks": dungeon_difficulty_tracks,
       "upgradeRulesAvailable": upgrade_rules_available,
-      "worldBossTrack": champion_track,
-      "worldBossLevel": mythic_zero_level,
+      "worldBossTrack": world_boss_track,
+      "worldBossLevel": world_boss_level,
+      "sourceTracks": loot_source_rules::source_tracks(&available_tracks, track_max_level),
       "tierSetBonusId": tier_set_bonus_id,
       "catalyst_currency_id": catalyst_currency_id
     })
@@ -1144,14 +1151,75 @@ fn season_item_boosts(season: &Value, bonuses: &HashMap<u64, BonusData>) -> Vec<
         .collect()
 }
 
-fn seasonal_pool(instances: &[Value], season: &Value, category: &str) -> Option<i64> {
-    let short_name = active_short_name(season);
-    let season_name = season
+/// The number in "Season 2", or None when the text names no season.
+fn season_number(text: &str) -> Option<u64> {
+    let mut words = text.split(|c: char| !c.is_ascii_alphanumeric());
+    while let Some(word) = words.next() {
+        if word.eq_ignore_ascii_case("season") {
+            return words.next()?.parse().ok();
+        }
+    }
+    None
+}
+
+/// Crafted pools are published per expansion and item quality, for example
+/// `professionMidnightEpic`. `quality` is the lowercase ending.
+fn profession_pool(instances: &[Value], season: &Value, quality: &str) -> Option<i64> {
+    let expansion: String = season
         .get("name")
         .and_then(Value::as_str)
         .unwrap_or_default()
-        .to_ascii_lowercase();
-    let mut candidates = instances.iter().filter_map(|row| {
+        .to_ascii_lowercase()
+        .split(" season")
+        .next()
+        .unwrap_or_default()
+        .chars()
+        .filter(char::is_ascii_alphanumeric)
+        .collect();
+    let rows: Vec<(i64, String)> = instances
+        .iter()
+        .filter_map(|row| {
+            let kind = row.get("type")?.as_str()?.to_ascii_lowercase();
+            let group = kind.strip_prefix("profession")?.strip_suffix(quality)?;
+            Some((row.get("id")?.as_i64()?, group.to_string()))
+        })
+        .collect();
+    if let [(id, _)] = rows.as_slice() {
+        return Some(*id);
+    }
+    let mut matching = rows.iter().filter(|(_, group)| *group == expansion);
+    let first = matching.next()?;
+    matching.next().is_none().then_some(first.0)
+}
+
+/// Bonus rolls need both a currency and a loot pool in the active season.
+fn bonus_roll_pool(instances: &[Value], season: &Value) -> Option<i64> {
+    season
+        .get("bonusRollCurrency")?
+        .get("id")?
+        .as_u64()
+        .filter(|id| *id > 0)?;
+    let pool_id = season.get("bonusRollGroupId")?.as_i64()?;
+    instances
+        .iter()
+        .any(|row| row.get("id").and_then(Value::as_i64) == Some(pool_id))
+        .then_some(pool_id)
+}
+
+fn seasonal_pool(instances: &[Value], season: &Value, category: &str) -> Option<i64> {
+    match category {
+        "bonus_roll" => return bonus_roll_pool(instances, season),
+        "crafted_epic" => return profession_pool(instances, season, "epic"),
+        "crafted_rare" => return profession_pool(instances, season, "rare"),
+        "crafted_pvp" => return profession_pool(instances, season, "pvp"),
+        _ => {}
+    }
+    let short_name = active_short_name(season);
+    let active_number = season
+        .get("name")
+        .and_then(Value::as_str)
+        .and_then(season_number);
+    let candidates = instances.iter().filter_map(|row| {
         let id = row.get("id").and_then(Value::as_i64)?;
         let kind = row.get("type").and_then(Value::as_str).unwrap_or_default();
         let matches = match category {
@@ -1176,23 +1244,30 @@ fn seasonal_pool(instances: &[Value], season: &Value, category: &str) -> Option<
         let type_matches = short_name
             .as_deref()
             .is_some_and(|short| kind.contains(short) || name.contains(short));
-        let season_matches = season_name
-            .split_whitespace()
-            .filter(|part| part.chars().all(|c| c.is_ascii_digit()))
-            .next()
-            .is_some_and(|number| name.contains(&format!("season {number}")));
-        Some((id, type_matches, season_matches))
+        let pool_number = season_number(&name);
+        // Types such as `prey-mid2` name their season; its number alone repeats every expansion.
+        let names_season = short_name.is_some()
+            && kind
+                .split_once('-')
+                .is_some_and(|(_, suffix)| suffix.ends_with(|c: char| c.is_ascii_digit()));
+        let season_matches = !names_season && pool_number.is_some() && pool_number == active_number;
+        // A pool that names another season must not stand in for a missing one.
+        let other_season = !matches!(category, "raids" | "catalyst")
+            && (names_season || (pool_number.is_some() && active_number.is_some()));
+        Some((id, type_matches, season_matches, other_season))
     });
 
-    let rows: Vec<(i64, bool, bool)> = candidates.by_ref().collect();
-    if rows.len() == 1 {
-        return Some(rows[0].0);
+    let rows: Vec<(i64, bool, bool, bool)> = candidates.collect();
+    if let [(id, type_matches, season_matches, other_season)] = rows.as_slice() {
+        return (*type_matches || *season_matches || !*other_season).then_some(*id);
     }
-    let matching: Vec<i64> = rows
-        .iter()
-        .filter(|(_, type_matches, season_matches)| *type_matches || *season_matches)
-        .map(|(id, _, _)| *id)
-        .collect();
+    // The short name is exact; "Season 1" also exists in earlier expansions.
+    let by_type: Vec<i64> = rows.iter().filter(|row| row.1).map(|row| row.0).collect();
+    let matching: Vec<i64> = if by_type.is_empty() {
+        rows.iter().filter(|row| row.2).map(|row| row.0).collect()
+    } else {
+        by_type
+    };
     if matching.len() == 1 {
         matching.first().copied()
     } else {
@@ -1270,6 +1345,10 @@ pub fn load_game_context(data_dir: &Path) {
         "pvp_honor",
         "pvp_world",
         "catalyst",
+        "crafted_epic",
+        "crafted_rare",
+        "crafted_pvp",
+        "bonus_roll",
     ] {
         if let Some(id) = seasonal_pool(&instances, &season, category) {
             pools.insert(category.to_string(), json!(id));
@@ -1978,6 +2057,80 @@ mod tests {
     use std::sync::Arc;
 
     type UpgradeTracks = Arc<HashMap<(String, u64, u64), (u64, u64, u64)>>;
+
+    const SOURCE_POOLS: [&str; 9] = [
+        "delves",
+        "prey",
+        "pvp_conquest",
+        "pvp_honor",
+        "pvp_world",
+        "crafted_epic",
+        "crafted_rare",
+        "crafted_pvp",
+        "bonus_roll",
+    ];
+
+    fn source_pools(instances: &[Value], season: &Value) -> Vec<Option<i64>> {
+        SOURCE_POOLS
+            .iter()
+            .map(|category| seasonal_pool(instances, season, category))
+            .collect()
+    }
+
+    #[test]
+    fn loot_source_pools_follow_the_active_season_in_real_feeds() {
+        let feeds: Value =
+            serde_json::from_str(include_str!("testdata/season-pools.json")).expect("feed samples");
+        let resolve = |channel: &str| {
+            let season = feeds[channel]["seasons"]
+                .as_array()
+                .and_then(|rows| rows.iter().find(|row| row["active"] == true))
+                .expect("active season");
+            source_pools(feeds[channel]["instances"].as_array().unwrap(), season)
+        };
+        let ids = |ids: [i64; 9]| ids.map(|id| (id != 0).then_some(id)).to_vec();
+        assert_eq!(
+            resolve("live"),
+            ids([-98, -99, -95, -94, -96, -88, -89, -90, -101])
+        );
+        // The next season has no War Mode pool, and its bonus roll pool is not linked yet.
+        assert_eq!(
+            resolve("xptr"),
+            ids([-105, -106, -108, -107, 0, -88, -89, -90, 0])
+        );
+    }
+
+    #[test]
+    fn loot_source_pools_need_no_code_change_for_an_unknown_season() {
+        let season = json!({
+            "id": 999, "active": true, "name": "Far Realm Season 1", "shortName": "zzz9",
+            "bonusRollCurrency": {"id": 777}, "bonusRollGroupId": -900
+        });
+        let mut instances = vec![
+            json!({"id": -800, "type": "delve-abc1", "name": "Delves Season 1"}),
+            json!({"id": -801, "type": "delve-zzz9", "name": "Delves Season 1"}),
+            // Only last season's Prey is left: it must not be offered as current.
+            json!({"id": -802, "type": "prey-abc1", "name": "Prey Season 1"}),
+            json!({"id": -803, "type": "pvp-honor", "name": "PVP Season 10 (Honor)"}),
+            json!({"id": -804, "type": "pvp-honor", "name": "PVP Season 1 (Honor)"}),
+            json!({"id": -805, "type": "professionOldWorldEpic", "name": "Epic"}),
+            json!({"id": -806, "type": "professionFarRealmEpic", "name": "Epic"}),
+            json!({"id": -807, "type": "moon-fishing-zzz9", "name": "Moon Fishing"}),
+            json!({"id": -900, "type": "bonus-roll", "name": "Bonus Rolls"}),
+            json!({"type": "prey-zzz9"}),
+            json!("malformed"),
+        ];
+        let expected = |ids: [i64; 9]| ids.map(|id| (id != 0).then_some(id)).to_vec();
+        assert_eq!(
+            source_pools(&instances, &season),
+            expected([-801, 0, 0, -804, 0, -806, 0, 0, -900])
+        );
+
+        instances.retain(|row| row["type"] != "bonus-roll");
+        assert_eq!(seasonal_pool(&instances, &season, "bonus_roll"), None);
+        assert_eq!(source_pools(&[], &season), expected([0; 9]));
+        assert_eq!(source_pools(&instances, &json!({}))[8], None);
+    }
 
     #[test]
     fn seasonal_pool_selection_uses_active_short_name_and_rejects_ambiguity() {

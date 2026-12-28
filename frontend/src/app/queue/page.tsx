@@ -1,5 +1,6 @@
 'use client';
 
+import { simTypeLabel } from '../lib/sim-tracking';
 import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
@@ -28,23 +29,6 @@ import {
   type QueueScope,
 } from '../lib/api';
 import { simResultHref } from '../lib/routes';
-
-const SIM_TYPE_LABELS: Record<string, string> = {
-  quick: 'Quick Sim',
-  top_gear: 'Top Gear',
-  top_gear_exact_stats: 'Stats Sim',
-  droptimizer: 'Drop Finder',
-  upgrade_compare: 'Crest Upgrades',
-  stat_weights: 'Stat Weights',
-  stat_plot: 'Stat Plot',
-  external_buff_matrix: 'External Buff Matrix',
-  consumable_matrix: 'Consumable Matrix',
-  trinket_tier_heatmap: 'Trinket / Tier Heatmaps',
-};
-
-function simTypeLabel(simType: string): string {
-  return SIM_TYPE_LABELS[simType] || simType.replaceAll('_', ' ');
-}
 
 function formatAge(createdAt: string): string {
   const created = Date.parse(createdAt);
@@ -569,7 +553,7 @@ export default function QueuePage() {
 
       <p className="text-center text-xs text-zinc-400">
         Need to submit another simulation?{' '}
-        <Link href="/quick-sim" className="text-gold hover:underline">
+        <Link href="/quick-sim" className="text-gold underline">
           Start a Quick Sim
         </Link>
       </p>

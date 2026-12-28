@@ -24,7 +24,7 @@ import {
 } from '../lib/scenario-siblings';
 import { useAuth } from '../components/AuthContext';
 import { useNotifications } from '../components/shared/NotificationSystem';
-import { trackSimulations } from '../lib/sim-tracking';
+import { trackSimulations, SIM_TYPE_LABELS } from '../lib/sim-tracking';
 import { decodeHistoryCharacterFilter, encodeHistoryCharacterFilter } from './utils';
 
 interface JobSummary {
@@ -64,18 +64,6 @@ const FIGHT_STYLE_SHORT: Record<string, string> = {
   Patchwerk: 'Patch',
   HecticAddCleave: 'Cleave',
   LightMovement: 'Move',
-};
-
-const SIM_TYPE_LABELS: Record<string, string> = {
-  quick: 'Quick Sim',
-  top_gear: 'Top Gear',
-  top_gear_exact_stats: 'Stats Sim',
-  droptimizer: 'Drop Finder',
-  stat_weights: 'Stat Weights',
-  stat_plot: 'Stat Plot',
-  external_buff_matrix: 'External Buff Matrix',
-  consumable_matrix: 'Consumable Matrix',
-  trinket_tier_heatmap: 'Trinket / Tier Heatmaps',
 };
 
 function TrashIcon() {
@@ -361,7 +349,7 @@ function SimRow({
           )}
         </div>
       </Link>
-      <div className="mr-3 ml-2 flex w-full shrink-0 items-center justify-end gap-2 pb-3 sm:w-auto sm:gap-1 sm:pb-0">
+      <div className="flex w-full shrink-0 items-center justify-end gap-2 px-3 pb-3 sm:mr-3 sm:ml-2 sm:w-auto sm:gap-1 sm:px-0 sm:pb-0">
         {onTogglePinned && (
           <button
             type="button"
@@ -506,7 +494,7 @@ function BatchGroup({
   const simType = SIM_TYPE_LABELS[first?.sim_type] || first?.sim_type || 'Sim';
   // Exact-stats sims sit under the sim they belong to. They are not scenarios.
   const hasStatsSims = entry.batchId.startsWith('parent-');
-  const bestDps = hasStatsSims ? (first?.dps ?? 0) : Math.max(...entry.sims.map((s) => s.dps ?? 0));
+  const bestDps = Math.max(...entry.sims.map((s) => s.dps ?? 0));
   const batchSize = entry.sims.reduce((acc, s) => acc + s.size_bytes, 0);
   const batchIds = entry.sims.map((s) => s.id);
   const selectedCount = batchIds.filter((id) => selectedIds?.has(id)).length;

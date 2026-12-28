@@ -6,7 +6,7 @@ import { useRouter } from 'next/navigation';
 import { isDesktop } from '../lib/api';
 import { simResultHref } from '../lib/routes';
 import { isSharedResultPath } from '../lib/shared-result';
-import { simulationEndTitle } from '../lib/sim-tracking';
+import { simulationEndTitle, simTypeLabel } from '../lib/sim-tracking';
 import { useSimContext } from './SimContext';
 import { useNotifications } from './shared/NotificationSystem';
 
@@ -21,21 +21,6 @@ type SimCompletedPayload = {
   sim_type: string;
   player_name: string;
 };
-
-function simTypeLabel(simType: string): string {
-  return (
-    (
-      {
-        quick: 'Quick Sim',
-        top_gear: 'Top Gear',
-        droptimizer: 'Drop Finder',
-        upgrade_compare: 'Crest Upgrades',
-      } as Record<string, string>
-    )[simType] ||
-    simType ||
-    'Simulation'
-  );
-}
 
 export default function DesktopIntegrationListener() {
   const router = useRouter();

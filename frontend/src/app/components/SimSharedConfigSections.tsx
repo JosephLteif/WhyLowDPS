@@ -214,6 +214,7 @@ export function DungeonInfoBar({
   onViewDetails,
   isSaving,
   isAlreadySaved,
+  onRemove,
 }: {
   info: {
     title: string;
@@ -228,6 +229,8 @@ export function DungeonInfoBar({
   onViewDetails?: () => void;
   isSaving?: boolean;
   isAlreadySaved?: boolean;
+  /** Go back to a normal boss fight. A saved route stays saved. */
+  onRemove?: () => void;
 }) {
   const hasBloodlust = info.pulls.some((p) => p.bloodlust);
 
@@ -267,6 +270,15 @@ export function DungeonInfoBar({
               >
                 View details
               </button>
+              {onRemove && (
+                <button
+                  type="button"
+                  onClick={onRemove}
+                  className="flex shrink-0 items-center rounded-lg border border-white/10 bg-white/5 px-2 py-1 text-xs font-bold text-zinc-300 transition-all hover:border-white/20 hover:bg-white/10 hover:text-white"
+                >
+                  Stop using
+                </button>
+              )}
               {onSave && (
                 <button
                   onClick={onSave}

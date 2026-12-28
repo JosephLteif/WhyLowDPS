@@ -54,7 +54,7 @@ import {
 import { simResultHref } from '../../lib/routes';
 import { simulationTypeRoute } from '../../lib/simulation-routes';
 import { buildCharacterBackgroundUrl } from '../../lib/profile-format';
-import { simulationEndTitle, trackSimulations } from '../../lib/sim-tracking';
+import { simulationEndTitle, trackSimulations, simTypeLabel } from '../../lib/sim-tracking';
 import {
   getSimReturnTarget,
   resolveSimAgainNavigation,
@@ -79,21 +79,6 @@ interface TimelineEvent {
   spell_id?: number;
   target?: string;
   queue_failed?: boolean;
-}
-
-function simTypeLabel(simType?: string): string {
-  return (
-    (
-      {
-        quick: 'Quick Sim',
-        top_gear: 'Top Gear',
-        droptimizer: 'Drop Finder',
-        upgrade_compare: 'Crest Upgrades',
-      } as Record<string, string>
-    )[simType || ''] ||
-    simType ||
-    'Simulation'
-  );
 }
 
 function isActiveSimStatus(status: string): boolean {
@@ -491,6 +476,7 @@ export default function SimResultClient({ initialJob, shared = false }: SimResul
   const [openedResource, setOpenedResource] = useState<{ url: string; title: string } | null>(null);
   const jobRef = useRef<JobData | null>(initialJob || null);
   const [fetchError, setFetchError] = useState('');
+  const [notFound, setNotFound] = useState(false);
   const [statusRetryNonce, setStatusRetryNonce] = useState(0);
   const [logLines, setLogLines] = useState<string[]>([]);
   const [showLogs, setShowLogs] = useState(true);
@@ -895,7 +881,9 @@ export default function SimResultClient({ initialJob, shared = false }: SimResul
   useEffect(() => {
     if (shared) return;
     console.log('[SimResult] Initializing with ID:', activeScenarioId);
-    if (!activeScenarioId || activeScenarioId === '_') return;
+    const hasId = Boolean(activeScenarioId) && activeScenarioId !== '_';
+    setNotFound(!hasId);
+    if (!hasId) return;
     setFetchError('');
     setTimelineFallback(null);
     setAplFallback(null);
@@ -956,6 +944,10 @@ export default function SimResultClient({ initialJob, shared = false }: SimResul
         }
       } catch (err) {
         if (!active) return;
+        if ((err as { status?: unknown })?.status === 404 && !jobRef.current) {
+          setNotFound(true);
+          return;
+        }
         retryAttempt = Math.min(retryAttempt + 1, 6);
         setFetchError(
           err instanceof Error && err.message.trim() ? err.message : 'Failed to fetch status'
@@ -1153,11 +1145,28 @@ export default function SimResultClient({ initialJob, shared = false }: SimResul
     [activeScenarioId]
   );
 
+  if (notFound && !job) {
+    return (
+      <div className="card p-6">
+        <h1 className="text-lg font-semibold text-zinc-100">This sim is not here</h1>
+        <p className="mt-1 text-sm text-zinc-300">
+          It may have been deleted, or the link is incomplete.
+        </p>
+        <Link
+          href="/history"
+          className="btn-primary mt-4 inline-flex min-h-11 items-center px-4 text-sm"
+        >
+          Open history
+        </Link>
+      </div>
+    );
+  }
+
   if (fetchError && !job) {
     return (
       <div className="card border-red-500/20 bg-red-500/[0.03] p-6">
-        <p className="mb-1 text-sm font-semibold text-red-400">Error</p>
-        <p className="text-sm text-red-400/60">{fetchError}</p>
+        <h1 className="mb-1 text-lg font-semibold text-red-300">Couldn&apos;t load this sim</h1>
+        <p className="text-sm text-red-300">{fetchError}</p>
         <button
           type="button"
           onClick={retryStatus}
@@ -1507,10 +1516,13 @@ export default function SimResultClient({ initialJob, shared = false }: SimResul
       ) : isStatWeights ? (
         <>
           <div className="card border-gold/10 bg-gold/[0.02] p-6">
-            <h2 className="mb-2 text-lg font-bold text-zinc-100">Stat Weights Generated</h2>
+            <h2 className="mb-2 text-lg font-bold text-zinc-100">
+              {r.stat_plots ? 'Stat plot' : 'Stat weights'}
+            </h2>
             <p className="text-sm text-zinc-400">
-              Quick Weights gives immediate marginal values for the next stat point. Stat Plot shows
-              the full DPS curve across a range so you can see diminishing returns directly.
+              {r.stat_plots
+                ? 'How DPS changes as you gain or lose each stat. A steeper line means the stat matters more.'
+                : 'How much DPS one more point of each stat gives you now. These values change with your gear, so run this again after an upgrade.'}
             </p>
           </div>
           {r.stat_plots ? (
@@ -1722,6 +1734,8 @@ export default function SimResultClient({ initialJob, shared = false }: SimResul
                                     data-wowhead={`${buff.spellId ? 'spell' : 'item'}=${buff.spellId || buff.itemId}`}
                                     target="_blank"
                                     rel="noopener noreferrer"
+                                    aria-hidden="true"
+                                    tabIndex={-1}
                                     onClick={(e) => {
                                       e.preventDefault();
                                       if (wowheadHref)

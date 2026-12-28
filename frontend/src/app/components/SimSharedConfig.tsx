@@ -161,7 +161,7 @@ export default function SimSharedConfig() {
 
   useEffect(() => {
     refreshRoutes();
-  }, [refreshRoutes]);
+  }, [refreshRoutes, pathname]);
 
   const handleViewDungeonDetails = () => {
     if (!detectedDungeonInfo || !simcFooter) return;
@@ -508,6 +508,10 @@ export default function SimSharedConfig() {
             onViewDetails={handleViewDungeonDetails}
             isSaving={isSavingRoute}
             isAlreadySaved={isRouteAlreadySaved}
+            onRemove={() => {
+              setSimcFooter('');
+              setBanner({ text: 'Route removed from this sim', id: Date.now() });
+            }}
           />
         )}
 

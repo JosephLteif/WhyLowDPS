@@ -47,6 +47,16 @@ interface StatWeightsPageContentProps {
   forcedMode?: StatWeightsMode;
 }
 
+const MODE_PURPOSE: Record<StatWeightsMode, string> = {
+  stat_weights:
+    'Find out which stat gives you the most DPS right now. Useful for choosing gems, enchants and similar items.',
+  stat_plot:
+    'See how your DPS changes as you gain or lose a stat, so you can tell when it is worth less.',
+  consumable_matrix: 'Compare flasks, food, potions and runes to find the best mix for you.',
+  tier_heatmap:
+    'See which tier pieces to wear and which slots to leave for other gear. DPS is compared with your current gear.',
+};
+
 export function StatWeightsPageContent({ forcedMode }: StatWeightsPageContentProps = {}) {
   const { simcInput, setLockSingleConsumableOptions } = useSimContext();
   const { flasks, foods, potions, augments, tempEnchants } = useConsumableOptions();
@@ -77,6 +87,8 @@ export function StatWeightsPageContent({ forcedMode }: StatWeightsPageContentPro
   useEffect(() => {
     if (forcedMode) {
       setMode(forcedMode);
+      const forcedNotice = consumeSimReturnNotice(STAT_WEIGHTS_SIM_AGAIN_KEY);
+      if (forcedNotice) setReturnNotice(forcedNotice);
       return;
     }
     const restored = consumeSimAgainState<StatWeightsSimAgainState>(STAT_WEIGHTS_SIM_AGAIN_KEY);
@@ -272,7 +284,7 @@ export function StatWeightsPageContent({ forcedMode }: StatWeightsPageContentPro
           onDismiss={() => setReturnNotice(null)}
         />
       ) : null}
-      <p className="text-sm text-zinc-400">Run quick weights, plots, or consumable matrix sims.</p>
+      <p className="max-w-2xl text-sm text-zinc-300">{MODE_PURPOSE[mode]}</p>
 
       <form
         onSubmit={(e) => {

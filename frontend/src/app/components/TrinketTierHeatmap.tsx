@@ -476,7 +476,7 @@ export default function TrinketTierHeatmap({
     <div className="space-y-6">
       <div className="card border-gold/10 bg-gold/[0.02] p-5">
         <h3 className="text-sm font-semibold text-zinc-100">
-          Personalized Trinket / Tier Heatmaps
+          DPS change compared with your current gear
         </h3>
         <p className="mt-1 text-xs text-zinc-400">
           Baseline DPS: {Math.round(baseDps).toLocaleString()}.
@@ -972,9 +972,10 @@ export default function TrinketTierHeatmap({
             </div>
 
             <div className="border-border bg-surface-2 rounded-md border p-3">
-              <h5 className="mb-2 text-[11px] font-medium tracking-wider text-zinc-400 uppercase">
-                Tier Priority
-              </h5>
+              <h5 className="text-sm font-semibold text-zinc-200">Best tier slots</h5>
+              <p className="mt-1 mb-2 text-xs text-zinc-400">
+                Average DPS change with a tier piece in each slot. Fill the top slots first.
+              </p>
               {tierSlotPriority.length === 0 ? (
                 <p className="text-xs text-zinc-400">Not enough tier data yet.</p>
               ) : (

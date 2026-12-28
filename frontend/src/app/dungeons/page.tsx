@@ -159,7 +159,7 @@ function normalized(value: string | undefined): string {
 
 function DungeonsPageSkeleton() {
   return (
-    <div className="space-y-6" aria-label="Loading current dungeon data">
+    <div className="space-y-6" role="status" aria-label="Loading current dungeon data">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <div className="h-10 w-80 max-w-full animate-pulse rounded bg-white/10" />

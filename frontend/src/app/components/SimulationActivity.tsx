@@ -22,6 +22,7 @@ import {
   saveTrackedSimulationState,
   SIMULATION_TRACKED_EVENT,
   type TrackedSimulation,
+  simTypeLabel,
 } from '../lib/sim-tracking';
 import { useNotifications } from './shared/NotificationSystem';
 
@@ -52,23 +53,6 @@ interface SimulationResponse {
 const ACTIVE_STATUSES = new Set<SimulationStatus>(['pending', 'running', 'paused']);
 const TERMINAL_STATUSES = new Set<SimulationStatus>(['done', 'failed', 'cancelled']);
 const SIMULATION_ACTIVITY_MINIMIZED_KEY = 'whylowdps_simulation_activity_minimized';
-
-function simTypeLabel(simType?: string): string {
-  return (
-    (
-      {
-        quick: 'Quick Sim',
-        top_gear: 'Top Gear',
-        droptimizer: 'Drop Finder',
-        upgrade_compare: 'Crest Upgrades',
-        stat_weights: 'Stat Weights',
-        stat_plot: 'Stat Plot',
-      } as Record<string, string>
-    )[simType || ''] ||
-    simType ||
-    'Simulation'
-  );
-}
 
 function playerNameFromResponse(data: SimulationResponse): string | undefined {
   if (data.linked_name?.trim()) return data.linked_name.trim();
@@ -453,7 +437,7 @@ export default function SimulationActivity() {
           </button>
         </div>
       </header>
-      <div className="space-y-2">
+      <div className="max-h-[40vh] space-y-2 overflow-y-auto">
         {simulations.map((simulation) => (
           <CompactSimulationRow
             key={simulation.id}

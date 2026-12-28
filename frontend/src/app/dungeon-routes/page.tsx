@@ -171,6 +171,15 @@ export default function DungeonRoutesPage() {
 
   const handleCreateRoute = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (parseCharacterInfo(newRoute.route_data)?.kind !== 'dungeon') {
+      notify({
+        title: 'This is not a SimC route',
+        description:
+          'Paste the SimulationCraft text of the route. It has lines that start with raid_events+=/pull.',
+        variant: 'error',
+      });
+      return;
+    }
     setIsSubmitting(true);
 
     const dungeonName =
@@ -379,10 +388,20 @@ export default function DungeonRoutesPage() {
 
       {filteredAndSortedRoutes.length === 0 ? (
         <div className="flex h-64 flex-col items-center justify-center rounded-2xl border border-dashed border-white/10 bg-white/[0.01]">
-          <p className="text-zinc-400">No saved routes found matching your filters.</p>
-          <Link href="/quick-sim" className="text-gold mt-4 text-sm font-medium hover:underline">
-            Go to Quick Sim to save your first route
-          </Link>
+          <p className="text-zinc-300">
+            {routes.length === 0
+              ? 'No routes yet. A route lets you sim a whole dungeon run.'
+              : 'No routes match your filters.'}
+          </p>
+          {routes.length === 0 && (
+            <button
+              type="button"
+              onClick={() => setIsModalOpen(true)}
+              className="text-gold mt-4 text-sm font-medium hover:underline"
+            >
+              Add your first route
+            </button>
+          )}
         </div>
       ) : (
         <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
@@ -629,7 +648,7 @@ export default function DungeonRoutesPage() {
                   rows={8}
                   value={newRoute.route_data}
                   onChange={(e) => setNewRoute({ ...newRoute, route_data: e.target.value })}
-                  placeholder="Paste your dungeon_route=... or route=... here"
+                  placeholder="Paste the SimulationCraft text of the route. It has lines that start with raid_events+=/pull."
                   className="focus:border-gold/50 focus:ring-gold/50 rounded-lg border border-white/10 bg-black/40 px-3 py-2 font-mono text-xs text-zinc-300 focus:ring-1 focus:outline-none"
                 />
               </div>

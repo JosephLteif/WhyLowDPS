@@ -105,7 +105,7 @@ export default function StatPlotChart({ statPlots, dpsError }: StatPlotChartProp
     <div className="card p-5">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h3 className="section-title">Stat plot</h3>
+          <h3 className="section-title">DPS by stat change</h3>
           <p className="text-muted mt-1 text-xs">
             Baseline is the point closest to zero stat delta.
             {meaningfulThreshold != null
@@ -158,6 +158,7 @@ export default function StatPlotChart({ statPlots, dpsError }: StatPlotChartProp
               }}
             />
             <YAxis
+              domain={['auto', 'auto']}
               tick={{ fill: '#a1a1aa', fontSize: 12 }}
               tickFormatter={(v) => Number(v).toLocaleString()}
               width={84}

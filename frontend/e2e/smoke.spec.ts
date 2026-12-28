@@ -472,10 +472,15 @@ test('history keeps row actions outside the content column', async ({ page }) =>
 
     await expect(row.getByRole('button', { name: 'Pin simulation', exact: true })).toBeVisible();
     await expect(rerunButton).toBeVisible();
-    await expect(row.getByRole('button', { name: 'Delete simulation', exact: true })).toBeVisible();
+    await expect(row.getByRole('button', { name: /^Delete / })).toBeVisible();
     expect(linkBox).not.toBeNull();
     expect(actionBox).not.toBeNull();
-    expect(linkBox!.x + linkBox!.width).toBeLessThanOrEqual(actionBox!.x);
+    // Beside the content on desktop, below it on a phone, and never cut off.
+    const beside = linkBox!.x + linkBox!.width <= actionBox!.x;
+    const below = linkBox!.y + linkBox!.height <= actionBox!.y;
+    expect(viewport.width >= 640 ? beside : below).toBe(true);
+    const deleteBox = await row.getByRole('button', { name: /^Delete / }).boundingBox();
+    expect(deleteBox!.x + deleteBox!.width).toBeLessThanOrEqual(viewport.width - 12);
   }
 });
 
@@ -524,7 +529,7 @@ test('history supports day, range, and modifier selection', async ({ page }) => 
   await page.goto('/history');
   await dismissOptionalPrompts(page);
 
-  const rowCheckboxes = page.getByRole('checkbox', { name: /Select simulation/ });
+  const rowCheckboxes = page.getByRole('checkbox', { name: /^Select (Alice|Bob|Cara)/ });
   const selectedRows = page.locator('[data-history-row][data-selected="true"]');
   await expect(page.getByRole('button', { name: /^Run again/ }).first()).toBeVisible();
 

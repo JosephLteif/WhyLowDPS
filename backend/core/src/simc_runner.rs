@@ -1416,6 +1416,14 @@ fn spawn_reader<R: AsyncReadExt + Unpin + Send + 'static>(
 }
 
 fn format_simc_failure_message(message: String) -> String {
+    // The notice below is harmless when SimC stopped for another reason, so lead with that one.
+    if let Some(cause) = message
+        .lines()
+        .rev()
+        .find_map(|line| line.trim().strip_prefix("Error: "))
+    {
+        return format!("{cause}\nDetails: {message}");
+    }
     if message.contains("Implementation Not Yet Verified:") {
         return format!(
             "SimulationCraft cannot model one of the selected item effects yet. Remove the affected item or install a newer SimC runtime. Details: {message}"
@@ -2041,6 +2049,17 @@ mod tests {
         assert!(is_dungeon_route_input("fight_style=\"DungeonRoute\"\n"));
         assert!(!is_dungeon_route_input("fight_style=Patchwerk\n"));
         assert!(!is_dungeon_route_input("fight_style = DungeonRoute\n"));
+    }
+
+    #[test]
+    fn failure_message_leads_with_the_real_error() {
+        let message = format_simc_failure_message(
+            "Implementation Not Yet Verified: Feather\nError: Invalid consumable 'amani_cornucopia'"
+                .to_string(),
+        );
+
+        assert!(message.starts_with("Invalid consumable 'amani_cornucopia'"));
+        assert!(!message.contains("Remove the affected item"));
     }
 
     #[test]

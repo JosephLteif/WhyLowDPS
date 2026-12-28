@@ -169,9 +169,8 @@ export function ImportSetupPanel({
                 aria-hidden="true"
               />
               <span>
-                This setup has custom SimC text. SimC will run it when you start a sim, and SimC can
-                read and write files on the computer it runs on. Only keep it if you trust the
-                person who sent it.
+                This setup has custom SimC text. SimC runs it with every sim, so it can change your
+                results. Only keep it if you trust the person who sent it.
               </span>
             </p>
             {checked.simcText.map((entry) => (

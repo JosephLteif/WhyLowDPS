@@ -296,7 +296,7 @@ export default function SimSetupPicker() {
     panel && 'id' in panel ? setups.find((setup) => setup.id === panel.id) : undefined;
 
   return (
-    <section aria-label="Sim setups" className="card space-y-3 px-5 py-3">
+    <section aria-label="Sim setups" className="card px-5 py-3 [&>*+*:not(:empty)]:mt-3">
       <div className="flex min-h-8 flex-wrap items-center gap-x-4 gap-y-2">
         <div className="flex min-w-0 flex-1 basis-48 flex-col sm:flex-row sm:items-baseline sm:gap-4">
           <h2 className="section-title shrink-0">Sim setup</h2>

@@ -8,6 +8,41 @@ Add new work under the `Unreleased` section. Stable bump and `promote-dev` relea
 
 ### New features
 
+#### See which boss to do first
+
+Drop Finder now ranks bosses, dungeons and other sources by what one drop from them gains you on average.
+
+- See how many of a boss's items are an upgrade for you.
+- Sort by average gain, best drop or upgrade chance.
+- Items that weren't simmed are listed, so the chance isn't too good to be true.
+
+#### Find drops from more places
+
+Drop Finder now covers Delves, Prey, Crafted, PvP, World bosses and Bonus rolls, depending on what the season has.
+
+- Choose the stats, item level and embellishment for crafted items once, and all of them use it.
+- Bonus roll item levels follow the Great Vault. Blizzard has not confirmed them.
+
+#### Save your sim setups
+
+Save your fight, buffs, consumables, rotation and custom SimC text under a name, and use it on any sim page in one click.
+
+- Undo brings back the settings you had before.
+- Export a setup to share it. Imports show any custom SimC text first.
+- If a saved item is gone in a new season, the app tells you.
+
+#### Compare Omnium Folio choices
+
+Tick other choices in Top Gear to see which are best, alone or together with gear.
+
+#### Sim the way you play
+
+Choose the best rotation, Assisted Combat or One Button. The result says which one was used.
+
+#### Rank Augmentation by group damage
+
+Augmentation Evokers are now ranked by Group DPS, because most of their value goes to allies. Quick Sim shows it next to your own DPS.
+
 #### Get a plain answer in Drop Finder
 
 Results now start with the answer: the best drop, that your current gear is better, or that it is too close to call.
@@ -85,6 +120,18 @@ Boosts such as Ascendant Voidcore now follow the current season's data, and Top 
 Failed, cancelled and missing sims now explain what happened and what to do next. "Run again" in your history starts the same sim right away, and deleting a sim asks first.
 
 ### Bug fixes
+
+#### Better numbers in Drop Finder
+
+Tier tokens and curios of the current season are now simmed as the tier piece they give. Catalyst pieces keep the stats of the item you make them from.
+
+#### Consumables stay as you set them
+
+Your choices are no longer cleared while the item list loads or when it can't be loaded.
+
+#### Safer custom SimC text
+
+Custom SimC text and pasted exports can no longer read or write files on your computer.
 
 #### Show the right trinkets for Discipline Priests
 

@@ -8,6 +8,18 @@ The format is based on Keep a Changelog and this project uses semantic versionin
 
 ### Added
 
+- Added a boss and source ranking to Drop Finder results: the average gain of one drop and the chance that it
+  is an upgrade. Items that are worse, too close to call or not simmed count as no gain.
+- Added Delves, Prey, Crafted, PvP, World bosses and Bonus rolls to Drop Finder. Only sources the synced
+  season has are shown. Bonus roll item levels follow the Great Vault and are not confirmed by Blizzard.
+- Added named sim setups that save the fight, buffs, consumables, rotation and custom SimC text. They work on
+  every sim page, can be exported and imported, and say so when a saved item is no longer available.
+- Added Omnium Folio choices to Top Gear, so they can be compared with each other and with gear. The section
+  is read from the season data and disappears when the season no longer has it.
+- Added a rotation choice: best rotation, Assisted Combat or One Button. The result says which one was used.
+- Added Group DPS for Augmentation Evokers. Rankings use it, and Quick Sim shows it next to your own DPS.
+- Added a warning when the installed SimC version cannot use a chosen rotation or Omnium Folio choice. The sim
+  runs without it instead of failing.
 - Added the `RAIDBOTS_CHANNEL` setting (`live`, `ptr` or `xptr`) to try an upcoming season. Test data is
   kept in its own folder and never replaces live data.
 - Added support for routes exported by current versions of Mythic Dungeon Tools.
@@ -49,6 +61,14 @@ The format is based on Keep a Changelog and this project uses semantic versionin
 
 ### Fixed
 
+- Fixed consumable choices being cleared while the item list was loading or could not be loaded.
+- Fixed Drop Finder skipping tier tokens and curios of the current season. They are now read from the season
+  data and simmed as the tier piece they give.
+- Fixed Auto Catalyst using the stats of one item for every item of the same slot.
+- Fixed the item levels of Delve, Prey and PvP items in Add Item.
+- Fixed two-handed weapons being checked against the equip limit of an off-hand they replace.
+- Fixed custom SimC text and pasted exports being able to read or write files on the computer that runs the sim.
+  Text that uses `input=` or loads another file is now refused with a message.
 - Fixed small DPS differences being called meaningful when they were inside the simulation's margin of
   error, including combinations that were dropped after a short first stage.
 - Fixed raid loot levels for bosses whose loot rank does not match their position in the raid.

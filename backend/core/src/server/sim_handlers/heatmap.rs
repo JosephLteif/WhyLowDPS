@@ -338,6 +338,7 @@ mod tests {
             bonus_lists: Vec::new(),
             sources,
             profession: None,
+            contains: Vec::new(),
         }
     }
 

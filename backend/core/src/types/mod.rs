@@ -336,6 +336,22 @@ pub struct GameItem {
     pub sources: Option<Vec<ItemSource>>,
     #[serde(default)]
     pub profession: Option<GameItemProfession>,
+    /// Items this one can be exchanged for. Set on tier tokens.
+    #[serde(default, deserialize_with = "deserialize_lenient_ids")]
+    pub contains: Vec<u64>,
+}
+
+/// Read a list of ids, and treat anything else as empty, so one odd row does not
+/// make the whole item file unreadable.
+fn deserialize_lenient_ids<'de, D>(deserializer: D) -> Result<Vec<u64>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    let value = serde_json::Value::deserialize(deserializer)?;
+    Ok(value
+        .as_array()
+        .map(|ids| ids.iter().filter_map(serde_json::Value::as_u64).collect())
+        .unwrap_or_default())
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]

@@ -587,21 +587,6 @@ pub fn generate_droptimizer_input(
         (item_id, ilevel)
     }
 
-    fn infer_token_slot(item_name: &str) -> Option<&'static str> {
-        let n = item_name.to_lowercase();
-        if n.contains("hungering") {
-            Some("hands")
-        } else if n.contains("unraveled") {
-            Some("shoulder")
-        } else if n.contains("corrupted") {
-            Some("legs")
-        } else if n.contains("fanatical") {
-            Some("head")
-        } else {
-            None
-        }
-    }
-
     fn build_item_simc_string(item: &ResolvedItem) -> String {
         let mut simc = if !item.simc_string.trim().is_empty() {
             let raw = item.simc_string.trim().to_string();
@@ -689,17 +674,19 @@ pub fn generate_droptimizer_input(
                 candidates.push((slot, item.clone()));
             }
         } else if let Some(cid) = class_id {
-            // Some drop-finder entries (e.g. tier tokens in "Other") do not provide
-            // an equippable inventory_type. Infer the single token slot from the item name
-            // and simulate only that resulting tier piece.
-            if let Some(slot) = infer_token_slot(&item.name) {
-                if let Some(inv_type) = crate::gear_resolver::slot_to_inv_type(slot) {
-                    if let Some(tier_info) = crate::item_db::catalyst_tier_item(cid, inv_type) {
-                        let converted =
-                            crate::gear_resolver::build_catalyst_item(item, &tier_info, slot);
-                        candidates.push((slot.to_string(), converted));
-                    }
-                }
+            // Tier tokens cannot be worn. Sim the tier pieces they are exchanged for.
+            for inv_type in crate::item_db::token_inventory_types(item.item_id) {
+                let slots = crate::types::class_data::inv_type_to_slots(
+                    inv_type,
+                    class_name.as_deref(),
+                    &spec,
+                );
+                let Some(slot) = slots.first() else { continue };
+                let Some(tier_info) = crate::item_db::catalyst_tier_item(cid, inv_type) else {
+                    continue;
+                };
+                let converted = crate::gear_resolver::build_catalyst_item(item, &tier_info, slot);
+                candidates.push((slot.to_string(), converted));
             }
         }
 

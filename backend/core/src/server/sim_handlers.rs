@@ -512,6 +512,7 @@ mod tests {
             bonus_lists: Vec::new(),
             sources,
             profession: None,
+            contains: Vec::new(),
         };
 
         *crate::item_db::state::INSTANCES.write().unwrap() = vec![json!({

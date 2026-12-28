@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { API_URL, fetchJson } from '../lib/api';
+import { pluralize } from '../lib/result-summary';
 import { characterHref } from '../lib/routes';
-import { CLASS_COLORS } from '../lib/types';
 import { useAuth } from './AuthContext';
+import ResultBanner, { type BannerStat } from './ResultBanner';
 
 interface DpsHeroCardProps {
   playerName: string;
@@ -21,38 +22,8 @@ interface DpsHeroCardProps {
   stageTimings?: Array<{ name: string; elapsed: number }>;
   avgIlevel?: number;
   avgIlevelGain?: number;
-  /** Optional content rendered between the DPS number and the metadata bar */
+  /** Optional content rendered under the DPS number */
   children?: React.ReactNode;
-}
-
-function classColorFromLabel(label: string | undefined): string | undefined {
-  if (!label) return undefined;
-  const normalized = label.trim().toLowerCase().replace(/[_-]+/g, ' ');
-  if (!normalized) return undefined;
-
-  const classAliases: Array<[alias: string, classKey: string]> = [
-    ['death knight', 'death_knight'],
-    ['demon hunter', 'demon_hunter'],
-    ['warrior', 'warrior'],
-    ['paladin', 'paladin'],
-    ['hunter', 'hunter'],
-    ['rogue', 'rogue'],
-    ['priest', 'priest'],
-    ['shaman', 'shaman'],
-    ['mage', 'mage'],
-    ['warlock', 'warlock'],
-    ['monk', 'monk'],
-    ['druid', 'druid'],
-    ['evoker', 'evoker'],
-  ];
-
-  for (const [alias, classKey] of classAliases) {
-    if (normalized === alias || normalized.endsWith(` ${alias}`)) {
-      return CLASS_COLORS[classKey];
-    }
-  }
-
-  return undefined;
 }
 
 function useFaction(
@@ -118,127 +89,69 @@ export default function DpsHeroCard({
   children,
 }: DpsHeroCardProps) {
   const { lightMode } = useAuth();
-  const hasMetadata =
-    (dpsError != null && dpsError > 0) ||
-    fightLength != null ||
-    (iterations != null && iterations > 0) ||
-    elapsedTime != null ||
-    avgIlevel != null;
-
   const faction = useFaction(playerRealm, playerName, playerRegion, lightMode);
-  const playerClassColor = classColorFromLabel(playerClass);
+
+  const stats: BannerStat[] = [];
+  if (avgIlevel != null) {
+    const gain = avgIlevelGain ?? 0;
+    stats.push({
+      label: 'Item level',
+      value: avgIlevel.toFixed(2),
+      note: gain !== 0 ? `(${gain > 0 ? '+' : ''}${gain.toFixed(2)})` : undefined,
+      noteClassName: gain > 0 ? 'text-emerald-400' : 'text-red-400',
+    });
+  }
+  if (dpsError != null && dpsError > 0) {
+    stats.push({
+      label: 'Margin of error',
+      value: `± ${Math.round(dpsError).toLocaleString()} DPS`,
+      note: dpsErrorPct != null ? `${dpsErrorPct}%` : undefined,
+    });
+  }
+  if (fightLength != null) {
+    stats.push({ label: 'Fight length', value: formatDuration(fightLength) });
+  }
+  if (desiredTargets != null && desiredTargets > 0) {
+    stats.push({ label: 'Targets', value: pluralize(desiredTargets, 'boss', 'bosses') });
+  }
+  if (iterations != null && iterations > 0) {
+    stats.push({
+      label: 'Iterations',
+      value: iterations.toLocaleString(),
+      note: targetError != null && targetError > 0 ? 'Smart Sim' : undefined,
+    });
+  }
+  if (elapsedTime != null) {
+    stats.push({
+      label: 'Sim time',
+      value: formatElapsed(elapsedTime),
+      title: stageTimings?.map((s) => `${s.name}: ${formatElapsed(s.elapsed)}`).join('\n'),
+    });
+  }
 
   return (
-    <section className="card p-5 sm:p-6">
-      <div className="flex flex-col gap-5 md:flex-row md:items-end md:justify-between">
-        <div className="min-w-0">
-          <p className="text-sm" style={{ color: playerClassColor || undefined }}>
-            {playerClass}
-            {faction && <span className="ml-2 text-zinc-400 capitalize">{faction}</span>}
-          </p>
-          <h1 className="page-title mt-1 sm:text-3xl">
-            {playerRealm && !lightMode ? (
-              <Link
-                href={characterHref(playerRegion || 'us', playerRealm, playerName)}
-                className="transition-colors hover:text-gold"
-              >
-                {playerName}
-              </Link>
-            ) : (
-              playerName
-            )}
-          </h1>
-        </div>
-        <div className="shrink-0 tabular-nums md:text-right">
-          <p className="text-3xl font-semibold text-white sm:text-4xl">
-            {Math.round(dps).toLocaleString()} DPS
-          </p>
-          {children}
-        </div>
-      </div>
-      {hasMetadata && (
-        <dl className="mt-5 flex flex-wrap gap-x-8 gap-y-3 border-t border-border pt-4 text-sm">
-          {avgIlevel != null && (
-            <MetaStat
-              label="Item level"
-              value={avgIlevel.toFixed(2)}
-              note={
-                avgIlevelGain != null && avgIlevelGain !== 0
-                  ? `(${avgIlevelGain > 0 ? '+' : ''}${avgIlevelGain.toFixed(2)})`
-                  : undefined
-              }
-              noteColor={
-                avgIlevelGain != null && avgIlevelGain > 0
-                  ? 'text-emerald-400'
-                  : avgIlevelGain != null && avgIlevelGain < 0
-                    ? 'text-red-400'
-                    : undefined
-              }
-            />
+    <ResultBanner
+      name={
+        <h1>
+          {playerRealm && !lightMode ? (
+            <Link
+              href={characterHref(playerRegion || 'us', playerRealm, playerName)}
+              className="hover:text-gold transition-colors"
+            >
+              {playerName}
+            </Link>
+          ) : (
+            playerName
           )}
-          {dpsError != null && dpsError > 0 && (
-            <MetaStat
-              label="Margin of error"
-              value={`± ${Math.round(dpsError).toLocaleString()} DPS`}
-              note={dpsErrorPct != null ? `${dpsErrorPct}%` : undefined}
-            />
-          )}
-          {fightLength != null && (
-            <MetaStat label="Fight length" value={formatDuration(fightLength)} />
-          )}
-          {desiredTargets != null && desiredTargets > 0 && (
-            <MetaStat
-              label="Targets"
-              value={desiredTargets === 1 ? '1 boss' : `${desiredTargets} bosses`}
-            />
-          )}
-          {iterations != null && iterations > 0 && (
-            <MetaStat
-              label="Iterations"
-              value={iterations.toLocaleString()}
-              note={targetError != null && targetError > 0 ? 'Smart Sim' : undefined}
-            />
-          )}
-          {elapsedTime != null && (
-            <MetaStat
-              label="Sim time"
-              value={formatElapsed(elapsedTime)}
-              title={
-                stageTimings && stageTimings.length > 0
-                  ? stageTimings.map((s) => `${s.name}: ${formatElapsed(s.elapsed)}`).join('\n')
-                  : undefined
-              }
-            />
-          )}
-        </dl>
-      )}
-    </section>
-  );
-}
-
-function MetaStat({
-  label,
-  value,
-  note,
-  noteColor,
-  title,
-}: {
-  label: string;
-  value: string;
-  note?: string;
-  noteColor?: string;
-  title?: string;
-}) {
-  return (
-    <div title={title}>
-      <dt className="text-xs text-zinc-400">{label}</dt>
-      <dd className="font-medium text-zinc-100 tabular-nums">
-        {value}
-        {note && (
-          <span className={`ml-1 text-xs font-normal ${noteColor || 'text-zinc-300'}`}>{note}</span>
-        )}
-      </dd>
-    </div>
+        </h1>
+      }
+      playerClass={playerClass}
+      extra={faction && <span className="text-sm text-zinc-400 capitalize">{faction}</span>}
+      value={Math.round(dps).toLocaleString()}
+      stats={stats}
+    >
+      {children}
+    </ResultBanner>
   );
 }
 

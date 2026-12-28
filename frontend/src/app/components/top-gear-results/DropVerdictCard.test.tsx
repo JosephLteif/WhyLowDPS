@@ -34,7 +34,7 @@ describe('DropVerdictCard', () => {
     );
 
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Best drop: Sunfire Ring');
-    expect(screen.getByText('+2,000 DPS')).toBeInTheDocument();
+    expect(screen.getByText('+2,000')).toBeInTheDocument();
     expect(screen.getByText('+2.0%')).toBeInTheDocument();
     expect(screen.getByText('± 277 DPS')).toBeInTheDocument();
   });
@@ -53,7 +53,7 @@ describe('DropVerdictCard', () => {
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(
       'No upgrades in these drops'
     );
-    expect(screen.getByText('100,000 DPS')).toBeInTheDocument();
+    expect(screen.getByText('100,000')).toBeInTheDocument();
     expect(screen.queryByText(/^[+-]500/)).not.toBeInTheDocument();
   });
 });

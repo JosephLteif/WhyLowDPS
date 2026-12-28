@@ -42,7 +42,8 @@ describe('TopGearResults', () => {
   it('opens Top Gear with the DPS and the character panel, then the rankings', () => {
     show(false);
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Tester');
-    expect(screen.getByText('102,000 DPS')).toBeInTheDocument();
+    // Once in the banner and once in its ranking row.
+    expect(screen.getAllByText('102,000')).toHaveLength(2);
     expect(screen.getByText('+2,000 DPS (+2.0%)')).toBeInTheDocument();
     expect(screen.getByText('Margin of error')).toBeInTheDocument();
     expect(sectionTitles().slice(0, 2)).toEqual(['Character panel', 'Rankings']);

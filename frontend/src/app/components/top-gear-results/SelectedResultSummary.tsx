@@ -47,7 +47,7 @@ export default function SelectedResultSummary({
   const sign = result.delta > 0 ? '+' : '';
 
   return (
-    <div className="mt-1 flex flex-col gap-1 md:items-end">
+    <div className="mt-2 flex flex-col gap-1">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm tabular-nums">
         {result.delta === 0 ? (
           <span className="font-semibold text-zinc-200">Current gear</span>

@@ -23,12 +23,12 @@ export default function ToggleOptionCard({
   title,
   description,
   disabled = false,
-  titleClassName = 'text-[15px] font-medium text-zinc-100 transition-colors group-hover:text-white',
-  descriptionClassName = 'text-[13px] text-zinc-300',
+  titleClassName = 'text-base font-medium text-zinc-100 transition-colors group-hover:text-white',
+  descriptionClassName = 'text-xs text-zinc-300',
   activeClassName = 'bg-gold',
   activeKnobClassName = 'bg-black',
   inactiveClassName = 'border border-border bg-surface-2',
-  inactiveKnobClassName = 'bg-gray-500',
+  inactiveKnobClassName = 'bg-zinc-500',
   note,
 }: ToggleOptionCardProps) {
   const id = useId();
@@ -59,7 +59,7 @@ export default function ToggleOptionCard({
         <p id={`${id}-description`} className={descriptionClassName}>
           {description}
         </p>
-        {note ? <div className="mt-1 text-[12px]">{note}</div> : null}
+        {note ? <div className="text-2xs mt-1">{note}</div> : null}
       </div>
     </div>
   );

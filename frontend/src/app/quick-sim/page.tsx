@@ -22,7 +22,7 @@ export default function QuickSimPage() {
 
   const validate = useCallback(() => {
     if (simcInput.trim().length < 10) {
-      return 'SimC input is too short. Paste your full addon export.';
+      return 'This SimC export is too short. In game, type /simc and paste all of the text.';
     }
     return null;
   }, [simcInput]);

@@ -285,7 +285,7 @@ export default function TalentPlaygroundPage() {
         const equipped =
           directCandidates[0] || findTalentStringDeep(activeLoadout) || findTalentStringDeep(activeSpec);
         if (!cancelled && equipped) {
-          setStarterBuilds([{ label: 'Currently Equipped', talentString: equipped }]);
+          setStarterBuilds([{ label: 'Current talents', talentString: equipped }]);
           setSelectedStarterTalent(equipped);
         }
       } catch {
@@ -516,19 +516,15 @@ export default function TalentPlaygroundPage() {
 
   return (
     <div className="space-y-4">
-      <div className="card p-5">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h1 className="text-lg font-semibold text-zinc-100">Talent Playground</h1>
-            <p className="mt-1 text-sm text-zinc-400">
-              Build talents per character, import new trees, and export final strings.
-            </p>
-          </div>
-        </div>
+      <div>
+        <h1 className="page-title">Talent playground</h1>
+        <p className="mt-1 text-sm text-zinc-400">
+          Build talents per character, import new trees, and export final strings.
+        </p>
       </div>
 
       <div className="card p-5">
-        <h2 className="text-xs font-bold uppercase tracking-wider text-zinc-500">Target Character</h2>
+        <h2 className="section-title">Target Character</h2>
         <div className={`mt-3 grid gap-2 ${selectedCharacterKey ? 'lg:grid-cols-1' : 'lg:grid-cols-2'}`}>
           <select
             value={selectedCharacterKey}
@@ -558,7 +554,7 @@ export default function TalentPlaygroundPage() {
             </select>
           )}
         </div>
-        <p className="mt-2 text-xs text-zinc-500">
+        <p className="mt-2 text-xs text-zinc-400">
           {selectedCharacter
             ? `Builds are saved directly under ${selectedCharacter.label}.`
             : 'No character selected: builds are saved by class.'}
@@ -566,7 +562,7 @@ export default function TalentPlaygroundPage() {
       </div>
 
       <div className="card p-5">
-        <h2 className="text-xs font-bold uppercase tracking-wider text-zinc-500">Import or Start Blank</h2>
+        <h2 className="section-title">Import or Start Blank</h2>
         <div className="mt-3 inline-flex items-center gap-1 rounded-md border border-white/10 bg-white/[0.03] p-1">
           {selectedCharacterKey && (
             <button
@@ -690,7 +686,7 @@ export default function TalentPlaygroundPage() {
         )}
         {simcLoadouts.length > 0 && (
           <div className="mt-2 text-xs text-zinc-400">
-            Detected {simcLoadouts.length} loadout{simcLoadouts.length > 1 ? 's' : ''} in SimC input.
+            Detected {simcLoadouts.length} loadout{simcLoadouts.length > 1 ? 's' : ''} in your SimC export.
           </div>
         )}
         {error && <div className="mt-2 text-sm text-red-400">{error}</div>}
@@ -698,9 +694,9 @@ export default function TalentPlaygroundPage() {
 
       <div className="grid gap-4 xl:grid-cols-[320px_1fr]">
         <div className="card p-4">
-          <div className="mb-2 text-xs font-bold uppercase tracking-wider text-zinc-500">Saved Builds</div>
+          <h2 className="section-title mb-2">Saved builds</h2>
           {savedBuilds.length === 0 ? (
-            <div className="text-sm text-zinc-500">No builds saved for this scope yet.</div>
+            <div className="text-sm text-zinc-400">No builds saved for this scope yet.</div>
           ) : (
             <div className="space-y-2">
               {savedBuilds.map((build) => {
@@ -721,7 +717,7 @@ export default function TalentPlaygroundPage() {
                         className="min-w-0 flex-1 text-left"
                       >
                         <div className="truncate text-sm font-semibold text-zinc-100">{build.name}</div>
-                        <div className="text-xs text-zinc-500">
+                        <div className="text-xs text-zinc-400">
                           {new Date(build.createdAt).toLocaleString()}
                         </div>
                       </button>
@@ -776,7 +772,7 @@ export default function TalentPlaygroundPage() {
         <div className="card overflow-hidden">
           <div className="border-b border-white/5 bg-white/[0.01] p-5">
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <h3 className="text-xs font-bold uppercase tracking-wider text-zinc-500">
+              <h3 className="section-title">
                 {activeBuild ? (
                   <>
                     Editing: <span className="text-gold">{activeBuild.name}</span>
@@ -817,7 +813,7 @@ export default function TalentPlaygroundPage() {
                 onTalentStringChange={setEditorTalentString}
               />
             ) : (
-              <div className="p-6 text-sm text-zinc-500">
+              <div className="p-6 text-sm text-zinc-400">
                 Import a build or start a blank one to begin editing.
               </div>
             )}

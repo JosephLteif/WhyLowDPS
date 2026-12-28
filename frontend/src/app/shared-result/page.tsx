@@ -24,7 +24,7 @@ export default function SharedResultPage() {
     return (
       <div className="space-y-4 pb-12">
         <SharedResultImport variant="panel" />
-        <div className="text-center text-xs text-zinc-500">
+        <div className="text-center text-xs text-zinc-400">
           <Link href="/" className="transition-colors hover:text-zinc-300">
             Back to Dashboard
           </Link>

@@ -18,6 +18,7 @@ import {
 } from '../lib/api';
 import { useSimContext } from '../components/SimContext';
 import DefaultOptionsSettingsCard from '../components/DefaultOptionsSettingsCard';
+import SidebarLayoutPicker from '../components/sidebar/SidebarLayoutPicker';
 import DataCacheSettingsSection from './components/DataCacheSettingsSection';
 import DataFilePreviewModal from './components/DataFilePreviewModal';
 import DataFileStateModal from './components/DataFileStateModal';
@@ -49,6 +50,7 @@ import {
   MIN_SIM_IDLE_TIMEOUT_SECONDS,
   MIN_SIM_TIMEOUT_SECONDS,
 } from '../lib/sim-timeout';
+import BattleNetIcon from '../components/shared/BattleNetIcon';
 
 // The server answers only after the SimC download, check and install are done.
 const SIMC_RUNTIME_UPDATE_TIMEOUT_MS = 5 * 60_000;
@@ -133,7 +135,9 @@ function formatLanDeviceDate(timestamp?: number | null): string {
 }
 
 export default function SettingsPage() {
-  const { user, loading: authLoading } = useAuth();
+  const { user, loading: authLoading, lightMode, disableLightMode } = useAuth();
+  // Without Battle.net, settings are kept on this device instead of on the server.
+  const canOpenSettings = Boolean(user) || lightMode;
   const router = useRouter();
   const {
     threads,
@@ -347,7 +351,7 @@ export default function SettingsPage() {
       return;
     }
 
-    if (!user) {
+    if (!canOpenSettings) {
       router.replace('/');
       return;
     }
@@ -362,6 +366,11 @@ export default function SettingsPage() {
     });
     persistedPerformanceValuesRef.current = {};
     skipPerformanceSaveRef.current.clear();
+    if (!user) {
+      setPerformanceSaved(true);
+      setPageLoading(false);
+      return;
+    }
     let cancelled = false;
     fetchJson<any>(`${API_URL}/api/user/config`)
       .then((data) => {
@@ -412,6 +421,7 @@ export default function SettingsPage() {
     };
   }, [
     authLoading,
+    canOpenSettings,
     user,
     router,
     setMaxCombinations,
@@ -422,7 +432,7 @@ export default function SettingsPage() {
   ]);
 
   useEffect(() => {
-    if (!user || !simcRuntimeControlAvailable) {
+    if (!canOpenSettings || !simcRuntimeControlAvailable) {
       setParallelJobsSettingLoaded(false);
       return;
     }
@@ -457,11 +467,11 @@ export default function SettingsPage() {
     return () => {
       cancelled = true;
     };
-  }, [performanceLoadAttempt, simcRuntimeControlAvailable, user]);
+  }, [canOpenSettings, performanceLoadAttempt, simcRuntimeControlAvailable]);
 
   useEffect(() => {
-    if (!authLoading && user) void refreshReadiness();
-  }, [authLoading, refreshReadiness, user]);
+    if (!authLoading && canOpenSettings) void refreshReadiness();
+  }, [authLoading, canOpenSettings, refreshReadiness]);
 
   useEffect(() => {
     const requestedTab = new URLSearchParams(window.location.search).get(
@@ -857,7 +867,7 @@ export default function SettingsPage() {
         type: 'error',
         text:
           nextMode === 'ask' && /command not found|not allowed/i.test(detail)
-            ? 'Ask Every Time requires the latest desktop runtime. Restart the app and try again.'
+            ? 'Ask every time requires the latest desktop runtime. Restart the app and try again.'
             : detail || 'Failed to update close behavior.',
       });
     } finally {
@@ -1216,8 +1226,10 @@ export default function SettingsPage() {
   return (
     <div className="animate-in fade-in slide-in-from-bottom-4 space-y-8 duration-500">
       <header>
-        <h1 className="text-3xl font-bold tracking-tight text-white">Settings</h1>
-        <p className="mt-2 text-zinc-400">Manage your account and integrations.</p>
+        <h1 className="page-title">Settings</h1>
+        <p className="mt-1 text-sm text-zinc-400">
+          Manage simulations, defaults, integrations and updates.
+        </p>
       </header>
 
       <div role="tablist" aria-label="Settings sections" className="flex flex-wrap gap-2">
@@ -1274,7 +1286,7 @@ export default function SettingsPage() {
           loading={readinessLoading}
           error={readinessError}
           authenticated={Boolean(user)}
-          lightMode={false}
+          lightMode={lightMode}
           onRefresh={() => void refreshReadiness()}
           onRetryData={() => void retryReadinessData()}
           onRepairData={() => void repairReadinessData()}
@@ -1289,7 +1301,25 @@ export default function SettingsPage() {
         </div>
       )}
 
-      {activeTab === 'integrations' && (
+      {activeTab === 'integrations' && !user && (
+        <section className="border-border/50 bg-surface/30 rounded-xl border p-6 backdrop-blur-sm">
+          <h2 className="mb-3 text-xl font-semibold text-white">Integrations need Battle.net</h2>
+          <p className="mb-5 max-w-2xl text-sm text-zinc-400">
+            Raider.IO and Warcraft Logs settings are saved to your account. Your other settings are
+            kept on this device.
+          </p>
+          <button
+            type="button"
+            onClick={disableLightMode}
+            className="btn-battlenet px-4 py-2 text-sm"
+          >
+            <BattleNetIcon />
+            Connect Battle.net
+          </button>
+        </section>
+      )}
+
+      {activeTab === 'integrations' && user && (
         <div className="space-y-6">
           {isHostedPrivate ? (
             <section className="border-border/50 bg-surface/30 rounded-xl border p-6 backdrop-blur-sm">
@@ -1336,7 +1366,7 @@ export default function SettingsPage() {
               <div className="space-y-3">
                 <div className="flex items-center justify-between">
                   <span className="text-sm font-medium text-zinc-300">CPU Threads</span>
-                  <span className="border-border bg-surface-2 rounded border px-2 py-0.5 font-mono text-[11px] text-white tabular-nums">
+                  <span className="border-border bg-surface-2 text-2xs rounded border px-2 py-0.5 text-white tabular-nums">
                     {threads}/{maxThreads}
                   </span>
                 </div>
@@ -1349,12 +1379,12 @@ export default function SettingsPage() {
                         onClick={() => setThreads(val)}
                         className={`rounded-lg border px-3 py-2 text-center transition-all ${
                           activePresetIdx === i
-                            ? 'border-white bg-white text-black'
-                            : 'border-border bg-surface-2 text-zinc-400 hover:border-gray-500 hover:text-white'
+                            ? 'border-gold/40 bg-gold/[0.08] text-gold'
+                            : 'border-border bg-surface-2 text-zinc-400 hover:border-zinc-500 hover:text-white'
                         }`}
                       >
-                        <span className="block text-[12px] font-semibold">{p.label}</span>
-                        <span className="mt-0.5 block text-[10px] opacity-70">{val} threads</span>
+                        <span className="text-2xs block font-semibold">{p.label}</span>
+                        <span className="text-2xs mt-0.5 block opacity-70">{val} threads</span>
                       </button>
                     );
                   })}
@@ -1365,7 +1395,7 @@ export default function SettingsPage() {
             <div className="border-border flex items-center justify-between border-t pt-4">
               <div className="space-y-0.5">
                 <p className="text-sm font-medium text-zinc-300">Max Gear Combos</p>
-                <p className="text-[12px] text-zinc-500">Limits Top Gear simulation runtime.</p>
+                <p className="text-2xs text-zinc-400">Limits Top Gear simulation runtime.</p>
               </div>
               <input
                 type="number"
@@ -1377,7 +1407,7 @@ export default function SettingsPage() {
                   const val = parseInt(e.target.value, 10);
                   if (Number.isFinite(val) && val > 0) setMaxCombinations(val);
                 }}
-                className="border-border bg-surface-2 focus:border-gold/50 w-24 [appearance:textfield] rounded border px-2 py-1 text-center font-mono text-xs text-white tabular-nums focus:outline-none [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+                className="field-sm w-24 [appearance:textfield] text-center tabular-nums [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
               />
             </div>
 
@@ -1385,12 +1415,12 @@ export default function SettingsPage() {
               <div className="border-border flex items-center justify-between gap-4 border-t pt-4">
                 <div className="space-y-0.5">
                   <p className="text-sm font-medium text-zinc-300">Parallel simulations</p>
-                  <p className="max-w-xl text-[12px] text-zinc-500">
+                  <p className="text-2xs max-w-xl text-zinc-400">
                     Run this many simulations at once. Additional simulations stay queued until a
                     slot is available.
                   </p>
                   {isHostedPrivate && (
-                    <p className="text-gold/80 text-[11px]">Only administrators can change this.</p>
+                    <p className="text-gold/80 text-2xs">Only administrators can change this.</p>
                   )}
                 </div>
                 <input
@@ -1403,7 +1433,7 @@ export default function SettingsPage() {
                     const val = parseInt(e.target.value, 10);
                     if (Number.isFinite(val) && val > 0) setMaxParallelJobs(val);
                   }}
-                  className="border-border bg-surface-2 focus:border-gold/50 w-24 [appearance:textfield] rounded border px-2 py-1 text-center font-mono text-xs text-white tabular-nums focus:outline-none [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+                  className="field-sm w-24 [appearance:textfield] text-center tabular-nums [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
                 />
               </div>
             )}
@@ -1411,14 +1441,14 @@ export default function SettingsPage() {
             <div className="border-border space-y-3 border-t pt-4">
               <div>
                 <h3 className="text-sm font-medium text-zinc-300">Simulation timeouts</h3>
-                <p className="mt-1 text-[12px] text-zinc-500">
+                <p className="text-2xs mt-1 text-zinc-400">
                   Total runtime defaults to 2 hours. The no-output timeout stops a run that stops
                   producing progress.
                 </p>
               </div>
               <div className="grid gap-3 sm:grid-cols-2">
                 <label className="space-y-1.5">
-                  <span className="text-[12px] font-medium text-zinc-400">Total timeout</span>
+                  <span className="text-2xs font-medium text-zinc-400">Total timeout</span>
                   <div className="flex items-center gap-2">
                     <input
                       type="number"
@@ -1432,13 +1462,13 @@ export default function SettingsPage() {
                           setSimTimeoutSeconds(hours * 3600);
                         }
                       }}
-                      className="border-border bg-surface-2 focus:border-gold/50 w-24 [appearance:textfield] rounded border px-2 py-1 text-center font-mono text-xs text-white tabular-nums focus:outline-none [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+                      className="field-sm w-24 [appearance:textfield] text-center tabular-nums [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
                     />
-                    <span className="text-xs text-zinc-500">hours</span>
+                    <span className="text-xs text-zinc-400">hours</span>
                   </div>
                 </label>
                 <label className="space-y-1.5">
-                  <span className="text-[12px] font-medium text-zinc-400">No-output timeout</span>
+                  <span className="text-2xs font-medium text-zinc-400">No-output timeout</span>
                   <div className="flex items-center gap-2">
                     <input
                       type="number"
@@ -1452,14 +1482,27 @@ export default function SettingsPage() {
                           setSimIdleTimeoutSeconds(minutes * 60);
                         }
                       }}
-                      className="border-border bg-surface-2 focus:border-gold/50 w-24 [appearance:textfield] rounded border px-2 py-1 text-center font-mono text-xs text-white tabular-nums focus:outline-none [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+                      className="field-sm w-24 [appearance:textfield] text-center tabular-nums [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
                     />
-                    <span className="text-xs text-zinc-500">minutes</span>
+                    <span className="text-xs text-zinc-400">minutes</span>
                   </div>
                 </label>
               </div>
             </div>
           </div>
+        </section>
+      )}
+
+      {activeTab === 'application' && (
+        <section className="border-border/50 bg-surface/30 rounded-xl border p-6 backdrop-blur-sm">
+          <h2 className="mb-3 text-xl font-semibold text-white">Sidebar</h2>
+          <p className="mb-5 max-w-2xl text-sm text-zinc-400">
+            Pages in view lists the most used pages, so you can open them in one click. Menus is
+            shorter and keeps pages inside their section. Slim rail is a thin bar that leaves more
+            room for results. To reorder or hide sections, use the customize button at the bottom of
+            the sidebar.
+          </p>
+          <SidebarLayoutPicker />
         </section>
       )}
 
@@ -1477,7 +1520,7 @@ export default function SettingsPage() {
                 <p className="text-sm font-medium text-zinc-200">
                   Auto paste latest SimC from clipboard
                 </p>
-                <p className="text-[13px] text-zinc-500">
+                <p className="text-xs text-zinc-400">
                   Read the latest clipboard entry and automatically paste it into the main input if
                   it looks like a SimC profile.
                 </p>
@@ -1492,7 +1535,7 @@ export default function SettingsPage() {
               >
                 <span
                   className={`absolute top-0.5 h-5 w-5 rounded-full transition-all ${
-                    autoClipboardPasteSimc ? 'left-[22px] bg-black' : 'left-0.5 bg-gray-500'
+                    autoClipboardPasteSimc ? 'left-[22px] bg-black' : 'left-0.5 bg-zinc-500'
                   }`}
                 />
               </button>
@@ -1516,11 +1559,11 @@ export default function SettingsPage() {
                 onClick={() => void updateCloseBehavior('ask')}
                 className={`rounded-md px-4 py-2 text-sm font-semibold transition-colors ${
                   closeBehaviorMode === 'ask'
-                    ? 'bg-white text-black'
+                    ? 'bg-gold/[0.12] text-gold'
                     : 'text-zinc-300 hover:text-white'
                 }`}
               >
-                Ask Every Time
+                Ask every time
               </button>
               <button
                 type="button"
@@ -1528,11 +1571,11 @@ export default function SettingsPage() {
                 onClick={() => void updateCloseBehavior('close')}
                 className={`rounded-md px-4 py-2 text-sm font-semibold transition-colors ${
                   closeBehaviorMode === 'close'
-                    ? 'bg-white text-black'
+                    ? 'bg-gold/[0.12] text-gold'
                     : 'text-zinc-300 hover:text-white'
                 }`}
               >
-                Close App
+                Close app
               </button>
               <button
                 type="button"
@@ -1540,11 +1583,11 @@ export default function SettingsPage() {
                 onClick={() => void updateCloseBehavior('tray')}
                 className={`rounded-md px-4 py-2 text-sm font-semibold transition-colors ${
                   closeBehaviorMode === 'tray'
-                    ? 'bg-gold/20 text-gold'
+                    ? 'bg-gold/[0.12] text-gold'
                     : 'text-zinc-300 hover:text-white'
                 }`}
               >
-                Minimize to Tray
+                Minimize to tray
               </button>
             </div>
 
@@ -1573,7 +1616,7 @@ export default function SettingsPage() {
             <div className="border-border/60 bg-surface-2/60 flex items-center justify-between gap-4 rounded-lg border px-4 py-3">
               <div className="space-y-1">
                 <p className="text-sm font-medium text-zinc-200">Share this app over LAN</p>
-                <p className="text-[13px] text-zinc-500">
+                <p className="text-xs text-zinc-400">
                   Keep this off unless the network is trusted. No internet or port-forwarding access
                   is supported.
                 </p>
@@ -1590,7 +1633,7 @@ export default function SettingsPage() {
               >
                 <span
                   className={`absolute top-0.5 h-5 w-5 rounded-full transition-all ${
-                    lanSharingEnabled ? 'left-[22px] bg-black' : 'left-0.5 bg-gray-500'
+                    lanSharingEnabled ? 'left-[22px] bg-black' : 'left-0.5 bg-zinc-500'
                   }`}
                 />
               </button>
@@ -1637,7 +1680,7 @@ export default function SettingsPage() {
                             className="h-64 w-64 sm:h-80 sm:w-80"
                           />
                         </div>
-                        <p className="max-w-80 text-center text-[11px] text-zinc-500">
+                        <p className="text-2xs max-w-80 text-center text-zinc-400">
                           Scan with your phone camera while both devices are on the same Wi-Fi.
                         </p>
                       </div>
@@ -1675,7 +1718,7 @@ export default function SettingsPage() {
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div>
                     <h3 className="text-sm font-semibold text-zinc-200">Paired devices</h3>
-                    <p className="text-xs text-zinc-500">
+                    <p className="text-xs text-zinc-400">
                       Paired sessions survive app restarts. Phones send presence while open and are
                       marked offline when closed or unreachable.
                     </p>
@@ -1691,7 +1734,7 @@ export default function SettingsPage() {
                 </div>
 
                 {lanDevices.length === 0 && !lanDevicesLoading ? (
-                  <p className="border-border/70 rounded-lg border border-dashed px-3 py-4 text-xs text-zinc-500">
+                  <p className="border-border/70 rounded-lg border border-dashed px-3 py-4 text-xs text-zinc-400">
                     No phones or browsers have been paired yet. Create a new phone link above to add
                     one.
                   </p>
@@ -1709,16 +1752,16 @@ export default function SettingsPage() {
                             {device.name}
                           </p>
                           <span
-                            className={`rounded-full px-2 py-0.5 text-[10px] font-semibold tracking-wide uppercase ${
+                            className={`text-2xs rounded-full px-2 py-0.5 font-semibold ${
                               device.active
                                 ? 'bg-emerald-400/10 text-emerald-300'
-                                : 'bg-zinc-700/40 text-zinc-500'
+                                : 'bg-zinc-700/40 text-zinc-400'
                             }`}
                           >
                             {device.active ? 'Connected' : 'Offline'}
                           </span>
                         </div>
-                        <p className="mt-1 text-[11px] text-zinc-500">
+                        <p className="text-2xs mt-1 text-zinc-400">
                           Paired {formatLanDeviceDate(device.paired_at)} · Last seen{' '}
                           {formatLanDeviceDate(device.last_seen_at)}
                         </p>
@@ -1829,9 +1872,7 @@ export default function SettingsPage() {
       {activeTab === 'about' && (
         <section className="border-border/50 bg-surface/30 space-y-6 rounded-xl border p-6 backdrop-blur-sm">
           <div>
-            <p className="text-gold text-xs font-semibold tracking-[0.2em] uppercase">
-              About WhyLowDPS
-            </p>
+            <p className="text-gold text-xs font-semibold">About WhyLowDPS</p>
             <h2 className="mt-2 text-2xl font-semibold text-white">
               Simulation tools with clear setup
             </h2>
@@ -1843,20 +1884,20 @@ export default function SettingsPage() {
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="border-border/60 bg-surface-2/50 rounded-lg border p-4">
-              <p className="text-xs text-zinc-500">Version</p>
+              <p className="text-xs text-zinc-400">Version</p>
               <p className="mt-1 font-semibold text-zinc-100">
                 {readiness?.app.version || APP_VERSION_WITH_PREFIX}
               </p>
-              <p className="mt-1 text-xs text-zinc-500">
+              <p className="mt-1 text-xs text-zinc-400">
                 Revision {readiness?.app.revision || 'unknown'}
               </p>
             </div>
             <div className="border-border/60 bg-surface-2/50 rounded-lg border p-4">
-              <p className="text-xs text-zinc-500">Deployment mode</p>
+              <p className="text-xs text-zinc-400">Deployment mode</p>
               <p className="mt-1 font-semibold text-zinc-100 capitalize">
                 {readiness?.app.mode || 'unknown'}
               </p>
-              <p className="mt-1 text-xs text-zinc-500">
+              <p className="mt-1 text-xs text-zinc-400">
                 Runtime and data remain scoped to this installation or hosted server.
               </p>
             </div>
@@ -1941,15 +1982,13 @@ export default function SettingsPage() {
           }}
         >
           <section
-            className="w-full max-w-md rounded-2xl border border-red-400/25 bg-[#171012] p-6 shadow-2xl"
+            className="w-full max-w-md rounded-xl border border-red-400/25 bg-[#171012] p-6 shadow-2xl"
             role="dialog"
             aria-modal="true"
             aria-labelledby="remove-lan-device-title"
             aria-describedby="remove-lan-device-description"
           >
-            <p className="text-xs font-bold tracking-[0.18em] text-red-300/80 uppercase">
-              Revoke device access
-            </p>
+            <p className="text-xs font-bold text-red-300/80">Revoke device access</p>
             <h2 id="remove-lan-device-title" className="mt-2 text-xl font-semibold text-white">
               Remove {lanDeviceRemovalCandidate.name}?
             </h2>

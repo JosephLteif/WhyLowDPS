@@ -25,16 +25,24 @@ const config: Config = {
       },
       fontFamily: {
         sans: [
+          'Inter Variable',
           'Inter',
           '-apple-system',
           'BlinkMacSystemFont',
           'Segoe UI',
           'sans-serif',
         ],
-        mono: ['JetBrains Mono', 'Fira Code', 'monospace'],
+        mono: ['ui-monospace', 'Cascadia Mono', 'Consolas', 'Menlo', 'monospace'],
       },
       fontSize: {
+        '2xs': ['0.75rem', { lineHeight: '1.125rem' }],
         xs: ['0.8125rem', { lineHeight: '1.2rem' }],
+        base: ['0.9375rem', { lineHeight: '1.5rem' }],
+      },
+      // Bold is the heaviest weight in the interface.
+      fontWeight: {
+        extrabold: '700',
+        black: '700',
       },
       maxWidth: {
         '8xl': '88rem',

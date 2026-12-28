@@ -1,11 +1,24 @@
 import { describe, expect, it } from 'vitest';
 import {
+  missingGearWarning,
   normalizeClipboardTextPayload,
   splitSimcProfiles,
   validateChecksum,
 } from './simc-input-utils';
+import { SAMPLE_CHARACTER_SIMC } from './sample-character';
 
 describe('simc input utilities', () => {
+  it('warns about a cut-off export but not a full one', () => {
+    expect(missingGearWarning(SAMPLE_CHARACTER_SIMC)).toBeNull();
+    const cutOff = SAMPLE_CHARACTER_SIMC.split('\n').slice(0, 11).join('\n');
+    expect(missingGearWarning(cutOff)).toMatch(/^\d+ gear slots are empty/);
+  });
+
+  it('warns when only the weapon is missing, ignoring bag items', () => {
+    const noWeapon = SAMPLE_CHARACTER_SIMC.replace(/^main_hand=/m, '# main_hand=');
+    expect(missingGearWarning(noWeapon)).toMatch(/no weapon/);
+  });
+
   it('validates valid and invalid checksum blocks', () => {
     const body = 'warrior="Test"\nlevel=80\n';
     expect(validateChecksum(`${body}# Checksum: 6e0007f9`)).toBe('valid');

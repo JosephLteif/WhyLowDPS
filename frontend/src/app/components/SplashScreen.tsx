@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { LogIn, X } from 'lucide-react';
+import { X } from 'lucide-react';
 import {
   API_URL,
   type BlizzardCredentialProfile,
@@ -16,6 +16,7 @@ import { formatBytesDecimal, formatElapsedCompact, formatTransferSpeed } from '.
 import DesktopWindowTitleBar from './DesktopWindowTitleBar';
 import LanPairingScanner from './LanPairingScanner';
 import { readinessDataMessage } from '../lib/readiness';
+import BattleNetIcon from './shared/BattleNetIcon';
 
 interface SplashScreenProps {
   status: string;
@@ -259,22 +260,22 @@ export default function SplashScreen({
           />
         </div>
 
-        <h1 className="mb-2 text-center text-3xl font-bold tracking-tight text-gray-100">
+        <h1 className="mb-2 text-center text-3xl font-bold tracking-tight text-zinc-100">
           WhyLowDps
         </h1>
 
-        <p className="mb-8 text-center text-sm font-medium tracking-wide text-zinc-400 uppercase">
+        <p className="mb-8 text-center text-sm font-medium text-zinc-400">
           Initial Synchronization
         </p>
 
         {/* Status Bubble */}
-        <div className="w-full rounded-2xl border border-white/5 bg-white/[0.03] p-6 backdrop-blur-xl">
+        <div className="w-full rounded-xl border border-white/5 bg-white/[0.03] p-6 backdrop-blur-xl">
           <div className="flex flex-col items-center">
             {isSyncing ? (
               <div className="w-full">
-                <div className="mb-2 flex items-center justify-between text-[11px] font-bold tracking-wider uppercase">
+                <div className="text-2xs mb-2 flex items-center justify-between font-semibold">
                   <span className="text-gold">{progressData.task || 'Initializing'}</span>
-                  <span className="text-zinc-500">
+                  <span className="text-zinc-400">
                     {progressData.total > 0
                       ? `${progressData.current} / ${progressData.total}`
                       : ''}
@@ -297,10 +298,10 @@ export default function SplashScreen({
                     {progressData.details || 'Syncing with Blizzard...'}
                   </p>
                   {progressData.total > 0 && (
-                    <p className="text-[10px] text-zinc-500">{progressPercent}% Complete</p>
+                    <p className="text-2xs text-zinc-400">{progressPercent}% Complete</p>
                   )}
                   {progressData.task === 'Files' && (
-                    <div className="mt-2 grid w-full grid-cols-2 gap-x-4 gap-y-1 text-[10px] text-zinc-500">
+                    <div className="text-2xs mt-2 grid w-full grid-cols-2 gap-x-4 gap-y-1 text-zinc-400">
                       <span>File size</span>
                       <span className="text-right text-zinc-300">
                         {formatBytesDecimal(progressData.totalBytes)}
@@ -338,7 +339,7 @@ export default function SplashScreen({
                   <select
                     value={selectedCredentialId}
                     onChange={(event) => setSelectedCredentialId(event.target.value)}
-                    className="focus:border-gold/50 mb-3 w-full rounded-xl border border-white/10 bg-zinc-900 px-4 py-3 text-sm text-zinc-100 focus:outline-none"
+                    className="input-field mb-3 w-full"
                     aria-label="Blizzard application credentials"
                   >
                     {usableCredentialProfiles.map((profile) => (
@@ -350,10 +351,10 @@ export default function SplashScreen({
                 )}
                 <button
                   onClick={() => login(undefined, undefined, selectedCredentialId || undefined)}
-                  className="flex w-full items-center justify-center gap-3 rounded-xl bg-blue-600 px-4 py-3 text-sm font-bold text-white shadow-lg shadow-blue-500/20 transition-all hover:bg-blue-500 active:scale-95"
+                  className="btn-battlenet w-full px-4 py-3 text-sm"
                 >
-                  <LogIn className="h-5 w-5" strokeWidth={2.25} />
-                  Login with Battle.net
+                  <BattleNetIcon className="h-5 w-5" />
+                  Sign in with Battle.net
                 </button>
                 {!isHostedPrivate && (
                   <button
@@ -366,8 +367,11 @@ export default function SplashScreen({
               </div>
             ) : status === 'unauthenticated_needs_keys' ? (
               <div className="w-full space-y-4 text-center">
-                <p className="mb-2 text-xs font-bold tracking-widest text-zinc-400 uppercase">
-                  Blizzard API Credentials Required
+                <h2 className="text-base font-semibold text-zinc-100">
+                  Add Blizzard API credentials
+                </h2>
+                <p className="text-sm text-zinc-300">
+                  You only need these for your characters and the vault. Sims work without them.
                 </p>
 
                 <div className="space-y-3">
@@ -392,11 +396,11 @@ export default function SplashScreen({
                           <span className="block truncate text-sm font-semibold">
                             {profile.name}
                           </span>
-                          <span className="block truncate text-[11px] text-zinc-500">
+                          <span className="text-2xs block truncate text-zinc-400">
                             {profile.client_id}
                           </span>
                           {profile.has_secret === false && (
-                            <span className="mt-1 block text-[11px] text-amber-200">
+                            <span className="text-2xs mt-1 block text-amber-200">
                               Secure secret missing. Re-enter it to repair this saved login.
                             </span>
                           )}
@@ -416,13 +420,13 @@ export default function SplashScreen({
                     </div>
                   )}
                   {missingSecretProfiles.length > 0 && (
-                    <p className="rounded-xl border border-amber-500/20 bg-amber-500/10 px-3 py-2 text-left text-[12px] text-amber-100">
+                    <p className="text-2xs rounded-xl border border-amber-500/20 bg-amber-500/10 px-3 py-2 text-left text-amber-100">
                       One or more saved credentials are incomplete on this device. Enter the client
                       secret again to repair them.
                     </p>
                   )}
                   {usableCredentialProfiles.length === 0 && credentialProfiles.length > 0 && (
-                    <p className="text-left text-[12px] text-zinc-500">
+                    <p className="text-2xs text-left text-zinc-400">
                       No working saved credentials are available on this device right now.
                     </p>
                   )}
@@ -442,12 +446,11 @@ export default function SplashScreen({
                         onChange={(e) => setClientSecret(e.target.value)}
                         className="focus:border-gold/50 w-full rounded-xl border border-white/10 bg-white/5 px-4 py-2.5 text-sm text-white placeholder-zinc-500 transition-colors focus:outline-none"
                       />
-                      <label className="flex items-center gap-2 text-left text-[12px] text-zinc-400">
+                      <label className="text-2xs flex items-center gap-2 text-left text-zinc-400">
                         <input
                           type="checkbox"
                           checked={saveNewCredentials}
                           onChange={(e) => setSaveNewCredentials(e.target.checked)}
-                          className="h-4 w-4 rounded border-white/20 bg-white/5"
                         />
                         Save these credentials securely on this{' '}
                         {isHostedPrivate ? 'instance' : 'device'}
@@ -457,7 +460,7 @@ export default function SplashScreen({
                 </div>
 
                 <div className="text-left">
-                  <p className="mb-2 text-[10px] leading-relaxed text-zinc-500">
+                  <p className="text-2xs mb-2 leading-relaxed text-zinc-400">
                     <span className="font-bold text-zinc-400">Setup Instructions:</span>
                     <br />
                     1. Create a client on the{' '}
@@ -488,19 +491,19 @@ export default function SplashScreen({
                 <button
                   onClick={handleSaveAndLogin}
                   disabled={(!selectedCredentialId && (!clientId || !clientSecret)) || isSaving}
-                  className="bg-gold shadow-gold/20 hover:bg-gold-light flex w-full items-center justify-center gap-3 rounded-xl px-4 py-4 text-sm font-bold text-black shadow-lg transition-all active:scale-95 disabled:opacity-50 disabled:grayscale"
+                  className="btn-battlenet w-full px-4 py-3 text-sm"
                 >
                   {isSaving ? (
                     <div className="flex items-center gap-2">
-                      <div className="h-4 w-4 animate-spin rounded-full border-2 border-black/20 border-t-black" />
+                      <div className="h-4 w-4 animate-spin rounded-full border-2 border-white/30 border-t-white" />
                       <span>Processing...</span>
                     </div>
                   ) : (
                     <>
-                      <LogIn className="h-5 w-5" strokeWidth={2.25} />
+                      <BattleNetIcon className="h-5 w-5" />
                       {selectedCredentialId
-                        ? 'Login with Battle.net'
-                        : 'Save & Login with Battle.net'}
+                        ? 'Sign in with Battle.net'
+                        : 'Save and sign in with Battle.net'}
                     </>
                   )}
                 </button>
@@ -530,14 +533,14 @@ export default function SplashScreen({
                   {!isAutoRetrying && (
                     <>
                       <div className="max-h-16 overflow-auto rounded-lg border border-red-500/20 bg-red-500/5 p-2">
-                        <p className="text-[11px] leading-tight break-all text-red-300">{status}</p>
+                        <p className="text-2xs leading-tight break-all text-red-300">{status}</p>
                       </div>
                       <div className="space-y-1 text-xs text-zinc-300">
                         <p className="font-semibold text-zinc-200">Manual recovery</p>
                         {isBlizzardAuthOrApiIssue ? (
                           <>
                             <p>1. Blizzard API may be temporarily unavailable.</p>
-                            <p>2. Wait a few minutes, then click Try Again.</p>
+                            <p>2. Wait a few minutes, then click Try again.</p>
                           </>
                         ) : manualDownloadUrl ? (
                           <>
@@ -565,7 +568,7 @@ export default function SplashScreen({
                               3. Press Open Data Folder next to this message, then put the file
                               there.
                             </p>
-                            <p>4. Click Try Again.</p>
+                            <p>4. Click Try again.</p>
                           </>
                         )}
                       </div>
@@ -574,7 +577,7 @@ export default function SplashScreen({
                           onClick={onRetry}
                           className="rounded-xl border border-white/10 bg-white/5 px-4 py-2.5 text-sm font-semibold text-white transition-all hover:bg-white/10 active:scale-95"
                         >
-                          Try Again
+                          Try again
                         </button>
                         <button
                           onClick={openDataFolder}
@@ -600,18 +603,18 @@ export default function SplashScreen({
         </div>
 
         <div className="mt-12 flex flex-col items-center gap-4">
-          <div className="hidden text-[10px] tracking-[0.2em] text-zinc-500 uppercase">
+          <div className="text-2xs hidden text-zinc-400">
             Version 0.2.4-STABILITY-V2 • Production Ready
           </div>
 
-          <div className="text-[10px] tracking-[0.2em] text-zinc-500 uppercase">
+          <div className="text-2xs text-zinc-400">
             Version {APP_VERSION_WITH_PREFIX} • Production Ready
           </div>
 
           {showDebugButton && isDesktop && isDebugMode && (
             <button
               onClick={fetchDebugInfo}
-              className="hover:text-gold text-[9px] font-bold tracking-widest text-zinc-700 uppercase transition-colors"
+              className="hover:text-gold text-2xs font-semibold text-zinc-400 transition-colors"
             >
               Show System Info
             </button>
@@ -620,19 +623,19 @@ export default function SplashScreen({
       </div>
 
       <div className="fixed bottom-4 left-4 z-50">
-        <span className="rounded border border-white/5 bg-black/40 px-2 py-1 font-mono text-[10px] text-zinc-700">
+        <span className="text-2xs rounded border border-white/5 bg-black/40 px-2 py-1 font-mono text-zinc-400">
           Build: {APP_VERSION}
         </span>
       </div>
 
       {showDebug && debugInfo && (
         <div className="fixed inset-0 z-[10000] flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm">
-          <div className="w-full max-w-2xl rounded-2xl border border-white/10 bg-zinc-900 p-8 shadow-2xl">
+          <div className="w-full max-w-2xl rounded-xl border border-white/10 bg-zinc-900 p-8 shadow-2xl">
             <div className="mb-6 flex items-center justify-between">
               <h2 className="text-xl font-bold text-white">System Diagnostics</h2>
               <button
                 onClick={() => setShowDebug(false)}
-                className="text-zinc-500 hover:text-white"
+                className="text-zinc-400 hover:text-white"
               >
                 <X className="h-6 w-6" strokeWidth={2} />
               </button>
@@ -640,32 +643,32 @@ export default function SplashScreen({
 
             <div className="space-y-4 font-mono text-xs leading-relaxed">
               <div className="rounded-lg border border-white/5 bg-black/40 p-4">
-                <p className="mb-2 font-bold tracking-widest text-zinc-500 uppercase">Data Path</p>
+                <p className="mb-2 font-semibold text-zinc-400">Data Path</p>
                 <p className={debugInfo.data_exists ? 'text-emerald-400' : 'text-red-400'}>
                   {debugInfo.data_dir}
                 </p>
-                <p className="mt-1 text-[10px] text-zinc-600">
+                <p className="text-2xs mt-1 text-zinc-400">
                   Exists: {debugInfo.data_exists ? 'YES' : 'NO (CRITICAL)'}
                 </p>
               </div>
 
               <div className="rounded-lg border border-white/5 bg-black/40 p-4">
-                <p className="mb-2 font-bold tracking-widest text-zinc-500 uppercase">SimC Path</p>
+                <p className="mb-2 font-semibold text-zinc-400">SimC Path</p>
                 <p className={debugInfo.simc_exists ? 'text-emerald-400' : 'text-red-400'}>
                   {debugInfo.simc_dir}
                 </p>
-                <p className="mt-1 text-[10px] text-zinc-600">
+                <p className="text-2xs mt-1 text-zinc-400">
                   Exists: {debugInfo.simc_exists ? 'YES' : 'NO (CRITICAL)'}
                 </p>
               </div>
 
               <div className="grid grid-cols-2 gap-4">
                 <div className="flex justify-between border-b border-white/5 py-1.5">
-                  <span className="text-zinc-500">Data Directory</span>
+                  <span className="text-zinc-400">Data Directory</span>
                   <span className="font-mono text-zinc-300">{debugInfo.data_dir}</span>
                 </div>
                 <div className="flex justify-between border-b border-white/5 py-1.5">
-                  <span className="text-zinc-500">Classes Data Loaded</span>
+                  <span className="text-zinc-400">Classes Data Loaded</span>
                   <span
                     className={`font-mono ${debugInfo.data_valid ? 'text-emerald-400' : 'text-red-400'}`}
                   >
@@ -673,7 +676,7 @@ export default function SplashScreen({
                   </span>
                 </div>
                 <div className="flex justify-between border-b border-white/5 py-1.5">
-                  <span className="text-zinc-500">SimC Executable</span>
+                  <span className="text-zinc-400">SimC Executable</span>
                   <span
                     className={`font-mono ${debugInfo.simc_valid ? 'text-emerald-400' : 'text-red-400'}`}
                   >
@@ -681,33 +684,31 @@ export default function SplashScreen({
                   </span>
                 </div>
                 <div className="flex justify-between border-b border-white/5 py-1.5">
-                  <span className="text-zinc-500">Backend Version</span>
+                  <span className="text-zinc-400">Backend Version</span>
                   <span className="font-mono text-zinc-300">{debugInfo.version || 'Unknown'}</span>
                 </div>
                 <div className="flex justify-between border-b border-white/5 py-1.5">
-                  <span className="text-zinc-500">Current URL</span>
+                  <span className="text-zinc-400">Current URL</span>
                   <span
-                    className="max-w-[200px] truncate font-mono text-[10px] text-zinc-300"
+                    className="text-2xs max-w-[200px] truncate font-mono text-zinc-300"
                     title={typeof window !== 'undefined' ? window.location.href : ''}
                   >
                     {typeof window !== 'undefined' ? window.location.href : 'N/A'}
                   </span>
                 </div>
                 <div className="overflow-hidden rounded-lg border border-white/5 bg-black/40 p-4 whitespace-nowrap">
-                  <p className="mb-1 font-bold tracking-widest text-zinc-500 uppercase">API URL</p>
+                  <p className="mb-1 font-semibold text-zinc-400">API URL</p>
                   <p className="text-zinc-300">{API_URL}</p>
                 </div>
               </div>
 
               <div className="rounded-lg border border-white/5 bg-black/40 p-4">
-                <p className="mb-1 font-bold tracking-widest text-zinc-500 uppercase">
-                  Executable Path
-                </p>
-                <p className="text-[10px] break-all text-zinc-400">{debugInfo.exe_path}</p>
+                <p className="mb-1 font-semibold text-zinc-400">Executable Path</p>
+                <p className="text-2xs break-all text-zinc-400">{debugInfo.exe_path}</p>
               </div>
             </div>
 
-            <p className="mt-6 text-center text-[10px] text-zinc-600 italic">
+            <p className="text-2xs mt-6 text-center text-zinc-400 italic">
               Please provide a screenshot of this screen if you are still experiencing issues.
             </p>
           </div>

@@ -43,12 +43,12 @@ export default function ComboPill({
         ? 'bg-surface-2 text-white border border-white/5'
         : 'bg-surface-2 text-muted border border-white/5';
 
-  const dotClass = isOverLimit ? 'bg-red-500' : isActive ? 'bg-emerald-500' : 'bg-gray-600';
+  const dotClass = isOverLimit ? 'bg-red-500' : isActive ? 'bg-emerald-500' : 'bg-zinc-600';
 
   const sizeClass =
     size === 'md'
-      ? 'rounded-lg px-3.5 py-1.5 font-mono text-sm font-semibold'
-      : 'rounded-md px-3 py-1 font-mono text-xs font-medium';
+      ? 'rounded-lg px-3.5 py-1.5 tabular-nums text-sm font-semibold'
+      : 'rounded-md px-3 py-1 tabular-nums text-xs font-medium';
 
   const glowClass =
     glowWhenActive && isActive

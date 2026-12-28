@@ -30,7 +30,7 @@ export default function GearAffixIndicators({
   if (!gemEligible && !enchantEligible) return null;
 
   const sizeClass = size === 16 ? 'h-[16px] w-[16px]' : 'h-[18px] w-[18px]';
-  const markerTextClass = size === 16 ? 'text-[9px]' : 'text-[10px]';
+  const markerTextClass = size === 16 ? 'text-2xs' : 'text-2xs';
   const rtl = align === 'right';
 
   return (

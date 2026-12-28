@@ -11,7 +11,7 @@ export default function ToggleButtonGroup<T extends string | number>({
   options,
   size = 'md',
 }: ToggleButtonGroupProps<T>) {
-  const padding = size === 'sm' ? 'px-3.5 py-2 text-[13px]' : 'px-4 py-2.5 text-sm';
+  const padding = size === 'sm' ? 'px-3.5 py-2 text-xs' : 'px-4 py-2.5 text-sm';
 
   return (
     <div className="flex flex-wrap gap-1.5">

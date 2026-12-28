@@ -292,7 +292,7 @@ function VaultOverviewCard({
 
   return (
     <div className="space-y-3">
-      <h3 className="px-1 text-xs font-bold tracking-wider text-zinc-500 uppercase">
+      <h3 className="section-title">
         Overall Vault Progress
       </h3>
 
@@ -414,10 +414,10 @@ function MythicPlusCard({
   return (
     <div className="space-y-3">
       <div className="flex items-center justify-between gap-3 px-1">
-        <h3 className="text-xs font-bold tracking-wider text-zinc-500 uppercase">Mythic+</h3>
+        <h3 className="section-title">Mythic+</h3>
         <div className="flex items-center gap-2">
           {raiderIo?.enabled && raiderIo.refreshing && (
-            <span className="text-[11px] text-zinc-500">Updating Raider.IO…</span>
+            <span className="text-2xs text-zinc-400">Updating Raider.IO…</span>
           )}
           {raiderIo?.enabled && onRefreshIntegrations && (
             <button
@@ -435,7 +435,7 @@ function MythicPlusCard({
             <button
               type="button"
               onClick={() => setActiveTab('overview')}
-              className={`rounded px-2 py-1 text-[11px] font-bold ${
+              className={`rounded px-2 py-1 text-2xs font-bold ${
                 activeTab === 'overview'
                   ? 'bg-gold/20 text-gold'
                   : 'text-zinc-400 hover:text-zinc-200'
@@ -446,7 +446,7 @@ function MythicPlusCard({
             <button
               type="button"
               onClick={() => setActiveTab('runs')}
-              className={`rounded px-2 py-1 text-[11px] font-bold ${
+              className={`rounded px-2 py-1 text-2xs font-bold ${
                 activeTab === 'runs'
                   ? 'bg-gold/20 text-gold'
                   : 'text-zinc-400 hover:text-zinc-200'
@@ -461,7 +461,7 @@ function MythicPlusCard({
         activeTab === 'overview' ? (
           <div className="grid min-w-0 grid-cols-1 gap-4 lg:grid-cols-12">
             <section className="card min-w-0 self-start p-4 lg:col-span-4">
-              <h4 className="mb-3 text-[11px] font-bold tracking-wider text-zinc-500 uppercase">
+              <h4 className="mb-3 text-2xs font-bold text-zinc-400">
                 Mythic+ summary
               </h4>
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-1">
@@ -497,13 +497,13 @@ function MythicPlusCard({
               <section
                 className={`card min-w-0 self-start p-4 ${summary ? 'lg:col-span-5' : 'lg:col-span-12'}`}
               >
-                <h4 className="mb-3 text-[11px] font-bold tracking-wider text-zinc-500 uppercase">
+                <h4 className="mb-3 text-2xs font-bold text-zinc-400">
                   Raider.IO
                 </h4>
                 {raiderIoData ? (
                   <RaiderIoMythicPlusDetails data={raiderIoData} />
                 ) : (
-                  <p className="text-[11px] text-zinc-500" role="status">
+                  <p className="text-2xs text-zinc-400" role="status">
                     {raiderIo.loading && !raiderIo.snapshot
                       ? 'Loading Raider.IO details…'
                       : raiderIo.snapshot?.status === 'not_found'
@@ -512,7 +512,7 @@ function MythicPlusCard({
                   </p>
                 )}
                 {raiderIo.error && raiderIoData && (
-                  <p className="mt-3 text-[11px] text-amber-300" role="status">
+                  <p className="mt-3 text-2xs text-amber-300" role="status">
                     Refresh failed; showing the last successful Raider.IO snapshot.
                   </p>
                 )}
@@ -522,7 +522,7 @@ function MythicPlusCard({
         ) : summary ? (
           <div className="card min-w-0 p-4">
             <div className="space-y-2">
-              <div className="flex items-center justify-between text-[11px] text-zinc-400">
+              <div className="flex items-center justify-between text-2xs text-zinc-400">
                 <span>Showing {summary.recentRuns.length} recent runs</span>
                 {summary.hasTimedStatusData ? (
                   <span>
@@ -552,18 +552,18 @@ function MythicPlusCard({
                           />
                         ) : null}
                         <div className="min-w-0 flex-1">
-                          <p className="truncate text-[12px] font-semibold text-zinc-100">
-                            {run.dungeon} <span className="text-gold font-mono">+{run.level}</span>
+                          <p className="truncate text-2xs font-semibold text-zinc-100">
+                            {run.dungeon} <span className="text-gold tabular-nums">+{run.level}</span>
                           </p>
-                          <p className="text-[10px] text-zinc-500">
+                          <p className="text-2xs text-zinc-400">
                             {formatRelative(run.timestamp)}
                           </p>
                         </div>
                         <div className="text-right">
-                          <p className="font-mono text-[11px] text-zinc-200">{run.duration}</p>
+                          <p className="tabular-nums text-2xs text-zinc-200">{run.duration}</p>
                           {statusOrDelta ? (
                             <p
-                              className={`text-[10px] font-bold ${
+                              className={`text-2xs font-bold ${
                                 run.timed === true
                                   ? 'text-emerald-300'
                                   : run.timed === false
@@ -615,7 +615,7 @@ function MythicPlusCard({
                                     href={memberProfile.href}
                                     target="_blank"
                                     rel="noopener noreferrer"
-                                    className="hover:border-gold/40 hover:text-gold rounded border border-white/10 bg-black/30 px-1.5 py-0.5 text-[10px] text-zinc-300 transition-colors"
+                                    className="hover:border-gold/40 hover:text-gold rounded border border-white/10 bg-black/30 px-1.5 py-0.5 text-2xs text-zinc-300 transition-colors"
                                     title={`Open ${memberName} profile`}
                                   >
                                     {memberLabel}
@@ -625,7 +625,7 @@ function MythicPlusCard({
                                   <Link
                                     key={`${memberName}-${idx}`}
                                     href={memberProfile.href}
-                                    className="hover:border-gold/40 hover:text-gold rounded border border-white/10 bg-black/30 px-1.5 py-0.5 text-[10px] text-zinc-300 transition-colors"
+                                    className="hover:border-gold/40 hover:text-gold rounded border border-white/10 bg-black/30 px-1.5 py-0.5 text-2xs text-zinc-300 transition-colors"
                                     title={`Open ${memberName} profile`}
                                   >
                                     {memberLabel}
@@ -635,7 +635,7 @@ function MythicPlusCard({
                               ) : (
                                 <span
                                   key={`${memberName}-${idx}`}
-                                  className="rounded border border-white/10 bg-black/30 px-1.5 py-0.5 text-[10px] text-zinc-300"
+                                  className="rounded border border-white/10 bg-black/30 px-1.5 py-0.5 text-2xs text-zinc-300"
                                 >
                                   {memberLabel}
                                   {memberRealm ? ` - ${memberRealm}` : ''}
@@ -643,7 +643,7 @@ function MythicPlusCard({
                               );
                             })}
                           {run.members.length > 5 && (
-                            <span className="rounded border border-white/10 bg-black/30 px-1.5 py-0.5 text-[10px] text-zinc-400">
+                            <span className="rounded border border-white/10 bg-black/30 px-1.5 py-0.5 text-2xs text-zinc-400">
                               +{run.members.length - 5} more
                             </span>
                           )}
@@ -657,14 +657,14 @@ function MythicPlusCard({
           </div>
         ) : (
           <div className="card p-4">
-            <p className="text-[11px] text-zinc-500" role="status">
+            <p className="text-2xs text-zinc-400" role="status">
               Blizzard recent run data unavailable.
             </p>
           </div>
         )
       ) : (
         <div className="card p-4">
-          <p className="text-[11px] text-zinc-600 italic">Mythic+ data unavailable.</p>
+          <p className="text-2xs text-zinc-400 italic">Mythic+ data unavailable.</p>
         </div>
       )}
     </div>
@@ -731,13 +731,13 @@ function RaidSectionCard({
         className={`card min-w-0 p-3 ${hasWarcraftLogs ? 'lg:col-span-7' : 'lg:col-span-12'}`}
       >
         <div className="mb-3 flex items-start justify-between gap-3">
-          <h3 className="text-xs font-bold tracking-wider text-zinc-500 uppercase">Raid</h3>
+          <h3 className="section-title">Raid</h3>
           <div className="flex items-center gap-2">
             <select
               aria-label="Raid expansion"
               value={selectedExpansion}
               onChange={(e) => setSelectedExpansion(e.target.value)}
-              className="input-field h-9 w-full px-2 py-1 text-[11px] text-zinc-100 sm:w-[180px]"
+              className="field-sm w-full sm:w-[180px]"
               style={{ colorScheme: 'dark' }}
             >
               {expansionOptions.map((opt) => (
@@ -943,7 +943,7 @@ function RaidProgressCard({
       {!embedded && (
         <div className="mb-4 flex items-center justify-between gap-3">
           {!embedded && (
-            <h3 className="text-xs font-bold tracking-wider text-zinc-500 uppercase">
+            <h3 className="section-title">
               Raid Progress
             </h3>
           )}
@@ -963,7 +963,7 @@ function RaidProgressCard({
           embedded={embedded}
         />
       ) : (
-        <p className="text-[11px] text-zinc-600 italic">
+        <p className="text-2xs text-zinc-400 italic">
           Raid progression data unavailable for the selected filter.
         </p>
       )}
@@ -976,9 +976,9 @@ function RaidProgressCard({
 
 function StatRow({ label, value }: { label: string; value: string }) {
   return (
-    <div className="flex justify-between text-[13px]">
+    <div className="flex justify-between text-xs">
       <span className="text-zinc-400">{label}</span>
-      <span className="font-mono font-bold text-zinc-200">{value}</span>
+      <span className="tabular-nums font-bold text-zinc-200">{value}</span>
     </div>
   );
 }
@@ -1066,25 +1066,25 @@ function StatsCard({ statistics }: { statistics: CharacterStatisticsPayload }) {
   if (!statistics) {
     return (
       <div className="card p-5 opacity-40">
-        <h1 className="mb-2 text-xs font-bold tracking-wider text-zinc-500 uppercase">
+        <h1 className="mb-2 text-xs font-bold text-zinc-400">
           Attributes
         </h1>
-        <p className="text-[11px] text-zinc-600 italic">Loading attributes...</p>
+        <p className="text-2xs text-zinc-400 italic">Loading attributes...</p>
       </div>
     );
   }
 
   return (
     <div className="card p-5">
-      <h3 className="mb-4 text-xs font-bold tracking-wider text-zinc-500 uppercase">Attributes</h3>
+      <h3 className="section-title mb-4">Attributes</h3>
       <div className="space-y-2">
         {stats.map((s, i) =>
           s === null ? (
             <div key={`sep-${i}`} className="my-3 h-px bg-white/5" />
           ) : (
-            <div key={s.label} className="flex justify-between text-[13px]">
+            <div key={s.label} className="flex justify-between text-xs">
               <span className="text-zinc-400">{s.label}</span>
-              <span className="font-mono font-bold text-zinc-200">{s.value}</span>
+              <span className="tabular-nums font-bold text-zinc-200">{s.value}</span>
             </div>
           )
         )}
@@ -1138,8 +1138,8 @@ function TalentsCard({
   if (!activeSpec) {
     return (
       <div className="card p-5 opacity-40">
-        <h1 className="mb-2 text-xs font-bold tracking-wider text-zinc-500 uppercase">Talents</h1>
-        <p className="text-[11px] text-zinc-600 italic">
+        <h1 className="mb-2 text-xs font-bold text-zinc-400">Talents</h1>
+        <p className="text-2xs text-zinc-400 italic">
           Talent data unavailable for this character (Privacy settings or 404).
         </p>
       </div>
@@ -1160,7 +1160,7 @@ function TalentsCard({
       <div className="border-b border-white/5 bg-white/[0.01] p-5">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <h1 className="text-xs font-bold tracking-wider text-zinc-500 uppercase">
+            <h1 className="text-xs font-bold text-zinc-400">
               Specialization:{' '}
               <span className="text-gold">{activeSpec.specialization?.name || 'Unknown'}</span>
             </h1>
@@ -1168,7 +1168,7 @@ function TalentsCard({
               <select
                 value={selectedSimcTalent}
                 onChange={(e) => setSelectedSimcTalent(e.target.value)}
-                className="input-field h-8 w-full min-w-0 px-2 py-1 text-[11px] font-bold text-zinc-100 sm:w-auto sm:min-w-[180px]"
+                className="field-sm w-full min-w-0 sm:w-auto sm:min-w-[180px]"
                 style={{ colorScheme: 'dark' }}
               >
                 {simcLoadouts.map((loadout, idx) => (
@@ -1187,7 +1187,7 @@ function TalentsCard({
             {displayedTalentString && (
               <Link
                 href={`/talent-playground?talent=${encodeURIComponent(displayedTalentString)}&name=${encodeURIComponent('Character Build')}`}
-                className="rounded border border-white/10 bg-black/20 px-2 py-1 text-[10px] font-bold text-zinc-300 hover:bg-white/10 hover:text-white"
+                className="rounded border border-white/10 bg-black/20 px-2 py-1 text-2xs font-bold text-zinc-300 hover:bg-white/10 hover:text-white"
               >
                 Playground
               </Link>
@@ -1195,7 +1195,7 @@ function TalentsCard({
             <button
               type="button"
               onClick={() => setCollapsed((v) => !v)}
-              className="rounded border border-white/10 bg-black/20 px-2 py-1 text-[10px] font-bold text-zinc-300 hover:bg-white/10 hover:text-white"
+              className="rounded border border-white/10 bg-black/20 px-2 py-1 text-2xs font-bold text-zinc-300 hover:bg-white/10 hover:text-white"
             >
               {collapsed ? 'Expand' : 'Collapse'}
             </button>
@@ -1220,13 +1220,13 @@ function TalentsCard({
                 talentNames.map((name: string, i: number) => (
                   <span
                     key={`${name}-${i}`}
-                    className="rounded-md bg-white/[0.03] px-2 py-1 text-[10px] font-bold text-zinc-400 ring-1 ring-white/5 ring-inset"
+                    className="rounded-md bg-white/[0.03] px-2 py-1 text-2xs font-bold text-zinc-400 ring-1 ring-white/5 ring-inset"
                   >
                     {name}
                   </span>
                 ))
               ) : (
-                <p className="text-[11px] text-zinc-600 italic">No talent data available</p>
+                <p className="text-2xs text-zinc-400 italic">No talent data available</p>
               )}
             </div>
           </div>

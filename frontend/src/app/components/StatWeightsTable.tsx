@@ -30,8 +30,8 @@ export default function StatWeightsTable({ statWeights }: StatWeightsTableProps)
   return (
     <div className="card p-5">
       <div className="mb-5">
-        <h3 className="text-muted text-xs font-medium tracking-widest uppercase">Stat Weights</h3>
-        <p className="text-muted mt-1 text-[11px]">
+        <h3 className="section-title">Stat weights</h3>
+        <p className="text-muted mt-1 text-xs">
           Relative value of one stat point. The strongest reported stat is 100%.
         </p>
       </div>
@@ -41,14 +41,14 @@ export default function StatWeightsTable({ statWeights }: StatWeightsTableProps)
             const relative = (Math.abs(weight) / maxWeight) * 100;
             return (
               <div key={stat}>
-                <div className="mb-1.5 flex justify-between gap-3 text-[15px]">
-                  <span className="text-gray-300">
-                    <span className="text-muted mr-2 text-[11px]">{index + 1}</span>
+                <div className="mb-1.5 flex justify-between gap-3 text-base">
+                  <span className="text-zinc-300">
+                    <span className="text-muted text-2xs mr-2">{index + 1}</span>
                     {stat}
                   </span>
-                  <span className="font-mono text-white tabular-nums">
+                  <span className="text-white tabular-nums">
                     {weight.toFixed(4)}
-                    <span className="text-muted ml-2 text-[11px]">{relative.toFixed(0)}%</span>
+                    <span className="text-muted text-2xs ml-2">{relative.toFixed(0)}%</span>
                   </span>
                 </div>
                 <div className="bg-bg h-1 w-full overflow-hidden rounded-full">

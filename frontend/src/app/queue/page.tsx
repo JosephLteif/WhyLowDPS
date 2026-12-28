@@ -1,5 +1,6 @@
 'use client';
 
+import { simTypeLabel } from '../lib/sim-tracking';
 import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
@@ -9,7 +10,6 @@ import {
   ExternalLink,
   GripVertical,
   Layers3,
-  ListOrdered,
   Play,
   RefreshCw,
   ShieldCheck,
@@ -28,23 +28,6 @@ import {
   type QueueScope,
 } from '../lib/api';
 import { simResultHref } from '../lib/routes';
-
-const SIM_TYPE_LABELS: Record<string, string> = {
-  quick: 'Quick Sim',
-  top_gear: 'Top Gear',
-  top_gear_exact_stats: 'Stats Sim',
-  droptimizer: 'Drop Finder',
-  upgrade_compare: 'Crest Upgrades',
-  stat_weights: 'Stat Weights',
-  stat_plot: 'Stat Plot',
-  external_buff_matrix: 'External Buff Matrix',
-  consumable_matrix: 'Consumable Matrix',
-  trinket_tier_heatmap: 'Trinket / Tier Heatmaps',
-};
-
-function simTypeLabel(simType: string): string {
-  return SIM_TYPE_LABELS[simType] || simType.replaceAll('_', ' ');
-}
 
 function formatAge(createdAt: string): string {
   const created = Date.parse(createdAt);
@@ -136,11 +119,11 @@ function QueueRow({
     >
       <div className="flex items-start gap-3">
         {pending && canManage ? (
-          <span className="mt-1 cursor-grab text-zinc-600" title="Drag to reorder">
+          <span className="mt-1 cursor-grab text-zinc-400" title="Drag to reorder">
             <GripVertical className="h-5 w-5" strokeWidth={2} />
           </span>
         ) : (
-          <span className="mt-1 w-5 text-center text-xs font-semibold text-zinc-600">
+          <span className="mt-1 w-5 text-center text-xs font-semibold text-zinc-400">
             {job.queue_position || '—'}
           </span>
         )}
@@ -150,14 +133,14 @@ function QueueRow({
               <span className="text-gold text-xs font-semibold">#{job.queue_position}</span>
             )}
             <span className="truncate font-semibold text-zinc-100">{title}</span>
-            {job.realm && <span className="text-xs text-zinc-500">· {job.realm}</span>}
+            {job.realm && <span className="text-xs text-zinc-400">· {job.realm}</span>}
             {job.owner && (
-              <span className="rounded border border-sky-400/20 bg-sky-400/10 px-1.5 py-0.5 text-[10px] text-sky-200">
+              <span className="text-2xs rounded border border-sky-400/20 bg-sky-400/10 px-1.5 py-0.5 text-sky-200">
                 {job.owner}
               </span>
             )}
           </div>
-          <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-zinc-500">
+          <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-zinc-400">
             <span>{simTypeLabel(job.sim_type)}</span>
             <span>·</span>
             <span>{statusLabel}</span>
@@ -167,7 +150,7 @@ function QueueRow({
               {formatAge(job.created_at)}
             </span>
             {batchJobs > 1 && (
-              <span className="inline-flex items-center gap-1 rounded border border-violet-400/20 bg-violet-400/10 px-1.5 py-0.5 text-[10px] text-violet-200">
+              <span className="text-2xs inline-flex items-center gap-1 rounded border border-violet-400/20 bg-violet-400/10 px-1.5 py-0.5 text-violet-200">
                 <Layers3 className="h-3 w-3" strokeWidth={2} />
                 Batch · {batchJobs} jobs
               </span>
@@ -181,7 +164,7 @@ function QueueRow({
               />
             </div>
           )}
-          {detail && <p className="mt-1 truncate text-[11px] text-zinc-500">{detail}</p>}
+          {detail && <p className="text-2xs mt-1 truncate text-zinc-400">{detail}</p>}
         </div>
         <div className="flex shrink-0 items-center gap-1">
           {pending && canManage && (
@@ -190,7 +173,7 @@ function QueueRow({
                 type="button"
                 onClick={() => onMove(job.id, -1)}
                 disabled={busy}
-                className="rounded-md p-1.5 text-zinc-500 hover:bg-white/10 hover:text-zinc-200"
+                className="rounded-md p-1.5 text-zinc-400 hover:bg-white/10 hover:text-zinc-200"
                 aria-label={`Move ${title} up`}
                 title="Move up"
               >
@@ -200,7 +183,7 @@ function QueueRow({
                 type="button"
                 onClick={() => onMove(job.id, 1)}
                 disabled={busy}
-                className="rounded-md p-1.5 text-zinc-500 hover:bg-white/10 hover:text-zinc-200"
+                className="rounded-md p-1.5 text-zinc-400 hover:bg-white/10 hover:text-zinc-200"
                 aria-label={`Move ${title} down`}
                 title="Move down"
               >
@@ -220,7 +203,7 @@ function QueueRow({
           )}
           <Link
             href={simResultHref(job.id)}
-            className="rounded-md p-1.5 text-zinc-600 hover:bg-white/10 hover:text-zinc-200"
+            className="rounded-md p-1.5 text-zinc-400 hover:bg-white/10 hover:text-zinc-200"
             aria-label={`Open ${title} simulation`}
             title="Open simulation"
           >
@@ -230,7 +213,7 @@ function QueueRow({
             <button
               type="button"
               onClick={() => onCancel(job.id)}
-              className="rounded-md p-1.5 text-zinc-600 hover:bg-red-400/10 hover:text-red-300"
+              className="rounded-md p-1.5 text-zinc-400 hover:bg-red-400/10 hover:text-red-300"
               aria-label={`Cancel ${title}`}
               title="Cancel simulation"
             >
@@ -386,13 +369,10 @@ export default function QueuePage() {
   }
 
   return (
-    <main className="mx-auto max-w-5xl space-y-6 p-4 text-zinc-100 sm:p-6">
+    <main className="space-y-6 text-zinc-100">
       <header className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div>
-          <div className="flex items-center gap-2">
-            <ListOrdered className="text-gold h-6 w-6" strokeWidth={2} />
-            <h1 className="text-2xl font-semibold">Simulation Queue</h1>
-          </div>
+          <h1 className="page-title">Simulation queue</h1>
           <p className="mt-1 max-w-2xl text-sm text-zinc-400">
             Arrange pending simulations before they claim an available SimC slot. Running jobs keep
             their current state and cannot be reordered.
@@ -407,7 +387,7 @@ export default function QueuePage() {
                   type="button"
                   onClick={() => setScope(option)}
                   className={`rounded-md px-3 py-1.5 font-medium transition-colors ${
-                    scope === option ? 'bg-gold/15 text-gold' : 'text-zinc-500 hover:text-zinc-200'
+                    scope === option ? 'bg-gold/15 text-gold' : 'text-zinc-400 hover:text-zinc-200'
                   }`}
                 >
                   {option === 'mine' ? 'My jobs' : 'All jobs'}
@@ -454,11 +434,11 @@ export default function QueuePage() {
         </div>
       )}
 
-      <section className="rounded-2xl border border-white/10 bg-zinc-950/40 p-4 sm:p-5">
+      <section className="rounded-xl border border-white/10 bg-zinc-950/40 p-4 sm:p-5">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="text-lg font-semibold">Queued</h2>
-            <p className="text-xs text-zinc-500">
+            <p className="text-xs text-zinc-400">
               {pending.length} waiting · up to {data?.max_parallel_jobs || 1} running at once
             </p>
           </div>
@@ -473,7 +453,7 @@ export default function QueuePage() {
           )}
         </div>
         {pending.length === 0 ? (
-          <div className="rounded-xl border border-dashed border-white/10 px-4 py-10 text-center text-sm text-zinc-500">
+          <div className="rounded-xl border border-dashed border-white/10 px-4 py-10 text-center text-sm text-zinc-400">
             Nothing is waiting. New simulations will appear here while all configured SimC slots are
             busy.
           </div>
@@ -511,13 +491,13 @@ export default function QueuePage() {
         )}
       </section>
 
-      <section className="rounded-2xl border border-white/10 bg-zinc-950/40 p-4 sm:p-5">
+      <section className="rounded-xl border border-white/10 bg-zinc-950/40 p-4 sm:p-5">
         <div className="mb-4">
           <h2 className="text-lg font-semibold">Running</h2>
-          <p className="text-xs text-zinc-500">{running.length} currently using a SimC slot</p>
+          <p className="text-xs text-zinc-400">{running.length} currently using a SimC slot</p>
         </div>
         {running.length === 0 ? (
-          <p className="rounded-xl border border-dashed border-white/10 px-4 py-8 text-center text-sm text-zinc-500">
+          <p className="rounded-xl border border-dashed border-white/10 px-4 py-8 text-center text-sm text-zinc-400">
             No simulations are running right now.
           </p>
         ) : (
@@ -541,10 +521,10 @@ export default function QueuePage() {
       </section>
 
       {paused.length > 0 && (
-        <section className="rounded-2xl border border-white/10 bg-zinc-950/40 p-4 sm:p-5">
+        <section className="rounded-xl border border-white/10 bg-zinc-950/40 p-4 sm:p-5">
           <div className="mb-4">
             <h2 className="text-lg font-semibold">Paused</h2>
-            <p className="text-xs text-zinc-500">
+            <p className="text-xs text-zinc-400">
               Paused jobs retain their queue position when resumed.
             </p>
           </div>
@@ -567,9 +547,9 @@ export default function QueuePage() {
         </section>
       )}
 
-      <p className="text-center text-xs text-zinc-600">
+      <p className="text-center text-xs text-zinc-400">
         Need to submit another simulation?{' '}
-        <Link href="/quick-sim" className="text-gold hover:underline">
+        <Link href="/quick-sim" className="text-gold underline">
           Start a Quick Sim
         </Link>
       </p>

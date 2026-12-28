@@ -724,7 +724,7 @@ export default function UpgradeTrinketsPage() {
 
   const validate = useCallback(() => {
     if (simcInput.trim().length < 10)
-      return 'SimC input is too short. Paste your full addon export.';
+      return 'This SimC export is too short. In game, type /simc and paste all of the text.';
     if (selectedSources.length === 0) return 'Pick at least one trinket source.';
     if (simMode === 'lock_trinket1' && equippedTrinket1.itemId <= 0) {
       return 'Could not detect your equipped Trinket 1 from the SimC export.';
@@ -805,7 +805,7 @@ export default function UpgradeTrinketsPage() {
   if (!hasCharacter) {
     return (
       <p className="py-6 text-center text-sm text-muted">
-        Paste your SimC addon export above to use Upgrade Trinkets.
+        Paste your SimC export above to use Upgrade Trinkets.
       </p>
     );
   }
@@ -832,7 +832,7 @@ export default function UpgradeTrinketsPage() {
 
       <StickyPageHeader
         left={
-          <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-300">
+          <span className="text-2xs font-semibold text-zinc-300">
             Expected Run Size
           </span>
         }
@@ -865,7 +865,7 @@ export default function UpgradeTrinketsPage() {
               value={selectedTier}
               onChange={(e) => setSelectedTier(e.target.value)}
               disabled={tierOptions.length === 0}
-              className="w-full rounded-md border border-zinc-700 bg-zinc-900 px-3 py-2.5 text-sm text-zinc-100 focus:border-gold focus:outline-none disabled:cursor-not-allowed disabled:opacity-60"
+              className="input-field w-full"
             >
               {tierOptions.length > 0 ? (
                 tierOptions.map((tier) => (
@@ -884,7 +884,7 @@ export default function UpgradeTrinketsPage() {
             <select
               value={targetIlevel}
               onChange={(e) => setTargetIlevel(Number(e.target.value) || targetIlevel)}
-              className="w-full rounded-md border border-zinc-700 bg-zinc-900 px-3 py-2.5 text-sm text-zinc-100 focus:border-gold focus:outline-none"
+              className="input-field w-full"
             >
               {(targetIlevelOptions.length > 0
                 ? targetIlevelOptions
@@ -898,7 +898,7 @@ export default function UpgradeTrinketsPage() {
           </label>
         </div>
 
-        <span className="block text-[11px] text-zinc-500">
+        <span className="block text-2xs text-zinc-400">
           Tier and ilvl options are derived from current drop-pool data and upgrade tracks.
         </span>
 
@@ -908,19 +908,18 @@ export default function UpgradeTrinketsPage() {
             <label className="flex min-h-12 items-center justify-between gap-2 rounded-md border border-zinc-700 bg-zinc-900/70 px-3 py-2.5">
               <span className="min-w-0">
                 <span className="block text-zinc-100">Full Matrix</span>
-                <span className="block text-[11px] text-zinc-400">No trinket is fixed</span>
+                <span className="block text-2xs text-zinc-400">No trinket is fixed</span>
               </span>
               <input
                 type="radio"
                 name="trinket-sim-mode"
                 checked={simMode === 'matrix'}
                 onChange={() => setSimMode('matrix')}
-                className="h-5 w-5 accent-gold"
               />
             </label>
             <label className="flex min-h-12 items-center justify-between gap-2 rounded-md border border-zinc-700 bg-zinc-900/70 px-3 py-2.5">
               <span className="min-w-0">
-                <span className="block text-[11px] text-zinc-400">Fixed: Trinket 1</span>
+                <span className="block text-2xs text-zinc-400">Fixed: Trinket 1</span>
                 {lockLabel(equippedTrinket1, 'Lock Trinket 1')}
               </span>
               <input
@@ -928,12 +927,11 @@ export default function UpgradeTrinketsPage() {
                 name="trinket-sim-mode"
                 checked={simMode === 'lock_trinket1'}
                 onChange={() => setSimMode('lock_trinket1')}
-                className="h-5 w-5 accent-gold"
               />
             </label>
             <label className="flex min-h-12 items-center justify-between gap-2 rounded-md border border-zinc-700 bg-zinc-900/70 px-3 py-2.5">
               <span className="min-w-0">
-                <span className="block text-[11px] text-zinc-400">Fixed: Trinket 2</span>
+                <span className="block text-2xs text-zinc-400">Fixed: Trinket 2</span>
                 {lockLabel(equippedTrinket2, 'Lock Trinket 2')}
               </span>
               <input
@@ -941,7 +939,6 @@ export default function UpgradeTrinketsPage() {
                 name="trinket-sim-mode"
                 checked={simMode === 'lock_trinket2'}
                 onChange={() => setSimMode('lock_trinket2')}
-                className="h-5 w-5 accent-gold"
               />
             </label>
           </div>
@@ -966,7 +963,6 @@ export default function UpgradeTrinketsPage() {
                   type="checkbox"
                   checked={Boolean(value)}
                   onChange={(e) => (setter as (v: boolean) => void)(e.target.checked)}
-                  className="h-5 w-5 accent-gold"
                 />
               </label>
             ))}
@@ -992,7 +988,6 @@ export default function UpgradeTrinketsPage() {
                   name="trinket-role-pool"
                   checked={rolePool === (value as TrinketRolePool)}
                   onChange={() => setRolePool(value as TrinketRolePool)}
-                  className="h-5 w-5 accent-gold"
                 />
               </label>
             ))}
@@ -1002,7 +997,7 @@ export default function UpgradeTrinketsPage() {
         <label className="flex min-h-12 items-center justify-between rounded-md border border-zinc-700 bg-zinc-900/70 px-3 py-2.5">
           <span className="min-w-0">
             <span className="block text-zinc-100">Include Old-Season / Turbulent Trinkets</span>
-            <span className="block text-[11px] text-zinc-400">
+            <span className="block text-2xs text-zinc-400">
               Off by default: use only trinkets from the current season raid and dungeon rotation.
             </span>
           </span>
@@ -1010,7 +1005,6 @@ export default function UpgradeTrinketsPage() {
             type="checkbox"
             checked={includeLegacyTrinkets}
             onChange={(e) => setIncludeLegacyTrinkets(e.target.checked)}
-            className="h-5 w-5 shrink-0 accent-gold"
           />
         </label>
 
@@ -1020,7 +1014,6 @@ export default function UpgradeTrinketsPage() {
             type="checkbox"
             checked={ignoreSpecRestrictions}
             onChange={(e) => setIgnoreSpecRestrictions(e.target.checked)}
-            className="h-5 w-5 accent-gold"
           />
         </label>
       </div>

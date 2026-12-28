@@ -428,7 +428,7 @@ function SelectableOptionRow({
           onMouseDown={(event) => event.stopPropagation()}
         >
           <div className="truncate">{label}</div>
-          {sublabel ? <div className="truncate text-[11px] font-medium text-zinc-500">{sublabel}</div> : null}
+          {sublabel ? <div className="truncate text-2xs font-medium text-zinc-400">{sublabel}</div> : null}
         </div>
       </div>
       {equipped ? (
@@ -472,7 +472,7 @@ function SkeletonSectionHeader({ title, subtitle }: { title: string; subtitle: s
     <div className="mb-3 flex items-start justify-between gap-4">
       <div>
         <h3 className="text-base font-semibold text-white">{title}</h3>
-        <p className="mt-1 text-xs text-zinc-500">{subtitle}</p>
+        <p className="mt-1 text-xs text-zinc-400">{subtitle}</p>
       </div>
       <div className="flex items-center gap-2">
         <div className="h-7 w-16 animate-pulse rounded-md border border-border bg-white/5" />
@@ -1374,11 +1374,11 @@ export default function TopGearVariantStudio({
 
       <div
         ref={modalRef}
-        className="relative flex h-[92vh] w-full max-w-[min(96vw,1700px)] flex-col overflow-hidden rounded-2xl border border-border bg-bg shadow-2xl"
+        className="relative flex h-[92vh] w-full max-w-[min(96vw,1700px)] flex-col overflow-hidden rounded-xl border border-border bg-bg shadow-2xl"
       >
         <div className="flex items-start justify-between border-b border-border bg-surface/80 px-6 py-5">
           <div>
-            <p className="text-[11px] font-bold uppercase tracking-[0.24em] text-zinc-500">
+            <p className="text-2xs font-bold text-zinc-400">
               Enchant & Gem Rules
             </p>
             <h2 className="mt-2 text-xl font-semibold text-white">
@@ -1388,7 +1388,7 @@ export default function TopGearVariantStudio({
           <button
             type="button"
             onClick={commitAndClose}
-            className="flex h-8 w-8 items-center justify-center rounded-lg border border-border bg-surface-2 text-zinc-500 transition-all hover:border-zinc-500 hover:bg-white/5 hover:text-white"
+            className="flex h-8 w-8 items-center justify-center rounded-lg border border-border bg-surface-2 text-zinc-400 transition-all hover:border-zinc-500 hover:bg-white/5 hover:text-white"
           >
             <svg className="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
               <path
@@ -1415,7 +1415,7 @@ export default function TopGearVariantStudio({
                 className="h-10 w-full rounded-lg border border-border bg-surface-2 pl-10 pr-3 text-sm text-white placeholder:text-zinc-500 focus:border-gold/40 focus:outline-none"
               />
               <svg
-                className="absolute left-3 top-3 h-4 w-4 text-zinc-500"
+                className="absolute left-3 top-3 h-4 w-4 text-zinc-400"
                 viewBox="0 0 20 20"
                 fill="currentColor"
               >
@@ -1429,14 +1429,14 @@ export default function TopGearVariantStudio({
           </div>
 
           {groups.length === 0 && items.length === 0 ? (
-            <div className="rounded-2xl border border-border/70 bg-surface-2/50 px-5 py-8 text-sm text-zinc-400">
+            <div className="rounded-xl border border-border/70 bg-surface-2/50 px-5 py-8 text-sm text-zinc-400">
               {isLoadingState
                 ? 'Loading compatible options...'
                 : 'No equipped or selected Top Gear items currently expose enchant or gem rules.'}
             </div>
           ) : (
             <div className="space-y-4">
-              <section className="rounded-2xl border border-border bg-surface-2/40 p-4">
+              <section className="rounded-xl border border-border bg-surface-2/40 p-4">
                   <div className="flex items-start justify-between gap-4">
                     <div>
                       <h3 className="text-lg font-semibold text-white">Gems</h3>
@@ -1476,7 +1476,6 @@ export default function TopGearVariantStudio({
                           type="checkbox"
                           checked={showAllGems}
                           onChange={(event) => setShowAllGems(event.target.checked)}
-                          className="h-3.5 w-3.5 rounded border-border bg-surface-2 accent-gold"
                         />
                         <span>Show all gems</span>
                       </label>
@@ -1485,14 +1484,13 @@ export default function TopGearVariantStudio({
                           type="checkbox"
                           checked={overrideExistingGems}
                           onChange={(event) => setOverrideExistingGems(event.target.checked)}
-                          className="h-3.5 w-3.5 rounded border-border bg-surface-2 accent-gold"
                         />
                         <span>Include existing items</span>
                       </label>
                       <button
                         type="button"
                         onClick={resetGemSelection}
-                        className="rounded-md border border-white/10 bg-white/5 px-2.5 py-1 text-[12px] font-semibold text-zinc-300 transition-all hover:border-white/20 hover:bg-white/10 hover:text-white"
+                        className="rounded-md border border-white/10 bg-white/5 px-2.5 py-1 text-2xs font-semibold text-zinc-300 transition-all hover:border-white/20 hover:bg-white/10 hover:text-white"
                       >
                         Clear
                       </button>
@@ -1504,7 +1502,7 @@ export default function TopGearVariantStudio({
                       <div className="grid grid-cols-1 gap-4 xl:grid-cols-5">
                         {gemSkeletonColumns.map((column) => (
                           <div key={`gem-skeleton-${column.key}`} className="space-y-2">
-                            <div className="text-[11px] font-bold uppercase tracking-[0.2em] text-zinc-500">
+                            <div className="text-2xs font-bold text-zinc-400">
                               {column.label}
                             </div>
                             {Array.from({ length: column.rows }, (_, index) => (
@@ -1525,7 +1523,7 @@ export default function TopGearVariantStudio({
                         <div className="grid grid-cols-1 gap-4 xl:grid-cols-5">
                         {gemColumns.map((column) => (
                           <div key={column.key} className="space-y-2">
-                            <div className="text-[11px] font-bold uppercase tracking-[0.2em] text-zinc-500">
+                            <div className="text-2xs font-bold text-zinc-400">
                               {column.label}
                             </div>
                             {column.gems.map((option) => (
@@ -1547,14 +1545,14 @@ export default function TopGearVariantStudio({
                         </div>
                       </div>
                     ) : (
-                      <div className="text-sm text-zinc-500">
+                      <div className="text-sm text-zinc-400">
                         {loadError || 'No gem options are available right now.'}
                       </div>
                     )}
                   </div>
                 </section>
 
-              <section className="rounded-2xl border border-border bg-surface-2/40 p-4">
+              <section className="rounded-xl border border-border bg-surface-2/40 p-4">
                 <div className="mb-4 flex items-start justify-between gap-4">
                   <div>
                     <h3 className="text-lg font-semibold text-white">Gear</h3>
@@ -1573,7 +1571,6 @@ export default function TopGearVariantStudio({
                         type="checkbox"
                         checked={showAllEnchants}
                         onChange={(event) => setShowAllEnchants(event.target.checked)}
-                        className="h-3.5 w-3.5 rounded border-border bg-surface-2 accent-gold"
                       />
                       <span>Show all enchants</span>
                     </label>
@@ -1582,14 +1579,13 @@ export default function TopGearVariantStudio({
                         type="checkbox"
                         checked={overrideExistingEnchants}
                         onChange={(event) => setOverrideExistingEnchants(event.target.checked)}
-                        className="h-3.5 w-3.5 rounded border-border bg-surface-2 accent-gold"
                       />
                       <span>Include existing items</span>
                     </label>
                     <button
                       type="button"
                       onClick={resetAllGearSelections}
-                      className="rounded-md border border-white/10 bg-white/5 px-2.5 py-1 text-[12px] font-semibold text-zinc-300 transition-all hover:border-white/20 hover:bg-white/10 hover:text-white"
+                      className="rounded-md border border-white/10 bg-white/5 px-2.5 py-1 text-2xs font-semibold text-zinc-300 transition-all hover:border-white/20 hover:bg-white/10 hover:text-white"
                     >
                       Clear
                     </button>
@@ -1625,7 +1621,7 @@ export default function TopGearVariantStudio({
                     ))}
                   </div>
                 ) : groups.length === 0 ? (
-                  <div className="text-sm text-zinc-500">
+                  <div className="text-sm text-zinc-400">
                     {loadError || 'No enchant options are available right now.'}
                   </div>
                 ) : (
@@ -1665,7 +1661,7 @@ export default function TopGearVariantStudio({
                           <div className="mb-3 flex items-start justify-between gap-4">
                             <div>
                               <h3 className="text-base font-semibold text-white">{group.label}</h3>
-                              <p className="mt-1 text-xs text-zinc-500">
+                              <p className="mt-1 text-xs text-zinc-400">
                                 {group.items.length} included {group.key === 'main_hand' ? 'weapon' : 'item'}
                                 {group.items.length === 1 ? '' : 's'}
                               </p>
@@ -1679,14 +1675,14 @@ export default function TopGearVariantStudio({
                                     filteredEnchants.map((option) => option.enchantId)
                                   )
                                 }
-                                className="rounded-md border border-white/10 bg-white/5 px-2.5 py-1 text-[12px] font-semibold text-zinc-300 transition-all hover:border-white/20 hover:bg-white/10 hover:text-white"
+                                className="rounded-md border border-white/10 bg-white/5 px-2.5 py-1 text-2xs font-semibold text-zinc-300 transition-all hover:border-white/20 hover:bg-white/10 hover:text-white"
                               >
                                 Select All
                               </button>
                               <button
                                 type="button"
                                 onClick={() => resetGroup(group.key)}
-                                className="rounded-md border border-white/10 bg-white/5 px-2.5 py-1 text-[12px] font-semibold text-zinc-300 transition-all hover:border-white/20 hover:bg-white/10 hover:text-white"
+                                className="rounded-md border border-white/10 bg-white/5 px-2.5 py-1 text-2xs font-semibold text-zinc-300 transition-all hover:border-white/20 hover:bg-white/10 hover:text-white"
                               >
                                 Clear
                               </button>

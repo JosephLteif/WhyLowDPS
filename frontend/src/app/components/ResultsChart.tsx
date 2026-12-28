@@ -65,8 +65,8 @@ export default function ResultsChart({ dps, abilities }: ResultsChartProps) {
 
   return (
     <div className="card p-5">
-      <h3 className="mb-4 text-sm font-medium uppercase tracking-widest text-muted">
-        Damage Breakdown
+      <h3 className="section-title mb-4">
+        Damage breakdown
       </h3>
       <div className="space-y-1">
         {top.map((a, i) => {
@@ -104,7 +104,7 @@ export default function ResultsChart({ dps, abilities }: ResultsChartProps) {
                 <span className="relative flex flex-1 items-center gap-2 truncate pl-3 text-sm text-zinc-200">
                   {hasChildren && (
                     <ChevronRight
-                      className={`h-3.5 w-3.5 shrink-0 text-gray-400 transition-transform duration-150 ${isOpen ? 'rotate-90' : ''}`}
+                      className={`h-3.5 w-3.5 shrink-0 text-zinc-400 transition-transform duration-150 ${isOpen ? 'rotate-90' : ''}`}
                       strokeWidth={2}
                     />
                   )}
@@ -126,10 +126,10 @@ export default function ResultsChart({ dps, abilities }: ResultsChartProps) {
                     <span className="truncate">{name}</span>
                   </a>
                 </span>
-                <span className="relative w-16 shrink-0 text-right font-mono text-sm tabular-nums text-zinc-100">
+                <span className="relative w-16 shrink-0 text-right text-sm tabular-nums text-zinc-100">
                   {Math.round(a.portion_dps).toLocaleString()}
                 </span>
-                <span className="relative w-12 shrink-0 text-right font-mono text-sm tabular-nums text-zinc-100">
+                <span className="relative w-12 shrink-0 text-right text-sm tabular-nums text-zinc-100">
                   {pct.toFixed(1)}%
                 </span>
               </div>
@@ -167,10 +167,10 @@ export default function ResultsChart({ dps, abilities }: ResultsChartProps) {
                           <span className="truncate">{childName}</span>
                         </a>
                       </span>
-                      <span className="relative w-16 shrink-0 text-right font-mono text-sm tabular-nums text-zinc-300">
+                      <span className="relative w-16 shrink-0 text-right text-sm tabular-nums text-zinc-300">
                         {Math.round(child.portion_dps).toLocaleString()}
                       </span>
-                      <span className="relative w-12 shrink-0 text-right font-mono text-sm tabular-nums text-zinc-300">
+                      <span className="relative w-12 shrink-0 text-right text-sm tabular-nums text-zinc-300">
                         {childPct.toFixed(1)}%
                       </span>
                     </div>

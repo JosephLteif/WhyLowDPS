@@ -91,12 +91,12 @@ export default function ItemTag({
 
   return (
     <div
-      className={`grid w-full min-w-0 max-w-full grid-cols-[32px_minmax(0,1fr)] gap-x-3 gap-y-1 px-0.5 py-1 ${kept ? 'opacity-40' : ''}`}
+      className={`grid w-full min-w-0 max-w-full grid-cols-[40px_minmax(0,1fr)] gap-x-3 gap-y-1 px-0.5 py-1 ${kept ? 'opacity-40' : ''}`}
     >
       <a
         href={item.item_id > 0 ? getWowheadUrl(item.item_id) : undefined}
         data-wowhead={whData}
-        className="col-start-1 row-start-1 mt-0.5 h-8 w-8 shrink-0 overflow-hidden rounded ring-1 ring-white/5"
+        className="col-start-1 row-start-1 mt-0.5 h-10 w-10 shrink-0 overflow-hidden rounded-md ring-1 ring-white/10"
         target="_blank"
         rel="noopener noreferrer"
         onClick={(e) => e.preventDefault()}
@@ -104,8 +104,8 @@ export default function ItemTag({
         <WowIcon
           icon={icon}
           alt=""
-          width={32}
-          height={32}
+          width={40}
+          height={40}
           className="h-full w-full"
           loading="lazy"
         />
@@ -149,15 +149,15 @@ export default function ItemTag({
               <span className="whitespace-normal break-words text-left leading-tight">{tag.text}</span>
             </button>
           ))}
-          <span className="shrink-0 text-xs font-semibold uppercase tracking-wider text-zinc-400">
+          <span className="shrink-0 text-xs font-semibold text-zinc-400">
             {slotName}
           </span>
           {item.upgrade_levels ? (
-            <span className="shrink-0 text-xs font-bold uppercase tracking-wider text-emerald-400">
+            <span className="shrink-0 text-xs font-semibold text-emerald-400">
               +{item.upgrade_levels}
             </span>
           ) : item.origin === 'vault' ? (
-            <span className="shrink-0 text-xs font-bold uppercase tracking-wider text-amber-400">
+            <span className="shrink-0 text-xs font-semibold text-amber-400">
               V
             </span>
           ) : null}
@@ -165,7 +165,7 @@ export default function ItemTag({
 
         <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
           <span
-            className="min-w-0 whitespace-normal break-words text-[16px] leading-tight"
+            className="min-w-0 whitespace-normal break-words text-base leading-tight"
             style={{ color: qc }}
           >
             {name}

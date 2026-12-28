@@ -92,7 +92,7 @@ function CharacterCard({
       className={`group relative flex min-h-[18rem] overflow-hidden rounded-xl border bg-[#0c0c0f] transition-all ${
         isHidden
           ? 'border-white/10 opacity-70'
-          : 'border-white/10 hover:border-gold/40 hover:shadow-[0_0_0_1px_rgba(212,175,55,0.15)]'
+          : 'hover:border-gold/40 border-white/10 hover:shadow-[0_0_0_1px_rgba(212,175,55,0.15)]'
       }`}
     >
       <Link href={href} aria-label={cardLabel} className="absolute inset-0 z-10" />
@@ -131,14 +131,14 @@ function CharacterCard({
           <div>
             <p className="text-xl font-black tracking-tight" style={{ color }}>
               {char.name}
-              {isFavorite ? <span className="ml-2 align-middle text-gold">&#9733;</span> : null}
+              {isFavorite ? <span className="text-gold ml-2 align-middle">&#9733;</span> : null}
               {isTrackedCharacter ? (
-                <span className="ml-2 inline-flex items-center rounded border border-emerald-400/40 bg-emerald-500/15 px-1.5 py-0.5 align-middle text-[10px] font-black uppercase tracking-wider text-emerald-300">
+                <span className="text-2xs ml-2 inline-flex items-center rounded border border-emerald-400/40 bg-emerald-500/15 px-1.5 py-0.5 align-middle font-black text-emerald-300">
                   Tracked
                 </span>
               ) : null}
             </p>
-            <p className="text-[11px] font-semibold uppercase tracking-wider text-zinc-300">
+            <p className="text-2xs font-semibold text-zinc-300">
               {char.race} {char.class}
             </p>
           </div>
@@ -154,18 +154,18 @@ function CharacterCard({
                 ⋯
               </button>
               {menuOpen ? (
-                <div className="absolute right-0 top-9 z-40 min-w-[170px] rounded-md border border-white/15 bg-[#111317] p-1 shadow-xl">
+                <div className="absolute top-9 right-0 z-40 min-w-[170px] rounded-md border border-white/15 bg-[#111317] p-1 shadow-xl">
                   <Link
                     href={`/talent-playground?char=${encodeURIComponent(characterId(char))}`}
                     className="block w-full rounded px-2 py-1.5 text-left text-xs text-zinc-200 hover:bg-white/10"
                   >
-                    Open Talents
+                    Open talents
                   </Link>
                   <Link
                     href={wishlistHrefForCharacter(char)}
                     className="block w-full rounded px-2 py-1.5 text-left text-xs text-zinc-200 hover:bg-white/10"
                   >
-                    Open Wishlist
+                    Open wishlist
                   </Link>
                   <div className="my-1 h-px bg-white/10" />
                   <button
@@ -202,7 +202,7 @@ function CharacterCard({
               ) : null}
             </div>
             <span
-              className={`rounded-md px-2 py-0.5 text-[10px] font-black uppercase tracking-wider text-white ${
+              className={`text-2xs rounded-md px-2 py-0.5 font-black text-white ${
                 isAlliance ? 'bg-blue-700' : 'bg-red-700'
               }`}
             >
@@ -212,8 +212,8 @@ function CharacterCard({
         </div>
 
         <div className="mt-auto flex items-end justify-between">
-          <p className="text-[13px] font-semibold text-zinc-100">{char.realm}</p>
-          <p className="text-[11px] font-semibold text-zinc-300">
+          <p className="text-xs font-semibold text-zinc-100">{char.realm}</p>
+          <p className="text-2xs font-semibold text-zinc-300">
             {normalizeRegion(char.region).toUpperCase()} - L{char.level}
           </p>
         </div>
@@ -381,7 +381,7 @@ export default function CharactersPage() {
   if (loading) {
     return (
       <div className="flex h-[50vh] items-center justify-center">
-        <div className="h-8 w-8 animate-spin rounded-full border-2 border-zinc-800 border-t-gold" />
+        <div className="border-t-gold h-8 w-8 animate-spin rounded-full border-2 border-zinc-800" />
       </div>
     );
   }
@@ -389,7 +389,7 @@ export default function CharactersPage() {
   if (!user) {
     return (
       <div className="flex h-[50vh] flex-col items-center justify-center text-center">
-        <h1 className="mb-2 text-2xl font-bold tracking-tight text-gray-100">Access Denied</h1>
+        <h1 className="page-title mb-2">Access denied</h1>
         <p className="text-base text-zinc-400">
           Please log in with Battle.net to view your characters.
         </p>
@@ -399,47 +399,56 @@ export default function CharactersPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-        <div className="lg:max-w-[330px]">
-          <h1 className="text-2xl font-bold tracking-tight text-gray-100">My Characters</h1>
-          <p className="mt-1 text-sm text-zinc-500">
-            Favorite the ones you use most and hide inactive alts from your default view.
-          </p>
+      <div className="space-y-4">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h1 className="page-title">My characters</h1>
+            <p className="mt-1 text-sm text-zinc-400">
+              Favorite the ones you use most and hide inactive alts from your default view.
+            </p>
+          </div>
+          <div className="flex items-center gap-2">
+            <Link href="/talent-playground" className="btn-sm h-8">
+              Talent playground
+            </Link>
+            <button
+              onClick={() => fetchCharacters(true)}
+              disabled={fetching}
+              className="btn-sm h-8"
+            >
+              {fetching ? 'Refreshing…' : 'Refresh'}
+            </button>
+          </div>
         </div>
-        <div className="flex flex-wrap items-center gap-3 lg:flex-nowrap">
-          <Link
-            href="/talent-playground"
-            className="rounded border border-gold/40 bg-gold/[0.12] px-3 py-1 text-xs font-bold text-gold hover:bg-gold/[0.2]"
-          >
-            Talent Playground
-          </Link>
+        <div className="flex flex-wrap items-center gap-2">
           <input
             type="text"
+            aria-label="Search characters"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search character, realm, class..."
-            className="h-9 w-64 max-w-full rounded-md border border-white/10 bg-black/20 px-3 text-sm text-zinc-100 placeholder:text-zinc-500 focus:border-gold/70 focus:outline-none"
+            placeholder="Search name, realm or class"
+            className="field-sm w-full sm:w-64"
           />
           <select
+            aria-label="Show"
             value={viewFilter}
             onChange={(e) =>
               setViewFilter(e.target.value as 'visible' | 'all' | 'favorites' | 'hidden')
             }
-            className="h-9 rounded-md border border-white/10 bg-[#121218] px-2.5 text-sm text-zinc-100 focus:border-gold/70 focus:outline-none"
-            style={{ colorScheme: 'dark' }}
+            className="field-sm flex-1 sm:flex-none"
           >
             <option value="visible">Visible</option>
             <option value="favorites">Favorites</option>
-            <option value="all">All Characters</option>
+            <option value="all">All characters</option>
             <option value="hidden">Hidden</option>
           </select>
           <select
+            aria-label="Region"
             value={regionFilter}
             onChange={(e) => setRegionFilter(e.target.value)}
-            className="h-9 rounded-md border border-white/10 bg-[#121218] px-2.5 text-sm text-zinc-100 focus:border-gold/70 focus:outline-none"
-            style={{ colorScheme: 'dark' }}
+            className="field-sm flex-1 sm:flex-none"
           >
-            <option value="all">All Regions</option>
+            <option value="all">All regions</option>
             {regions.map((region) => (
               <option key={region} value={region}>
                 {region.toUpperCase()}
@@ -447,12 +456,12 @@ export default function CharactersPage() {
             ))}
           </select>
           <select
+            aria-label="Class"
             value={classFilter}
             onChange={(e) => setClassFilter(e.target.value)}
-            className="h-9 rounded-md border border-white/10 bg-[#121218] px-2.5 text-sm text-zinc-100 focus:border-gold/70 focus:outline-none"
-            style={{ colorScheme: 'dark' }}
+            className="field-sm flex-1 sm:flex-none"
           >
-            <option value="all">All Classes</option>
+            <option value="all">All classes</option>
             {classes.map((klass) => (
               <option key={klass} value={klass}>
                 {klass}
@@ -460,31 +469,24 @@ export default function CharactersPage() {
             ))}
           </select>
           <select
+            aria-label="Realm"
             value={realmFilter}
             onChange={(e) => setRealmFilter(e.target.value)}
-            className="h-9 rounded-md border border-white/10 bg-[#121218] px-2.5 text-sm text-zinc-100 focus:border-gold/70 focus:outline-none"
-            style={{ colorScheme: 'dark' }}
+            className="field-sm flex-1 sm:flex-none"
           >
-            <option value="all">All Realms</option>
+            <option value="all">All realms</option>
             {realms.map((realm) => (
               <option key={realm} value={realm}>
                 {realm}
               </option>
             ))}
           </select>
-          <button
-            onClick={() => fetchCharacters(true)}
-            disabled={fetching}
-            className="rounded border border-white/10 bg-black/20 px-3 py-1 text-xs font-bold text-zinc-200 backdrop-blur-sm hover:bg-white/10 active:scale-95 disabled:opacity-50"
-          >
-            {fetching ? 'Refreshing...' : 'Refresh'}
-          </button>
         </div>
       </div>
 
       {fetching ? (
         <div className="flex h-32 items-center justify-center">
-          <div className="h-8 w-8 animate-spin rounded-full border-2 border-zinc-800 border-t-gold" />
+          <div className="border-t-gold h-8 w-8 animate-spin rounded-full border-2 border-zinc-800" />
         </div>
       ) : error ? (
         <div className="card border-red-500/20 bg-red-500/[0.03] p-6 text-center">
@@ -508,11 +510,11 @@ export default function CharactersPage() {
         <div className="space-y-8">
           <section className="space-y-3">
             <div className="flex items-center justify-between">
-              <h2 className="text-sm font-bold uppercase tracking-wider text-blue-300">Alliance</h2>
-              <span className="text-xs text-zinc-500">{allianceCharacters.length} characters</span>
+              <h2 className="section-title">Alliance</h2>
+              <span className="text-xs text-zinc-400">{allianceCharacters.length} characters</span>
             </div>
             {allianceCharacters.length === 0 ? (
-              <div className="border-white/8 rounded-lg border bg-white/[0.02] px-4 py-6 text-sm text-zinc-500">
+              <div className="rounded-lg border border-white/8 bg-white/[0.02] px-4 py-6 text-sm text-zinc-400">
                 No Alliance characters in current filters.
               </div>
             ) : (
@@ -536,11 +538,11 @@ export default function CharactersPage() {
 
           <section className="space-y-3">
             <div className="flex items-center justify-between">
-              <h2 className="text-sm font-bold uppercase tracking-wider text-red-300">Horde</h2>
-              <span className="text-xs text-zinc-500">{hordeCharacters.length} characters</span>
+              <h2 className="section-title">Horde</h2>
+              <span className="text-xs text-zinc-400">{hordeCharacters.length} characters</span>
             </div>
             {hordeCharacters.length === 0 ? (
-              <div className="border-white/8 rounded-lg border bg-white/[0.02] px-4 py-6 text-sm text-zinc-500">
+              <div className="rounded-lg border border-white/8 bg-white/[0.02] px-4 py-6 text-sm text-zinc-400">
                 No Horde characters in current filters.
               </div>
             ) : (

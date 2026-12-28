@@ -107,7 +107,7 @@ export default function ConfirmModal({
         aria-labelledby={titleId}
         aria-describedby={descriptionId}
         tabIndex={-1}
-        className="animate-in fade-in zoom-in-95 relative w-full max-w-md overflow-hidden rounded-2xl border border-white/10 bg-[#0c0c0e] p-6 shadow-2xl duration-300"
+        className="animate-in fade-in zoom-in-95 relative w-full max-w-md overflow-hidden rounded-xl border border-white/10 bg-[#0c0c0e] p-6 shadow-2xl duration-300"
       >
         <div className="mb-6">
           <h2 id={titleId} className="text-xl font-bold text-white">

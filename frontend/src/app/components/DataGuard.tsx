@@ -14,6 +14,7 @@ import { useAuth } from './AuthContext';
 import { usePathname, useRouter } from 'next/navigation';
 import { invoke } from '@tauri-apps/api/core';
 import { readinessDataMessage } from '../lib/readiness';
+import BattleNetIcon from './shared/BattleNetIcon';
 
 const AUTO_RETRY_DELAYS_MS = [2000, 5000, 10000] as const;
 
@@ -543,10 +544,8 @@ export default function DataGuard({ children }: { children: ReactNode }) {
 
   const lightModeBlockedRoute =
     lightMode &&
-    (normalizedPath === '/settings' ||
-      normalizedPath === '/characters' ||
+    (normalizedPath === '/characters' ||
       normalizedPath.startsWith('/character') ||
-      normalizedPath === '/wishlist' ||
       normalizedPath === '/talent-playground');
   const shouldShowMissingFilesPopup = showMissingFilesPopup;
 
@@ -566,20 +565,21 @@ export default function DataGuard({ children }: { children: ReactNode }) {
         <section className="border-border bg-surface w-full max-w-md rounded-lg border p-5 text-center">
           <h1 className="text-lg font-semibold text-zinc-100">This page needs Battle.net</h1>
           <p className="mt-2 text-sm text-zinc-300">
-            You are using the app without Battle.net, so characters, the vault, the wishlist, and
-            settings are off. Simulations still work.
+            You are using the app without Battle.net, so characters and the vault are off. Simulations
+            and settings still work.
           </p>
           <div className="mt-4 flex flex-wrap justify-center gap-2">
             <button
               type="button"
               onClick={disableLightMode}
-              className="bg-gold hover:bg-gold-light rounded-md px-3 py-2 text-sm font-semibold text-black transition-colors"
+              className="btn-battlenet px-3 py-2 text-sm"
             >
+              <BattleNetIcon />
               Connect Battle.net
             </button>
             <a
               href="/top-gear"
-              className="border-border bg-surface-2 rounded-md border px-3 py-2 text-sm font-semibold text-zinc-100 transition-colors hover:border-zinc-500"
+              className="border-border bg-surface-2 rounded-lg border px-3 py-2 text-sm font-semibold text-zinc-100 transition-colors hover:border-zinc-500"
             >
               Open Top Gear
             </a>
@@ -694,14 +694,14 @@ export default function DataGuard({ children }: { children: ReactNode }) {
                 type="button"
                 onClick={() => void startMissingDataDownload()}
                 disabled={missingDataDownloadBusy}
-                className="rounded-md border border-amber-400/40 bg-amber-400/15 px-3 py-1.5 text-xs font-semibold text-amber-100 hover:bg-amber-400/25 disabled:opacity-60"
+                className="rounded-lg border border-amber-400/40 bg-amber-400/15 px-3 py-1.5 text-xs font-semibold text-amber-100 hover:bg-amber-400/25 disabled:opacity-60"
               >
                 {missingDataDownloadBusy ? 'Repairing...' : 'Repair Missing Files'}
               </button>
               <button
                 type="button"
                 onClick={() => void openDataFolder()}
-                className="rounded-md border border-white/20 bg-white/5 px-3 py-1.5 text-xs font-semibold text-zinc-100 hover:bg-white/10"
+                className="rounded-lg border border-white/20 bg-white/5 px-3 py-1.5 text-xs font-semibold text-zinc-100 hover:bg-white/10"
               >
                 Open Data Folder
               </button>

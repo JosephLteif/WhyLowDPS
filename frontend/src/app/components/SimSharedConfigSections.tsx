@@ -128,7 +128,7 @@ export function CharacterInfoBar({
     ['Checksum', info.checksum],
   ].filter((entry): entry is [string, string] => Boolean(entry[1]));
   const quietButton =
-    'rounded-md px-2.5 py-1.5 text-[13px] font-medium text-zinc-300 transition-colors hover:bg-white/5 hover:text-white';
+    'rounded-md px-2.5 py-1.5 text-xs font-medium text-zinc-300 transition-colors hover:bg-white/5 hover:text-white';
 
   return (
     <div>
@@ -184,7 +184,7 @@ export function CharacterInfoBar({
               type="button"
               onClick={onToggleChange}
               aria-expanded={changing}
-              className="border-border bg-surface-2 ml-1 rounded-md border px-3 py-1.5 text-[13px] font-semibold text-zinc-100 transition-colors hover:border-zinc-500"
+              className="border-border bg-surface-2 ml-1 rounded-lg border px-3 py-1.5 text-xs font-semibold text-zinc-100 transition-colors hover:border-zinc-500"
             >
               {changing ? 'Done' : 'Change character'}
             </button>
@@ -214,6 +214,7 @@ export function DungeonInfoBar({
   onViewDetails,
   isSaving,
   isAlreadySaved,
+  onRemove,
 }: {
   info: {
     title: string;
@@ -228,6 +229,8 @@ export function DungeonInfoBar({
   onViewDetails?: () => void;
   isSaving?: boolean;
   isAlreadySaved?: boolean;
+  /** Go back to a normal boss fight. A saved route stays saved. */
+  onRemove?: () => void;
 }) {
   const hasBloodlust = info.pulls.some((p) => p.bloodlust);
 
@@ -240,17 +243,17 @@ export function DungeonInfoBar({
         <div className="min-w-0 flex-1">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2 overflow-hidden">
-              <span className="truncate text-[15px] font-bold tracking-tight text-white">
+              <span className="truncate text-base font-bold tracking-tight text-white">
                 {info.dungeon || 'Unknown Dungeon'}
               </span>
               {info.level && (
-                <span className="shrink-0 rounded bg-sky-500/10 px-1.5 py-0.5 font-mono text-xs font-black text-sky-400">
+                <span className="shrink-0 rounded bg-sky-500/10 px-1.5 py-0.5 tabular-nums text-xs font-bold text-sky-400">
                   +{info.level}
                 </span>
               )}
               {hasBloodlust && (
                 <span
-                  className="shrink-0 rounded bg-red-500/10 px-1.5 py-0.5 text-xs font-black uppercase tracking-wider text-red-400"
+                  className="shrink-0 rounded bg-red-500/10 px-1.5 py-0.5 text-xs font-semibold text-red-400"
                   title="Route includes Bloodlust/Heroism"
                 >
                   BL
@@ -263,15 +266,24 @@ export function DungeonInfoBar({
                   e.stopPropagation();
                   onViewDetails?.();
                 }}
-                className="flex shrink-0 items-center gap-1.5 rounded-md border border-white/10 bg-white/5 px-2 py-1 text-xs font-bold text-zinc-300 transition-all hover:border-white/20 hover:bg-white/10 hover:text-white"
+                className="flex shrink-0 items-center gap-1.5 rounded-lg border border-white/10 bg-white/5 px-2 py-1 text-xs font-bold text-zinc-300 transition-all hover:border-white/20 hover:bg-white/10 hover:text-white"
               >
-                View Details
+                View details
               </button>
+              {onRemove && (
+                <button
+                  type="button"
+                  onClick={onRemove}
+                  className="flex shrink-0 items-center rounded-lg border border-white/10 bg-white/5 px-2 py-1 text-xs font-bold text-zinc-300 transition-all hover:border-white/20 hover:bg-white/10 hover:text-white"
+                >
+                  Stop using
+                </button>
+              )}
               {onSave && (
                 <button
                   onClick={onSave}
                   disabled={isSaving || isAlreadySaved}
-                  className={`flex shrink-0 items-center gap-1.5 rounded-md border px-2 py-1 text-xs font-bold transition-all ${
+                  className={`flex shrink-0 items-center gap-1.5 rounded-lg border px-2 py-1 text-xs font-bold transition-all ${
                     isAlreadySaved
                       ? 'cursor-default border-emerald-500/20 bg-emerald-500/5 text-emerald-400/80'
                       : 'border-white/10 bg-white/5 text-zinc-300 hover:border-white/20 hover:bg-white/10 hover:text-white disabled:opacity-50'
@@ -289,7 +301,7 @@ export function DungeonInfoBar({
               )}
             </div>
           </div>
-          <div className="flex items-center gap-1.5 truncate text-[12px] font-medium text-zinc-500">
+          <div className="flex items-center gap-1.5 truncate text-2xs font-medium text-zinc-400">
             <span>{info.title}</span>
             {info.maxTime && (
               <>
@@ -315,7 +327,7 @@ export function DungeonInfoBar({
           {info.extras.map((extra) => (
             <span
               key={extra}
-              className="text-xs font-bold uppercase tracking-wider text-zinc-500"
+              className="text-xs font-semibold text-zinc-400"
             >
               {extra}
             </span>
@@ -383,9 +395,9 @@ export function FightSetupOptions() {
             setFightLength(defaults['fight.fightLength']);
             setTargetCount(defaults['fight.targetCount']);
           }}
-          className="rounded-md border border-gold/45 bg-gold/[0.12] px-2.5 py-1 text-[12px] font-semibold text-gold transition-colors hover:bg-gold/[0.2]"
+          className="btn-sm"
         >
-          Apply Defaults
+          Apply defaults
         </button>
       }
     >
@@ -400,7 +412,7 @@ export function FightSetupOptions() {
         }`}
       >
         <div className="space-y-2">
-          <label className="label-text">Fight Style</label>
+          <label className="label-text">Fight style</label>
             <FightStyleSelector
               value={fightStyle}
               onChange={setFightStyle}
@@ -410,7 +422,7 @@ export function FightSetupOptions() {
 
         {showFightLength && (
           <div className="space-y-2">
-            <label className="label-text">Fight Length</label>
+            <label className="label-text">Fight length</label>
             <div className="flex items-center gap-3">
               <input
                 type="range"
@@ -421,7 +433,7 @@ export function FightSetupOptions() {
                 onChange={(e) => setFightLength(Number(e.target.value))}
                 className="flex-1 accent-gold"
               />
-              <span className="w-16 text-right font-mono text-sm tabular-nums text-white">
+              <span className="w-16 text-right text-sm tabular-nums text-white">
                 {Math.floor(fightLength / 60)}:{String(fightLength % 60).padStart(2, '0')}
               </span>
             </div>
@@ -430,7 +442,7 @@ export function FightSetupOptions() {
 
         {showTargetCount && (
           <div className="space-y-2">
-            <label className="label-text">Number of Bosses</label>
+            <label className="label-text">Number of bosses</label>
             <div className="flex items-center gap-3">
               <input
                 type="range"
@@ -440,7 +452,7 @@ export function FightSetupOptions() {
                 onChange={(e) => setTargetCount(Number(e.target.value))}
                 className="flex-1 accent-gold"
               />
-              <span className="w-6 text-right font-mono text-sm tabular-nums text-white">
+              <span className="w-6 text-right text-sm tabular-nums text-white">
                 {targetCount}
               </span>
             </div>
@@ -448,7 +460,7 @@ export function FightSetupOptions() {
         )}
 
         {!showFightLength && !showTargetCount && (
-          <div className="text-[14px] text-zinc-300">
+          <div className="text-sm text-zinc-300">
             This fight style uses built-in timing and target scripting.
           </div>
         )}
@@ -807,17 +819,17 @@ export function ConsumablesAndRaidBuffsOptions() {
                 power_infusion: 'default',
               });
             }}
-            className="rounded-md border border-gold/45 bg-gold/[0.12] px-2.5 py-1 text-[12px] font-semibold text-gold transition-colors hover:bg-gold/[0.2]"
+            className="btn-sm"
           >
-            Apply Defaults
+            Apply defaults
           </button>
       }
     >
           <div className="space-y-5 pt-1">
             <div className="space-y-3 rounded-lg border border-border/70 bg-surface-2/70 p-3.5">
               <div>
-                <p className="text-[15px] font-medium text-zinc-100">Consumables</p>
-                <p className="text-[14px] text-zinc-300">
+                <p className="text-base font-medium text-zinc-100">Consumables</p>
+                <p className="text-sm text-zinc-300">
                   Select one per category for normal sims. Use Stat Weights matrix to compare many at
                   once.
                 </p>
@@ -897,8 +909,8 @@ export function ConsumablesAndRaidBuffsOptions() {
 
             <div className="space-y-3 rounded-lg border border-border/70 bg-surface-2/70 p-3.5">
               <div>
-                <p className="text-[15px] font-medium text-zinc-100">Raid Buffs</p>
-                <p className="text-[14px] text-zinc-300">
+                <p className="text-base font-medium text-zinc-100">Raid buffs</p>
+                <p className="text-sm text-zinc-300">
                   Control default raid buffs for normal sims.
                 </p>
               </div>
@@ -933,7 +945,7 @@ export function ConsumablesAndRaidBuffsOptions() {
                   });
                 }}
               />
-              <p className="text-[12px] text-zinc-300">
+              <p className="text-2xs text-zinc-300">
                 If your character provides one of these buffs, SimC may still include it.
               </p>
             </div>
@@ -998,9 +1010,9 @@ export function AdvancedOptions() {
       >
         <div className="flex items-center gap-2.5">
           <SlidersHorizontal className="h-4 w-4 text-zinc-400" strokeWidth={1.5} />
-          <span className="text-[15px] font-medium text-zinc-100">Advanced options</span>
+          <span className="section-title">Advanced options</span>
           {!open && !isDefault && (
-            <span className="rounded-md bg-gold/10 px-1.5 py-0.5 text-[12px] font-medium text-gold">
+            <span className="rounded-md bg-gold/10 px-1.5 py-0.5 text-2xs font-medium text-gold">
               Modified
             </span>
           )}
@@ -1024,9 +1036,9 @@ export function AdvancedOptions() {
               value={customApl}
               onChange={(e) => setCustomApl(e.target.value)}
               placeholder="Custom APL or expansion options (e.g., actions=..., midnight.*, use_blizzard_action_list=1)..."
-              className="input-field h-28 resize-y font-mono text-[14px] leading-relaxed"
+              className="input-field h-28 resize-y font-mono text-sm leading-relaxed"
             />
-            <p className="text-[14px] text-zinc-300">
+            <p className="text-sm text-zinc-300">
               Override action priority lists or set expansion-specific options. Injected after the
               base actor.
             </p>
@@ -1034,8 +1046,8 @@ export function AdvancedOptions() {
 
           <div className="flex items-center justify-between rounded-lg border border-border/70 bg-surface-2/70 px-3.5 py-2.5">
             <div>
-              <p className="text-[15px] font-medium text-zinc-100">Timeline &amp; APL Analyzer</p>
-              <p className="text-[14px] text-zinc-300">
+              <p className="text-base font-medium text-zinc-100">Timeline &amp; APL Analyzer</p>
+              <p className="text-sm text-zinc-300">
                 Include action sequence, cooldown timing, and buff uptime data in sim results.
               </p>
             </div>
@@ -1048,7 +1060,7 @@ export function AdvancedOptions() {
             >
               <span
                 className={`absolute top-0.5 h-4 w-4 rounded-full transition-all ${
-                  includeTimeline ? 'left-[18px] bg-black' : 'left-0.5 bg-gray-500'
+                  includeTimeline ? 'left-[18px] bg-black' : 'left-0.5 bg-zinc-500'
                 }`}
               />
             </button>
@@ -1096,11 +1108,11 @@ function ExpertToggle({
         >
           <div
             className={`absolute top-0.5 h-4 w-4 rounded-full transition-all ${
-              open ? 'left-[18px] bg-black' : 'left-0.5 bg-gray-500'
+              open ? 'left-[18px] bg-black' : 'left-0.5 bg-zinc-500'
             }`}
           />
         </div>
-        <span className="text-[15px] font-medium text-zinc-100">Expert Mode</span>
+        <span className="text-base font-medium text-zinc-100">Expert mode</span>
         {!open && hasContent && (
           <span className="rounded-md bg-gold/10 px-1.5 py-0.5 text-xs font-medium text-gold">
             Modified
@@ -1114,7 +1126,7 @@ function ExpertToggle({
               <button
                 key={tab.key}
                 onClick={() => setActiveTab(tab.key)}
-                className={`whitespace-nowrap rounded-lg border px-3 py-1.5 text-[13px] font-medium transition-all duration-150 ${
+                className={`whitespace-nowrap rounded-lg border px-3 py-1.5 text-xs font-medium transition-all duration-150 ${
                   activeTab === tab.key
                     ? 'border-gold/40 bg-gold/[0.08] text-gold'
                     : expertValues[tab.key].trim()
@@ -1132,10 +1144,10 @@ function ExpertToggle({
           <textarea
             value={expertValues[activeTab]}
             onChange={(e) => expertSetters[activeTab](e.target.value)}
-            placeholder={`Paste ${activeTabInfo.label.toLowerCase()} SimC input here...`}
-            className="input-field h-32 resize-y font-mono text-[14px] leading-relaxed"
+            placeholder={`Paste ${activeTabInfo.label.toLowerCase()} SimC lines here…`}
+            className="input-field h-32 resize-y font-mono text-sm leading-relaxed"
           />
-          <p className="text-[14px] text-zinc-200">{activeTabInfo.desc}</p>
+          <p className="text-sm text-zinc-200">{activeTabInfo.desc}</p>
         </div>
       )}
     </div>

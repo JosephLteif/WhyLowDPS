@@ -19,6 +19,18 @@ mod patterns {
     pub static HEADER_RE: Lazy<Regex> = Lazy::new(|| Regex::new(r"^###\s+(Combo \d+)").unwrap());
 }
 
+/// Read `current/total` from a SimC output line. The version line is not progress, but holds a
+/// date and build such as `2026-05-07/67314`.
+fn parse_progress(line: &str) -> Option<(usize, usize)> {
+    if line.starts_with("SimulationCraft ") {
+        return None;
+    }
+    let caps = patterns::PROGRESS_RE.captures(line)?;
+    let current = caps[1].parse().ok()?;
+    let total = caps[2].parse().ok()?;
+    (total > 1 && current <= total).then_some((current, total))
+}
+
 // ---- Process Registry (for cancellation) ----
 
 static RUNNING_PROCESSES: Lazy<Mutex<HashMap<String, u32>>> =
@@ -1285,14 +1297,8 @@ async fn run_simc_subprocess(
             maybe_line = rx.recv() => match maybe_line {
             Some((is_err, line)) => {
                 on_l(&line);
-                if let Some(caps) = patterns::PROGRESS_RE.captures(&line) {
-                    if let (Ok(curr), Ok(total)) =
-                        (caps[1].parse::<usize>(), caps[2].parse::<usize>())
-                    {
-                        if total > 1 && curr <= total {
-                            on_p(curr, total);
-                        }
-                    }
+                if let Some((curr, total)) = parse_progress(&line) {
+                    on_p(curr, total);
                 }
                 if is_err {
                     err_collected.push(line);
@@ -1409,7 +1415,24 @@ fn spawn_reader<R: AsyncReadExt + Unpin + Send + 'static>(
     });
 }
 
+/// The item id in SimC's note that it could not find an item. The sim goes on without that item.
+pub fn unknown_item_id(line: &str) -> Option<u64> {
+    let (_, rest) = line.split_once("unable to download item id=")?;
+    rest.split(|c: char| !c.is_ascii_digit())
+        .next()?
+        .parse()
+        .ok()
+}
+
 fn format_simc_failure_message(message: String) -> String {
+    // The notice below is harmless when SimC stopped for another reason, so lead with that one.
+    if let Some(cause) = message
+        .lines()
+        .rev()
+        .find_map(|line| line.trim().strip_prefix("Error: "))
+    {
+        return format!("{cause}\nDetails: {message}");
+    }
     if message.contains("Implementation Not Yet Verified:") {
         return format!(
             "SimulationCraft cannot model one of the selected item effects yet. Remove the affected item or install a newer SimC runtime. Details: {message}"
@@ -1724,6 +1747,19 @@ mod tests {
     use std::sync::{Arc, Mutex};
 
     #[test]
+    fn progress_ignores_the_simc_version_line() {
+        assert_eq!(
+            parse_progress("SimulationCraft 1205-01 for World of Warcraft 12.0.5.67314 Live (hotfix 2026-05-07/67314, git build midnight 70f055d)"),
+            None
+        );
+        assert_eq!(
+            parse_progress("Generating Combo 3: 3/10 [>...]"),
+            Some((3, 10))
+        );
+        assert_eq!(parse_progress("Generating Baseline: 1/1 [>...]"), None);
+    }
+
+    #[test]
     fn job_control_pauses_and_resumes_pending_and_running_jobs() {
         let pending_id = "control-pending-test";
         cleanup_job_control(pending_id);
@@ -2022,6 +2058,28 @@ mod tests {
         assert!(is_dungeon_route_input("fight_style=\"DungeonRoute\"\n"));
         assert!(!is_dungeon_route_input("fight_style=Patchwerk\n"));
         assert!(!is_dungeon_route_input("fight_style = DungeonRoute\n"));
+    }
+
+    #[test]
+    fn unknown_item_id_reads_only_the_missing_item_note() {
+        assert_eq!(
+            unknown_item_id(
+                "Trivial: Player A unable to download item id=268291 information from Blizzard, reason: The document is empty."
+            ),
+            Some(268291)
+        );
+        assert_eq!(unknown_item_id("Player A enchant 'X' (id=7987) requires"), None);
+    }
+
+    #[test]
+    fn failure_message_leads_with_the_real_error() {
+        let message = format_simc_failure_message(
+            "Implementation Not Yet Verified: Feather\nError: Invalid consumable 'amani_cornucopia'"
+                .to_string(),
+        );
+
+        assert!(message.starts_with("Invalid consumable 'amani_cornucopia'"));
+        assert!(!message.contains("Remove the affected item"));
     }
 
     #[test]

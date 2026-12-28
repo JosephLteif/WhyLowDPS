@@ -188,7 +188,7 @@ export default function RaidProgressionGrid({
   if (groupedRaidsWithViewBosses.length === 0) {
     return (
       <div className="rounded-md border border-white/5 bg-white/[0.02] p-3">
-        <p className="text-[11px] text-zinc-600 italic">
+        <p className="text-2xs text-zinc-400 italic">
           No per-boss raid progression available yet.
         </p>
       </div>
@@ -197,7 +197,7 @@ export default function RaidProgressionGrid({
 
   const hasWarcraftLogs = (warcraftLogs?.boss_rankings.length ?? 0) > 0;
   const parseFilterButtonClass = (active: boolean) =>
-    `rounded px-2 py-1 text-[11px] font-semibold transition-colors ${
+    `rounded px-2 py-1 text-2xs font-semibold transition-colors ${
       active ? 'bg-gold/20 text-gold' : 'text-zinc-300 hover:bg-white/10'
     }`;
 
@@ -225,7 +225,7 @@ export default function RaidProgressionGrid({
             aria-label="Raid group"
             value={selectedRaidGroup}
             onChange={(e) => setSelectedRaidGroup(e.target.value)}
-            className="input-field h-9 w-full px-2 py-1 text-[11px] text-zinc-100 sm:w-[180px]"
+            className="field-sm w-full sm:w-[180px]"
             style={{ colorScheme: 'dark' }}
           >
             {groupOptions.map((group) => (
@@ -246,7 +246,7 @@ export default function RaidProgressionGrid({
             role="group"
             aria-label="Warcraft Logs parse difficulty filter"
           >
-            <span className="px-1.5 text-[10px] font-bold tracking-wide text-zinc-500 uppercase">
+            <span className="px-1.5 text-2xs font-bold text-zinc-400">
               Parses
             </span>
             <button
@@ -301,7 +301,7 @@ export default function RaidProgressionGrid({
                 {RAID_DIFFICULTY_LABELS[difficulty]}
               </button>
             ))}
-            <span className="basis-full px-1 text-[10px] text-zinc-500">
+            <span className="basis-full px-1 text-2xs text-zinc-400">
               Needed follows this character&apos;s cleared difficulty for each boss.
             </span>
           </div>
@@ -312,14 +312,14 @@ export default function RaidProgressionGrid({
         <div className={embedded ? 'mb-3' : 'mb-3 rounded-md border border-white/10 bg-black/20 p-3'}>
           <VaultTrack kind="raid" data={vaultTrackerData} />
         </div>
-        <p className="mb-2 text-[11px] font-bold tracking-wider text-zinc-500 uppercase">
+        <p className="mb-2 text-2xs font-bold text-zinc-400">
           Bosses by raid
         </p>
-        <div className="mb-2 flex items-center justify-between text-[11px] text-zinc-400">
+        <div className="mb-2 flex items-center justify-between text-2xs text-zinc-400">
           <span>{`${bossProgressSummary.fullyCleared}/${bossProgressSummary.totalBosses} fully cleared`}</span>
-          <span className="font-mono text-zinc-300">{`${bossProgressSummary.totalBosses} total`}</span>
+          <span className="tabular-nums text-zinc-300">{`${bossProgressSummary.totalBosses} total`}</span>
         </div>
-        <div className="mb-2 grid grid-cols-[minmax(240px,1fr)_repeat(4,36px)_60px] items-center gap-2 border-b border-white/10 pb-1 text-[10px] font-bold tracking-wide text-zinc-500 uppercase">
+        <div className="mb-2 grid grid-cols-[minmax(240px,1fr)_repeat(4,36px)_60px] items-center gap-2 border-b border-white/10 pb-1 text-2xs font-bold text-zinc-400">
           <span>Boss</span>
           <span className="text-center">LFR</span>
           <span className="text-center">N</span>
@@ -330,7 +330,7 @@ export default function RaidProgressionGrid({
         <div className="space-y-4">
           {groupedRaidsWithViewBosses.map((raid) => (
             <div key={raid.key} className="space-y-2">
-              <div className="rounded-md border border-white/10 bg-black/25 px-2.5 py-1 text-[11px] font-bold tracking-wide text-zinc-300 uppercase">
+              <div className="rounded-md border border-white/10 bg-black/25 px-2.5 py-1 text-2xs font-bold text-zinc-300">
                 {raid.name}
               </div>
               {raid.bosses.map((boss) => {
@@ -410,7 +410,7 @@ export default function RaidProgressionGrid({
                           </span>
                         );
                       })}
-                      <span className="justify-self-end rounded border border-white/10 bg-black/30 px-1.5 py-0.5 text-[10px] font-bold text-zinc-300">
+                      <span className="justify-self-end rounded border border-white/10 bg-black/30 px-1.5 py-0.5 text-2xs font-bold text-zinc-300">
                         {viewMode === 'weekly' ? weeklyKills : totalKills}x
                       </span>
                     </div>
@@ -456,14 +456,14 @@ function WarcraftLogsBossParse({ ranking }: { ranking: WarcraftLogsBossRanking }
 
   return (
     <p
-      className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px] text-zinc-300"
+      className="mt-1 flex flex-wrap items-center gap-1.5 text-2xs text-zinc-300"
       aria-label={`Warcraft Logs ${difficultyLabel} parses for ${ranking.encounter_name}`}
     >
-      <span className="rounded bg-sky-400/15 px-1.5 py-0.5 text-[10px] font-bold tracking-wide text-sky-200">
+      <span className="rounded bg-sky-400/15 px-1.5 py-0.5 text-2xs font-bold tracking-wide text-sky-200">
         WCL
       </span>
       <span
-        className={`rounded border px-1.5 py-0.5 text-[10px] font-bold tracking-wide ${difficultyBadgeClass}`}
+        className={`rounded border px-1.5 py-0.5 text-2xs font-bold tracking-wide ${difficultyBadgeClass}`}
       >
         {difficultyLabel}
       </span>

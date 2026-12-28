@@ -310,7 +310,7 @@ export default function UpgradeComparePage() {
         setComboComputing(false);
         setComboCountComputed(false);
         setComboLimitReached(false);
-        setComboError('Failed to calculate combinations. Try again.');
+        setComboError("Couldn't count the combinations. Try again.");
       }
     }, 300);
 
@@ -422,12 +422,12 @@ export default function UpgradeComparePage() {
       : 0;
   const modeLabel =
     upgradeMode === 'highest_affordable'
-      ? 'Highest Affordable'
+      ? 'Highest affordable'
       : upgradeMode === 'all_affordable'
-        ? 'All Affordable'
+        ? 'All affordable'
         : upgradeMode === 'highest_any'
-          ? 'Highest Regardless'
-          : 'All Regardless';
+          ? 'Highest, any cost'
+          : 'All, any cost';
 
   const toggleGroup = (groupCandidates: PrepareCandidate[]) => {
     const itemUids = groupCandidates.map((c) => c.uid);
@@ -465,7 +465,7 @@ export default function UpgradeComparePage() {
   if (!hasCharacter) {
     return (
       <p className="py-6 text-center text-sm text-muted">
-        Paste your SimC addon export above to begin.
+        Paste your SimC export above to begin.
       </p>
     );
   }
@@ -489,9 +489,19 @@ export default function UpgradeComparePage() {
           onDismiss={() => setReturnNotice(null)}
         />
       ) : null}
+      {!loading && !hasCurrencies && (
+        <div
+          role="status"
+          className="rounded-lg border border-amber-500/20 bg-amber-500/5 px-4 py-3 text-sm text-amber-200"
+        >
+          This export has no crests, so there is nothing to spend. Paste a fresh export from the
+          SimulationCraft addon: in game, type /simc and copy all of the text. The sample character
+          has no crests.
+        </div>
+      )}
       {/* Explainer */}
       <div className="rounded-lg border border-border/50 bg-surface-2/50 px-4 py-3">
-        <p className="text-[15px] leading-relaxed text-zinc-400">
+        <p className="text-base leading-relaxed text-zinc-400">
           Find the best way to spend your{' '}
           <span className="font-medium text-gold/80">upgrade currencies</span>. Select
           which equipped or bag items to consider, and WhyLowDps will test every valid upgrade
@@ -510,26 +520,26 @@ export default function UpgradeComparePage() {
       />
 
       <div data-tour="upgrade-mode" className="space-y-2">
-        <p className="text-[12px] font-medium uppercase tracking-widest text-muted">Upgrade Mode</p>
+        <p className="section-title">Upgrade mode</p>
         <div className="grid gap-2 md:grid-cols-2">
           {[
-            ['highest_affordable', 'Highest Affordable', 'Only the highest tier you can afford.'],
-            ['all_affordable', 'All Affordable', 'Every upgrade tier you can afford.'],
-            ['highest_any', 'Highest Regardless', 'Only the highest tier, even if unaffordable.'],
-            ['all_any', 'All Regardless', 'Every tier, even if unaffordable.'],
+            ['highest_affordable', 'Highest affordable', 'Only the highest tier you can afford.'],
+            ['all_affordable', 'All affordable', 'Every upgrade tier you can afford.'],
+            ['highest_any', 'Highest, any cost', 'Only the highest tier, even if unaffordable.'],
+            ['all_any', 'All, any cost', 'Every tier, even if unaffordable.'],
           ].map(([key, label, desc]) => (
             <button
               key={key}
               type="button"
               onClick={() => setUpgradeMode(key as typeof upgradeMode)}
-              className={`rounded-md border px-3 py-2 text-left transition-colors ${
+              className={`rounded-lg border px-3 py-2 text-left transition-colors ${
                 upgradeMode === key
                   ? 'border-gold/40 bg-gold/[0.08] text-zinc-100'
                   : 'border-border bg-surface-2 text-zinc-300 hover:border-zinc-600'
               }`}
             >
               <div className="text-xs font-semibold">{label}</div>
-              <div className="mt-0.5 text-[10px] text-zinc-400">{desc}</div>
+              <div className="mt-0.5 text-2xs text-zinc-400">{desc}</div>
             </button>
           ))}
         </div>
@@ -538,10 +548,10 @@ export default function UpgradeComparePage() {
       {hasCurrencies && (
         <div className="card space-y-3 p-4">
           <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
-            <p className="text-xs font-medium uppercase tracking-widest text-muted">
-              Override Budget
+            <p className="section-title">
+              Override budget
             </p>
-            <p className="text-[11px] text-zinc-500">
+            <p className="text-2xs text-zinc-400">
               Leave blank to use the parsed export amounts.
             </p>
           </div>
@@ -554,7 +564,7 @@ export default function UpgradeComparePage() {
                   key={c.id}
                   className="flex items-center gap-2 rounded-md border border-border bg-surface-2 px-3 py-2"
                 >
-                  <span className="min-w-0 flex-1 truncate text-[13px] text-zinc-300">
+                  <span className="min-w-0 flex-1 truncate text-xs text-zinc-300">
                     {c.name}
                   </span>
                   <input
@@ -566,7 +576,7 @@ export default function UpgradeComparePage() {
                       setBudgetOverride((prev) => ({ ...prev, [String(c.id)]: e.target.value }))
                     }
                     placeholder={String(c.amount)}
-                    className="w-24 rounded border border-border bg-surface px-2 py-1 text-right font-mono text-xs tabular-nums text-white [appearance:textfield] focus:border-gold/50 focus:outline-none [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+                    className="w-24 rounded-lg border border-border bg-surface px-2 py-1 text-right text-xs tabular-nums text-white [appearance:textfield] focus:border-gold/50 focus:outline-none [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
                   />
                 </label>
               ))}
@@ -577,7 +587,7 @@ export default function UpgradeComparePage() {
       {/* Currency Budget */}
       {hasCurrencies && (
         <div className="flex flex-wrap items-center gap-2">
-          <span className="text-[12px] font-medium uppercase tracking-widest text-muted">
+          <span className="text-2xs font-medium text-muted">
             Budget
           </span>
           {Object.values(currencies)
@@ -593,8 +603,8 @@ export default function UpgradeComparePage() {
                   alt=""
                   className="h-4 w-4 shrink-0 rounded-sm"
                 />
-                <span className="text-[13px] text-gray-400">{c.name}</span>
-                <span className="font-mono text-[13px] tabular-nums text-white">
+                <span className="text-xs text-zinc-400">{c.name}</span>
+                <span className="text-xs tabular-nums text-white">
                   {effectiveCurrencies[String(c.id)]?.amount ?? c.amount}
                 </span>
               </div>
@@ -607,15 +617,15 @@ export default function UpgradeComparePage() {
         <StickyPageHeader
           left={
             <div className="flex flex-wrap items-center gap-4">
-              <p className="text-xs font-medium uppercase tracking-widest text-muted">
-                Select Items to Upgrade
+              <p className="section-title">
+                Select items to upgrade
               </p>
               <div className="flex items-center gap-3">
                 <button
                   type="button"
                   onClick={toggleAll}
                   data-tour-action="upgrade-item-choice"
-                  className="text-[11px] font-bold text-gold/80 transition-colors hover:text-gold"
+                  className="text-2xs font-bold text-gold/80 transition-colors hover:text-gold"
                 >
                   All
                 </button>
@@ -624,7 +634,7 @@ export default function UpgradeComparePage() {
                   type="button"
                   onClick={toggleAllEquipped}
                   data-tour-action="upgrade-item-choice"
-                  className="text-[11px] font-bold text-zinc-300 transition-colors hover:text-white"
+                  className="text-2xs font-bold text-zinc-300 transition-colors hover:text-white"
                 >
                   Equipped
                 </button>
@@ -632,7 +642,7 @@ export default function UpgradeComparePage() {
                 <button
                   type="button"
                   onClick={() => setSelectedSlots(new Set())}
-                  className="text-[11px] font-bold text-zinc-500 transition-colors hover:text-zinc-300"
+                  className="text-2xs font-bold text-zinc-400 transition-colors hover:text-zinc-300"
                 >
                   Clear
                 </button>
@@ -652,8 +662,8 @@ export default function UpgradeComparePage() {
                           alt=""
                           className="h-3.5 w-3.5 shrink-0 rounded-sm"
                         />
-                        <span className="max-w-24 truncate text-[11px] text-zinc-300">{c.name}</span>
-                        <span className="font-mono text-[11px] tabular-nums text-zinc-100">
+                        <span className="max-w-24 truncate text-2xs text-zinc-300">{c.name}</span>
+                        <span className="text-2xs tabular-nums text-zinc-100">
                           {effectiveCurrencies[String(c.id)]?.amount ?? c.amount}
                         </span>
                       </div>
@@ -670,7 +680,7 @@ export default function UpgradeComparePage() {
               limitReached={comboLimitReached}
               breakdown={
                 !comboComputing && !comboLimitReached && comboCount !== 0
-                  ? `${comboCount.toLocaleString()} normal combos | +1 Currently Equipped`
+                  ? `${comboCount.toLocaleString()} normal combos | +1 current gear`
                   : null
               }
             />
@@ -701,7 +711,7 @@ export default function UpgradeComparePage() {
                         alt=""
                         className="h-4 w-4 shrink-0 rounded-sm"
                       />
-                      <p className="text-[13px] font-semibold uppercase tracking-widest text-muted">
+                      <p className="text-xs font-semibold text-muted">
                         {group.currency?.name || `Currency ${group.currencyId}`}
                       </p>
                     </div>
@@ -709,7 +719,7 @@ export default function UpgradeComparePage() {
                       type="button"
                       onClick={() => toggleGroup(group.candidates)}
                       data-tour-action="upgrade-item-choice"
-                      className="text-[12px] text-zinc-500 hover:text-zinc-300"
+                      className="text-2xs text-zinc-400 hover:text-zinc-300"
                     >
                       {allSelected ? 'Deselect' : 'Select all'}
                     </button>
@@ -730,7 +740,7 @@ export default function UpgradeComparePage() {
                             { text: SLOT_LABELS[c.slot] || c.slot },
                             {
                               text: isEquipped ? 'Equipped' : 'Not Equipped',
-                              color: isEquipped ? 'text-emerald-300' : 'text-zinc-500',
+                              color: isEquipped ? 'text-emerald-300' : 'text-zinc-400',
                             },
                             { text: `${c.ilevel} -> ${c.target_ilevel}` },
                             {

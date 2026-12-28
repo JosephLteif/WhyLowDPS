@@ -1,21 +1,22 @@
 'use client';
 
+import Link from 'next/link';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import {
   type MouseEvent,
-  type ReactNode,
   useCallback,
   useEffect,
   useMemo,
   useRef,
   useState,
 } from 'react';
-import { ChevronDown, CircleAlert, Download, X } from 'lucide-react';
+import { CircleAlert, Download, X } from 'lucide-react';
 import DpsHeroCard from '../../components/DpsHeroCard';
 import type { GearItem } from '../../components/GearOverview';
 import GearOverview from '../../components/GearOverview';
 import ResultsChart from '../../components/ResultsChart';
-import SimStatsComparisonCard from '../../components/SimStatsComparisonCard';
+import StatsRow from '../../components/StatsRow';
+import CollapsibleSection from '../../components/shared/CollapsibleSection';
 import SimStatus from '../../components/SimStatus';
 import StatPlotChart from '../../components/StatPlotChart';
 import StatWeightsTable from '../../components/StatWeightsTable';
@@ -53,7 +54,8 @@ import {
 import { simResultHref } from '../../lib/routes';
 import { simulationTypeRoute } from '../../lib/simulation-routes';
 import { buildCharacterBackgroundUrl } from '../../lib/profile-format';
-import { trackSimulations } from '../../lib/sim-tracking';
+import SkippedItemsWarning from '../../components/SkippedItemsWarning';
+import { simulationEndTitle, trackSimulations, simTypeLabel } from '../../lib/sim-tracking';
 import {
   getSimReturnTarget,
   resolveSimAgainNavigation,
@@ -78,21 +80,6 @@ interface TimelineEvent {
   spell_id?: number;
   target?: string;
   queue_failed?: boolean;
-}
-
-function simTypeLabel(simType?: string): string {
-  return (
-    (
-      {
-        quick: 'Quick Sim',
-        top_gear: 'Top Gear',
-        droptimizer: 'Drop Finder',
-        upgrade_compare: 'Crest Upgrades',
-      } as Record<string, string>
-    )[simType || ''] ||
-    simType ||
-    'Simulation'
-  );
 }
 
 function isActiveSimStatus(status: string): boolean {
@@ -425,34 +412,6 @@ function buildTimelineFromRaw(raw: any): { timeline: any | null; apl: any | null
   return { timeline, apl };
 }
 
-function CollapsibleSection({
-  title,
-  defaultOpen = true,
-  children,
-}: {
-  title: string;
-  defaultOpen?: boolean;
-  children: ReactNode;
-}) {
-  const [open, setOpen] = useState(defaultOpen);
-  return (
-    <div className="card overflow-hidden">
-      <button
-        type="button"
-        onClick={() => setOpen((v) => !v)}
-        className="border-border/60 flex w-full items-center justify-between border-b bg-white/[0.01] px-5 py-3.5 text-left transition-colors hover:bg-white/[0.03]"
-      >
-        <span className="text-muted text-xs font-medium tracking-widest uppercase">{title}</span>
-        <ChevronDown
-          className={`h-3.5 w-3.5 text-zinc-500 transition-transform duration-200 ${open ? 'rotate-180' : ''}`}
-          strokeWidth={2}
-        />
-      </button>
-      {open && <div className="p-5">{children}</div>}
-    </div>
-  );
-}
-
 interface SimResultClientProps {
   initialJob?: JobData;
   shared?: boolean;
@@ -489,6 +448,7 @@ export default function SimResultClient({ initialJob, shared = false }: SimResul
   const [openedResource, setOpenedResource] = useState<{ url: string; title: string } | null>(null);
   const jobRef = useRef<JobData | null>(initialJob || null);
   const [fetchError, setFetchError] = useState('');
+  const [notFound, setNotFound] = useState(false);
   const [statusRetryNonce, setStatusRetryNonce] = useState(0);
   const [logLines, setLogLines] = useState<string[]>([]);
   const [showLogs, setShowLogs] = useState(true);
@@ -893,7 +853,9 @@ export default function SimResultClient({ initialJob, shared = false }: SimResul
   useEffect(() => {
     if (shared) return;
     console.log('[SimResult] Initializing with ID:', activeScenarioId);
-    if (!activeScenarioId || activeScenarioId === '_') return;
+    const hasId = Boolean(activeScenarioId) && activeScenarioId !== '_';
+    setNotFound(!hasId);
+    if (!hasId) return;
     setFetchError('');
     setTimelineFallback(null);
     setAplFallback(null);
@@ -930,7 +892,7 @@ export default function SimResultClient({ initialJob, shared = false }: SimResul
                   : 'Simulation');
 
             notify({
-              title: data.status === 'done' ? 'Simulation finished' : 'Simulation update',
+              title: simulationEndTitle(data.status),
               description: `${playerName} · ${simTypeLabel(data.sim_type)}`,
               variant: data.status === 'done' ? 'success' : 'info',
               durationMs: 6000,
@@ -954,6 +916,10 @@ export default function SimResultClient({ initialJob, shared = false }: SimResul
         }
       } catch (err) {
         if (!active) return;
+        if ((err as { status?: unknown })?.status === 404 && !jobRef.current) {
+          setNotFound(true);
+          return;
+        }
         retryAttempt = Math.min(retryAttempt + 1, 6);
         setFetchError(
           err instanceof Error && err.message.trim() ? err.message : 'Failed to fetch status'
@@ -1151,11 +1117,28 @@ export default function SimResultClient({ initialJob, shared = false }: SimResul
     [activeScenarioId]
   );
 
+  if (notFound && !job) {
+    return (
+      <div className="card p-6">
+        <h1 className="text-lg font-semibold text-zinc-100">This sim is not here</h1>
+        <p className="mt-1 text-sm text-zinc-300">
+          It may have been deleted, or the link is incomplete.
+        </p>
+        <Link
+          href="/history"
+          className="btn-primary mt-4 inline-flex min-h-11 items-center px-4 text-sm"
+        >
+          Open history
+        </Link>
+      </div>
+    );
+  }
+
   if (fetchError && !job) {
     return (
       <div className="card border-red-500/20 bg-red-500/[0.03] p-6">
-        <p className="mb-1 text-sm font-semibold text-red-400">Error</p>
-        <p className="text-sm text-red-400/60">{fetchError}</p>
+        <h1 className="mb-1 text-lg font-semibold text-red-300">Couldn&apos;t load this sim</h1>
+        <p className="text-sm text-red-300">{fetchError}</p>
         <button
           type="button"
           onClick={retryStatus}
@@ -1178,7 +1161,16 @@ export default function SimResultClient({ initialJob, shared = false }: SimResul
   if (job.status === 'cancelled') {
     return (
       <div className="card border-amber-500/20 bg-amber-500/[0.03] p-6 text-center">
-        <p className="text-sm font-semibold text-amber-400">Simulation Cancelled</p>
+        <h1 className="text-lg font-semibold text-amber-300">This sim was cancelled</h1>
+        {!shared && (
+          <button
+            type="button"
+            onClick={handleSimAgain}
+            className="btn-primary mt-4 min-h-11 px-4 text-sm"
+          >
+            Edit and run
+          </button>
+        )}
       </div>
     );
   }
@@ -1186,9 +1178,23 @@ export default function SimResultClient({ initialJob, shared = false }: SimResul
   if (job.status === 'failed') {
     return (
       <div className="card border-red-500/20 bg-red-500/[0.03] p-6">
-        <p className="mb-2 text-sm font-semibold text-red-400">Simulation Failed</p>
-        <p className="font-mono text-[13px] leading-relaxed whitespace-pre-wrap text-red-400/60">
-          {job.error || 'Unknown error'}
+        <h1 className="text-lg font-semibold text-red-300">This sim failed</h1>
+        <p className="mt-1 text-sm text-zinc-300">
+          SimulationCraft could not finish it. A cut-off or edited SimC export is a common cause: in
+          game, type /simc, copy all of the text, and paste it again.
+        </p>
+        {!shared && (
+          <button
+            type="button"
+            onClick={handleSimAgain}
+            className="btn-primary mt-4 min-h-11 px-4 text-sm"
+          >
+            Edit and run
+          </button>
+        )}
+        <h2 className="mt-5 text-sm font-semibold text-zinc-200">Error from SimulationCraft</h2>
+        <p className="mt-1 font-mono text-xs leading-relaxed break-words whitespace-pre-wrap text-red-300">
+          {job.error || 'No details were given.'}
         </p>
       </div>
     );
@@ -1199,7 +1205,7 @@ export default function SimResultClient({ initialJob, shared = false }: SimResul
       {toolbarScenarios.length > 1 ? (
         <div className="border-border/70 bg-surface/90 w-full overflow-x-auto rounded-xl border p-3 shadow-lg backdrop-blur sm:w-auto">
           <div className="flex min-w-max items-center gap-2">
-            <span className="text-muted shrink-0 text-[13px] tracking-wider uppercase">
+            <span className="text-muted shrink-0 text-xs">
               Scenarios
             </span>
             <span className="bg-border h-4 w-px shrink-0" />
@@ -1211,17 +1217,17 @@ export default function SimResultClient({ initialJob, shared = false }: SimResul
                   key={s.id}
                   type="button"
                   onClick={() => navigateToScenario(s.id)}
-                  className={`rounded-lg border px-2.5 py-1 text-[14px] font-medium transition-all ${
+                  className={`rounded-lg border px-2.5 py-1 text-sm font-medium transition-all ${
                     isCurrent
                       ? 'border-gold/40 bg-gold/[0.08] text-gold'
-                      : 'border-border bg-surface-2 text-zinc-500 hover:border-zinc-600 hover:text-zinc-300'
+                      : 'border-border bg-surface-2 text-zinc-400 hover:border-zinc-600 hover:text-zinc-300'
                   }`}
                 >
                   <span className="inline-flex items-center gap-1.5">
                     <span>{formatScenarioLabel(s)}</span>
-                    <span className={`text-[11px] ${scenarioStatusTone(status, isCurrent)}`}>
+                    <span className={`text-2xs ${scenarioStatusTone(status, isCurrent)}`}>
                       {status === 'running'
-                        ? 'In Progress'
+                        ? 'In progress'
                         : status === 'pending'
                           ? 'Pending'
                           : status === 'paused'
@@ -1244,7 +1250,7 @@ export default function SimResultClient({ initialJob, shared = false }: SimResul
         <div />
       )}
       {job.status === 'done' ? (
-        <div className="border-border bg-surface-2/90 flex w-full flex-wrap items-center gap-2 rounded-2xl border px-3 py-2 shadow-[0_10px_30px_rgba(0,0,0,0.35)] backdrop-blur-md sm:w-auto sm:gap-3">
+        <div className="border-border bg-surface-2/90 flex w-full flex-wrap items-center gap-2 rounded-xl border px-3 py-2 shadow-[0_10px_30px_rgba(0,0,0,0.35)] backdrop-blur-md sm:w-auto sm:gap-3">
           {shared ? (
             <span className="px-2 text-xs font-medium text-sky-200/80">
               Shared result · read-only
@@ -1254,7 +1260,7 @@ export default function SimResultClient({ initialJob, shared = false }: SimResul
               <button
                 type="button"
                 onClick={handleSimAgain}
-                className="inline-flex min-h-11 flex-1 items-center justify-center rounded-xl border border-emerald-400/65 bg-emerald-500/30 px-4 py-2.5 text-[15px] font-semibold text-emerald-50 transition-colors hover:bg-emerald-500/45 hover:text-white sm:flex-none"
+                className="btn-primary inline-flex min-h-11 flex-1 items-center justify-center px-4 text-sm sm:flex-none"
               >
                 Edit and run
               </button>
@@ -1262,7 +1268,7 @@ export default function SimResultClient({ initialJob, shared = false }: SimResul
                 type="button"
                 onClick={handleRerunInput}
                 disabled={!job.simc_input || rerunning}
-                className="inline-flex min-h-11 flex-1 items-center justify-center rounded-xl border border-white/15 bg-white/[0.05] px-3 py-2.5 text-sm font-semibold text-zinc-200 transition-colors hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-40 sm:flex-none"
+                className="btn-sm min-h-11 flex-1 px-4 text-sm sm:flex-none"
               >
                 {rerunning ? 'Starting…' : 'Run the same again'}
               </button>
@@ -1284,7 +1290,7 @@ export default function SimResultClient({ initialJob, shared = false }: SimResul
           <button
             type="button"
             onClick={handleShareResult}
-            className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl border border-sky-400/40 bg-sky-500/15 px-3 py-2.5 text-sm font-semibold text-sky-100 transition-colors hover:bg-sky-500/25 sm:flex-none"
+            className="btn-sm min-h-11 flex-1 gap-2 px-4 text-sm sm:flex-none"
           >
             <Download className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
             {shared ? 'Save result file' : 'Share result file'}
@@ -1419,12 +1425,27 @@ export default function SimResultClient({ initialJob, shared = false }: SimResul
         : null;
   const characterBackgroundUrl = !lightMode ? buildCharacterBackgroundUrl(playerClass) : null;
   const hasEquippedGear = Boolean(equippedGear && Object.keys(equippedGear).length > 0);
-  const hasStatsPanel = Boolean(baselineLiveStats || simulatedStats);
+  const statsRow =
+    baselineLiveStats || simulatedStats ? (
+      <StatsRow
+        title={simulatedStats ? 'Stats in this sim' : 'Your live stats'}
+        note={
+          !simulatedStats
+            ? undefined
+            : baselineLiveStats
+              ? 'Change from your live character. Includes the raid buffs and consumables you chose.'
+              : 'Includes the raid buffs and consumables you chose.'
+        }
+        stats={simulatedStats || baselineLiveStats}
+        comparedWith={simulatedStats ? baselineLiveStats : null}
+      />
+    ) : null;
 
   return (
     <div className="space-y-6">
       {statusErrorBanner}
       {scenarioToolbar}
+      <SkippedItemsWarning items={r.skipped_items} />
 
       {isTopGear && isTrinketTierHeatmap ? (
         <TrinketTierHeatmap
@@ -1482,10 +1503,13 @@ export default function SimResultClient({ initialJob, shared = false }: SimResul
       ) : isStatWeights ? (
         <>
           <div className="card border-gold/10 bg-gold/[0.02] p-6">
-            <h2 className="mb-2 text-lg font-bold text-zinc-100">Stat Weights Generated</h2>
+            <h2 className="mb-2 text-lg font-bold text-zinc-100">
+              {r.stat_plots ? 'Stat plot' : 'Stat weights'}
+            </h2>
             <p className="text-sm text-zinc-400">
-              Quick Weights gives immediate marginal values for the next stat point. Stat Plot shows
-              the full DPS curve across a range so you can see diminishing returns directly.
+              {r.stat_plots
+                ? 'How DPS changes as you gain or lose each stat. A steeper line means the stat matters more.'
+                : 'How much DPS one more point of each stat gives you now. These values change with your gear, so run this again after an upgrade.'}
             </p>
           </div>
           {r.stat_plots ? (
@@ -1505,17 +1529,7 @@ export default function SimResultClient({ initialJob, shared = false }: SimResul
               </div>
             )
           )}
-          {(baselineLiveStats || simulatedStats) && (
-            <CollapsibleSection title="Character Panel">
-              <SimStatsComparisonCard
-                current={baselineLiveStats}
-                simulated={simulatedStats}
-                title="Live vs Simulated Stats"
-                description="The simulated values reflect the active run setup, including raid buffs, consumables, and other selected sim modifiers."
-                framed={false}
-              />
-            </CollapsibleSection>
-          )}
+          {statsRow && <div className="card">{statsRow}</div>}
           {r.dps != null && (
             <ResultInsights
               dps={r.dps as number}
@@ -1543,12 +1557,12 @@ export default function SimResultClient({ initialJob, shared = false }: SimResul
             avgIlevel={avgIlevel}
           >
             {info?.kind === 'dungeon' && (
-              <div className="mt-6 grid grid-cols-1 gap-3 border-t border-white/5 pt-6 sm:grid-cols-3 sm:gap-4">
-                <div className="text-center">
-                  <p className="text-[10px] font-black tracking-widest text-zinc-500 uppercase">
+              <div className="border-border mt-5 flex flex-wrap gap-x-8 gap-y-3 border-t pt-4">
+                <div>
+                  <p className="text-2xs font-semibold text-zinc-400">
                     Route HP
                   </p>
-                  <p className="mt-1 text-lg font-bold text-emerald-400">
+                  <p className="mt-1 text-lg font-semibold text-zinc-100">
                     {(() => {
                       const hp = info.pulls.reduce((sum, p) => sum + (p.totalHealth || 0), 0);
                       if (hp <= 0) return '-';
@@ -1558,11 +1572,11 @@ export default function SimResultClient({ initialJob, shared = false }: SimResul
                     })()}
                   </p>
                 </div>
-                <div className="text-center">
-                  <p className="text-[10px] font-black tracking-widest text-zinc-500 uppercase">
+                <div>
+                  <p className="text-2xs font-semibold text-zinc-400">
                     Timer
                   </p>
-                  <p className="mt-1 text-lg font-bold text-amber-400">
+                  <p className="mt-1 text-lg font-semibold text-zinc-100">
                     {(() => {
                       const s = info.maxTime ? Number(info.maxTime) : 0;
                       if (s <= 0) return '-';
@@ -1572,11 +1586,11 @@ export default function SimResultClient({ initialJob, shared = false }: SimResul
                     })()}
                   </p>
                 </div>
-                <div className="text-center">
-                  <p className="text-[10px] font-black tracking-widest text-zinc-500 uppercase">
-                    Min. Per DPS
+                <div>
+                  <p className="text-2xs font-semibold text-zinc-400">
+                    Min. per DPS
                   </p>
-                  <p className="mt-1 text-lg font-bold text-sky-400">
+                  <p className="mt-1 text-lg font-semibold text-zinc-100">
                     {(() => {
                       const hp = info.pulls.reduce((sum, p) => sum + (p.totalHealth || 0), 0);
                       const s = info.maxTime ? Number(info.maxTime) : 0;
@@ -1588,43 +1602,41 @@ export default function SimResultClient({ initialJob, shared = false }: SimResul
               </div>
             )}
           </DpsHeroCard>
-          {(hasStatsPanel || hasEquippedGear) && (
-            <div
-              className={
-                hasStatsPanel && hasEquippedGear
-                  ? 'grid gap-6 xl:grid-cols-[minmax(0,7fr)_minmax(320px,3fr)] xl:items-start'
-                  : undefined
-              }
-            >
-              {hasEquippedGear && (
-                <CollapsibleSection title="Character Panel">
-                  <div className="-m-5">
-                    <GearOverview
-                      gear={equippedGear as Record<string, GearItem>}
-                      characterRenderUrl={
-                        !lightMode && r.realm && r.player_name
-                          ? `${API_URL}/api/blizzard/character/${encodeURIComponent((r.realm as string).toLowerCase())}/${encodeURIComponent((r.player_name as string).toLowerCase())}/media/render${r.region ? `?region=${(r.region as string).toLowerCase()}` : ''}`
-                          : null
-                      }
-                      characterBackgroundUrl={characterBackgroundUrl}
-                      showTitle={false}
-                      currencies={r.currencies as any}
-                      framed={false}
-                    />
-                  </div>
-                </CollapsibleSection>
-              )}
-              {hasStatsPanel && (
-                <div className="xl:sticky xl:top-6 xl:mt-12">
-                  <SimStatsComparisonCard
-                    current={baselineLiveStats}
-                    simulated={simulatedStats}
-                    title="Live vs Simulated Stats"
-                    description="The simulated values reflect the active run setup, including raid buffs, consumables, and other selected sim modifiers."
-                  />
-                </div>
-              )}
-            </div>
+          {job.sim_type === 'quick' && !shared && (
+            <p className="text-sm text-zinc-300">
+              {job.simc_input && !/^\s*talents\s*=\s*\S/m.test(job.simc_input)
+                ? 'This character has no talents, so its DPS is low. '
+                : ''}
+              Looking for more DPS? Compare your items in{' '}
+              <Link href="/top-gear" className="text-gold font-semibold hover:underline">
+                Top Gear
+              </Link>{' '}
+              or look for new ones in{' '}
+              <Link href="/drop-finder" className="text-gold font-semibold hover:underline">
+                Drop Finder
+              </Link>
+              .
+            </p>
+          )}
+          {hasEquippedGear ? (
+            <CollapsibleSection title="Character panel" pinned={statsRow}>
+              <div className="-m-5">
+                <GearOverview
+                  gear={equippedGear as Record<string, GearItem>}
+                  characterRenderUrl={
+                    !lightMode && r.realm && r.player_name
+                      ? `${API_URL}/api/blizzard/character/${encodeURIComponent((r.realm as string).toLowerCase())}/${encodeURIComponent((r.player_name as string).toLowerCase())}/media/render${r.region ? `?region=${(r.region as string).toLowerCase()}` : ''}`
+                      : null
+                  }
+                  characterBackgroundUrl={characterBackgroundUrl}
+                  showTitle={false}
+                  currencies={r.currencies as any}
+                  framed={false}
+                />
+              </div>
+            </CollapsibleSection>
+          ) : (
+            statsRow && <div className="card">{statsRow}</div>
           )}
           {typeof r.talent_string === 'string' && r.talent_string && (
             <CollapsibleSection title="Talents" defaultOpen={false}>
@@ -1633,10 +1645,10 @@ export default function SimResultClient({ initialJob, shared = false }: SimResul
           )}
 
           {activeBuffs.length > 0 && (
-            <CollapsibleSection title="Buffs & Consumables">
+            <CollapsibleSection title="Buffs and consumables">
               <div className="space-y-6">
                 {[
-                  { title: 'Raid Buffs', category: 'raid_buff' },
+                  { title: 'Raid buffs', category: 'raid_buff' },
                   { title: 'Consumables', category: 'consumable' },
                 ].map((group) => {
                   const items =
@@ -1648,7 +1660,7 @@ export default function SimResultClient({ initialJob, shared = false }: SimResul
 
                   return (
                     <div key={group.title}>
-                      <h3 className="mb-3 text-[11px] font-black tracking-[0.2em] text-zinc-500 uppercase">
+                      <h3 className="mb-3 text-sm font-semibold text-zinc-200">
                         {group.title}
                       </h3>
                       <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
@@ -1681,6 +1693,8 @@ export default function SimResultClient({ initialJob, shared = false }: SimResul
                                     data-wowhead={`${buff.spellId ? 'spell' : 'item'}=${buff.spellId || buff.itemId}`}
                                     target="_blank"
                                     rel="noopener noreferrer"
+                                    aria-hidden="true"
+                                    tabIndex={-1}
                                     onClick={(e) => {
                                       e.preventDefault();
                                       if (wowheadHref)
@@ -1696,7 +1710,7 @@ export default function SimResultClient({ initialJob, shared = false }: SimResul
                                     ) : (
                                       <div className="flex h-7 w-7 items-center justify-center rounded-[4px] bg-white/10">
                                         <CircleAlert
-                                          className="h-4 w-4 text-zinc-600"
+                                          className="h-4 w-4 text-zinc-400"
                                           strokeWidth={2}
                                         />
                                       </div>
@@ -1711,7 +1725,7 @@ export default function SimResultClient({ initialJob, shared = false }: SimResul
                                 ) : (
                                   <div className="flex h-7 w-7 items-center justify-center rounded-[4px] bg-white/10">
                                     <CircleAlert
-                                      className="h-4 w-4 text-zinc-600"
+                                      className="h-4 w-4 text-zinc-400"
                                       strokeWidth={2}
                                     />
                                   </div>
@@ -1725,7 +1739,7 @@ export default function SimResultClient({ initialJob, shared = false }: SimResul
                                       data-wowhead={`${buff.spellId ? 'spell' : 'item'}=${buff.spellId || buff.itemId}`}
                                       target="_blank"
                                       rel="noopener noreferrer"
-                                      className="truncate text-[14px] leading-tight font-bold capitalize hover:underline"
+                                      className="truncate text-sm leading-tight font-bold capitalize hover:underline"
                                       onClick={(e) => {
                                         e.preventDefault();
                                         if (wowheadHref)
@@ -1740,7 +1754,7 @@ export default function SimResultClient({ initialJob, shared = false }: SimResul
                                       })()}
                                     </a>
                                   ) : (
-                                    <p className="truncate text-[14px] leading-tight font-bold capitalize">
+                                    <p className="truncate text-sm leading-tight font-bold capitalize">
                                       {(() => {
                                         const rawName = buff.name.replace(/_/g, ' ');
                                         return rawName
@@ -1786,7 +1800,7 @@ export default function SimResultClient({ initialJob, shared = false }: SimResul
               </div>
             </CollapsibleSection>
           )}
-          <CollapsibleSection title="Damage Breakdown" defaultOpen={false}>
+          <CollapsibleSection title="Damage breakdown" defaultOpen={false}>
             <ResultsChart
               dps={r.dps as number}
               abilities={
@@ -1798,7 +1812,7 @@ export default function SimResultClient({ initialJob, shared = false }: SimResul
               }
             />
           </CollapsibleSection>
-          <CollapsibleSection title="Timeline & APL Analyzer" defaultOpen={false}>
+          <CollapsibleSection title="Timeline and APL analyzer" defaultOpen={false}>
             {timelineData || aplData ? (
               <SimTimelineAnalyzer
                 timeline={(timelineData || {}) as any}
@@ -1806,9 +1820,9 @@ export default function SimResultClient({ initialJob, shared = false }: SimResul
                 equippedGear={r.equipped_gear as any}
               />
             ) : timelineLoading ? (
-              <p className="text-sm text-zinc-500">Loading timeline data...</p>
+              <p className="text-sm text-zinc-400">Loading timeline data...</p>
             ) : (
-              <p className="text-sm text-zinc-500">
+              <p className="text-sm text-zinc-400">
                 Timeline data is not available for this result. Run this sim again after updating.
               </p>
             )}
@@ -1887,7 +1901,7 @@ export default function SimResultClient({ initialJob, shared = false }: SimResul
               type="button"
               onClick={() => setOpenedResource(null)}
               aria-label="Close viewer"
-              className="inline-flex items-center gap-2 rounded-md px-3 py-1.5 text-sm hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+              className="inline-flex items-center gap-2 rounded-lg px-3 py-1.5 text-sm hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
             >
               <X size={16} aria-hidden="true" />
               Close

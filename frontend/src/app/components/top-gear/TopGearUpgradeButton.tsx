@@ -99,7 +99,7 @@ export default function TopGearUpgradeButton({
       }}
       className={`flex h-6 w-6 items-center justify-center rounded-md border transition-colors ${
         optimizeDisabled || !onOptimize
-          ? 'cursor-not-allowed border-border bg-surface-2/70 text-zinc-500'
+          ? 'cursor-not-allowed border-border bg-surface-2/70 text-zinc-400'
           : 'border-border bg-gradient-to-br from-emerald-500/25 via-amber-400/25 to-fuchsia-500/25 text-amber-100 hover:from-emerald-500/35 hover:via-amber-400/35 hover:to-fuchsia-500/35'
       }`}
       title={optimizeDisabled ? optimizeDisabledReason || optimizeTitle : optimizeTitle}
@@ -185,11 +185,11 @@ export default function TopGearUpgradeButton({
                       className={`flex w-full items-center justify-between gap-3 px-3 py-2 text-left text-xs ${
                         isCurrent
                           ? 'cursor-default bg-white/5 opacity-40'
-                          : 'text-gray-300 hover:bg-white/[0.08] hover:text-white'
+                          : 'text-zinc-300 hover:bg-white/[0.08] hover:text-white'
                       }`}
                     >
                       <span className="truncate">{opt.fullName}</span>
-                      <span className="shrink-0 font-mono text-[14px] font-semibold tabular-nums text-zinc-300 group-hover:text-zinc-100">
+                      <span className="shrink-0 text-sm font-semibold tabular-nums text-zinc-300 group-hover:text-zinc-100">
                         {opt.itemLevel}
                       </span>
                     </button>

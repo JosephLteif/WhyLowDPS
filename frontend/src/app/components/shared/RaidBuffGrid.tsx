@@ -22,7 +22,7 @@ interface RaidBuffGridProps {
 
 const SPELL_ICON_CACHE = new Map<number, string>();
 const SOURCE_TOOLTIPS: Record<string, string> = {
-  override: 'Present in the SimC input the user provided.',
+  override: 'Included in your SimC export.',
   manual: 'Set manually by the user.',
   default: 'Taken from the default settings.',
 };
@@ -73,7 +73,7 @@ export default function RaidBuffGrid({ entries, onSelectAll, onClear }: RaidBuff
             <button
               type="button"
               onClick={onSelectAll}
-              className="h-7 rounded-md border border-amber-300/40 bg-amber-500/14 px-2.5 text-[11px] font-semibold text-amber-300 transition-colors hover:bg-amber-500/24 hover:text-amber-200"
+              className="h-7 rounded-md border border-amber-300/40 bg-amber-500/14 px-2.5 text-2xs font-semibold text-amber-300 transition-colors hover:bg-amber-500/24 hover:text-amber-200"
             >
               All
             </button>
@@ -82,7 +82,7 @@ export default function RaidBuffGrid({ entries, onSelectAll, onClear }: RaidBuff
             <button
               type="button"
               onClick={onClear}
-              className="h-7 rounded-md border border-zinc-600/80 bg-zinc-800/55 px-2.5 text-[11px] font-semibold text-zinc-200 transition-colors hover:border-zinc-500 hover:bg-zinc-700/65"
+              className="h-7 rounded-md border border-zinc-600/80 bg-zinc-800/55 px-2.5 text-2xs font-semibold text-zinc-200 transition-colors hover:border-zinc-500 hover:bg-zinc-700/65"
             >
               Clear
             </button>
@@ -120,7 +120,7 @@ export default function RaidBuffGrid({ entries, onSelectAll, onClear }: RaidBuff
               <span className="truncate text-[14px]">{entry.label}</span>
               {entry.sourceLabel && (
                 <span
-                  className="shrink-0 rounded border border-zinc-600/70 bg-zinc-800/70 px-1.5 py-0.5 text-[10px] uppercase tracking-wide text-zinc-300"
+                  className="shrink-0 rounded border border-zinc-600/70 bg-zinc-800/70 px-1.5 py-0.5 text-2xs text-zinc-300"
                   title={entry.sourceDescription || SOURCE_TOOLTIPS[entry.sourceLabel] || entry.sourceLabel}
                 >
                   {entry.sourceLabel}
@@ -132,7 +132,6 @@ export default function RaidBuffGrid({ entries, onSelectAll, onClear }: RaidBuff
               checked={entry.checked}
               onChange={(e) => entry.onChange(e.target.checked)}
               disabled={entry.disabled}
-              className="h-4 w-4 accent-gold"
             />
           </label>
         ))}

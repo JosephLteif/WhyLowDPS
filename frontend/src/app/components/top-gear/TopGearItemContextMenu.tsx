@@ -1,3 +1,4 @@
+import { ChevronRight } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ResolvedItem } from '../../lib/types';
 import { getIconUrl } from '../../lib/useItemInfo';
@@ -139,6 +140,31 @@ export default function TopGearItemContextMenu({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [item, onClose]);
 
+  // Keyboard: start in the menu, and go back to the button that opened it.
+  useEffect(() => {
+    if (!item) return;
+    const opener = document.activeElement as HTMLElement | null;
+    rootRef.current?.querySelector<HTMLButtonElement>('button:not(:disabled)')?.focus();
+    return () => {
+      if (document.activeElement === document.body) opener?.focus();
+    };
+  }, [item]);
+
+  // Opening a submenu redraws the buttons, which drops focus. Move it to the newest panel.
+  useEffect(() => {
+    if (!item || document.activeElement !== document.body) return;
+    const panels = rootRef.current?.querySelectorAll(':scope > div');
+    const panel = panels?.[panels.length - 1];
+    panel?.querySelector<HTMLButtonElement>('button:not(:disabled)')?.focus();
+  }, [
+    item,
+    activeSubmenu,
+    activeNestedSubmenu,
+    activeTierGroup,
+    otherTierOptions.length,
+    upgradeOptions.length,
+  ]);
+
   const menuPos = useMemo(() => {
     const margin = 8;
     const menuWidth = 240;
@@ -218,7 +244,7 @@ export default function TopGearItemContextMenu({
       }}
       className={`w-full px-3 py-2 text-left text-xs transition-colors ${
         disabled
-          ? 'cursor-not-allowed text-zinc-500'
+          ? 'cursor-not-allowed text-zinc-400'
           : danger
             ? hoveredActionKey === actionKey
               ? 'bg-rose-500/10 text-rose-300'
@@ -272,7 +298,7 @@ export default function TopGearItemContextMenu({
           }}
           className={`flex w-full items-center justify-between px-3 py-2 text-left text-xs ${
             disabled
-              ? 'cursor-not-allowed text-zinc-500'
+              ? 'cursor-not-allowed text-zinc-400'
               : isActive
                 ? 'bg-white/[0.07] text-zinc-100'
                 : hoveredActionKey === actionKey
@@ -281,7 +307,7 @@ export default function TopGearItemContextMenu({
           }`}
         >
           <span>{label}</span>
-          <span className={isActive || hoveredActionKey === actionKey ? 'text-zinc-400' : 'text-zinc-500'}>{'>'}</span>
+          <ChevronRight className="h-3.5 w-3.5 shrink-0 text-zinc-400" strokeWidth={2} />
         </button>
       );
     })()
@@ -352,8 +378,8 @@ export default function TopGearItemContextMenu({
           e.stopPropagation();
         }}
       >
-        <div className="border-b border-border/60 bg-white/[0.02] px-3 py-2.5 text-[10px] font-semibold uppercase tracking-[0.18em] text-zinc-400">
-          Item Actions
+        <div className="border-b border-border/60 bg-white/[0.02] px-3 py-2.5 text-2xs font-semibold text-zinc-400">
+          Item actions
         </div>
 
         <ParentAction
@@ -440,25 +466,25 @@ export default function TopGearItemContextMenu({
                   }}
                   className={`flex w-full items-center justify-between gap-3 px-3 py-2 text-left text-xs ${
                     isCurrent
-                      ? 'cursor-default bg-white/5 text-zinc-500'
+                      ? 'cursor-default bg-white/5 text-zinc-400'
                       : 'text-zinc-200 hover:bg-white/[0.07]'
                   }`}
                 >
                   <span className="min-w-0 flex-1 truncate">{opt.fullName}</span>
                   {isCurrent ? (
-                    <span className="shrink-0 text-[10px] uppercase tracking-wide text-zinc-500">
+                    <span className="shrink-0 text-2xs text-zinc-400">
                       Current
                     </span>
                   ) : costEntries.length === 0 ? (
                     <span
-                      className={`shrink-0 text-[10px] uppercase tracking-wide ${
-                        opt.discounted ? 'text-emerald-400' : 'text-zinc-500'
+                      className={`shrink-0 text-2xs ${
+                        opt.discounted ? 'text-emerald-400' : 'text-zinc-400'
                       }`}
                     >
-                      {opt.discounted ? 'Free · discounted' : 'Cost unavailable'}
+                      {opt.discounted ? 'Free, discounted' : 'Cost unavailable'}
                     </span>
                   ) : (
-                    <span className="flex shrink-0 items-center gap-1.5 text-[11px] text-gold/80">
+                    <span className="flex shrink-0 items-center gap-1.5 text-2xs text-gold/80">
                       {costEntries.map(([currencyId, amount]) => {
                         const currency = upgradeCurrencies[currencyId];
                         return (
@@ -472,18 +498,18 @@ export default function TopGearItemContextMenu({
                               alt=""
                               className="h-3.5 w-3.5 rounded-sm opacity-80"
                             />
-                            <span className="font-mono tabular-nums">{amount}</span>
+                            <span className="tabular-nums">{amount}</span>
                           </span>
                         );
                       })}
                       {opt.discounted && (
-                        <span className="text-[9px] uppercase tracking-wide text-emerald-400">
+                        <span className="text-2xs text-emerald-400">
                           discounted
                         </span>
                       )}
                     </span>
                   )}
-                  <span className="shrink-0 font-mono text-[12px] tabular-nums">{opt.itemLevel}</span>
+                  <span className="shrink-0 text-2xs tabular-nums">{opt.itemLevel}</span>
                 </button>
               );
             })
@@ -531,7 +557,7 @@ export default function TopGearItemContextMenu({
                   }`}
                 >
                   <span className="truncate">{groupName}</span>
-                  <span className="text-zinc-500">{'>'}</span>
+                  <ChevronRight className="h-3.5 w-3.5 shrink-0 text-zinc-400" strokeWidth={2} />
                 </button>
               ))}
             </div>
@@ -547,7 +573,7 @@ export default function TopGearItemContextMenu({
             setActiveSubmenu('tier');
           }}
         >
-          <div className="border-b border-border/60 px-3 py-2 text-[10px] uppercase tracking-widest text-zinc-500">
+          <div className="border-b border-border/60 px-3 py-2 text-2xs text-zinc-400">
             {activeTierGroup}
           </div>
           <div className="max-h-[360px] overflow-y-auto">
@@ -566,7 +592,7 @@ export default function TopGearItemContextMenu({
                 <span className="truncate">
                   {opt.level}/{opt.max}
                 </span>
-                <span className="shrink-0 font-mono text-[12px] tabular-nums">{opt.itemLevel}</span>
+                <span className="shrink-0 text-2xs tabular-nums">{opt.itemLevel}</span>
               </button>
             ))}
           </div>
@@ -638,12 +664,12 @@ export default function TopGearItemContextMenu({
             }}
             className={`flex w-full items-center justify-between px-3 py-2 text-left text-xs transition-colors ${
               !canMarkOrigin
-                ? 'cursor-not-allowed text-zinc-500'
+                ? 'cursor-not-allowed text-zinc-400'
                 : 'text-zinc-200 hover:bg-white/[0.07]'
             }`}
           >
             <span>Set Origin</span>
-            <span className="text-zinc-500">{'>'}</span>
+            <ChevronRight className="h-3.5 w-3.5 shrink-0 text-zinc-400" strokeWidth={2} />
           </button>
           <Action
             actionKey="wishlist"

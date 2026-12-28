@@ -290,7 +290,7 @@ function NotificationCard({
         <button
           type="button"
           onClick={() => onDismiss(notification.id)}
-          className="focus-visible:ring-gold/60 rounded-md p-1 text-zinc-500 transition-colors hover:bg-white/10 hover:text-zinc-200 focus-visible:ring-2 focus-visible:outline-none"
+          className="focus-visible:ring-gold/60 rounded-md p-1 text-zinc-400 transition-colors hover:bg-white/10 hover:text-zinc-200 focus-visible:ring-2 focus-visible:outline-none"
           aria-label={`Dismiss ${notification.title}`}
         >
           <X className="h-4 w-4" strokeWidth={2} />

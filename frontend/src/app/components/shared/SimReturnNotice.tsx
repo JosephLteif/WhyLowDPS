@@ -31,12 +31,12 @@ export default function SimReturnNotice({
           </div>
           <div className="min-w-0 flex-1">
             <p className="font-medium text-amber-100">{title}</p>
-            {message ? <p className="mt-1 text-[13px] leading-5 text-zinc-300">{message}</p> : null}
+            {message ? <p className="mt-1 text-xs leading-5 text-zinc-300">{message}</p> : null}
           </div>
           <button
             type="button"
             onClick={onDismiss}
-            className="rounded-md p-1 text-zinc-500 transition-colors hover:bg-white/5 hover:text-zinc-200"
+            className="rounded-md p-1 text-zinc-400 transition-colors hover:bg-white/5 hover:text-zinc-200"
             aria-label="Dismiss notification"
           >
             <X className="h-4 w-4" strokeWidth={2} />

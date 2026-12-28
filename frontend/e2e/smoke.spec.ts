@@ -293,6 +293,7 @@ test('tracked character dashboard gives the vault room to breathe', async ({ pag
   ]) {
     await page.setViewportSize(viewport);
     await page.goto('/');
+    await expect(page.locator('[data-tracked-character-card]')).toBeVisible();
     await page.evaluate(() => {
       localStorage.setItem('whylowdps_tracked_characters', JSON.stringify(['us|Illidan|Alice']));
     });
@@ -465,16 +466,21 @@ test('history keeps row actions outside the content column', async ({ page }) =>
 
     const rowLink = page.getByRole('link', { name: /Alice/ }).first();
     const row = rowLink.locator('..');
-    const rerunButton = row.getByRole('button', { name: 'Rerun simulation', exact: true });
+    const rerunButton = row.getByRole('button', { name: /^Run again/ });
     const linkBox = await rowLink.boundingBox();
     const actionBox = await rerunButton.boundingBox();
 
     await expect(row.getByRole('button', { name: 'Pin simulation', exact: true })).toBeVisible();
     await expect(rerunButton).toBeVisible();
-    await expect(row.getByRole('button', { name: 'Delete simulation', exact: true })).toBeVisible();
+    await expect(row.getByRole('button', { name: /^Delete / })).toBeVisible();
     expect(linkBox).not.toBeNull();
     expect(actionBox).not.toBeNull();
-    expect(linkBox!.x + linkBox!.width).toBeLessThanOrEqual(actionBox!.x);
+    // Beside the content on desktop, below it on a phone, and never cut off.
+    const beside = linkBox!.x + linkBox!.width <= actionBox!.x;
+    const below = linkBox!.y + linkBox!.height <= actionBox!.y;
+    expect(viewport.width >= 640 ? beside : below).toBe(true);
+    const deleteBox = await row.getByRole('button', { name: /^Delete / }).boundingBox();
+    expect(deleteBox!.x + deleteBox!.width).toBeLessThanOrEqual(viewport.width - 12);
   }
 });
 
@@ -483,10 +489,11 @@ test('history aligns filter controls on mobile', async ({ page }) => {
   await page.goto('/history');
   await dismissOptionalPrompts(page);
 
-  const characterFilter = page.getByLabel('Filter by Character:', { exact: true });
-  const pinFilter = page.getByLabel('Pin Filter:', { exact: true });
-  const keepLast = page.getByLabel('Keep last:', { exact: true });
+  const characterFilter = page.getByLabel('Character', { exact: true });
+  const pinFilter = page.getByLabel('Pinned', { exact: true });
+  const keepLast = page.getByLabel('Keep last', { exact: true });
   const search = page.getByLabel('Search history', { exact: true });
+  await expect(page.getByRole('link', { name: /Alice/ })).toBeVisible();
   const [characterBox, pinBox, keepBox, searchBox] = await Promise.all([
     characterFilter.boundingBox(),
     pinFilter.boundingBox(),
@@ -508,7 +515,7 @@ test('history filters rows by simulation type', async ({ page }) => {
   await page.goto('/history');
   await dismissOptionalPrompts(page);
 
-  const simTypeFilter = page.getByLabel('Sim Type:', { exact: true });
+  const simTypeFilter = page.getByLabel('Sim type', { exact: true });
   await expect(simTypeFilter).toBeVisible();
   await simTypeFilter.selectOption('top_gear');
 
@@ -522,9 +529,9 @@ test('history supports day, range, and modifier selection', async ({ page }) => 
   await page.goto('/history');
   await dismissOptionalPrompts(page);
 
-  const rowCheckboxes = page.getByRole('checkbox', { name: /Select simulation/ });
-  const selectedRows = page.locator('[data-history-row][aria-selected="true"]');
-  await expect(page.getByRole('button', { name: 'Rerun simulation' }).first()).toBeVisible();
+  const rowCheckboxes = page.getByRole('checkbox', { name: /^Select (Alice|Bob|Cara)/ });
+  const selectedRows = page.locator('[data-history-row][data-selected="true"]');
+  await expect(page.getByRole('button', { name: /^Run again/ }).first()).toBeVisible();
 
   await rowCheckboxes.nth(0).check();
   await page.getByRole('link', { name: /Cara/ }).click({ modifiers: ['Shift'] });

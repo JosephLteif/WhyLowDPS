@@ -105,8 +105,8 @@ export default function StatPlotChart({ statPlots, dpsError }: StatPlotChartProp
     <div className="card p-5">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h3 className="text-muted text-xs font-medium tracking-widest uppercase">Stat Plot</h3>
-          <p className="text-muted mt-1 text-[11px]">
+          <h3 className="section-title">DPS by stat change</h3>
+          <p className="text-muted mt-1 text-xs">
             Baseline is the point closest to zero stat delta.
             {meaningfulThreshold != null
               ? ` Changes smaller than +/-${Math.round(meaningfulThreshold).toLocaleString()} DPS may be noise.`
@@ -125,10 +125,10 @@ export default function StatPlotChart({ statPlots, dpsError }: StatPlotChartProp
                     prev.includes(stat) ? prev.filter((s) => s !== stat) : [...prev, stat]
                   )
                 }
-                className={`rounded-md border px-2.5 py-1 text-xs transition-colors ${
+                className={`rounded-lg border px-2.5 py-1 text-xs transition-colors ${
                   active
                     ? 'border-zinc-500 bg-zinc-800 text-zinc-100'
-                    : 'border-border bg-surface-2 text-zinc-500'
+                    : 'border-border bg-surface-2 text-zinc-400'
                 }`}
                 style={active ? { borderColor: PLOT_COLORS[i % PLOT_COLORS.length] } : undefined}
               >
@@ -158,6 +158,7 @@ export default function StatPlotChart({ statPlots, dpsError }: StatPlotChartProp
               }}
             />
             <YAxis
+              domain={['auto', 'auto']}
               tick={{ fill: '#a1a1aa', fontSize: 12 }}
               tickFormatter={(v) => Number(v).toLocaleString()}
               width={84}

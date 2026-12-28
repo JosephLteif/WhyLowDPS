@@ -31,6 +31,8 @@ export type GuidedTourStep = {
   description: string;
   placement?: 'top' | 'right' | 'bottom' | 'left' | 'center';
   action?: GuidedTourStepAction;
+  /** Leave this step out when its target is not on the page. */
+  optional?: boolean;
 };
 
 export type GuidedTourDefinition = {
@@ -86,6 +88,7 @@ export const GUIDED_TOURS: GuidedTourDefinition[] = [
       {
         id: 'navigation',
         target: 'nav-sim',
+        optional: true,
         title: 'Move around from the sidebar',
         description:
           'Use the sidebar to switch between simulations, upgrades, analysis, dungeons, and your saved history. Sections can be expanded and customized.',
@@ -94,6 +97,7 @@ export const GUIDED_TOURS: GuidedTourDefinition[] = [
       {
         id: 'character-search',
         target: 'character-search',
+        optional: true,
         title: 'Search for a player',
         description:
           'Enter a character name, choose the region and realm, then press Go to open that player’s character page. This is separate from App search, which finds pages and actions.',
@@ -102,9 +106,10 @@ export const GUIDED_TOURS: GuidedTourDefinition[] = [
       {
         id: 'getting-started',
         target: 'onboarding-checklist',
+        optional: true,
         title: 'Start with the setup checklist',
         description:
-          'New users can follow these steps to prepare game data, connect character data, import a SimC profile, and run a first simulation.',
+          'New users can follow these steps to prepare game data, connect character data, import your character, and run a first simulation.',
         placement: 'top',
       },
       {
@@ -126,6 +131,7 @@ export const GUIDED_TOURS: GuidedTourDefinition[] = [
       {
         id: 'whats-new',
         target: 'profile-menu',
+        optional: true,
         title: 'Open What’s New from your profile',
         description:
           'Open your profile menu, then choose What’s new to read the latest improvements without leaving the app.',
@@ -151,7 +157,7 @@ export const GUIDED_TOURS: GuidedTourDefinition[] = [
         target: 'simc-input',
         title: 'Paste your SimC export',
         description:
-          'Paste the full SimulationCraft addon export here. WhyLowDPS reads the profile and keeps it available for your next simulation.',
+          'Paste your full SimC export here. WhyLowDPS reads the profile and keeps it available for your next simulation.',
         placement: 'bottom',
       },
       ...SHARED_SIM_SETUP_STEPS,
@@ -175,7 +181,7 @@ export const GUIDED_TOURS: GuidedTourDefinition[] = [
         target: 'simc-input',
         title: 'Start with your character profile',
         description:
-          'Paste a full SimC addon export above. Top Gear uses it to understand your equipped gear, bags, talents, and current character.',
+          'Paste a full SimC export above. Top Gear uses it to understand your equipped gear, bags, talents, and current character.',
         placement: 'bottom',
         action: {
           type: 'input-target',
@@ -334,9 +340,9 @@ export const GUIDED_TOURS: GuidedTourDefinition[] = [
       {
         id: 'upgrade-plan',
         target: 'upgrade-plan',
-        title: 'Save owned upgrades to your roadmap',
+        title: 'Save owned upgrades to your wishlist',
         description:
-          'Save owned upgrade targets to your shared Wishlist roadmap, then return here whenever you want to simulate crest spending.',
+          'Save owned upgrade targets to your wishlist, then return here whenever you want to simulate crest spending.',
         placement: 'top',
       },
       {
@@ -616,7 +622,8 @@ export function useGuidedTour(): GuidedTourContextValue {
 
 export function GuidedTourProvider({ children }: { children: ReactNode }) {
   const pathname = usePathname() || '/';
-  const [activeTourId, setActiveTourId] = useState<string | null>(null);
+  const [activeTour, setActiveTour] = useState<GuidedTourDefinition | null>(null);
+  const activeTourId = activeTour?.id ?? null;
   const [currentStep, setCurrentStep] = useState(0);
 
   const currentTour = useMemo(
@@ -624,20 +631,20 @@ export function GuidedTourProvider({ children }: { children: ReactNode }) {
       GUIDED_TOURS.find((tour) => tour.paths.some((path) => pathMatches(pathname, path))) || null,
     [pathname]
   );
-  const activeTour = useMemo(
-    () => GUIDED_TOURS.find((tour) => tour.id === activeTourId) || null,
-    [activeTourId]
-  );
 
   const startTour = useCallback((tourId: string) => {
-    if (!GUIDED_TOURS.some((tour) => tour.id === tourId) || hasBlockingDialog()) return;
+    const tour = GUIDED_TOURS.find((candidate) => candidate.id === tourId);
+    if (!tour || hasBlockingDialog()) return;
     setCurrentStep(0);
-    setActiveTourId(tourId);
+    setActiveTour({
+      ...tour,
+      steps: tour.steps.filter((step) => !step.optional || findTarget(step.target)),
+    });
   }, []);
 
   const finishTour = useCallback((tourId: string) => {
     persistCompletedTours(new Set(readCompletedTours()).add(tourId));
-    setActiveTourId(null);
+    setActiveTour(null);
     setCurrentStep(0);
   }, []);
 
@@ -666,7 +673,7 @@ export function GuidedTourProvider({ children }: { children: ReactNode }) {
     if (!activeTourId) return;
     const tour = GUIDED_TOURS.find((candidate) => candidate.id === activeTourId);
     if (!tour?.paths.some((path) => pathMatches(pathname, path))) {
-      setActiveTourId(null);
+      setActiveTour(null);
       setCurrentStep(0);
     }
   }, [activeTourId, pathname]);
@@ -970,12 +977,12 @@ function GuidedTourOverlay() {
         aria-modal="true"
         aria-labelledby="guided-tour-title"
         tabIndex={-1}
-        className="border-gold/30 pointer-events-auto absolute rounded-2xl border bg-[#14151d] p-5 text-left shadow-2xl shadow-black/60 outline-none"
+        className="border-gold/30 pointer-events-auto absolute rounded-xl border bg-[#14151d] p-5 text-left shadow-2xl shadow-black/60 outline-none"
         style={cardPosition}
       >
         <div className="flex items-start justify-between gap-4">
           <div>
-            <p className="text-gold text-[10px] font-bold tracking-[0.2em] uppercase">
+            <p className="text-gold text-2xs font-semibold">
               {activeTour.label} · {currentStep + 1} of {activeTour.steps.length}
             </p>
             <h2 id="guided-tour-title" className="mt-2 text-lg font-semibold text-zinc-100">
@@ -985,7 +992,7 @@ function GuidedTourOverlay() {
           <button
             type="button"
             onClick={closeTour}
-            className="rounded-md p-1 text-zinc-500 transition-colors hover:bg-white/10 hover:text-white"
+            className="rounded-md p-1 text-zinc-400 transition-colors hover:bg-white/10 hover:text-white"
             aria-label="Close tour"
           >
             <X className="h-4 w-4" />
@@ -996,7 +1003,7 @@ function GuidedTourOverlay() {
           <button
             type="button"
             onClick={closeTour}
-            className="text-xs font-semibold text-zinc-500 transition-colors hover:text-zinc-200"
+            className="text-xs font-semibold text-zinc-400 transition-colors hover:text-zinc-200"
           >
             Skip tour
           </button>

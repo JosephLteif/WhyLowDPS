@@ -5,7 +5,7 @@ import LanPairingScanner from '../../components/LanPairingScanner';
 export default function LanResyncPage() {
   return (
     <main className="flex min-h-[calc(100vh-var(--app-header-height)-3rem)] items-center justify-center py-8">
-      <section className="w-full max-w-md space-y-5 rounded-2xl border border-gold/20 bg-surface/80 p-6 text-center shadow-2xl shadow-black/20 backdrop-blur">
+      <section className="w-full max-w-md space-y-5 rounded-xl border border-gold/20 bg-surface/80 p-6 text-center shadow-2xl shadow-black/20 backdrop-blur">
         <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full border border-gold/30 bg-gold/10 text-2xl text-gold">
           !
         </div>
@@ -17,7 +17,7 @@ export default function LanResyncPage() {
           </p>
         </div>
         <LanPairingScanner />
-        <p className="text-xs leading-relaxed text-zinc-500">
+        <p className="text-xs leading-relaxed text-zinc-400">
           On the desktop, open Settings → Share over LAN → New pairing link. Keep both devices on
           the same trusted Wi-Fi network.
         </p>

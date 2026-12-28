@@ -425,7 +425,7 @@ export default function TalentTree({
 
   return (
     <div className={bare ? 'space-y-3' : 'card space-y-3 p-4'}>
-      {!bare && <p className="text-xs font-medium uppercase tracking-widest text-muted">Talents</p>}
+      {!bare && <p className="section-title">Talents</p>}
       {isOutdatedBuild && (
         <p
           role="status"
@@ -597,17 +597,17 @@ function TreeSection({
   return (
     <div className={`${compact ? 'w-[260px] shrink-0' : 'min-w-0 flex-1'} relative`}>
       <div className="mb-1 flex items-center justify-center gap-2">
-        <p className="text-center text-[12px] font-medium uppercase tracking-wider text-muted">
+        <p className="text-center text-2xs font-medium text-muted">
           {label}
         </p>
         {typeof pointsSpent === 'number' && typeof pointsTotal === 'number' && (
-          <span className="rounded bg-surface-2 px-1.5 py-0.5 text-[12px] font-bold tabular-nums text-muted">
+          <span className="rounded bg-surface-2 px-1.5 py-0.5 text-2xs font-bold tabular-nums text-muted">
             {pointsSpent}/{pointsTotal}
           </span>
         )}
       </div>
       {typeof pointsSpent === 'number' && typeof pointsTotal === 'number' && (
-        <div className="mb-2 flex items-center justify-center gap-3 text-[11px] text-zinc-300">
+        <div className="mb-2 flex items-center justify-center gap-3 text-2xs text-zinc-300">
           <span>
             Spent <span className="font-bold text-zinc-100">{pointsSpent}</span>
             /{pointsTotal}
@@ -639,7 +639,7 @@ function TreeSection({
                   key={key}
                   type="button"
                   onClick={() => onHeroTreeChange(key)}
-                  className={`rounded-md px-2.5 py-1 text-[11px] font-bold transition-colors ${
+                  className={`rounded-lg px-2.5 py-1 text-2xs font-bold transition-colors ${
                     active
                       ? 'bg-gold/20 text-gold ring-1 ring-inset ring-gold/50'
                       : 'text-zinc-300 hover:bg-white/10 hover:text-white'
@@ -757,8 +757,8 @@ function TreeSection({
                   <div className="h-[54px] w-[54px] rounded-md border border-white/15 bg-black/40" />
                 )}
                 <div className="min-w-0">
-                  <div className="truncate text-[14px] font-bold">{choice.name || `Option ${index + 1}`}</div>
-                  <div className={`text-[12px] ${activeChoice ? 'text-gold' : 'text-zinc-400'}`}>
+                  <div className="truncate text-sm font-bold">{choice.name || `Option ${index + 1}`}</div>
+                  <div className={`text-2xs ${activeChoice ? 'text-gold' : 'text-zinc-400'}`}>
                     {activeChoice ? 'Selected' : 'Click to choose'}
                   </div>
                 </div>

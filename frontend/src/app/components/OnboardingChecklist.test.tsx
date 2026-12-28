@@ -84,7 +84,7 @@ describe('OnboardingChecklist', () => {
       '/settings?tab=data'
     );
     expect(
-      screen.getByRole('link', { name: /connect blizzard for character data/i })
+      screen.getByRole('link', { name: /add blizzard api credentials/i })
     ).toHaveAttribute('href', '/settings?tab=integrations');
   });
 
@@ -106,11 +106,19 @@ describe('OnboardingChecklist', () => {
 
   it('goes away after the first sim without Battle.net', async () => {
     authState.lightMode = true;
-    apiMocks.listSims.mockResolvedValue([{ id: 'sim-1' }]);
+    apiMocks.listSims.mockResolvedValue([{ id: 'sim-1', status: 'done' }]);
     const { container } = render(<OnboardingChecklist />);
     await waitFor(() => expect(apiMocks.listSims).toHaveBeenCalled());
     await waitFor(() => expect(container).toBeEmptyDOMElement());
     expect(screen.queryByText('Finish setting up WhyLowDPS')).not.toBeInTheDocument();
+  });
+
+  it('keeps the setup open when the only sim failed', async () => {
+    authState.lightMode = true;
+    apiMocks.listSims.mockResolvedValue([{ id: 'sim-1', status: 'failed' }]);
+    render(<OnboardingChecklist />);
+    expect(await screen.findByText('1 of 3 steps complete.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Try a sample character' })).toBeInTheDocument();
   });
 
   it('hides unavailable credential setup in Light mode and counts only applicable steps', async () => {
@@ -122,7 +130,7 @@ describe('OnboardingChecklist', () => {
     );
 
     expect(screen.getByText('1 of 3 steps complete.')).toBeInTheDocument();
-    expect(screen.queryByText('Connect Blizzard for character data')).not.toBeInTheDocument();
+    expect(screen.queryByText('Add Blizzard API credentials')).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: /game data is ready/i })).toHaveAttribute(
       'href',
       '/quick-sim'

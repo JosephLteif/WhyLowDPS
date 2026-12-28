@@ -60,7 +60,7 @@ export default function SimcProfileDropdown({
       >
         <div className="min-w-0">
           {selectedProfileMeta?.name && selectedProfileMeta?.classLabel ? (
-            <p className="truncate text-[13px] font-semibold tracking-tight text-zinc-100">
+            <p className="truncate text-xs font-semibold tracking-tight text-zinc-100">
               <span>{selectedProfileMeta.name}</span>
               <span className="text-zinc-100"> - </span>
               <span style={{ color: selectedProfileMeta.classColor || '#f4f4f5' }}>
@@ -68,11 +68,11 @@ export default function SimcProfileDropdown({
               </span>
             </p>
           ) : (
-            <p className="truncate text-[13px] font-semibold tracking-tight text-zinc-100">
+            <p className="truncate text-xs font-semibold tracking-tight text-zinc-100">
               {selectedProfileMeta?.combinedLabel || 'Select profile'}
             </p>
           )}
-          <p className="truncate text-[12px] font-medium text-zinc-100">
+          <p className="truncate text-2xs font-medium text-zinc-100">
             {selectedProfileMeta?.realmLabel || 'Saved and recent exports'}
           </p>
         </div>
@@ -89,10 +89,10 @@ export default function SimcProfileDropdown({
             <button
               type="button"
               onClick={() => setHistoryTab('saved')}
-              className={`flex-1 border-b-2 px-3 py-2 text-[12px] font-semibold transition-colors ${
+              className={`flex-1 border-b-2 px-3 py-2 text-2xs font-semibold transition-colors ${
                 historyTab === 'saved'
                   ? 'border-gold text-gold'
-                  : 'border-transparent text-zinc-500 hover:text-zinc-300'
+                  : 'border-transparent text-zinc-400 hover:text-zinc-300'
               }`}
             >
               Saved ({bnetProfiles.length})
@@ -100,10 +100,10 @@ export default function SimcProfileDropdown({
             <button
               type="button"
               onClick={() => setHistoryTab('history')}
-              className={`flex-1 border-b-2 px-3 py-2 text-[12px] font-semibold transition-colors ${
+              className={`flex-1 border-b-2 px-3 py-2 text-2xs font-semibold transition-colors ${
                 historyTab === 'history'
                   ? 'border-gold text-gold'
-                  : 'border-transparent text-zinc-500 hover:text-zinc-300'
+                  : 'border-transparent text-zinc-400 hover:text-zinc-300'
               }`}
             >
               History ({simcInputHistory.length})
@@ -112,7 +112,7 @@ export default function SimcProfileDropdown({
           <div className="max-h-[240px] overflow-y-auto">
             {historyTab === 'saved' ? (
               bnetProfiles.length === 0 ? (
-                <div className="px-3 py-4 text-center text-[12px] text-zinc-500">
+                <div className="px-3 py-4 text-center text-2xs text-zinc-400">
                   No saved character profiles
                 </div>
               ) : (
@@ -128,13 +128,13 @@ export default function SimcProfileDropdown({
                         selectedSavedId === profile.id ? 'text-gold' : ''
                       }`}
                     >
-                      <div className="text-[13px] font-semibold text-zinc-100">{profile.name}</div>
-                      <div className="text-[11px] font-medium text-zinc-100">
+                      <div className="text-xs font-semibold text-zinc-100">{profile.name}</div>
+                      <div className="text-2xs font-medium text-zinc-100">
                         {formatRealmName(profile.realm)} ({profile.region})
                       </div>
                     </button>
                     <span
-                      className="text-[12px] font-semibold"
+                      className="text-2xs font-semibold"
                       style={{ color: resolveClassColor(profile.class) || '#71717a' }}
                     >
                       {[profile.spec ? specDisplayName(profile.spec) : null, titleCaseWords(profile.class)]
@@ -171,7 +171,7 @@ export default function SimcProfileDropdown({
                 ))
               )
             ) : simcInputHistory.length === 0 ? (
-              <div className="px-3 py-4 text-center text-[12px] text-zinc-500">No history yet</div>
+              <div className="px-3 py-4 text-center text-2xs text-zinc-400">No history yet</div>
             ) : (
               simcInputHistory.map((profile, idx) => {
                 const info = parseCharacterInfo(profile);
@@ -194,9 +194,9 @@ export default function SimcProfileDropdown({
                         selectedHistoryIdx === idx ? 'text-gold' : ''
                       }`}
                     >
-                      <div className="text-[13px] font-semibold text-zinc-100">{name}</div>
+                      <div className="text-xs font-semibold text-zinc-100">{name}</div>
                       {info?.kind === 'character' && (realm || region) && (
-                        <div className="text-[11px] font-medium text-zinc-100">
+                        <div className="text-2xs font-medium text-zinc-100">
                           {formatRealmName(realm)}
                           {region ? ` (${region})` : ''}
                         </div>
@@ -204,7 +204,7 @@ export default function SimcProfileDropdown({
                     </button>
                     {charClass && (
                       <span
-                        className="text-[12px] font-semibold"
+                        className="text-2xs font-semibold"
                         style={{ color: resolveClassColor(charClass) || '#71717a' }}
                       >
                         {[charSpec ? specDisplayName(charSpec) : null, titleCaseWords(charClass)]
@@ -247,7 +247,7 @@ export default function SimcProfileDropdown({
             <button
               type="button"
               onClick={onClearHistory}
-              className="w-full border-t border-border px-3 py-2 text-left text-[12px] text-red-400 hover:bg-red-500/10"
+              className="w-full border-t border-border px-3 py-2 text-left text-2xs text-red-400 hover:bg-red-500/10"
             >
               Clear All
             </button>

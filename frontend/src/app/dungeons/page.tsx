@@ -159,7 +159,7 @@ function normalized(value: string | undefined): string {
 
 function DungeonsPageSkeleton() {
   return (
-    <div className="space-y-6" aria-label="Loading current dungeon data">
+    <div className="space-y-6" role="status" aria-label="Loading current dungeon data">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <div className="h-10 w-80 max-w-full animate-pulse rounded bg-white/10" />
@@ -380,7 +380,7 @@ export default function DungeonsPage() {
           <AlertTriangle className="h-8 w-8" strokeWidth={2} />
         </div>
         <h2 className="mb-2 text-xl font-bold text-zinc-200">Failed to Load Current Dungeons</h2>
-        <p className="mb-6 text-zinc-500">{error || 'The Blizzard dungeon data is unavailable.'}</p>
+        <p className="mb-6 text-zinc-400">{error || 'The Blizzard dungeon data is unavailable.'}</p>
         <button
           onClick={() => window.location.reload()}
           className="rounded-lg bg-gold px-4 py-2 text-sm font-bold text-black"
@@ -422,18 +422,18 @@ export default function DungeonsPage() {
     <div className="space-y-6">
       <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
         <div>
-          <h1 className="text-3xl font-extrabold tracking-tight text-white lg:text-4xl">
+          <h1 className="page-title">
             Mythic+ Dungeons
           </h1>
-          <p className="mt-2 text-base font-semibold text-zinc-300">{selectedSeasonName}</p>
+          <p className="mt-1 text-sm text-zinc-400">{selectedSeasonName}</p>
         </div>
         <div className="flex flex-col gap-2 sm:flex-row">
-          <label className="flex flex-col gap-1 text-[11px] font-semibold uppercase tracking-wide text-zinc-400">
+          <label className="flex flex-col gap-1 text-2xs font-semibold text-zinc-400">
             Expansion
             <select
               value={selectedExpansionId ?? currentExpansionId ?? ''}
               onChange={(event) => handleExpansionChange(event.currentTarget.value)}
-              className="w-full rounded-lg border border-white/15 bg-zinc-900 px-3 py-2 text-sm font-medium normal-case tracking-normal text-zinc-100 sm:w-auto sm:min-w-48"
+              className="input-field w-full sm:w-auto sm:min-w-48"
             >
               {expansionOptions.map((expansion) => (
                 <option key={expansion.id} value={expansion.id}>
@@ -442,12 +442,12 @@ export default function DungeonsPage() {
               ))}
             </select>
           </label>
-          <label className="flex flex-col gap-1 text-[11px] font-semibold uppercase tracking-wide text-zinc-400">
+          <label className="flex flex-col gap-1 text-2xs font-semibold text-zinc-400">
             Season
             <select
               value={effectiveSeasonSlug}
               onChange={(event) => handleSeasonChange(event.currentTarget.value)}
-              className="w-full rounded-lg border border-white/15 bg-zinc-900 px-3 py-2 text-sm font-medium normal-case tracking-normal text-zinc-100 sm:w-auto sm:min-w-56"
+              className="input-field w-full sm:w-auto sm:min-w-56"
             >
               {seasonOptions.map((content) => (
                 <option key={content.season.slug} value={content.season.slug}>
@@ -462,26 +462,26 @@ export default function DungeonsPage() {
       {isCurrentSeason ? (
         <section className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div className="rounded-xl border border-white/15 bg-zinc-900/70 p-4">
-            <p className="text-xs font-semibold uppercase tracking-wider text-zinc-400">
+            <p className="text-xs font-semibold text-zinc-400">
               Dungeons in rotation
             </p>
-            <p className="mt-2 text-2xl font-extrabold text-white">{currentDungeons.length}</p>
+            <p className="mt-2 text-2xl font-bold text-white">{currentDungeons.length}</p>
             <p className="text-sm font-medium text-zinc-300">Current season</p>
           </div>
           <div className="rounded-xl border border-white/15 bg-zinc-900/70 p-4">
-            <p className="text-xs font-semibold uppercase tracking-wider text-zinc-400">
+            <p className="text-xs font-semibold text-zinc-400">
               Current affixes
             </p>
-            <p className="mt-2 text-2xl font-extrabold text-white">{displayedAffixes.length}</p>
+            <p className="mt-2 text-2xl font-bold text-white">{displayedAffixes.length}</p>
             <p className="text-sm font-medium text-zinc-300">This week</p>
           </div>
         </section>
       ) : (
         <section className="rounded-xl border border-white/15 bg-zinc-900/70 p-4">
-          <p className="text-xs font-semibold uppercase tracking-wider text-zinc-400">
+          <p className="text-xs font-semibold text-zinc-400">
             Dungeons in season
           </p>
-          <p className="mt-2 text-2xl font-extrabold text-white">{displayedDungeons.length}</p>
+          <p className="mt-2 text-2xl font-bold text-white">{displayedDungeons.length}</p>
           <p className="text-sm font-medium text-zinc-300">
             Current affixes, timers, and scores are shown only for the active season. Historical
             encounters are included when available.
@@ -497,8 +497,8 @@ export default function DungeonsPage() {
 
       {displayedAffixes.length > 0 ? (
         <section className="space-y-3">
-          <h2 className="text-base font-bold uppercase tracking-wider text-zinc-300">
-            Current Season Affixes
+          <h2 className="section-title">
+            Current season affixes
           </h2>
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
             {displayedAffixes.map((affix) => (
@@ -509,8 +509,8 @@ export default function DungeonsPage() {
       ) : null}
 
       <section className="space-y-3">
-        <h2 className="text-base font-bold uppercase tracking-wider text-zinc-300">
-          {isCurrentSeason ? 'Active Dungeons' : selectedSeasonName + ' Dungeons'}
+        <h2 className="section-title">
+          {isCurrentSeason ? 'Active dungeons' : selectedSeasonName + ' dungeons'}
         </h2>
         {displayedDungeons.length > 0 ? (
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -531,7 +531,7 @@ export default function DungeonsPage() {
           </div>
         ) : (
           <div className="rounded-xl border border-white/10 bg-white/[0.02] px-4 py-6 text-center">
-            <p className="text-sm text-zinc-500">
+            <p className="text-sm text-zinc-400">
               {isCurrentSeason
                 ? 'No active dungeons available from Blizzard.'
                 : 'No dungeons are listed for this season.'}

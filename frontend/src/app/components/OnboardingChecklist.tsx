@@ -18,6 +18,10 @@ type ChecklistState = {
   simulationReady: boolean;
 };
 
+/** A failed or cancelled sim does not finish the setup. */
+const hasFinishedSim = (sims: Array<{ status?: string }>) =>
+  sims.some((sim) => sim.status === 'done');
+
 const EMPTY_STATE: ChecklistState = {
   dataReady: false,
   credentialsReady: false,
@@ -43,7 +47,7 @@ export default function OnboardingChecklist() {
         dataReady: true,
         credentialsReady: true,
         profileReady: false,
-        simulationReady: sims.length > 0,
+        simulationReady: hasFinishedSim(sims),
       });
       setLoading(false);
       return;
@@ -62,7 +66,7 @@ export default function OnboardingChecklist() {
         ),
         credentialsReady: Boolean(readiness?.credentials.configured),
         profileReady: profiles.length > 0,
-        simulationReady: sims.length > 0,
+        simulationReady: hasFinishedSim(sims),
       });
     } finally {
       setLoading(false);
@@ -83,8 +87,8 @@ export default function OnboardingChecklist() {
         },
         {
           done: hasCharacter || state.simulationReady,
-          label: 'Import a SimC profile',
-          href: '/quick-sim',
+          label: 'Import your character',
+          href: '/top-gear',
           icon: UserRound,
         },
         {
@@ -103,14 +107,14 @@ export default function OnboardingChecklist() {
         },
         {
           done: state.credentialsReady,
-          label: 'Connect Blizzard for character data',
+          label: 'Add Blizzard API credentials',
           href: '/settings?tab=integrations',
           icon: KeyRound,
         },
         {
           done: state.profileReady,
-          label: 'Import a SimC character profile',
-          href: '/quick-sim',
+          label: 'Import your character',
+          href: '/top-gear',
           icon: UserRound,
         },
         {
@@ -145,9 +149,9 @@ export default function OnboardingChecklist() {
         <div className="mt-4 flex flex-wrap gap-2">
           <Link
             href="/top-gear"
-            className="rounded-md bg-gold px-3 py-2 text-sm font-semibold text-black transition-colors hover:bg-gold-light"
+            className="rounded-lg bg-gold px-3 py-2 text-sm font-semibold text-black transition-colors hover:bg-gold-light"
           >
-            Paste my character
+            Import my character
           </Link>
           <button
             type="button"
@@ -155,7 +159,7 @@ export default function OnboardingChecklist() {
               setSimcInput(SAMPLE_CHARACTER_SIMC);
               router.push('/top-gear');
             }}
-            className="rounded-md border border-border bg-surface-2 px-3 py-2 text-sm font-semibold text-zinc-100 transition-colors hover:border-zinc-500"
+            className="rounded-lg border border-border bg-surface-2 px-3 py-2 text-sm font-semibold text-zinc-100 transition-colors hover:border-zinc-500"
           >
             Try a sample character
           </button>
@@ -171,10 +175,10 @@ export default function OnboardingChecklist() {
             {done ? (
               <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-400" />
             ) : (
-              <Circle className="h-4 w-4 shrink-0 text-zinc-500" />
+              <Circle className="h-4 w-4 shrink-0 text-zinc-400" />
             )}
             <Icon className="h-4 w-4 shrink-0 text-zinc-400" strokeWidth={1.8} />
-            <span className={done ? 'text-zinc-500 line-through' : 'text-zinc-200'}>{label}</span>
+            <span className={done ? 'text-zinc-400 line-through' : 'text-zinc-200'}>{label}</span>
           </Link>
         ))}
       </div>

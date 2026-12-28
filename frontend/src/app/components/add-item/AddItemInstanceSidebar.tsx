@@ -406,7 +406,7 @@ export default function AddItemInstanceSidebar({
           }`}
         />
         <span
-          className={`text-[13px] leading-snug ${isMeta ? 'font-bold' : 'font-semibold'}`}
+          className={`text-xs leading-snug ${isMeta ? 'font-bold' : 'font-semibold'}`}
         >
           {displayInstanceName(instance)}
         </span>
@@ -423,7 +423,7 @@ export default function AddItemInstanceSidebar({
         <button
           type="button"
           onClick={() => onSelectExpansion(instance.id, expansionId)}
-          className="max-w-[7rem] shrink-0 rounded px-1.5 py-1 text-left text-xs font-medium text-zinc-400 transition-colors hover:bg-gold/[0.08] hover:text-gold"
+          className="max-w-[7rem] shrink-0 rounded-lg px-1.5 py-1 text-left text-xs font-medium text-zinc-400 transition-colors hover:bg-gold/[0.08] hover:text-gold"
           title={`Show ${expansionNames.get(expansionId) || 'source expansion'}`}
         >
           {expansionNames.get(expansionId) || 'Expansion'}
@@ -439,11 +439,11 @@ export default function AddItemInstanceSidebar({
         <button
           type="button"
           onClick={() => toggleGroup(season.key)}
-          className="flex w-full items-center justify-between rounded-md px-3 py-1.5 pl-5 text-left text-xs font-medium text-zinc-400 transition-colors hover:bg-white/[0.03] hover:text-zinc-300"
+          className="flex w-full items-center justify-between rounded-lg px-3 py-1.5 pl-5 text-left text-xs font-medium text-zinc-400 transition-colors hover:bg-white/[0.03] hover:text-zinc-300"
           aria-expanded={!isCollapsed}
         >
           <span>{season.label}</span>
-          <span className="ml-2 flex shrink-0 items-center gap-1.5 text-[9px] text-zinc-600">
+          <span className="ml-2 flex shrink-0 items-center gap-1.5 text-2xs text-zinc-400">
             {season.instances.length}
             <ChevronDown
               className={`h-3 w-3 transition-transform ${isCollapsed ? '-rotate-90' : ''}`}
@@ -465,13 +465,13 @@ export default function AddItemInstanceSidebar({
         <button
           type="button"
           onClick={() => toggleGroup(group.key)}
-          className={`flex w-full items-center justify-between rounded-md px-2.5 py-2 text-left text-[13px] font-semibold transition-colors hover:bg-white/[0.03] hover:text-zinc-300 ${
-            isSelected ? 'bg-gold/[0.08] text-gold' : 'text-zinc-500'
+          className={`flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-left text-xs font-semibold transition-colors hover:bg-white/[0.03] hover:text-zinc-300 ${
+            isSelected ? 'bg-gold/[0.08] text-gold' : 'text-zinc-400'
           }`}
           aria-expanded={!isCollapsed}
         >
           <span>{group.label}</span>
-          <span className="ml-2 flex shrink-0 items-center gap-1.5 text-[9px] text-zinc-600">
+          <span className="ml-2 flex shrink-0 items-center gap-1.5 text-2xs text-zinc-400">
             {group.instances.length}
             <ChevronDown
               className={`h-3 w-3 transition-transform ${isCollapsed ? '-rotate-90' : ''}`}
@@ -506,7 +506,7 @@ export default function AddItemInstanceSidebar({
         <select
           value={instances.some((instance) => instance.id === selectedInstance) ? selectedInstance : ''}
           onChange={(event) => onSelect(Number(event.target.value))}
-          className="input-field h-10"
+          className="field-sm"
           aria-label="Loot source"
           disabled={instances.length === 0}
         >
@@ -528,7 +528,7 @@ export default function AddItemInstanceSidebar({
             ? instances.map((instance) => renderInstance(instance))
             : groupedInstances.map(renderExpansionGroup)}
           {instances.length === 0 && (
-            <div className="p-6 text-center text-xs italic text-zinc-600">No instances found</div>
+            <div className="p-6 text-center text-xs italic text-zinc-400">No instances found</div>
           )}
         </div>
         <div

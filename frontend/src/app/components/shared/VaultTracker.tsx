@@ -214,10 +214,10 @@ export default function VaultTrack({
     <div className={className.trim()}>
       {showHeader ? (
         <div className="mb-3 flex items-center justify-between gap-3">
-          <h4 className="text-[11px] font-bold tracking-wider text-zinc-500 uppercase">
+          <h4 className="text-2xs font-bold text-zinc-400">
             Weekly Vault Tracker{isMythic ? '' : ' (Raid)'}
           </h4>
-          <span className="text-[10px] text-zinc-500">
+          <span className="text-2xs text-zinc-400">
             {isMythic ? `${count} runs counted` : `${count} bosses this week`}
           </span>
         </div>

@@ -103,10 +103,10 @@ export default function GearItemRow({
   limitWarning,
   dimmed = false,
   reverse = false,
-  iconSize = 32,
+  iconSize = 40,
 }: GearItemRowProps) {
   const hasLeadingControl = showCheckbox && (selectable || equipped);
-  const detailsIndentClass = hasLeadingControl ? 'pl-[1.875rem]' : 'pl-0';
+  const detailsIndentClass = hasLeadingControl ? 'pl-7' : 'pl-0';
   const mainIconUrl = getIconUrl(icon);
   const textAlignClass = reverse ? 'text-right' : '';
   const detailParts = reverse ? [...(details || [])].reverse() : details || [];
@@ -119,18 +119,18 @@ export default function GearItemRow({
           <input type="checkbox" checked={checked} onChange={onToggle} className="peer sr-only" />
           {showCheckbox && (
             <div
-              className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-[3px] border transition-all ${
-                checked ? 'border-gold bg-gold' : 'border-gray-600 group-hover:border-gray-500'
+              className={`mt-0.5 flex h-[1.125rem] w-[1.125rem] shrink-0 items-center justify-center rounded-[5px] border transition-colors peer-focus-visible:ring-2 peer-focus-visible:ring-gold/60 ${
+                checked ? 'border-gold bg-gold' : 'border-zinc-500 bg-surface-2 group-hover:border-zinc-300'
               }`}
             >
               {checked && (
-                <Check className="h-3 w-3 text-black" strokeWidth={2} />
+                <Check className="h-3 w-3 text-bg" strokeWidth={3.5} />
               )}
             </div>
           )}
         </>
       ) : equipped && showCheckbox ? (
-        <div className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-[3px] bg-white/10">
+        <div className="mt-0.5 flex h-[1.125rem] w-[1.125rem] shrink-0 items-center justify-center rounded-[5px] bg-white/10">
           <Check className="h-3 w-3 text-white/40" strokeWidth={2} />
         </div>
       ) : null}
@@ -140,12 +140,12 @@ export default function GearItemRow({
         <a
           href={href}
           data-wowhead={wowheadData}
-          className={`mt-0.5 shrink-0 overflow-hidden rounded ${
+          className={`mt-0.5 shrink-0 overflow-hidden rounded-md ${
             vault
               ? 'ring-2 ring-violet-400/70'
               : catalyst
                 ? 'ring-2 ring-purple-400/70'
-                : 'ring-1 ring-white/5'
+                : 'ring-1 ring-white/10'
           }`}
           style={{ width: iconSize, height: iconSize }}
           target="_blank"
@@ -170,12 +170,12 @@ export default function GearItemRow({
         </a>
       ) : (
         <div
-          className={`mt-0.5 shrink-0 overflow-hidden rounded ${
+          className={`mt-0.5 shrink-0 overflow-hidden rounded-md ${
             vault
               ? 'ring-2 ring-violet-400/70'
               : catalyst
                 ? 'ring-2 ring-purple-400/70'
-                : 'ring-1 ring-white/5'
+                : 'ring-1 ring-white/10'
           }`}
           style={{ width: iconSize, height: iconSize }}
         >
@@ -210,7 +210,7 @@ export default function GearItemRow({
         )}
         <div className={`flex min-w-0 items-center gap-1.5 ${reverse ? 'justify-end' : ''}`}>
           <span
-            className={`block min-w-0 whitespace-normal break-words text-[16px] leading-tight ${
+            className={`block min-w-0 whitespace-normal break-words text-base leading-tight ${
               dimmed ? 'opacity-70' : ''
             }`}
             style={{ color: nameColor }}
@@ -225,7 +225,7 @@ export default function GearItemRow({
       {children}
       {ilevel != null && ilevel > 0 && (
         <span
-          className={`mt-0.5 shrink-0 font-mono text-[15px] font-semibold tabular-nums text-zinc-200 ${
+          className={`mt-0.5 shrink-0 text-base font-semibold tabular-nums text-zinc-200 ${
             dimmed ? 'opacity-70' : ''
           }`}
         >
@@ -264,7 +264,7 @@ export default function GearItemRow({
                       className="h-full w-full"
                     />
                   ) : (
-                    <span className="text-[10px]">?</span>
+                    <span className="text-2xs">?</span>
                   )}
                 </a>
                   );
@@ -283,7 +283,7 @@ export default function GearItemRow({
               ) : p.kind === 'plain' ? (
                 <span
                   key={i}
-                  className={`text-[13px] leading-snug ${p.color || 'text-zinc-300'}`}
+                  className={`text-xs leading-snug ${p.color || 'text-zinc-300'}`}
                   title={p.tooltip || p.text}
                 >
                   {p.text}
@@ -304,7 +304,7 @@ export default function GearItemRow({
 
       {specWarning && (
         <div className={`min-w-0 basis-full pt-1 ${detailsIndentClass} ${reverse ? 'text-right' : ''}`}>
-          <div className="inline-flex max-w-full items-center gap-2 rounded-md border border-amber-400/40 bg-amber-500/12 px-2 py-1 text-[12px] font-semibold text-amber-200">
+          <div className="inline-flex max-w-full items-center gap-2 rounded-md border border-amber-400/40 bg-amber-500/12 px-2 py-1 text-2xs font-semibold text-amber-200">
             <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-sm bg-amber-500/20 text-amber-300">
               <AlertTriangle className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
             </span>
@@ -315,7 +315,7 @@ export default function GearItemRow({
 
       {limitWarning && (
         <div className={`min-w-0 basis-full pt-1 ${detailsIndentClass}`}>
-          <div className="inline-flex max-w-full items-center gap-2 rounded-md border border-red-400/45 bg-red-500/12 px-2 py-1 text-[12px] font-semibold text-red-200">
+          <div className="inline-flex max-w-full items-center gap-2 rounded-md border border-red-400/45 bg-red-500/12 px-2 py-1 text-2xs font-semibold text-red-200">
             <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-sm bg-red-500/20 text-red-300">
               <AlertTriangle className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
             </span>
@@ -335,7 +335,7 @@ export default function GearItemRow({
     return (
       <label
         onContextMenu={onContextMenu}
-        className={`group cursor-pointer ${baseClass} ${
+        className={`group has-[:focus-visible]:outline-gold cursor-pointer has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 ${baseClass} ${
           checked
             ? vault
               ? 'border border-violet-200/70 bg-violet-300/[0.22] ring-2 ring-inset ring-violet-100 shadow-[0_0_0_1px_rgba(167,139,250,0.45)]'

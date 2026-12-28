@@ -16,7 +16,7 @@ function renderSimcLine(line: string) {
     return <span className="text-amber-300">{line}</span>;
   }
   if (/^\s*#/.test(line)) {
-    return <span className="text-zinc-500">{line}</span>;
+    return <span className="text-zinc-400">{line}</span>;
   }
 
   const kv = line.match(/^(\s*)([A-Za-z0-9_.-]+)(\s*=\s*)(.*)$/);
@@ -34,7 +34,7 @@ function renderSimcLine(line: string) {
     <>
       <span className="text-zinc-300">{indent}</span>
       <span className="text-gold">{key}</span>
-      <span className="text-zinc-500">{sep}</span>
+      <span className="text-zinc-400">{sep}</span>
       <span className={valueClass}>{rawValue}</span>
     </>
   );
@@ -59,7 +59,7 @@ export default function SimcInputEditor({
   const lines = value.split('\n');
 
   // Keep text metrics aligned between pre and textarea so colorized text matches cursor positions.
-  const typographyClasses = 'font-mono text-[13px] leading-[1.6] whitespace-pre px-4 py-3';
+  const typographyClasses = 'font-mono text-xs leading-[1.6] whitespace-pre px-4 py-3';
 
   return (
     <div className="space-y-2">
@@ -67,7 +67,7 @@ export default function SimcInputEditor({
         <button
           type="button"
           onClick={() => setExpanded((current) => !current)}
-          className="rounded-md border border-gold/45 bg-gold/[0.12] px-2.5 py-1 text-[12px] font-semibold text-gold transition-colors hover:bg-gold/[0.2]"
+          className="btn-sm"
         >
           {expanded ? 'Collapse' : 'Expand'}
         </button>
@@ -86,7 +86,7 @@ export default function SimcInputEditor({
               </span>
             ))
           ) : (
-            <span className="text-zinc-500 opacity-0">{placeholder}</span>
+            <span className="text-zinc-400 opacity-0">{placeholder}</span>
           )}
         </pre>
         <textarea

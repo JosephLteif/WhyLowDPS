@@ -100,7 +100,7 @@ export default function VaultActivityList(props: VaultActivityListProps) {
         className={`${open ? 'pointer-events-auto visible opacity-100' : 'pointer-events-none invisible opacity-0 group-focus-within:pointer-events-auto group-focus-within:visible group-focus-within:opacity-100 group-hover:pointer-events-auto group-hover:visible group-hover:opacity-100'} absolute bottom-[calc(100%+0.5rem)] left-1/2 z-30 w-[min(26rem,calc(100vw-2rem))] -translate-x-1/2 rounded-lg border p-3 shadow-2xl transition-all duration-150 ${isMythic ? 'border-gold/30 bg-[#17130c]' : 'border-emerald-400/30 bg-[#0b1715]'}`}
       >
         <div className="mb-2 flex items-center justify-between gap-2">
-          <p className="text-[11px] font-semibold text-zinc-100">
+          <p className="text-2xs font-semibold text-zinc-100">
             {isMythic
               ? `Top ${maxItems ?? activityItems.length} runs this week:`
               : 'Bosses killed this week:'}
@@ -117,7 +117,7 @@ export default function VaultActivityList(props: VaultActivityListProps) {
                     <div
                       key={run.id}
                       data-vault-activity-item
-                      className="border-gold/15 flex min-w-0 items-center gap-1.5 rounded border bg-black/25 px-2 py-1.5 text-[10px] text-emerald-300"
+                      className="border-gold/15 text-2xs flex min-w-0 items-center gap-1.5 rounded border bg-black/25 px-2 py-1.5 text-emerald-300"
                     >
                       <Check className="h-3 w-3 shrink-0" aria-hidden="true" />
                       <span className="min-w-0 truncate">
@@ -130,7 +130,7 @@ export default function VaultActivityList(props: VaultActivityListProps) {
                   <div
                     key={`placeholder-${index}`}
                     data-vault-activity-item
-                    className="flex min-w-0 items-center gap-1.5 rounded border border-white/5 bg-black/15 px-2 py-1.5 text-[10px] text-zinc-600"
+                    className="text-2xs flex min-w-0 items-center gap-1.5 rounded border border-white/5 bg-black/15 px-2 py-1.5 text-zinc-400"
                   >
                     <Circle className="h-3 w-3 shrink-0" aria-hidden="true" />
                     <span>Not yet completed</span>
@@ -141,7 +141,7 @@ export default function VaultActivityList(props: VaultActivityListProps) {
               <div className="grid max-h-56 grid-cols-1 gap-x-4 gap-y-3 overflow-y-auto pr-1 sm:grid-cols-2">
                 {Array.from(raidGroups.entries()).map(([raid, bosses]) => (
                   <div key={raid} className="min-w-0">
-                    <p className="mb-1 truncate text-[10px] font-semibold text-zinc-100">{raid}</p>
+                    <p className="text-2xs mb-1 truncate font-semibold text-zinc-100">{raid}</p>
                     <div className="space-y-1">
                       {bosses.map((boss) => {
                         const difficulty = boss.difficulties
@@ -153,13 +153,13 @@ export default function VaultActivityList(props: VaultActivityListProps) {
                           <div
                             key={boss.key}
                             data-vault-activity-item
-                            className={`flex min-w-0 items-start gap-1.5 text-[10px] ${killedThisWeek ? 'text-emerald-300' : 'text-zinc-500'}`}
+                            className={`text-2xs flex min-w-0 items-start gap-1.5 ${killedThisWeek ? 'text-emerald-300' : 'text-zinc-400'}`}
                           >
                             {killedThisWeek ? (
                               <Check className="mt-0.5 h-3 w-3 shrink-0" aria-hidden="true" />
                             ) : (
                               <Circle
-                                className="mt-0.5 h-3 w-3 shrink-0 text-zinc-600"
+                                className="mt-0.5 h-3 w-3 shrink-0 text-zinc-400"
                                 aria-hidden="true"
                               />
                             )}
@@ -176,11 +176,11 @@ export default function VaultActivityList(props: VaultActivityListProps) {
               </div>
             )}
             {remainingCount > 0 ? (
-              <p className="pt-1 text-[10px] text-zinc-500">+{remainingCount} more activities</p>
+              <p className="text-2xs pt-1 text-zinc-400">+{remainingCount} more activities</p>
             ) : null}
           </>
         ) : (
-          <p className="text-[10px] text-zinc-500 italic">
+          <p className="text-2xs text-zinc-400 italic">
             {isMythic
               ? 'No dungeon runs recorded this week.'
               : 'No raid boss kills recorded this week.'}

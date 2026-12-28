@@ -31,7 +31,7 @@ export default function SetupSection({
     <section data-tour={dataTour} className="card px-5 py-3">
       <div className="flex min-h-8 items-center gap-4">
         <div className="flex min-w-0 flex-1 flex-col sm:flex-row sm:items-baseline sm:gap-4">
-          <h2 className="text-[15px] font-medium text-zinc-100">{title}</h2>
+          <h2 className="section-title">{title}</h2>
           <p className="text-sm text-zinc-300">{summary}</p>
         </div>
         <div className="flex shrink-0 items-center gap-2">
@@ -43,7 +43,7 @@ export default function SetupSection({
             aria-expanded={open}
             aria-controls={contentId}
             aria-label={open ? `Done editing ${name}` : `Edit ${name}`}
-            className="border-border bg-surface-2 rounded-md border px-3 py-1.5 text-[13px] font-semibold text-zinc-100 transition-colors hover:border-zinc-500"
+            className="btn-sm"
           >
             {open ? 'Done' : 'Edit'}
           </button>

@@ -6,7 +6,7 @@ describe('ResultInsights', () => {
   it('starts closed and reveals the analysis on demand', () => {
     render(<ResultInsights dps={1000} dpsError={100} iterations={10_000} />);
 
-    const toggle = screen.getByRole('button', { name: /Result Insights/i });
+    const toggle = screen.getByRole('button', { name: /How much DPS varies/i });
     expect(toggle).toHaveAttribute('aria-expanded', 'false');
     expect(
       screen.queryByRole('img', { name: /Estimated DPS distribution/i })

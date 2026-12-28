@@ -1,7 +1,7 @@
 use serde_json::{json, Value};
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
 use super::types::SimOptions;
 use crate::log_buffer::LogBuffer;
@@ -440,6 +440,38 @@ pub(super) fn apply_spec_override(simc_input: &str, spec: &str) -> String {
 }
 
 /// Extract server= (realm), region= and talents= from a simc input string and inject it into a parsed result.
+/// List the items SimC could not find. It leaves their slots empty and still reports a DPS.
+fn inject_skipped_items(parsed: &mut Value, simc_input: &str, unknown: &BTreeSet<u64>) {
+    let worn: Vec<u64> = parsed["equipped_gear"]
+        .as_object()
+        .map(|gear| {
+            gear.values()
+                .filter_map(|item| item["item_id"].as_u64())
+                .collect()
+        })
+        .unwrap_or_default();
+    let (_, equipped, _, _) = crate::profileset_generator::parser::parse_base_profile(simc_input);
+    let equipped: Vec<u64> = equipped
+        .values()
+        .filter_map(|item| gear_item_id(item))
+        .collect();
+
+    let skipped: Vec<Value> = unknown
+        .iter()
+        .filter(|id| !worn.contains(id))
+        .map(|id| json!({ "item_id": id, "equipped": equipped.contains(id) }))
+        .collect();
+    if !skipped.is_empty() {
+        parsed["skipped_items"] = json!(skipped);
+    }
+}
+
+fn gear_item_id(item: &str) -> Option<u64> {
+    item.split(',')
+        .find_map(|part| part.trim().strip_prefix("id="))
+        .and_then(|id| id.parse().ok())
+}
+
 pub(super) fn inject_realm(parsed: &mut Value, simc_input: &str) {
     for line in simc_input.lines() {
         let trimmed = line.trim();
@@ -570,6 +602,8 @@ pub(super) fn spawn_staged_sim(
         let jid_stages = job_id.clone();
         let logs = log_buffer.clone();
         let jid_logs = job_id.clone();
+        let unknown_items = Arc::new(Mutex::new(BTreeSet::new()));
+        let unknown_items_seen = unknown_items.clone();
         match simc_runner::run_simc_staged(
             &simc,
             &job_id,
@@ -583,6 +617,10 @@ pub(super) fn spawn_staged_sim(
                 store_stages.complete_stage(&jid_stages, summary);
             },
             move |line| {
+                unknown_items_seen
+                    .lock()
+                    .unwrap()
+                    .extend(simc_runner::unknown_item_id(line));
                 logs.push_line(&jid_logs, line.to_string());
             },
         )
@@ -625,6 +663,7 @@ pub(super) fn spawn_staged_sim(
                 }
 
                 inject_realm(&mut parsed, &simc_input);
+                inject_skipped_items(&mut parsed, &simc_input, &unknown_items.lock().unwrap());
                 let result_str = serde_json::to_string(&parsed).unwrap_or_default();
                 let raw_str = serde_json::to_string(&output.json).ok();
                 store.set_result(&job_id, result_str, raw_str);
@@ -671,6 +710,8 @@ pub(super) fn spawn_direct_sim(
         let store_progress = store.clone();
         let progress_job_id = job_id.clone();
         let log_job_id = job_id.clone();
+        let unknown_items = Arc::new(Mutex::new(BTreeSet::new()));
+        let unknown_items_seen = unknown_items.clone();
 
         match simc_runner::run_simc(
             &simc,
@@ -687,6 +728,10 @@ pub(super) fn spawn_direct_sim(
                 );
             },
             move |line| {
+                unknown_items_seen
+                    .lock()
+                    .unwrap()
+                    .extend(simc_runner::unknown_item_id(line));
                 logs.push_line(&log_job_id, line.to_string());
             },
         )
@@ -710,6 +755,7 @@ pub(super) fn spawn_direct_sim(
                     }
                 }
                 inject_realm(&mut parsed, &simc_input);
+                inject_skipped_items(&mut parsed, &simc_input, &unknown_items.lock().unwrap());
                 let result_str = serde_json::to_string(&parsed).unwrap_or_default();
                 let raw_str = serde_json::to_string(&output.json).ok();
                 store.set_result(&job_id, result_str, raw_str);
@@ -781,6 +827,30 @@ mod tests {
         );
         job.batch_id = Some(batch_id.to_string());
         job
+    }
+
+    #[test]
+    fn skipped_items_tell_equipped_from_compared_and_ignore_worn_ones() {
+        let mut parsed = json!({ "equipped_gear": { "chest": { "item_id": 3 } } });
+        let input =
+            "mage=\"A\"\nhead=,id=1,gem_id=9\nchest=,id=3\nprofileset.\"Combo 2\"+=head=,id=2\n";
+
+        inject_skipped_items(&mut parsed, input, &BTreeSet::from([1, 2, 3]));
+
+        assert_eq!(
+            parsed["skipped_items"],
+            json!([
+                { "item_id": 1, "equipped": true },
+                { "item_id": 2, "equipped": false }
+            ])
+        );
+    }
+
+    #[test]
+    fn results_without_unknown_items_have_no_skipped_list() {
+        let mut parsed = json!({ "equipped_gear": {} });
+        inject_skipped_items(&mut parsed, "head=,id=1", &BTreeSet::new());
+        assert!(parsed.get("skipped_items").is_none());
     }
 
     #[test]

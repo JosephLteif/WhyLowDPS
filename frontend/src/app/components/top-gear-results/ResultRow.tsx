@@ -173,7 +173,6 @@ interface ResultRowProps {
   onLoadExactStats?: () => void;
   exactStatsButtonLabel?: string;
   exactStatsButtonDisabled?: boolean;
-  exactStatsButtonVariant?: 'start' | 'goto';
   onAddToWishlist?: () => void;
   isWishlisted?: boolean;
   wishlistButtonDisabled?: boolean;
@@ -249,7 +248,6 @@ export default function ResultRow({
   onLoadExactStats,
   exactStatsButtonLabel,
   exactStatsButtonDisabled = false,
-  exactStatsButtonVariant = 'start',
   onAddToWishlist,
   isWishlisted = false,
   wishlistButtonDisabled = false,
@@ -263,7 +261,7 @@ export default function ResultRow({
   const hasTalentBuild = !!result.talent_build;
 
   const talentBadge = hasTalentBuild ? (
-    <span className="inline-flex shrink-0 items-center gap-1 rounded bg-purple-500/10 px-2 py-0.5 text-[12px] font-medium">
+    <span className="inline-flex shrink-0 items-center gap-1 rounded bg-purple-500/10 px-2 py-0.5 text-2xs font-medium">
       {result.talent_spec && (
         <span className="text-purple-300">{specDisplayName(result.talent_spec)}</span>
       )}
@@ -477,7 +475,7 @@ export default function ResultRow({
               onClick={(e) => e.preventDefault()}
             >
               <img src={getIconUrl(meta.icon)} alt="" className="h-3 w-3 rounded-sm opacity-80" />
-              <span className="font-mono">{amount}</span>
+              <span className="tabular-nums">{amount}</span>
             </a>
           );
         })}
@@ -538,7 +536,7 @@ export default function ResultRow({
       <div className="relative grid min-w-0 gap-2 px-3 py-2 xl:grid-cols-[minmax(0,1fr)_35.25rem] xl:items-center xl:gap-x-6">
         <div className="flex min-w-0 items-start gap-2.5">
           {rank != null && (
-            <span className="w-6 shrink-0 text-right font-mono text-[14px] tabular-nums text-zinc-300">
+            <span className="w-6 shrink-0 text-right text-sm tabular-nums text-zinc-300">
               {rank}
             </span>
           )}
@@ -550,8 +548,8 @@ export default function ResultRow({
             if (isEquipped || hasConsumableOnlyEquippedRow) {
               return (
                 <div className="flex min-w-0 flex-wrap items-center gap-2">
-                  <span className="text-[16px] font-semibold text-zinc-100">
-                    Currently Equipped
+                  <span className="text-base font-semibold text-zinc-100">
+                    Current gear
                   </span>
                   {talentBadge}
                   {consumableBadges.length > 0 ? (
@@ -702,7 +700,7 @@ export default function ResultRow({
             );
             })()}
             {isBest && (
-              <span className="mt-1 inline-flex rounded bg-gold/10 px-2 py-0.5 text-xs font-bold uppercase tracking-wider text-gold">
+              <span className="mt-1 inline-flex rounded bg-gold/10 px-2 py-0.5 text-xs font-semibold text-gold">
                 Best
               </span>
             )}
@@ -710,7 +708,7 @@ export default function ResultRow({
         </div>
         <div className="grid min-w-0 grid-cols-3 gap-3 xl:grid-cols-[8rem_5rem_7rem_13rem]">
           <span
-            className={`flex min-w-0 flex-wrap items-center justify-start gap-x-1.5 font-mono text-[14px] tabular-nums xl:justify-end xl:text-[15px] ${
+            className={`flex min-w-0 flex-wrap items-center justify-start gap-x-1.5 text-sm tabular-nums xl:justify-end xl:text-base ${
               !isEquipped && result.delta > 0
                 ? 'text-emerald-400'
                 : !isEquipped && result.delta < 0
@@ -724,7 +722,7 @@ export default function ResultRow({
                 : '-'}
             </span>
             {!isEquipped && result.delta !== 0 && baseDps > 0 && (
-              <span className="text-[12px] opacity-85">
+              <span className="text-2xs opacity-85">
                 ({result.delta > 0 ? '+' : ''}
                 {((result.delta / baseDps) * 100).toFixed(1)}%)
               </span>
@@ -737,15 +735,15 @@ export default function ResultRow({
               />
             )}
           </span>
-          <span className="text-left font-mono text-[14px] tabular-nums text-zinc-200 xl:text-right xl:text-[15px]">
+          <span className="text-left text-sm tabular-nums text-zinc-200 xl:text-right xl:text-base">
             {Math.round(result.dps).toLocaleString()}
           </span>
           <div className="flex min-w-0 flex-col items-start gap-0.5 xl:items-end">
-            <span className="text-[13px] tabular-nums text-zinc-200 xl:text-[14px]">
+            <span className="text-xs tabular-nums text-zinc-200 xl:text-sm">
               {(baseAvgIlevel + ilvlGain).toFixed(2)}
               {ilvlGain !== 0 && (
                 <span
-                  className={`ml-1 text-[12px] font-bold ${
+                  className={`ml-1 text-2xs font-bold ${
                     ilvlGain > 0 ? 'text-emerald-400/80' : 'text-red-400/80'
                   }`}
                 >
@@ -765,9 +763,9 @@ export default function ResultRow({
                   onAddToWishlist();
                 }}
                 disabled={wishlistButtonDisabled}
-                className="rounded border border-zinc-500/40 bg-zinc-500/10 px-2 py-1 text-[13px] font-medium text-zinc-200 transition-colors hover:bg-zinc-500/20 disabled:opacity-60"
+                className="btn-sm px-2.5 py-1"
               >
-                {isWishlisted ? 'Remove from Wishlist' : 'Add to Wishlist'}
+                {isWishlisted ? 'Remove from wishlist' : 'Add to wishlist'}
               </button>
             )}
             {onLoadExactStats && exactStatsStatus !== 'same_base' && (
@@ -780,13 +778,9 @@ export default function ResultRow({
                 }}
                 disabled={exactStatsButtonDisabled}
                 title={exactStatsLabel}
-                className={`rounded border px-2 py-1 text-[13px] font-medium transition-colors disabled:cursor-wait disabled:opacity-60 ${
-                  exactStatsButtonVariant === 'goto'
-                    ? 'border-emerald-400/35 bg-emerald-500/10 text-emerald-300 hover:bg-emerald-500/20'
-                    : 'border-amber-400/35 bg-amber-500/10 text-amber-300 hover:bg-amber-500/20'
-                }`}
+                className="btn-sm px-2.5 py-1 disabled:cursor-wait"
               >
-                {exactStatsButtonLabel || 'Stats Sim'}
+                {exactStatsButtonLabel || 'Stats sim'}
               </button>
             )}
           </div>
@@ -807,9 +801,9 @@ export default function ResultRow({
                 setContextMenu(null);
               }}
               disabled={wishlistButtonDisabled}
-              className="rounded px-2 py-1 text-left text-[13px] font-medium text-zinc-200 transition-colors hover:bg-zinc-500/20 disabled:opacity-60"
+              className="rounded-lg px-2 py-1 text-left text-xs font-medium text-zinc-200 transition-colors hover:bg-zinc-500/20 disabled:opacity-60"
             >
-              {isWishlisted ? 'Remove from Wishlist' : 'Add to Wishlist'}
+              {isWishlisted ? 'Remove from wishlist' : 'Add to wishlist'}
             </button>
           )}
           {onLoadExactStats && exactStatsStatus !== 'same_base' && (
@@ -820,13 +814,9 @@ export default function ResultRow({
                 setContextMenu(null);
               }}
               disabled={exactStatsButtonDisabled}
-              className={`rounded px-2 py-1 text-left text-[13px] font-medium transition-colors disabled:cursor-wait disabled:opacity-60 ${
-                exactStatsButtonVariant === 'goto'
-                  ? 'text-emerald-300 hover:bg-emerald-500/20'
-                  : 'text-amber-300 hover:bg-amber-500/20'
-              }`}
+              className="rounded-lg px-2 py-1 text-left text-xs font-medium text-zinc-200 transition-colors hover:bg-zinc-500/20 disabled:cursor-wait disabled:opacity-60"
             >
-              {exactStatsButtonLabel || 'Stats Sim'}
+              {exactStatsButtonLabel || 'Stats sim'}
             </button>
           )}
         </div>

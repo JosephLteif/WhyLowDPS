@@ -1,7 +1,6 @@
 'use client';
 
 import Link from 'next/link';
-import { ChevronDown } from 'lucide-react';
 import { API_URL, fetchJson, fetchJsonCached } from '../lib/api';
 import { characterHref } from '../lib/routes';
 import DpsHeroCard from './DpsHeroCard';
@@ -9,13 +8,14 @@ import DropVerdictCard from './top-gear-results/DropVerdictCard';
 import SelectedResultSummary from './top-gear-results/SelectedResultSummary';
 import ResultInsights from './ResultInsights';
 import GearOverview from './GearOverview';
-import SimStatsComparisonCard from './SimStatsComparisonCard';
+import StatsRow from './StatsRow';
+import CollapsibleSection from './shared/CollapsibleSection';
 import type { StatSnapshot } from '../lib/stat-snapshot';
 import { buildExactTopGearSimInput, getTopGearProfilesetName } from '../lib/top-gear-exact-stats';
 import type { ItemInfo, ItemQuery } from '../lib/useItemInfo';
 import { useEnchantInfo, useGemInfo, useItemInfo } from '../lib/useItemInfo';
 import { useWowheadTooltips } from '../lib/useWowheadTooltips';
-import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import type { ResultItem, TopGearResult } from '../lib/types';
 import { useTopGearResults } from './top-gear-results/useTopGearResults';
@@ -96,33 +96,8 @@ function extractTierLevelLabel(item?: { upgrade?: string; tag?: string }): strin
   return '';
 }
 
-function CollapsibleSection({
-  title,
-  defaultOpen = true,
-  children,
-}: {
-  title: string;
-  defaultOpen?: boolean;
-  children: ReactNode;
-}) {
-  const [open, setOpen] = useState(defaultOpen);
-  return (
-    <div className="card overflow-hidden">
-      <button
-        type="button"
-        onClick={() => setOpen((v) => !v)}
-        aria-expanded={open}
-        className="flex w-full items-center justify-between border-b border-border/60 bg-white/[0.01] px-5 py-3.5 text-left transition-colors hover:bg-white/[0.03]"
-      >
-        <h2 className="text-[15px] font-semibold text-zinc-100">{title}</h2>
-        <ChevronDown
-          className={`h-3.5 w-3.5 text-zinc-500 transition-transform duration-200 ${open ? 'rotate-180' : ''}`}
-          strokeWidth={2}
-        />
-      </button>
-      {open && <div className="p-5">{children}</div>}
-    </div>
-  );
+function isCurrentGearResult(result: TopGearResult): boolean {
+  return result.items.length === 0 || result.name.startsWith('Currently Equipped');
 }
 
 function buildExactStatsRequest(
@@ -483,12 +458,12 @@ export default function TopGearResults({
             // ignore storage write issues
           }
         }
-      } catch (error) {
+      } catch {
         setExactStatsCache((prev) => ({
           ...prev,
           [profilesetName]: {
             status: 'error',
-            error: error instanceof Error ? error.message : 'Failed to load exact stats.',
+            error: "Couldn't get the stats. Try again.",
           },
         }));
       }
@@ -496,82 +471,32 @@ export default function TopGearResults({
     [generatedInput, exactStatsStorageKey, simOptions, parentSimId, playerName, playerRealm, playerRegion],
   );
 
+  const statsPanelRef = useRef<HTMLDivElement | null>(null);
   const openOrStartExactStats = useCallback(
     async (result: TopGearResult) => {
-      const isEquipped = result.items.length === 0 || result.name.startsWith('Currently Equipped');
-      if (isEquipped) return;
+      if (isCurrentGearResult(result)) return;
       const profilesetName = getTopGearProfilesetName(result);
       if (!profilesetName || !generatedInput) return;
 
       const cachedJobId =
         cachedExactJobIds[profilesetName] || exactStatsCache[profilesetName]?.jobId;
-      if (cachedJobId) {
+      if (cachedJobId && exactStatsCache[profilesetName]?.status !== 'error') {
         router.push(`/sim/${cachedJobId}`);
         return;
       }
 
-      setExactStatsCache((prev) => ({
-        ...prev,
-        [profilesetName]: {
-          status: 'loading',
-          simulatedStats: prev[profilesetName]?.simulatedStats,
-        },
-      }));
-
-      try {
-        const exactInput = buildExactTopGearSimInput(generatedInput, profilesetName);
-        if (!exactInput) throw new Error('Could not build selected profile.');
-        const created = await fetchJson<{ id: string }>(`${API_URL}/api/sim`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(buildExactStatsRequest(exactInput, simOptions, parentSimId)),
-        });
-        trackSimulations([{ id: created.id, simType: 'top_gear_exact_stats', playerName }]);
-        await linkSimToParentCharacter({
-          jobId: created.id,
-          name: playerName,
-          realm: playerRealm,
-          region: playerRegion,
-        });
-        setExactStatsCache((prev) => ({
-          ...prev,
-          [profilesetName]: {
-            ...(prev[profilesetName] || {}),
-            status: 'loading',
-            jobId: created.id,
-          },
-        }));
-        setCachedExactJobIds((prev) => ({ ...prev, [profilesetName]: created.id }));
-        if (typeof window !== 'undefined') {
-          try {
-            const raw = localStorage.getItem(exactStatsStorageKey);
-            const map = raw ? (JSON.parse(raw) as Record<string, string>) : {};
-            map[profilesetName] = created.id;
-            localStorage.setItem(exactStatsStorageKey, JSON.stringify(map));
-          } catch {}
-        }
-        router.push(`/sim/${created.id}`);
-      } catch (error) {
-        setExactStatsCache((prev) => ({
-          ...prev,
-          [profilesetName]: {
-            status: 'error',
-            error: error instanceof Error ? error.message : 'Failed to start stats sim.',
-          },
-        }));
-      }
+      // Show the stats next to this result, so the ranking stays on screen.
+      setSelectedResultName(result.name);
+      statsPanelRef.current?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+      await loadExactStats(result);
     },
     [
       cachedExactJobIds,
       exactStatsCache,
       generatedInput,
-      simOptions,
-      parentSimId,
-      playerName,
-      playerRealm,
-      playerRegion,
-      exactStatsStorageKey,
+      loadExactStats,
       router,
+      setSelectedResultName,
     ]
   );
 
@@ -621,13 +546,13 @@ export default function TopGearResults({
             },
           }));
         })
-        .catch((error) => {
+        .catch(() => {
           setExactStatsCache((prev) => ({
             ...prev,
             [profilesetName]: {
               status: 'error',
               jobId: cachedJobId,
-              error: error instanceof Error ? error.message : 'Failed to load cached stats sim.',
+              error: "Couldn't open the saved stats sim. Try again.",
             },
           }));
         });
@@ -642,15 +567,15 @@ export default function TopGearResults({
     selectedExactStatsEntry?.status === 'ready'
       ? selectedExactStatsEntry.simulatedStats || null
       : null;
+  const viewsCurrentGear = Boolean(selectedResult && isCurrentGearResult(selectedResult));
   const canLoadSelectedExactStats = Boolean(
-    selectedResult && selectedProfilesetName && generatedInput
+    selectedResult && selectedProfilesetName && generatedInput && !viewsCurrentGear
   );
   const getExactStatsStatus = useCallback(
     (
       result: TopGearResult
     ): { status: 'idle' | 'loading' | 'ready' | 'error' | 'same_base'; label?: string } => {
-      const isEquipped = result.items.length === 0 || result.name.startsWith('Currently Equipped');
-      if (isEquipped) {
+      if (isCurrentGearResult(result)) {
         return { status: 'same_base', label: 'Same as base stats (no extra sim)' };
       }
       const profilesetName = getTopGearProfilesetName(result);
@@ -682,7 +607,7 @@ export default function TopGearResults({
         for (const it of changedItems) {
           removeFromWishlist(it.item_id, wishlistOwnerKey, Number(it.ilevel || 0));
         }
-        setWishlistFeedback(`Removed ${changedItems.length} item(s) from wishlist.`);
+        setWishlistFeedback(`Removed ${pluralize(changedItems.length, 'item')} from wishlist.`);
         setWishlistRefreshTick((v) => v + 1);
         return;
       }
@@ -713,8 +638,8 @@ export default function TopGearResults({
 
       const { added, skipped } = addItemsToWishlist(entries, wishlistOwnerKey);
       if (added > 0 && skipped > 0)
-        setWishlistFeedback(`Added ${added} item(s), ${skipped} already saved.`);
-      else if (added > 0) setWishlistFeedback(`Added ${added} item(s) to wishlist.`);
+        setWishlistFeedback(`Added ${pluralize(added, 'item')}, ${skipped} already saved.`);
+      else if (added > 0) setWishlistFeedback(`Added ${pluralize(added, 'item')} to wishlist.`);
       else setWishlistFeedback('All row items are already in wishlist.');
       setWishlistRefreshTick((v) => v + 1);
     },
@@ -745,7 +670,7 @@ export default function TopGearResults({
   const viewsTopResult = !selectedResultName || selectedResultName === results[0]?.name;
   const isDropSim = enableWishlistActions;
   const gearPanelTitle = !isDropSim
-    ? 'Character Panel'
+    ? 'Character panel'
     : viewsTopResult
       ? 'Gear for the top result'
       : `Gear for ${selectedResultName}`;
@@ -753,7 +678,6 @@ export default function TopGearResults({
     dpsError,
     selectedResult?.dps_error
   );
-  const hasStatsPanel = Boolean(simulatedStats || generatedInput);
 
   const rankingSlotOptions = useMemo(() => {
     const slots = new Set<string>();
@@ -816,6 +740,7 @@ export default function TopGearResults({
           <DropSourcePriority
             results={filteredResults}
             sourceInstances={sourceInstances}
+            dpsError={dpsError}
             selectedSourceKey={sourceFilter}
             onSelectSource={setSourceFilter}
           />
@@ -826,9 +751,9 @@ export default function TopGearResults({
               <div className="flex items-center gap-2">
                 <Link
                   href="/wishlist"
-                  className="rounded border border-border bg-surface-2 px-3 py-1.5 text-xs text-zinc-200 transition-colors hover:border-zinc-500 hover:text-white"
+                  className="btn-sm"
                 >
-                  Open Wishlist
+                  Open wishlist
                 </Link>
               </div>
             )}
@@ -846,9 +771,9 @@ export default function TopGearResults({
                 id="ranking-slot"
                 value={slotFilter}
                 onChange={(e) => setSlotFilter(e.target.value)}
-                className="rounded border border-border bg-surface-2 px-2.5 py-1.5 text-[13px] text-zinc-200 focus:border-zinc-500 focus:outline-none"
+                className="field-sm"
               >
-                <option value="all">All Slots</option>
+                <option value="all">All slots</option>
                 {rankingSlotOptions.map((slot) => (
                   <option key={slot} value={slot}>
                     {slot.replace(/_/g, ' ')}
@@ -862,17 +787,17 @@ export default function TopGearResults({
                 {(
                   [
                     ['rank', 'Rank'],
-                    ['instance', 'Dungeon/Raid'],
+                    ['instance', 'Dungeon/raid'],
                   ] as const
                 ).map(([mode, label]) => (
                   <button
                     key={mode}
                     onClick={() => setGroupMode(mode)}
                     aria-pressed={groupMode === mode}
-                    className={`rounded border px-3 py-1.5 text-[14px] font-medium transition-all ${
+                    className={`rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors ${
                       groupMode === mode
-                        ? 'border-white bg-white text-black'
-                        : 'border-border bg-surface-2 text-gray-400 hover:border-gray-500 hover:text-white'
+                        ? 'border-gold/40 bg-gold/[0.08] text-gold'
+                        : 'border-border bg-surface-2 text-zinc-300 hover:border-zinc-500 hover:text-zinc-100'
                     }`}
                   >
                     {label}
@@ -889,13 +814,13 @@ export default function TopGearResults({
         {groupMode === 'instance' ? (
           <div className="space-y-6">
             {(filteredGroupedResults ??
-              [[hasGroupingData ? 'Unknown' : 'All Results', sourceFilteredResults]]).map(
+              [[hasGroupingData ? 'Unknown' : 'All results', sourceFilteredResults]]).map(
               ([instance, group]) => (
                 <div key={instance}>
                   {instance !== '__ungrouped__' && (
                     <div className="mb-2 flex items-center gap-2 border-b border-border/50 pb-1.5">
-                      <span className="text-[15px] font-semibold text-zinc-200">{instance}</span>
-                      <span className="font-mono text-[13px] text-zinc-400">
+                      <span className="text-base font-semibold text-zinc-200">{instance}</span>
+                      <span className="tabular-nums text-xs text-zinc-400">
                         {pluralize(group.length, 'result')}
                       </span>
                     </div>
@@ -957,99 +882,69 @@ export default function TopGearResults({
       </CollapsibleSection>
   );
 
+  const loadingExactStats = selectedExactStatsEntry?.status === 'loading';
+  const exactStatsButton =
+    canLoadSelectedExactStats && !selectedExactSimulatedStats ? (
+      <button
+        type="button"
+        onClick={() => {
+          if (selectedResult) void loadExactStats(selectedResult);
+        }}
+        disabled={loadingExactStats}
+        title="Runs a short extra sim"
+        className="btn-sm shrink-0 disabled:cursor-wait"
+      >
+        {loadingExactStats ? 'Simulating…' : 'Get stats for this setup'}
+      </button>
+    ) : null;
+  const showsSetupStats = Boolean(selectedExactSimulatedStats) && !viewsCurrentGear;
+  // Results without any stats leave the row out instead of showing an empty one.
+  const statsRow =
+    simulatedStats || showsSetupStats || exactStatsButton ? (
+      <div ref={statsPanelRef} className="scroll-mt-36">
+        <StatsRow
+          title={
+            showsSetupStats || !simulatedStats ? 'Stats with this setup' : 'Your current stats'
+          }
+          note={showsSetupStats && simulatedStats ? 'Change from your current gear' : undefined}
+          stats={showsSetupStats ? selectedExactSimulatedStats : simulatedStats}
+          comparedWith={showsSetupStats ? simulatedStats : null}
+          action={exactStatsButton}
+          error={
+            exactStatsButton && selectedExactStatsEntry?.status === 'error'
+              ? selectedExactStatsEntry.error || "Couldn't get the stats. Try again."
+              : null
+          }
+        />
+      </div>
+    ) : null;
+
   const gearDetails = (
     <>
       {hasGearOverview && (
-        <div
-          className={
-            hasStatsPanel
-              ? 'grid gap-6 xl:grid-cols-[minmax(0,7fr)_minmax(320px,3fr)] xl:items-start'
-              : undefined
-          }
-        >
-          <CollapsibleSection title={gearPanelTitle}>
-            <div className="-m-5">
-              <GearOverview
-                gear={bestGearSet}
-                title={
-                  selectedResultName && selectedResultName !== results[0]?.name
-                    ? 'Selected Gear'
-                    : 'Best Gear'
-                }
-                characterRenderUrl={characterRenderUrl}
-                characterBackgroundUrl={characterBackgroundUrl}
-                showTitle={false}
-                equippedGear={equippedGear}
-                dropBaselineIlevelByKey={dropBaselineIlevelByKey}
-                upgradeSlots={upgradeSlots}
-                downgradeSlots={downgradeSlots}
-                currencies={currencies}
-                framed={false}
-                comparisonMode="result"
-                sourceInstances={sourceInstances}
-              />
-            </div>
-          </CollapsibleSection>
-
-          {hasStatsPanel ? (
-            <div className="xl:sticky xl:top-6 xl:mt-12">
-              {selectedExactSimulatedStats ? (
-                <SimStatsComparisonCard
-                  current={simulatedStats}
-                  simulated={selectedExactSimulatedStats}
-                  title="Base vs Exact Selected Stats"
-                  description="Base is the currently equipped simulated profile from the main Top Gear run. Selected is the exact follow-up simulation for the row you chose."
-                  currentLabel="Base"
-                  simulatedLabel="Selected"
-                />
-              ) : (
-                <div className="card overflow-hidden border-border/70 bg-surface/95">
-                  <div className="flex items-start justify-between gap-4 border-b border-border/60 px-4 py-4 sm:px-5">
-                    <div className="space-y-1">
-                      <h3 className="text-[15px] font-semibold text-zinc-100">Exact stats</h3>
-                      <p className="max-w-xl text-[12px] leading-5 text-zinc-400">
-                        Load an exact follow-up sim for the selected Top Gear row to compare it
-                        against the base simulated profile from the main Top Gear run.
-                      </p>
-                    </div>
-                    {canLoadSelectedExactStats ? (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          if (selectedResult) void loadExactStats(selectedResult);
-                        }}
-                        disabled={selectedExactStatsEntry?.status === 'loading'}
-                        className="shrink-0 rounded border border-gold/35 bg-gold/10 px-3 py-1.5 text-xs font-semibold text-gold transition-colors hover:bg-gold/20 disabled:cursor-wait disabled:opacity-60"
-                      >
-                        {selectedExactStatsEntry?.status === 'loading'
-                          ? 'Loading Exact Stats...'
-                          : 'Load Exact Stats'}
-                      </button>
-                    ) : null}
-                  </div>
-                  <div className="space-y-3 px-4 py-5 sm:px-5">
-                    <p className="text-[13px] text-zinc-300">
-                      {!canLoadSelectedExactStats
-                        ? 'Exact stats are unavailable for this older result. Run Top Gear again to enable row-specific stat snapshots.'
-                        : selectedResultName && selectedResultName !== results[0]?.name
-                          ? `Exact stats for "${selectedResultName}" have not been loaded yet.`
-                          : 'The top result exact stats are being prepared or can be loaded on demand.'}
-                    </p>
-                    {selectedExactStatsEntry?.status === 'error' ? (
-                      <p className="text-[12px] text-red-300">
-                        {selectedExactStatsEntry.error || 'Failed to load exact stats.'}
-                      </p>
-                    ) : null}
-                    <p className="text-[12px] text-zinc-500">
-                      Exact stats are loaded only on demand and cached for this sim for future
-                      opens.
-                    </p>
-                  </div>
-                </div>
-              )}
-            </div>
-          ) : null}
-        </div>
+        <CollapsibleSection title={gearPanelTitle} pinned={statsRow}>
+          <div className="-m-5">
+            <GearOverview
+              gear={bestGearSet}
+              title={
+                selectedResultName && selectedResultName !== results[0]?.name
+                  ? 'Selected gear'
+                  : 'Best gear'
+              }
+              characterRenderUrl={characterRenderUrl}
+              characterBackgroundUrl={characterBackgroundUrl}
+              showTitle={false}
+              equippedGear={equippedGear}
+              dropBaselineIlevelByKey={dropBaselineIlevelByKey}
+              upgradeSlots={upgradeSlots}
+              downgradeSlots={downgradeSlots}
+              currencies={currencies}
+              framed={false}
+              comparisonMode="result"
+              sourceInstances={sourceInstances}
+            />
+          </div>
+        </CollapsibleSection>
       )}
 
       {talentString && (
@@ -1080,7 +975,7 @@ export default function TopGearResults({
             iterations={iterations}
             elapsedTime={elapsedTime}
             stageTimings={stageTimings}
-            itemName={(item) => itemInfoMap[item.item_id]?.name}
+            itemInfo={itemInfoMap}
           />
           {rankings}
           {gearDetails}
@@ -1109,6 +1004,7 @@ export default function TopGearResults({
                 baseDps={baseDps}
                 dpsError={dpsError}
                 isTopResult={viewsTopResult}
+                itemInfo={itemInfoMap}
               />
             )}
           </DpsHeroCard>

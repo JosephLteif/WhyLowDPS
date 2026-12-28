@@ -31,6 +31,7 @@ import {
 import { COMMAND_PALETTE_OPEN_EVENT } from './CommandPalette';
 import NotificationCenter from './shared/NotificationCenter';
 import { useGuidedTour } from './GuidedTour';
+import BattleNetIcon from './shared/BattleNetIcon';
 
 type SearchCharacter = {
   realm: string;
@@ -127,7 +128,7 @@ function RecentCharacterSearchDropdown({
 
   return (
     <div className="border-border bg-surface-2 absolute top-full right-0 left-0 z-50 mt-2 overflow-hidden rounded-lg border shadow-2xl">
-      <div className="border-border border-b px-3 py-2 text-[11px] font-semibold tracking-wide text-zinc-500 uppercase">
+      <div className="border-border border-b px-3 py-2 text-2xs font-semibold text-zinc-400">
         Recent characters
       </div>
       <div className="p-1">
@@ -136,13 +137,13 @@ function RecentCharacterSearchDropdown({
             key={recentCharacterSearchKey(search)}
             type="button"
             onClick={() => onSelect(search)}
-            className="flex w-full items-center justify-between rounded-md px-2.5 py-2 text-left transition-colors hover:bg-white/10"
+            className="flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-left transition-colors hover:bg-white/10"
             aria-label={`Go to ${search.name} on ${search.realmName || search.realm} (${search.region.toUpperCase()})`}
           >
-            <span className="min-w-0 truncate text-[13px] font-medium text-zinc-200">
+            <span className="min-w-0 truncate text-xs font-medium text-zinc-200">
               {search.name}
             </span>
-            <span className="ml-3 shrink-0 text-[11px] text-zinc-500">
+            <span className="ml-3 shrink-0 text-2xs text-zinc-400">
               {search.realmName || search.realm} · {search.region.toUpperCase()}
             </span>
           </button>
@@ -358,7 +359,7 @@ export default function TopHeader() {
               data-tauri-drag-region="false"
               type="button"
               onClick={handleSidebarToggle}
-              className="border-border bg-surface-2 inline-flex h-10 w-10 items-center justify-center rounded-md border text-zinc-300 transition hover:border-zinc-500 hover:bg-white/5 hover:text-white sm:h-8 sm:w-8 xl:hidden"
+              className="header-btn xl:hidden"
               title="Toggle sidebar"
               aria-label="Toggle sidebar"
             >
@@ -368,7 +369,7 @@ export default function TopHeader() {
               data-tauri-drag-region="false"
               type="button"
               onClick={handleBack}
-              className="border-border bg-surface-2 inline-flex h-10 items-center gap-2 rounded-md border px-2.5 text-[13px] font-medium text-zinc-300 transition hover:border-zinc-500 hover:bg-white/5 hover:text-white sm:h-8"
+              className="header-btn px-2.5"
               title="Go back"
               aria-label="Go back"
             >
@@ -379,7 +380,7 @@ export default function TopHeader() {
 
           <Link
             href="/"
-            className="inline-flex min-w-0 items-center justify-center gap-1.5 text-center text-[13px] font-semibold tracking-tight text-zinc-200 sm:text-sm xl:hidden"
+            className="inline-flex min-w-0 items-center justify-center gap-1.5 text-center text-xs font-semibold tracking-tight text-zinc-200 sm:text-sm xl:hidden"
           >
             <img src="/icon.png" alt="WhyLowDps" className="h-6 w-6 shrink-0 object-contain" />
             <span className="hidden min-[400px]:inline">WhyLowDps</span>
@@ -398,13 +399,13 @@ export default function TopHeader() {
                 onChange={(e) => setCharacterName(e.target.value)}
                 onFocus={() => setIsRecentSearchOpen(true)}
                 placeholder="Character"
-                className="border-border bg-surface-2 h-8 min-w-0 flex-1 rounded-md border px-2.5 text-[13px] text-zinc-200 placeholder:text-zinc-500 focus:border-zinc-500 focus:outline-none"
+                className="field-sm flex-1"
                 aria-label="Character name"
               />
               <select
                 value={characterRegion}
                 onChange={(e) => setCharacterRegion(e.target.value)}
-                className="border-border bg-surface-2 h-8 w-16 rounded-md border px-2 text-[13px] text-zinc-200 focus:border-zinc-500 focus:outline-none"
+                className="field-sm w-16"
                 aria-label="Character region"
               >
                 <option value="us">US</option>
@@ -415,7 +416,7 @@ export default function TopHeader() {
               <select
                 value={characterRealm}
                 onChange={(e) => setCharacterRealm(e.target.value)}
-                className="border-border bg-surface-2 h-8 w-40 rounded-md border px-2 text-[13px] text-zinc-200 focus:border-zinc-500 focus:outline-none"
+                className="field-sm w-40"
                 aria-label="Character realm"
               >
                 {realmOptions.length === 0 ? (
@@ -430,7 +431,7 @@ export default function TopHeader() {
               </select>
               <button
                 type="submit"
-                className="border-gold/25 bg-gold/15 text-gold hover:bg-gold/25 h-8 rounded-md border px-3 text-[13px] font-semibold transition-colors"
+                className="header-btn px-3"
               >
                 Go
               </button>
@@ -453,14 +454,14 @@ export default function TopHeader() {
                 type="button"
                 onClick={handleCommandPaletteOpen}
                 data-tour="app-search"
-                className="inline-flex h-8 items-center gap-2 rounded-md border border-white/10 bg-white/[0.04] px-2.5 text-[13px] font-semibold text-zinc-200 transition-colors hover:bg-white/[0.1] hover:text-white"
+                className="header-btn px-2.5"
                 title="Search app commands (Ctrl K)"
                 aria-label="Search app commands (Ctrl K)"
                 aria-keyshortcuts="Control+K Meta+K"
               >
                 <Search className="h-3.5 w-3.5" strokeWidth={2} />
                 <span className="hidden md:inline">App search</span>
-                <kbd className="hidden rounded border border-white/10 px-1.5 py-0.5 text-[10px] font-medium text-zinc-500 xl:inline">
+                <kbd className="hidden font-sans text-2xs font-medium text-zinc-400 xl:inline">
                   Ctrl K
                 </kbd>
               </button>
@@ -472,7 +473,7 @@ export default function TopHeader() {
                   setIsAccountMenuOpen(false);
                   setIsActionsOpen((open) => !open);
                 }}
-                className="inline-flex h-10 w-10 items-center justify-center rounded-md border border-white/10 bg-white/[0.04] text-zinc-300 transition-colors hover:bg-white/[0.1] hover:text-white sm:h-8 sm:w-8"
+                className="header-btn"
                 title="More actions"
                 aria-label="More header actions"
                 aria-expanded={isActionsOpen}
@@ -509,7 +510,7 @@ export default function TopHeader() {
                 type="button"
                 onClick={handlePageTourOpen}
                 data-tour="guided-tour-trigger"
-                className="border-gold/25 bg-gold/10 text-gold hover:bg-gold/20 inline-flex h-10 w-10 items-center justify-center rounded-md border transition-colors sm:h-8 sm:w-8"
+                className="header-btn"
                 title={`Start the ${currentTour.label} tour`}
                 aria-label={`Start the ${currentTour.label} tour`}
               >
@@ -520,35 +521,34 @@ export default function TopHeader() {
             <NotificationCenter />
             {!loading &&
               (lightMode ? (
-                <div className="flex items-center gap-2">
-                  <span className="hidden text-[13px] font-medium text-zinc-300 sm:inline">
-                    Without Battle.net
-                  </span>
-                  <button
-                    onClick={disableLightMode}
-                    aria-label="Connect Battle.net"
-                    className="rounded-md border border-white/10 bg-white/5 px-3 py-1.5 text-[13px] font-semibold whitespace-nowrap text-zinc-100 transition-colors hover:bg-white/10"
-                  >
+                <button
+                  type="button"
+                  onClick={disableLightMode}
+                  aria-label="Connect Battle.net"
+                  title="Connect to see your characters and the vault. Sims work without it."
+                  className="header-btn px-3 whitespace-nowrap"
+                >
+                  <BattleNetIcon className="h-4 w-4 text-[#148eff]" />
+                  <span>
                     Connect<span className="hidden sm:inline"> Battle.net</span>
-                  </button>
-                </div>
+                  </span>
+                </button>
               ) : user ? (
                 <div ref={accountMenuRef} className="relative flex items-center gap-2">
-                  <div className="bg-border hidden h-6 w-px sm:block" />
                   <button
                     type="button"
                     onClick={() => {
                       setIsActionsOpen(false);
                       setIsAccountMenuOpen((open) => !open);
                     }}
-                    className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-white/10 bg-white/[0.04] transition-colors hover:bg-white/[0.1] sm:h-9 sm:w-9"
+                    className="group inline-flex h-10 w-10 items-center justify-center rounded-full focus-visible:outline-none sm:h-8 sm:w-8"
                     aria-label={`Account menu for ${user.battletag}`}
                     title={`Account menu for ${user.battletag}`}
                     data-tour="profile-menu"
                     aria-expanded={isAccountMenuOpen}
                     aria-haspopup="menu"
                   >
-                    <span className="bg-gold/20 text-gold ring-gold/30 flex h-8 w-8 items-center justify-center rounded-full text-xs font-bold ring-1 sm:h-7 sm:w-7">
+                    <span className="bg-gold/20 text-gold ring-gold/30 group-hover:bg-gold/30 group-hover:ring-gold/60 group-focus-visible:ring-gold flex h-8 w-8 items-center justify-center rounded-full text-xs font-semibold ring-1 transition-colors group-focus-visible:ring-2">
                       {user.battletag.trim().charAt(0).toUpperCase() || '?'}
                     </span>
                     <span className="sr-only">{user.battletag}</span>
@@ -566,7 +566,7 @@ export default function TopHeader() {
                             {user.battletag.trim().charAt(0).toUpperCase() || '?'}
                           </div>
                           <div className="min-w-0">
-                            <p className="text-[10px] font-semibold tracking-[0.16em] text-zinc-500 uppercase">
+                            <p className="text-2xs font-semibold text-zinc-400">
                               BattleTag
                             </p>
                             <p className="truncate text-sm font-semibold text-zinc-100">
@@ -657,9 +657,10 @@ export default function TopHeader() {
               ) : (
                 <button
                   onClick={handleLoginClick}
-                  className="rounded-md bg-[#0074e0] px-4 py-1.5 text-[13px] font-semibold text-white shadow-sm transition-colors hover:bg-[#005fb8]"
+                  className="header-btn px-3 whitespace-nowrap"
                 >
-                  Login with Battle.net
+                  <BattleNetIcon className="h-4 w-4 text-[#148eff]" />
+                  Sign in with Battle.net
                 </button>
               ))}
           </div>
@@ -677,13 +678,13 @@ export default function TopHeader() {
               onChange={(e) => setCharacterName(e.target.value)}
               onFocus={() => setIsRecentSearchOpen(true)}
               placeholder="Character"
-              className="border-border bg-surface-2 h-10 min-w-0 flex-1 rounded-md border px-2.5 text-[13px] text-zinc-200 placeholder:text-zinc-500 focus:border-zinc-500 focus:outline-none sm:h-8"
+              className="field-sm flex-1"
               aria-label="Character name"
             />
             <select
               value={characterRegion}
               onChange={(e) => setCharacterRegion(e.target.value)}
-              className="border-border bg-surface-2 h-10 w-14 rounded-md border px-1.5 text-[13px] text-zinc-200 focus:border-zinc-500 focus:outline-none sm:h-8 sm:w-16 sm:px-2"
+              className="field-sm w-16"
               aria-label="Character region"
             >
               <option value="us">US</option>
@@ -694,7 +695,7 @@ export default function TopHeader() {
             <select
               value={characterRealm}
               onChange={(e) => setCharacterRealm(e.target.value)}
-              className="border-border bg-surface-2 h-10 w-24 rounded-md border px-1.5 text-[13px] text-zinc-200 focus:border-zinc-500 focus:outline-none sm:h-8 sm:w-28 sm:px-2"
+              className="field-sm w-24 sm:w-28"
               aria-label="Character realm"
             >
               {realmOptions.length === 0 ? (
@@ -709,7 +710,7 @@ export default function TopHeader() {
             </select>
             <button
               type="submit"
-              className="border-gold/25 bg-gold/15 text-gold hover:bg-gold/25 h-10 rounded-md border px-3 text-[13px] font-semibold transition-colors sm:h-8"
+              className="header-btn px-3"
             >
               Go
             </button>

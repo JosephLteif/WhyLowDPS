@@ -72,6 +72,18 @@ describe('GuidedTourProvider', () => {
     expect(localStorage.getItem('whylowdps_guided_tours_v1')).toContain('app-overview');
   });
 
+  it('leaves out steps for controls that are not on the page', async () => {
+    const user = userEvent.setup();
+    render(
+      <GuidedTourProvider>
+        <TourLauncher />
+      </GuidedTourProvider>
+    );
+    await user.click(screen.getByRole('button', { name: 'Start tour' }));
+    await user.click(screen.getByRole('button', { name: /next/i }));
+    expect(screen.getByRole('dialog', { name: /make the dashboard yours/i })).toBeInTheDocument();
+  });
+
   it('scrolls an off-screen step target before measuring the spotlight', async () => {
     const user = userEvent.setup();
     const scrollIntoView = vi.fn();

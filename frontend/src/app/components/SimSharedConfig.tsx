@@ -29,7 +29,12 @@ import { useGuidedTour } from './GuidedTour';
 import { pluralize } from '../lib/result-summary';
 import { SAMPLE_CHARACTER_SIMC } from '../lib/sample-character';
 import { simPageTitle } from '../lib/simulation-routes';
-import { normalizeClipboardTextPayload, splitSimcProfiles, validateChecksum } from '../lib/simc-input-utils';
+import {
+  missingGearWarning,
+  normalizeClipboardTextPayload,
+  splitSimcProfiles,
+  validateChecksum,
+} from '../lib/simc-input-utils';
 
 async function withTimeout<T>(promise: Promise<T>, timeoutMs: number): Promise<T> {
   return await Promise.race([
@@ -102,6 +107,10 @@ export default function SimSharedConfig() {
     const info = parseCharacterInfo(simcInput);
     return info?.kind === 'character' ? info : null;
   }, [simcInput]);
+  const gearWarning = useMemo(
+    () => (detectedCharacterInfo ? missingGearWarning(simcInput) : null),
+    [detectedCharacterInfo, simcInput]
+  );
   const detectedDungeonInfo = useMemo(() => {
     const info = parseCharacterInfo(simcFooter);
     return info?.kind === 'dungeon' ? info : null;
@@ -152,7 +161,7 @@ export default function SimSharedConfig() {
 
   useEffect(() => {
     refreshRoutes();
-  }, [refreshRoutes]);
+  }, [refreshRoutes, pathname]);
 
   const handleViewDungeonDetails = () => {
     if (!detectedDungeonInfo || !simcFooter) return;
@@ -391,7 +400,7 @@ export default function SimSharedConfig() {
 
   return (
     <div className="mb-6 space-y-3">
-      <h1 className="text-2xl font-semibold tracking-tight text-white">
+      <h1 className="page-title">
         {simPageTitle(normalizedPath)}
       </h1>
       {banner && (
@@ -412,7 +421,7 @@ export default function SimSharedConfig() {
           className={`space-y-3 ${detectedCharacterInfo ? 'border-border/70 border-t pt-4' : ''}`}
         >
         <div className="flex items-center justify-between">
-          <h2 className="text-[15px] font-medium text-zinc-100">SimC addon export</h2>
+          <h2 className="section-title">SimC export</h2>
           <SimcProfileDropdown
             historyDropdownRef={historyDropdownRef}
             historyDropdownOpen={historyDropdownOpen}
@@ -445,6 +454,16 @@ export default function SimSharedConfig() {
         />
         {!detectedCharacterInfo && !simcInput.trim() && (
           <p className="text-sm text-zinc-300">
+            The /simc command comes with the free{' '}
+            <a
+              href="https://www.curseforge.com/wow/addons/simulationcraft"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-gold hover:text-gold-light font-semibold underline underline-offset-2"
+            >
+              Simulationcraft addon
+            </a>
+            , so install that first.{' '}
             No export to hand?{' '}
             <button
               type="button"
@@ -460,12 +479,25 @@ export default function SimSharedConfig() {
           </p>
         )}
         </div>
+        {gearWarning && (
+          <div
+            role="status"
+            className="flex items-center gap-2 rounded-lg border border-amber-500/20 bg-amber-500/5 px-3 py-2"
+          >
+            <AlertTriangle
+              className="h-4 w-4 shrink-0 text-amber-400"
+              strokeWidth={1.5}
+              aria-hidden="true"
+            />
+            <p className="text-sm text-amber-300">{gearWarning}</p>
+          </div>
+        )}
         {checksumStatus === 'invalid' && (
           <div className="flex items-center gap-2 rounded-lg border border-amber-500/20 bg-amber-500/5 px-3 py-2">
             <AlertTriangle className="h-4 w-4 shrink-0 text-amber-400" strokeWidth={1.5} />
-            <p className="text-[14px] text-amber-300">
-              This input appears to have been manually edited. Results may not reflect your actual
-              in-game character.
+            <p className="text-sm text-amber-300">
+              This export was changed after it was copied, so results may not match your character
+              in game.
             </p>
           </div>
         )}
@@ -476,6 +508,10 @@ export default function SimSharedConfig() {
             onViewDetails={handleViewDungeonDetails}
             isSaving={isSavingRoute}
             isAlreadySaved={isRouteAlreadySaved}
+            onRemove={() => {
+              setSimcFooter('');
+              setBanner({ text: 'Route removed from this sim', id: Date.now() });
+            }}
           />
         )}
 
@@ -492,12 +528,12 @@ export default function SimSharedConfig() {
         >
         <div className="flex items-center justify-between gap-4">
           <div className="flex items-center gap-2">
-            <Package className="h-4 w-4 text-zinc-500" strokeWidth={2} />
-            <span className="text-[13px] font-medium text-zinc-300">Dungeon route</span>
+            <Package className="h-4 w-4 text-zinc-400" strokeWidth={2} />
+            <span className="text-xs font-medium text-zinc-300">Dungeon route</span>
           </div>
           <button
             onClick={() => setIsRouteModalOpen(true)}
-            className="flex items-center gap-1.5 rounded-md border border-white/10 bg-white/5 px-2.5 py-1 text-[13px] font-medium text-zinc-200 transition-all hover:border-white/20 hover:bg-white/10 hover:text-white"
+            className="flex items-center gap-1.5 rounded-lg border border-white/10 bg-white/5 px-2.5 py-1 text-xs font-medium text-zinc-200 transition-all hover:border-white/20 hover:bg-white/10 hover:text-white"
           >
             <span>{pluralize(savedRoutes.length, 'saved route')}</span>
             <ChevronDown className="h-3.5 w-3.5" strokeWidth={2} />
@@ -516,8 +552,8 @@ export default function SimSharedConfig() {
           isOpen={!!deleteProfileId}
           onClose={() => setDeleteProfileId(null)}
           onConfirm={handleDeleteProfile}
-          title="Delete SimC Profile"
-          message={`Are you sure you want to delete the saved SimC profile for ${deleteTargetProfile?.name || 'this character'}? This action cannot be undone.`}
+          title="Delete saved export"
+          message={`Delete the saved SimC export for ${deleteTargetProfile?.name || 'this character'}? This can't be undone.`}
           confirmLabel="Delete"
           cancelLabel="Cancel"
           variant="danger"

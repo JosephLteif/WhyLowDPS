@@ -510,7 +510,7 @@ export default function CharacterClient() {
     return (
       <div className="flex h-96 flex-col items-center justify-center gap-4">
         <div className="border-t-gold h-10 w-10 animate-spin rounded-full border-2 border-zinc-800" />
-        <p className="text-sm font-medium text-zinc-500">Loading Character Profile...</p>
+        <p className="text-sm font-medium text-zinc-400">Loading Character Profile...</p>
       </div>
     );
   }
@@ -522,12 +522,12 @@ export default function CharacterClient() {
           <AlertTriangle className="h-8 w-8" strokeWidth={2} />
         </div>
         <h2 className="mb-2 text-xl font-bold text-zinc-200">Character Not Found</h2>
-        <p className="mb-6 text-zinc-500">{error}</p>
+        <p className="mb-6 text-zinc-400">{error}</p>
         <button
           onClick={() => fetchCharacterData(true)}
           className="rounded-lg bg-zinc-800 px-6 py-2 text-sm font-bold text-zinc-200 transition-colors hover:bg-zinc-700"
         >
-          Try Again
+          Try again
         </button>
       </div>
     );
@@ -581,8 +581,8 @@ export default function CharacterClient() {
       <div className="flex flex-col items-start justify-between gap-4 md:flex-row md:items-center">
         <div>
           <div className="flex items-center gap-3">
-            <h1 className="text-3xl font-black tracking-tight text-white">{profileName}</h1>
-            <span className="rounded-full bg-zinc-800 px-3 py-1 text-xs font-bold tracking-wider text-zinc-400 uppercase">
+            <h1 className="page-title">{profileName}</h1>
+            <span className="rounded-full bg-zinc-800 px-3 py-1 text-xs font-bold text-zinc-400">
               {[
                 profileLevel !== null ? `Lv ${profileLevel}` : null,
                 profileRaceName,
@@ -592,12 +592,12 @@ export default function CharacterClient() {
                 .join(' ') || 'Profile details unavailable'}
             </span>
             <div className="bg-gold/10 ring-gold/20 flex items-center gap-2 rounded-lg px-3 py-1 ring-1">
-              <span className="text-gold/70 text-[10px] font-bold tracking-widest uppercase">
-                ILVL
+              <span className="text-gold/70 text-2xs font-bold">
+                iLvl
               </span>
               <span className="text-gold text-sm font-black">{equippedItemLevel ?? '—'}</span>
               {averageItemLevel !== null && averageItemLevel !== equippedItemLevel && (
-                <span className="text-gold/40 text-[11px] font-bold">({averageItemLevel})</span>
+                <span className="text-gold/40 text-2xs font-bold">({averageItemLevel})</span>
               )}
             </div>
             <button
@@ -613,7 +613,7 @@ export default function CharacterClient() {
                 className="ml-2 flex items-center gap-1.5 rounded border border-rose-400/35 bg-rose-500/15 px-3 py-1 text-xs font-bold text-rose-200 backdrop-blur-sm hover:bg-rose-500/25 active:scale-95"
               >
                 <Heart className="h-4 w-4" strokeWidth={2} />
-                Open Wishlist
+                Open wishlist
               </Link>
             ) : null}
             {savedProfiles.length > 0 && (
@@ -688,18 +688,18 @@ export default function CharacterClient() {
                 title={trackSaving ? 'Track Character (Saving...)' : 'Track Character'}
                 description="Add this character to your tracked characters on the dashboard."
                 titleClassName="text-xs font-bold text-zinc-200"
-                descriptionClassName="text-[11px] text-zinc-400"
+                descriptionClassName="text-2xs text-zinc-400"
               />
             </div>
           </div>
           {trackError && (
             <p className="mt-1 text-xs text-red-400">Track Character failed: {trackError}</p>
           )}
-          <p className="mt-1 font-medium text-zinc-500">
+          <p className="mt-1 font-medium text-zinc-400">
             {profileRealmName} - {region.toUpperCase()}
           </p>
           {lastRefreshedAt ? (
-            <p className="mt-1 text-xs text-zinc-500">
+            <p className="mt-1 text-xs text-zinc-400">
               Last refreshed at {new Date(lastRefreshedAt).toLocaleString()}
             </p>
           ) : null}
@@ -742,8 +742,8 @@ export default function CharacterClient() {
         isOpen={deleteModalOpen}
         onClose={() => setDeleteModalOpen(false)}
         onConfirm={handleDeleteProfiles}
-        title="Delete SimC Profiles"
-        message={`Are you sure you want to delete all saved SimC profiles for ${profileName}? This action cannot be undone.`}
+        title="Delete saved exports"
+        message={`Delete all saved SimC exports for ${profileName}? This can't be undone.`}
         confirmLabel="Delete"
         cancelLabel="Cancel"
         variant="danger"

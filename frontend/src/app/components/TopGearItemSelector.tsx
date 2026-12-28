@@ -41,6 +41,7 @@ import {
 import { useTopGearLimitWarnings } from './top-gear/useTopGearLimitWarnings';
 import { useTopGearState } from './top-gear/useTopGearState';
 import StickyPageHeader from './StickyPageHeader';
+import { useNotifications } from './shared/NotificationSystem';
 
 interface TopGearItemSelectorProps {
   resolved: ResolveGearResponse;
@@ -302,6 +303,7 @@ export default function TopGearItemSelector({
   const [loadingOtherTierOptions, setLoadingOtherTierOptions] = useState(false);
   const [isVariantStudioOpen, setVariantStudioOpen] = useState(false);
   const [showAllLowLevelByGroup, setShowAllLowLevelByGroup] = useState<Record<string, boolean>>({});
+  const { notify } = useNotifications();
   const [contextMenu, setContextMenu] = useState<{
     item: ResolvedItem;
     x: number;
@@ -545,13 +547,19 @@ export default function TopGearItemSelector({
         }
       };
 
+      // A key press has no pointer position, so open next to the button instead.
+      const fromKeyboard = event.clientX === 0 && event.clientY === 0;
+      const buttonRect = event.currentTarget.getBoundingClientRect();
+      const x = fromKeyboard ? buttonRect.left : event.clientX;
+      const y = fromKeyboard ? buttonRect.bottom : event.clientY;
+
       const openAsync = async () => {
         const canAddGem = globalAffixesEnabled ? false : getGemAvailability(item);
         const canAddEnchant = globalAffixesEnabled ? false : await getEnchantAvailability(item);
         setContextMenu({
           item,
-          x: event.clientX,
-          y: event.clientY,
+          x,
+          y,
           availability: {
             canAddEnchant,
             canAddGem,
@@ -1104,13 +1112,7 @@ export default function TopGearItemSelector({
         icon: item.icon,
         quality: effectiveQuality,
         quality_color:
-          effectiveQuality === 5
-            ? '#ff8000'
-            : effectiveQuality === 4
-              ? QUALITY_COLORS[4]
-              : effectiveQuality === 3
-                ? '#0070dd'
-                : '#1eff00',
+          QUALITY_COLORS[effectiveQuality] ?? QUALITY_COLORS[2],
         tag: isCraftedSource(item)
           ? (item.instance_name || item.encounter || 'Crafted')
           : 'Search',
@@ -1135,8 +1137,10 @@ export default function TopGearItemSelector({
 
       const nextResolved = { ...resolved, slots: { ...resolved.slots } };
       slots.forEach((s) => {
+        // An empty slot, such as the off hand next to a staff, is missing from the export.
+        nextResolved.slots[s] ??= { equipped: null, alternatives: [] };
         const targetSlot = nextResolved.slots[s];
-        if (targetSlot && !targetSlot.alternatives.find((a) => a.uid === uid)) {
+        if (!targetSlot.alternatives.find((a) => a.uid === uid)) {
           const slotUid = makeUid({
             item_id: item.item_id,
             bonus_ids: bonusIds,
@@ -1178,6 +1182,11 @@ export default function TopGearItemSelector({
       rememberLimitWarningCandidate(lastAddedUid, Boolean(embellishment));
       onItemAdded(slot, newItem.simc_string, 'bags');
       setAddItemOpen(false);
+      notify({
+        title: `Added ${item.name}`,
+        description: 'It is selected for this comparison.',
+        variant: 'success',
+      });
     },
     [
       resolved,
@@ -1187,6 +1196,7 @@ export default function TopGearItemSelector({
       onItemAdded,
       setAddItemOpen,
       rememberLimitWarningCandidate,
+      notify,
     ]
   );
 
@@ -2268,14 +2278,14 @@ export default function TopGearItemSelector({
         className="mb-4"
         left={
           <div className="flex items-center gap-4">
-            <h2 className="text-[15px] font-semibold text-zinc-100">
+            <h2 className="text-base font-semibold text-zinc-100">
               Select items
             </h2>
             <button
               onClick={() => openAddItem()}
-              className="flex items-center gap-1.5 rounded-md border border-gold/45 bg-gold/[0.12] px-2.5 py-1 text-[12px] font-semibold text-gold transition-colors hover:bg-gold/[0.2]"
+              className="btn-sm"
             >
-              Add Item
+              Add item
             </button>
             <button
               onClick={() => setVariantStudioOpen(true)}
@@ -2287,7 +2297,7 @@ export default function TopGearItemSelector({
                     ? 'No compatible equipped or selected items are available for Enchant & Gem Rules.'
                     : 'Open Enchant & Gem Rules'
               }
-              className="flex items-center gap-1.5 rounded-md border border-white/12 bg-white/[0.04] px-2.5 py-1 text-[12px] font-semibold text-zinc-200 transition-colors hover:bg-white/[0.08] disabled:cursor-not-allowed disabled:opacity-50"
+              className="flex items-center gap-1.5 rounded-lg border border-white/12 bg-white/[0.04] px-2.5 py-1 text-2xs font-semibold text-zinc-200 transition-colors hover:bg-white/[0.08] disabled:cursor-not-allowed disabled:opacity-50"
             >
               Enchant & Gem Rules
               {savedVariantCount > 0 ? (

@@ -28,7 +28,7 @@ export default function SimResultTalentsCard({ talentString }: SimResultTalentsC
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between gap-3 border-b border-white/5 pb-3">
-        <h3 className="text-xs font-bold uppercase tracking-wider text-zinc-500">
+        <h3 className="section-title">
           {specLabel ? (
             <>
               Specialization: <span className="text-gold">{specLabel}</span>
@@ -39,7 +39,7 @@ export default function SimResultTalentsCard({ talentString }: SimResultTalentsC
         </h3>
         <Link
           href={`/talent-playground?talent=${encodeURIComponent(talentString)}&name=${encodeURIComponent(specLabel ? `${specLabel} Result` : 'Sim Result')}`}
-          className="rounded border border-white/10 bg-black/20 px-2 py-1 text-[10px] font-bold text-zinc-300 hover:bg-white/10 hover:text-white"
+          className="rounded border border-white/10 bg-black/20 px-2 py-1 text-2xs font-bold text-zinc-300 hover:bg-white/10 hover:text-white"
         >
           Playground
         </Link>

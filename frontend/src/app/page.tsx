@@ -248,7 +248,6 @@ function isLightModeBlockedHref(href: string): boolean {
     href === '/settings' ||
     href === '/characters' ||
     href.startsWith('/character') ||
-    href === '/wishlist' ||
     href === '/talent-playground'
   );
 }
@@ -1453,20 +1452,20 @@ export default function Home() {
     <div className="space-y-5 pb-8">
       <div className="flex items-end justify-between">
         <div data-tour="dashboard-heading">
-          <h1 className="text-xl font-semibold text-zinc-100">Simulation Dashboard</h1>
+          <h1 className="page-title">Simulation dashboard</h1>
           <p className="mt-1 text-sm text-zinc-400">
             Live simulation activity, system health, and recent results.
           </p>
         </div>
         <div className="flex items-center gap-2">
           <div
-            className="hidden rounded-md border border-white/10 bg-black/20 px-2.5 py-1.5 text-[11px] text-zinc-300 md:block"
+            className="hidden rounded-md border border-white/10 bg-black/20 px-2.5 py-1.5 text-2xs text-zinc-300 md:block"
             title={`US reset at ${formatLocalDateTime(usNextResetMs)} (your local time)`}
           >
             <span className="font-semibold text-zinc-200">US reset:</span> {usResetCountdown}
           </div>
           <div
-            className="hidden rounded-md border border-white/10 bg-black/20 px-2.5 py-1.5 text-[11px] text-zinc-300 md:block"
+            className="hidden rounded-md border border-white/10 bg-black/20 px-2.5 py-1.5 text-2xs text-zinc-300 md:block"
             title={`EU reset at ${formatLocalDateTime(euNextResetMs)} (your local time)`}
           >
             <span className="font-semibold text-zinc-200">EU reset:</span> {euResetCountdown}
@@ -1499,7 +1498,7 @@ export default function Home() {
       >
         <div>
           <p className="text-sm font-semibold text-zinc-200">Dashboard Widgets</p>
-          <p className="text-xs text-zinc-500">Add, remove, and reorder dashboard sections.</p>
+          <p className="text-xs text-zinc-400">Add, remove, and reorder dashboard sections.</p>
         </div>
         <div className="flex items-center gap-2">
           {dashboardEditMode && (
@@ -1514,7 +1513,7 @@ export default function Home() {
               {showDashboardAddMenu && (
                 <div className="absolute right-0 z-50 mt-1 w-52 rounded-md border border-white/10 bg-[#111218] p-1 shadow-xl">
                   {hiddenDashboardWidgets.length === 0 ? (
-                    <div className="px-2 py-1.5 text-xs text-zinc-500">All widgets are visible</div>
+                    <div className="px-2 py-1.5 text-xs text-zinc-400">All widgets are visible</div>
                   ) : (
                     hiddenDashboardWidgets.map((widget) => (
                       <button
@@ -1567,18 +1566,18 @@ export default function Home() {
             <section className="space-y-2">
               {dashboardEditMode && (
                 <div className="flex flex-wrap items-center gap-1 rounded-lg border border-white/10 bg-black/20 p-1.5">
-                  <span className="px-1.5 text-[11px] font-semibold uppercase tracking-wide text-zinc-500">
+                  <span className="px-1.5 text-2xs font-semibold text-zinc-400">
                     Stats Cards
                   </span>
                   {hiddenStatCards.length === 0 ? (
-                    <span className="px-1.5 text-[11px] text-zinc-500">All visible</span>
+                    <span className="px-1.5 text-2xs text-zinc-400">All visible</span>
                   ) : (
                     hiddenStatCards.map((id) => (
                       <button
                         key={`show-stat-${id}`}
                         type="button"
                         onClick={() => addStatCard(id)}
-                        className="rounded border border-white/10 bg-black/20 px-2 py-0.5 text-[11px] text-zinc-300 hover:bg-white/10"
+                        className="rounded border border-white/10 bg-black/20 px-2 py-0.5 text-2xs text-zinc-300 hover:bg-white/10"
                       >
                         Add{' '}
                         {id === 'active'
@@ -1649,7 +1648,7 @@ export default function Home() {
                       >
                         <div className="flex items-start justify-between gap-2">
                           <div className="min-w-0">
-                            <p className="text-xs uppercase tracking-wide text-zinc-500">
+                            <p className="text-xs text-zinc-400">
                               {metric.label}
                             </p>
                             <p
@@ -1667,7 +1666,7 @@ export default function Home() {
                                 type="button"
                                 onClick={() => removeStatCard(id)}
                                 disabled={visibleStatCards.length <= 1}
-                                className="rounded border border-red-500/30 bg-red-500/10 px-1.5 py-0.5 text-[10px] font-semibold text-red-300 hover:bg-red-500/20 disabled:cursor-not-allowed disabled:opacity-40"
+                                className="rounded border border-red-500/30 bg-red-500/10 px-1.5 py-0.5 text-2xs font-semibold text-red-300 hover:bg-red-500/20 disabled:cursor-not-allowed disabled:opacity-40"
                               >
                                 Remove
                               </button>
@@ -1702,7 +1701,7 @@ export default function Home() {
               <div className="mb-3 flex items-center justify-between">
                 <div>
                   <h2 className="text-sm font-semibold text-zinc-200">Simulation Activity</h2>
-                  <p className="text-xs text-zinc-500">{getActivityPeriodTitle(activityPeriod)}</p>
+                  <p className="text-xs text-zinc-400">{getActivityPeriodTitle(activityPeriod)}</p>
                 </div>
                 <div className="flex items-center gap-1 rounded-md border border-white/10 bg-black/20 p-1">
                   {ACTIVITY_PERIOD_OPTIONS.map((option) => (
@@ -1710,7 +1709,7 @@ export default function Home() {
                       key={option.value}
                       type="button"
                       onClick={() => setActivityPeriod(option.value)}
-                      className={`rounded px-2 py-1 text-[11px] font-semibold transition-colors ${
+                      className={`rounded px-2 py-1 text-2xs font-semibold transition-colors ${
                         activityPeriod === option.value
                           ? 'bg-gold/15 text-gold'
                           : 'text-zinc-400 hover:bg-white/10 hover:text-zinc-200'
@@ -1791,11 +1790,11 @@ export default function Home() {
                             <form onSubmit={addCustomQuickLink} className="space-y-3 p-2">
                               <div>
                                 <p className="text-xs font-semibold text-zinc-200">Add Custom URL</p>
-                                <p className="mt-1 text-[11px] text-zinc-500">
+                                <p className="mt-1 text-2xs text-zinc-400">
                                   Save any http:// or https:// destination to this dashboard.
                                 </p>
                               </div>
-                              <label className="block text-[11px] font-semibold text-zinc-400">
+                              <label className="block text-2xs font-semibold text-zinc-400">
                                 Name
                                 <input
                                   value={customQuickLinkLabel}
@@ -1806,7 +1805,7 @@ export default function Home() {
                                   className="mt-1 w-full rounded-md border border-white/10 bg-black/20 px-2.5 py-2 text-sm font-normal text-zinc-100 outline-none placeholder:text-zinc-600 focus:border-gold/60"
                                 />
                               </label>
-                              <label className="block text-[11px] font-semibold text-zinc-400">
+                              <label className="block text-2xs font-semibold text-zinc-400">
                                 URL
                                 <input
                                   type="url"
@@ -1818,7 +1817,7 @@ export default function Home() {
                                 />
                               </label>
                               <fieldset>
-                                <legend className="mb-1.5 text-[11px] font-semibold text-zinc-400">
+                                <legend className="mb-1.5 text-2xs font-semibold text-zinc-400">
                                   Icon
                                 </legend>
                                 <div
@@ -1882,7 +1881,7 @@ export default function Home() {
                                 Add Custom URL
                               </button>
                               {addableQuickLinks.length === 0 ? (
-                                <div className="px-2 py-1.5 text-xs text-zinc-500">No links to add</div>
+                                <div className="px-2 py-1.5 text-xs text-zinc-400">No links to add</div>
                               ) : (
                                 addableQuickLinks.map((link) => (
                                   <button
@@ -1893,7 +1892,7 @@ export default function Home() {
                                   >
                                     <QuickLinkIcon
                                       name={link.icon}
-                                      className="h-3.5 w-3.5 shrink-0 text-zinc-500"
+                                      className="h-3.5 w-3.5 shrink-0 text-zinc-400"
                                     />
                                     <span className="truncate">{link.label}</span>
                                   </button>
@@ -1931,7 +1930,7 @@ export default function Home() {
               </div>
               {quickLinksEditMode && (
                 <div className="mb-3 flex flex-wrap items-center gap-1 rounded-lg border border-white/10 bg-black/20 p-1.5">
-                  <span className="px-1.5 text-[11px] font-semibold uppercase tracking-wide text-zinc-500">
+                  <span className="px-1.5 text-2xs font-semibold text-zinc-400">
                     Height
                   </span>
                   {QUICK_LINKS_HEIGHT_OPTIONS.map((option) => (
@@ -1940,7 +1939,7 @@ export default function Home() {
                       type="button"
                       onClick={() => persistQuickLinksHeight(option.value)}
                       aria-pressed={quickLinksHeight === option.value}
-                      className={`rounded border px-2 py-1 text-[11px] font-semibold transition-colors ${
+                      className={`rounded border px-2 py-1 text-2xs font-semibold transition-colors ${
                         quickLinksHeight === option.value
                           ? 'border-gold/50 bg-gold/15 text-gold'
                           : 'border-white/10 bg-black/20 text-zinc-400 hover:bg-white/10 hover:text-zinc-200'
@@ -1988,7 +1987,7 @@ export default function Home() {
                               };
                               event.preventDefault();
                             }}
-                            className="inline-flex h-9 w-7 shrink-0 touch-none cursor-grab items-center justify-center rounded-md border border-white/10 bg-black/20 text-zinc-500 hover:bg-white/10 hover:text-zinc-200"
+                            className="inline-flex h-9 w-7 shrink-0 touch-none cursor-grab items-center justify-center rounded-md border border-white/10 bg-black/20 text-zinc-400 hover:bg-white/10 hover:text-zinc-200"
                             title={`Drag ${link.label} to reorder`}
                             aria-label={`Drag ${link.label} to reorder`}
                           >
@@ -2008,12 +2007,12 @@ export default function Home() {
                             <span className="flex min-w-0 items-center gap-2">
                               <QuickLinkIcon
                                 name={link.icon}
-                                className="h-4 w-4 shrink-0 text-zinc-500"
+                                className="h-4 w-4 shrink-0 text-zinc-400"
                               />
                               <span className="min-w-0 truncate">{link.label}</span>
                             </span>
                             <ExternalLink
-                              className="h-3.5 w-3.5 shrink-0 text-zinc-500"
+                              className="h-3.5 w-3.5 shrink-0 text-zinc-400"
                               aria-hidden="true"
                             />
                           </a>
@@ -2028,7 +2027,7 @@ export default function Home() {
                             <span className="flex min-w-0 items-center gap-2">
                               <QuickLinkIcon
                                 name={link.icon}
-                                className="h-4 w-4 shrink-0 text-zinc-500"
+                                className="h-4 w-4 shrink-0 text-zinc-400"
                               />
                               <span className="min-w-0 truncate">{link.label}</span>
                             </span>
@@ -2070,7 +2069,7 @@ export default function Home() {
                   <div className="flex min-w-0 items-center gap-2">
                     <h2 className="text-sm font-semibold text-zinc-200">Tracked Characters</h2>
                     {trackedCharacters.length > 0 && (
-                      <span className="border-gold/25 bg-gold/10 text-gold rounded-full border px-2 py-0.5 text-[10px] font-semibold">
+                      <span className="border-gold/25 bg-gold/10 text-gold rounded-full border px-2 py-0.5 text-2xs font-semibold">
                         {trackedCharacters.length} tracked
                       </span>
                     )}
@@ -2084,7 +2083,7 @@ export default function Home() {
                         onClick={() =>
                           untrackAtIndex(Math.min(activeTrackedIndex, trackedCharacters.length - 1))
                         }
-                        className="rounded border border-red-500/30 bg-red-500/10 px-2 py-1 text-[11px] font-semibold text-red-300 hover:bg-red-500/20"
+                        className="rounded border border-red-500/30 bg-red-500/10 px-2 py-1 text-2xs font-semibold text-red-300 hover:bg-red-500/20"
                       >
                         Untrack
                       </button>
@@ -2097,7 +2096,7 @@ export default function Home() {
                         setTrackedRefreshToken((v) => v + 1);
                       }}
                       disabled={trackedRefreshing}
-                      className="rounded border border-white/10 bg-black/20 px-2 py-1 text-[11px] font-semibold text-zinc-200 hover:bg-white/10"
+                      className="rounded border border-white/10 bg-black/20 px-2 py-1 text-2xs font-semibold text-zinc-200 hover:bg-white/10"
                     >
                       {trackedRefreshing ? 'Refreshing...' : 'Refresh'}
                     </button>
@@ -2118,14 +2117,14 @@ export default function Home() {
                   const ts = lastRefreshedByCharacter[key];
                   if (!ts) return null;
                   return (
-                    <p className="mb-2 text-[11px] text-zinc-500">
+                    <p className="mb-2 text-2xs text-zinc-400">
                       Last refreshed at {new Date(ts).toLocaleString()}
                     </p>
                   );
                 })()}
                 <div className="flex min-h-0 flex-1 flex-col">
                   {mainCharacterOpen && trackedCharacters.length === 0 ? (
-                    <p className="text-sm text-zinc-500">
+                    <p className="text-sm text-zinc-400">
                       No tracked characters yet. Open a character and click Track Character.
                     </p>
                   ) : mainCharacterOpen && trackedCharacters.length > 0 ? (
@@ -2148,10 +2147,10 @@ export default function Home() {
                             className="flex h-full min-w-0 flex-col gap-3 rounded-xl bg-white/[0.02] p-3"
                           >
                             <div className="flex items-center justify-between gap-2">
-                              <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-zinc-500">
+                              <p className="text-2xs font-semibold text-zinc-400">
                                 Character overview
                               </p>
-                              <span className="rounded-full border border-white/10 bg-white/[0.03] px-2 py-0.5 text-[10px] text-zinc-500">
+                              <span className="rounded-full border border-white/10 bg-white/[0.03] px-2 py-0.5 text-2xs text-zinc-400">
                                 Profile
                               </span>
                             </div>
@@ -2227,14 +2226,14 @@ export default function Home() {
                             </div>
                           )}
                           <div className="border-gold/30 border-l-2 py-1 pl-3">
-                            <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-zinc-500">
+                            <p className="text-2xs font-semibold text-zinc-400">
                               Selected character
                             </p>
                             <div
-                              className={`mt-1 flex flex-wrap items-baseline gap-x-2 gap-y-1 text-zinc-200 ${trackedCompact ? 'text-[13px]' : 'text-sm'}`}
+                              className={`mt-1 flex flex-wrap items-baseline gap-x-2 gap-y-1 text-zinc-200 ${trackedCompact ? 'text-xs' : 'text-sm'}`}
                             >
                               <span className="font-semibold">{active.name}</span>
-                              <span className="text-zinc-500">
+                              <span className="text-zinc-400">
                                 {active.realm} · {active.region.toUpperCase()}
                               </span>
                             </div>
@@ -2245,10 +2244,10 @@ export default function Home() {
                             raiderIoUrl={`https://raider.io/characters/${active.region.toLowerCase()}/${active.realm.toLowerCase()}/${active.name.toLowerCase()}`}
                           />
                           <div
-                            className={`grid grid-cols-3 gap-2 border-y border-white/10 py-2 ${trackedCompact ? 'text-[11px]' : ''}`}
+                            className={`grid grid-cols-3 gap-2 border-y border-white/10 py-2 ${trackedCompact ? 'text-2xs' : ''}`}
                           >
                             <div className="min-w-0">
-                              <span className="block text-[10px] uppercase tracking-wide text-zinc-500">
+                              <span className="block text-2xs text-zinc-400">
                                 Level
                               </span>
                               <span className="mt-1 block truncate text-xs font-semibold text-zinc-100">
@@ -2256,7 +2255,7 @@ export default function Home() {
                               </span>
                             </div>
                             <div className="min-w-0">
-                              <span className="block text-[10px] uppercase tracking-wide text-zinc-500">
+                              <span className="block text-2xs text-zinc-400">
                                 Class
                               </span>
                               <span className="mt-1 block truncate text-xs font-semibold text-zinc-100">
@@ -2264,7 +2263,7 @@ export default function Home() {
                               </span>
                             </div>
                             <div className="min-w-0">
-                              <span className="block text-[10px] uppercase tracking-wide text-zinc-500">
+                              <span className="block text-2xs text-zinc-400">
                                 iLvl
                               </span>
                               <span className="mt-1 block truncate text-xs font-semibold text-zinc-100">
@@ -2319,7 +2318,7 @@ export default function Home() {
                                       Mythic+ Vault
                                     </p>
                                   </div>
-                                  <span className="text-[10px] text-zinc-500">
+                                  <span className="text-2xs text-zinc-400">
                                     {mainVault?.mplusRuns ?? 0} runs
                                   </span>
                                 </div>
@@ -2342,7 +2341,7 @@ export default function Home() {
                                         <div
                                         className={`flex h-full min-h-[7rem] flex-col rounded-lg border p-2.5 ${unlocked ? 'border-emerald-400/25 bg-emerald-400/[0.06]' : 'border-white/10 bg-black/25'}`}
                                         >
-                                        <div className="mb-1 flex items-center justify-between text-[11px]">
+                                        <div className="mb-1 flex items-center justify-between text-2xs">
                                           <span className="font-semibold text-zinc-200">
                                             Slot {idx + 1}
                                           </span>
@@ -2350,7 +2349,7 @@ export default function Home() {
                                             className={
                                               unlocked
                                                 ? 'font-bold text-emerald-400'
-                                                : 'text-zinc-500'
+                                                : 'text-zinc-400'
                                             }
                                           >
                                             {unlocked
@@ -2365,7 +2364,7 @@ export default function Home() {
                                               style={{ width: `${Math.max(6, progress * 100)}%` }}
                                             />
                                           </div>
-                                          <p className="mt-1 text-[10px] text-zinc-500">
+                                          <p className="mt-1 text-2xs text-zinc-400">
                                             Requires {threshold} runs
                                           </p>
                                         </div>
@@ -2383,7 +2382,7 @@ export default function Home() {
                                       Raid Vault
                                     </p>
                                   </div>
-                                  <span className="text-[10px] text-zinc-500">
+                                  <span className="text-2xs text-zinc-400">
                                     {mainVault?.raidKills ?? 0} kills
                                   </span>
                                 </div>
@@ -2406,7 +2405,7 @@ export default function Home() {
                                         <div
                                         className={`flex h-full min-h-[7rem] flex-col rounded-lg border p-2.5 ${unlocked ? 'border-emerald-400/25 bg-emerald-400/[0.06]' : 'border-white/10 bg-black/25'}`}
                                         >
-                                        <div className="mb-1 flex items-center justify-between text-[11px]">
+                                        <div className="mb-1 flex items-center justify-between text-2xs">
                                           <span className="font-semibold text-zinc-200">
                                             Slot {idx + 1}
                                           </span>
@@ -2414,7 +2413,7 @@ export default function Home() {
                                             className={
                                               unlocked
                                                 ? 'font-bold text-emerald-400'
-                                                : 'text-zinc-500'
+                                                : 'text-zinc-400'
                                             }
                                           >
                                             {unlocked
@@ -2429,7 +2428,7 @@ export default function Home() {
                                               style={{ width: `${Math.max(6, progress * 100)}%` }}
                                             />
                                           </div>
-                                          <p className="mt-1 text-[10px] text-zinc-500">
+                                          <p className="mt-1 text-2xs text-zinc-400">
                                             Requires {threshold} boss kills
                                           </p>
                                         </div>

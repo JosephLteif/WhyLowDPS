@@ -120,13 +120,13 @@ export default function CustomSelect({
         }}
         className={`flex w-full items-center justify-between rounded border border-border bg-surface-2 px-2.5 text-white transition-all hover:border-border-light focus:border-gold outline-none ${
           isHeader
-            ? 'py-2 text-[13px] font-medium'
-            : 'py-1.5 text-[11px] font-medium'
+            ? 'py-2 text-xs font-medium'
+            : 'py-1.5 text-2xs font-medium'
         }`}
       >
         <span className="flex min-w-0 items-center gap-2">
           {selected && renderIcon(selected)}
-          <span className={`truncate ${!selected ? (isHeader ? 'text-zinc-300' : 'text-zinc-500') : ''}`}>
+          <span className={`truncate ${!selected ? (isHeader ? 'text-zinc-300' : 'text-zinc-400') : ''}`}>
             {selected ? selected.label : placeholder}
           </span>
         </span>
@@ -165,22 +165,22 @@ export default function CustomSelect({
               <span
                 className={`flex min-w-0 items-center gap-2 ${
                   isHeader
-                    ? 'text-[10px] font-bold uppercase tracking-wider'
-                    : 'text-[11px] font-semibold'
+                    ? 'text-2xs font-semibold'
+                    : 'text-2xs font-semibold'
                 }`}
               >
                 {renderIcon(opt)}
                 <span className="truncate">{opt.label}</span>
               </span>
               {opt.desc && (
-                <span className={`text-[10px] ${opt.value === value ? 'text-gold/70' : 'text-zinc-500'}`}>
+                <span className={`text-2xs ${opt.value === value ? 'text-gold/70' : 'text-zinc-400'}`}>
                   {opt.desc}
                 </span>
               )}
             </div>
           ))}
           {options.length === 0 && (
-            <div className="px-3 py-2 text-[10px] italic text-zinc-500">No options available</div>
+            <div className="px-3 py-2 text-2xs italic text-zinc-400">No options available</div>
           )}
         </div>
       )}

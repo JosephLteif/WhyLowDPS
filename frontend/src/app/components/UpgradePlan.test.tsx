@@ -78,9 +78,7 @@ describe('UpgradePlan', () => {
 
     render(<UpgradePlan {...props} />);
 
-    await waitFor(() =>
-      expect(screen.getByText('No acquisition targets saved yet.')).toBeInTheDocument()
-    );
+    await waitFor(() => expect(screen.getByText('No drops saved yet.')).toBeInTheDocument());
     expect(window.localStorage.getItem(props.storageKey)).toBe(
       JSON.stringify([{ uid: 'missing-uid', completed: false }])
     );
@@ -101,7 +99,7 @@ describe('UpgradePlan', () => {
     render(<UpgradePlan {...props} />);
 
     expect(screen.getByText('1 item to acquire before upgrading.')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Open Wishlist' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'Open wishlist' })).toHaveAttribute(
       'href',
       '/wishlist?owner=us%3Atest-realm%3Atest'
     );

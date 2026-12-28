@@ -1,5 +1,8 @@
 import { fireEvent, render, screen } from '@testing-library/react';
+import type { ComponentProps } from 'react';
 import { describe, expect, it, vi } from 'vitest';
+import { fetchJson } from '../lib/api';
+import type { StatSnapshot } from '../lib/stat-snapshot';
 import type { ResultItem, TopGearResult } from '../lib/types';
 import TopGearResults from './TopGearResults';
 
@@ -22,7 +25,7 @@ const results: TopGearResult[] = [
   { name: 'Currently Equipped', dps: 100_000, delta: 0, items: [ring(1, 'Old Ring', true)] },
 ];
 
-const show = (isDropSim: boolean) =>
+const show = (isDropSim: boolean, props: Partial<ComponentProps<typeof TopGearResults>> = {}) =>
   render(
     <TopGearResults
       playerName="Tester"
@@ -32,6 +35,7 @@ const show = (isDropSim: boolean) =>
       equippedGear={{ finger1: ring(1, 'Old Ring') }}
       dpsError={100}
       enableWishlistActions={isDropSim}
+      {...props}
     />
   );
 
@@ -42,16 +46,17 @@ describe('TopGearResults', () => {
   it('opens Top Gear with the DPS and the character panel, then the rankings', () => {
     show(false);
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Tester');
-    expect(screen.getByText('Damage Per Second')).toBeInTheDocument();
+    // Once in the banner and once in its ranking row.
+    expect(screen.getAllByText('102,000')).toHaveLength(2);
     expect(screen.getByText('+2,000 DPS (+2.0%)')).toBeInTheDocument();
-    expect(screen.getByText('Margin of Error')).toBeInTheDocument();
-    expect(sectionTitles().slice(0, 2)).toEqual(['Character Panel', 'Rankings']);
+    expect(screen.getByText('Margin of error')).toBeInTheDocument();
+    expect(sectionTitles().slice(0, 2)).toEqual(['Character panel', 'Rankings']);
   });
 
   it('opens a drop sim with the best drop and the rankings', () => {
     show(true);
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Best drop: Sunfire Ring');
-    expect(screen.queryByText('Damage Per Second')).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Tester' })).not.toBeInTheDocument();
     expect(sectionTitles().slice(0, 2)).toEqual(['Rankings', 'Gear for the top result']);
   });
 
@@ -66,5 +71,62 @@ describe('TopGearResults', () => {
     fireEvent.click(screen.getAllByText('Early Band')[0]);
     expect(screen.getByText('Viewing: Combo 3')).toBeInTheDocument();
     expect(screen.getByText('+500 DPS (+0.5%)')).toBeInTheDocument();
+  });
+
+  describe('stats above the gear', () => {
+    const stats = {
+      primary: { key: 'intellect', label: 'Intellect', value: 2090 },
+      crit: { rating: 624, percent: 18.57 },
+    } as StatSnapshot;
+    const generatedInput =
+      '# Base Actor\nmage="Tester"\n### Combo 1\nfinger1=,id=1\n### Combo 2\nprofileset."Combo 2"+=finger1=,id=7';
+    const named = results.map((result) => ({
+      ...result,
+      profileset_name: result.delta === 0 ? 'Combo 1' : result.name,
+    }));
+    const button = () => screen.queryByRole('button', { name: 'Get stats for this setup' });
+
+    it('leaves the row out when an older result has no stats', () => {
+      show(false);
+      expect(screen.queryByText('Your current stats')).not.toBeInTheDocument();
+      expect(button()).not.toBeInTheDocument();
+      expect(screen.getByText('gear overview')).toBeInTheDocument();
+    });
+
+    it('shows the current stats at once, and offers the extra sim only for other setups', () => {
+      show(false, { simulatedStats: stats, generatedInput, results: named });
+      expect(screen.getByText('Your current stats')).toBeInTheDocument();
+      expect(screen.getByText('18.57%')).toBeInTheDocument();
+      expect(button()).toBeInTheDocument();
+      fireEvent.click(screen.getAllByText('Current gear').at(-1)!);
+      expect(screen.getByText('Your current stats')).toBeInTheDocument();
+      expect(button()).not.toBeInTheDocument();
+    });
+
+    it('keeps the current stats and offers another try when the extra sim fails', async () => {
+      show(false, { simulatedStats: stats, generatedInput, results: named, parentSimId: 'fail' });
+      vi.mocked(fetchJson).mockRejectedValueOnce(new Error('offline'));
+      fireEvent.click(button()!);
+      expect(await screen.findByRole('alert')).toHaveTextContent('Try again');
+      expect(screen.getByText('18.57%')).toBeInTheDocument();
+      expect(button()).toBeEnabled();
+    });
+
+    it('replaces the values and shows the change when the extra sim is done', async () => {
+      show(false, { simulatedStats: stats, generatedInput, results: named, parentSimId: 'done' });
+      vi.mocked(fetchJson).mockImplementation(async (url: string) =>
+        url.endsWith('/api/sim')
+          ? { id: 'extra' }
+          : {
+              status: 'done',
+              result: { simulated_stats: { ...stats, crit: { rating: 594, percent: 17.91 } } },
+            }
+      );
+      fireEvent.click(button()!);
+      expect(await screen.findByText('Stats with this setup')).toBeInTheDocument();
+      expect(screen.getByText('-0.66%')).toBeInTheDocument();
+      expect(button()).not.toBeInTheDocument();
+      vi.mocked(fetchJson).mockResolvedValue([]);
+    });
   });
 });

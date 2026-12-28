@@ -38,7 +38,6 @@ function isLightModeBlockedHref(href: string): boolean {
     href === '/settings' ||
     href === '/characters' ||
     href.startsWith('/character') ||
-    href === '/wishlist' ||
     href === '/talent-playground'
   );
 }

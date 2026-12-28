@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { API_URL, fetchJson } from '../lib/api';
+import { pluralize } from '../lib/result-summary';
 import { characterHref } from '../lib/routes';
-import { CLASS_COLORS } from '../lib/types';
 import { useAuth } from './AuthContext';
+import ResultBanner, { type BannerStat } from './ResultBanner';
 
 interface DpsHeroCardProps {
   playerName: string;
@@ -21,48 +22,8 @@ interface DpsHeroCardProps {
   stageTimings?: Array<{ name: string; elapsed: number }>;
   avgIlevel?: number;
   avgIlevelGain?: number;
-  /** Optional content rendered between the DPS number and the metadata bar */
+  /** Optional content rendered under the DPS number */
   children?: React.ReactNode;
-}
-
-const FACTION_ICONS: Record<string, string> = {
-  alliance: '/api/data/static/faction-alliance.png',
-  horde: '/api/data/static/faction-horde.png',
-};
-
-const FACTION_BGS: Record<string, string> = {
-  alliance: '/api/data/static/faction-bg-alliance.jpg',
-  horde: '/api/data/static/faction-bg-horde.jpg',
-};
-
-function classColorFromLabel(label: string | undefined): string | undefined {
-  if (!label) return undefined;
-  const normalized = label.trim().toLowerCase().replace(/[_-]+/g, ' ');
-  if (!normalized) return undefined;
-
-  const classAliases: Array<[alias: string, classKey: string]> = [
-    ['death knight', 'death_knight'],
-    ['demon hunter', 'demon_hunter'],
-    ['warrior', 'warrior'],
-    ['paladin', 'paladin'],
-    ['hunter', 'hunter'],
-    ['rogue', 'rogue'],
-    ['priest', 'priest'],
-    ['shaman', 'shaman'],
-    ['mage', 'mage'],
-    ['warlock', 'warlock'],
-    ['monk', 'monk'],
-    ['druid', 'druid'],
-    ['evoker', 'evoker'],
-  ];
-
-  for (const [alias, classKey] of classAliases) {
-    if (normalized === alias || normalized.endsWith(` ${alias}`)) {
-      return CLASS_COLORS[classKey];
-    }
-  }
-
-  return undefined;
 }
 
 function useFaction(
@@ -128,201 +89,78 @@ export default function DpsHeroCard({
   children,
 }: DpsHeroCardProps) {
   const { lightMode } = useAuth();
-  const hasMetadata =
-    (dpsError != null && dpsError > 0) ||
-    fightLength != null ||
-    (iterations != null && iterations > 0) ||
-    elapsedTime != null ||
-    avgIlevel != null;
-
   const faction = useFaction(playerRealm, playerName, playerRegion, lightMode);
-  const playerClassColor = classColorFromLabel(playerClass);
 
-  const [factionIconVisible, setFactionIconVisible] = useState(true);
-
-  return (
-    <div className="card overflow-hidden">
-      <div className="relative overflow-hidden">
-        <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#091022] via-[#101027] to-[#2a0a0f]" />
-        <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_18%_28%,rgba(118,88,255,0.26),transparent_38%),radial-gradient(circle_at_86%_32%,rgba(190,42,42,0.22),transparent_45%)]" />
-
-        {faction && FACTION_BGS[faction] && (
-          <img
-            src={FACTION_BGS[faction]}
-            alt=""
-            className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-18"
-            onError={(e) => {
-              (e.currentTarget as HTMLImageElement).style.display = 'none';
-            }}
-          />
-        )}
-
-        <div className="relative flex min-h-[120px] items-center justify-center gap-3 px-3 py-3 sm:px-5">
-          <div className="relative text-center">
-            <h1 className="mb-0.5 flex items-center justify-center gap-2">
-              {playerRealm && !lightMode ? (
-                <Link
-                  href={characterHref(playerRegion || 'us', playerRealm, playerName)}
-                  className="text-[1.35rem] font-black leading-none tracking-tight text-white transition-colors hover:text-gold sm:text-[1.75rem]"
-                >
-                  {playerName}
-                </Link>
-              ) : (
-                <span className="text-[1.35rem] font-black leading-none tracking-tight text-white sm:text-[1.75rem]">
-                  {playerName}
-                </span>
-              )}
-              {faction && (
-                <span className="rounded-md border border-white/20 bg-black/20 px-2 py-0.5 text-xs font-bold uppercase tracking-wider text-zinc-200">
-                  {faction}
-                </span>
-              )}
-            </h1>
-            <p className="text-[0.95rem] font-medium leading-tight sm:text-[1rem]" style={{ color: playerClassColor || undefined }}>
-              {playerClass}
-            </p>
-            <p className="mt-1 text-[2.35rem] font-black tabular-nums leading-none tracking-tight text-white sm:text-[3.2rem]">
-              {Math.round(dps).toLocaleString()}
-            </p>
-            <p className="mt-0.5 text-[0.66rem] font-semibold uppercase tracking-[0.18em] text-zinc-100">
-              Damage Per Second
-            </p>
-            <div className="mt-2 flex w-full max-w-full flex-wrap items-center justify-center gap-2 px-2 sm:px-0">{children}</div>
-          </div>
-
-          {faction && FACTION_ICONS[faction] && factionIconVisible && (
-            <div className="pointer-events-none absolute right-5 top-1/2 hidden -translate-y-1/2 md:block">
-              <div
-                className={`absolute inset-0 rounded-full blur-3xl ${
-                  faction === 'horde' ? 'bg-red-600/20' : 'bg-blue-600/20'
-                }`}
-              />
-              <img
-                src={FACTION_ICONS[faction]}
-                alt={faction}
-                className="relative h-14 w-14 object-contain opacity-90"
-                onError={() => setFactionIconVisible(false)}
-              />
-            </div>
-          )}
-        </div>
-      </div>
-      {hasMetadata && (
-        <div className="flex flex-wrap items-stretch justify-center gap-px border-t border-border bg-surface-2">
-          {avgIlevel != null && (
-            <MetaStat
-              label="Item Level"
-              value={avgIlevel.toFixed(2)}
-              note={
-                avgIlevelGain != null && avgIlevelGain !== 0
-                  ? `(${avgIlevelGain > 0 ? '+' : ''}${avgIlevelGain.toFixed(2)})`
-                  : undefined
-              }
-              noteColor={
-                avgIlevelGain != null && avgIlevelGain > 0
-                  ? 'text-emerald-400'
-                  : avgIlevelGain != null && avgIlevelGain < 0
-                    ? 'text-red-400'
-                    : undefined
-              }
-            />
-          )}
-          {dpsError != null && dpsError > 0 && (
-            <MetaStat
-              label="Margin of Error"
-              value={`+/- ${Math.round(dpsError).toLocaleString()}`}
-              note={dpsErrorPct != null ? `${dpsErrorPct}%` : undefined}
-            />
-          )}
-          {fightLength != null && (
-            <MetaStat label="Fight Length" value={formatDuration(fightLength)} />
-          )}
-          {desiredTargets != null && desiredTargets > 0 && (
-            <MetaStat
-              label="Targets"
-              value={desiredTargets === 1 ? '1 Boss' : `${desiredTargets} Bosses`}
-            />
-          )}
-          {iterations != null && iterations > 0 && (
-            <MetaStat
-              label="Iterations"
-              value={iterations.toLocaleString()}
-              note={targetError != null && targetError > 0 ? 'Smart Sim' : undefined}
-            />
-          )}
-          {elapsedTime != null && (
-            <MetaStat
-              label="Time"
-              value={formatElapsed(elapsedTime)}
-              tooltip={
-                stageTimings && stageTimings.length > 0
-                  ? stageTimings.map((s) => `${s.name}: ${formatElapsed(s.elapsed)}`).join('\n')
-                  : undefined
-              }
-            />
-          )}
-        </div>
-      )}
-    </div>
-  );
-}
-
-function MetaStat({
-  label,
-  value,
-  note,
-  noteColor,
-  tooltip,
-}: {
-  label: string;
-  value: string;
-  note?: string;
-  noteColor?: string;
-  tooltip?: string;
-}) {
-  const tooltipLines = tooltip
-    ? tooltip
-        .split('\n')
-        .map((line) => line.trim())
-        .filter(Boolean)
-    : [];
+  const stats: BannerStat[] = [];
+  if (avgIlevel != null) {
+    const gain = avgIlevelGain ?? 0;
+    stats.push({
+      label: 'Item level',
+      value: avgIlevel.toFixed(2),
+      note: gain !== 0 ? `(${gain > 0 ? '+' : ''}${gain.toFixed(2)})` : undefined,
+      noteClassName: gain > 0 ? 'text-emerald-400' : 'text-red-400',
+    });
+  }
+  if (dpsError != null && dpsError > 0) {
+    stats.push({
+      label: 'Margin of error',
+      value: `± ${Math.round(dpsError).toLocaleString()} DPS`,
+      note: dpsErrorPct != null ? `${dpsErrorPct}%` : undefined,
+    });
+  }
+  if (fightLength != null) {
+    stats.push({ label: 'Fight length', value: formatDuration(fightLength) });
+  }
+  if (desiredTargets != null && desiredTargets > 0) {
+    stats.push({ label: 'Targets', value: pluralize(desiredTargets, 'boss', 'bosses') });
+  }
+  if (iterations != null && iterations > 0) {
+    stats.push({
+      label: 'Iterations',
+      value: iterations.toLocaleString(),
+      note: targetError != null && targetError > 0 ? 'Smart Sim' : undefined,
+    });
+  }
+  if (elapsedTime != null) {
+    stats.push({
+      label: 'Sim time',
+      value: formatElapsed(elapsedTime),
+      title: stageTimings?.map((s) => `${s.name}: ${formatElapsed(s.elapsed)}`).join('\n'),
+    });
+  }
 
   return (
-    <div className="group relative min-w-[120px] flex-1 px-2 py-2 text-center sm:min-w-[140px] sm:px-3">
-      <p className="text-xs uppercase tracking-[0.14em] text-zinc-300 sm:text-xs">{label}</p>
-      <p className="mt-0.5 text-[15px] font-medium tabular-nums text-zinc-100 sm:text-base">
-        {value}
-        {note && (
-          <span className={`ml-1 text-[13px] font-normal sm:text-sm ${noteColor || 'text-zinc-300'}`}>{note}</span>
-        )}
-      </p>
-      {tooltipLines.length > 0 && (
-        <div className="pointer-events-none absolute bottom-full left-1/2 z-30 mb-2 hidden w-max max-w-[320px] -translate-x-1/2 rounded-lg border border-border bg-surface px-3 py-2 text-left shadow-xl group-hover:block">
-          <p className="mb-1 text-xs uppercase tracking-widest text-zinc-500">Stage Times</p>
-          <div className="space-y-1">
-            {tooltipLines.map((line, idx) => (
-              <p key={idx} className="font-mono text-[12px] leading-tight text-zinc-200">
-                {line}
-              </p>
-            ))}
-          </div>
-        </div>
-      )}
-    </div>
+    <ResultBanner
+      name={
+        <h1>
+          {playerRealm && !lightMode ? (
+            <Link
+              href={characterHref(playerRegion || 'us', playerRealm, playerName)}
+              className="hover:text-gold transition-colors"
+            >
+              {playerName}
+            </Link>
+          ) : (
+            playerName
+          )}
+        </h1>
+      }
+      playerClass={playerClass}
+      extra={faction && <span className="text-sm text-zinc-400 capitalize">{faction}</span>}
+      value={Math.round(dps).toLocaleString()}
+      stats={stats}
+    >
+      {children}
+    </ResultBanner>
   );
 }
 
 function formatDuration(seconds: number): string {
-  const min = Math.floor(seconds / 60);
-  const sec = String(Math.round(seconds % 60)).padStart(2, '0');
-  return `${min}:${sec}`;
+  const total = Math.round(seconds);
+  return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`;
 }
 
 function formatElapsed(seconds: number): string {
-  if (seconds >= 60) {
-    const min = Math.floor(seconds / 60);
-    const sec = String(Math.round(seconds % 60)).padStart(2, '0');
-    return `${min}:${sec}`;
-  }
+  if (seconds >= 60) return formatDuration(seconds);
   return `${seconds.toFixed(1)}s`;
 }

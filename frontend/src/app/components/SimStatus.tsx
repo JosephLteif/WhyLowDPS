@@ -88,7 +88,7 @@ function classifyLine(line: string): string {
     line.startsWith('HPS Ranking:') ||
     line.startsWith('Baseline Performance:')
   )
-    return 'text-gray-300';
+    return 'text-zinc-300';
   if (/^\s+\d+\.\d+\s*:\s*Combo\s/.test(line)) return 'text-zinc-300';
   return 'text-zinc-300';
 }
@@ -225,9 +225,7 @@ function LogConsole({ lines }: { lines: string[] }) {
     <div className="w-full">
       <div className="border-border bg-surface flex flex-wrap items-center justify-between gap-2 rounded-t-lg border border-b-0 px-3 py-1.5">
         <div className="flex items-center gap-2">
-          <span className="text-sm font-medium tracking-wider text-zinc-200 uppercase">
-            SimC Output
-          </span>
+          <span className="text-sm font-medium text-zinc-200">SimC Output</span>
         </div>
         <div className="flex flex-wrap items-center gap-3">
           <div className="flex gap-1" aria-label="Log detail">
@@ -500,7 +498,7 @@ export default function SimStatus({
             {stagesCompleted?.map((stage, index) => (
               <li key={`${stage}-${index}`} className="flex shrink-0 items-center gap-2">
                 {index > 0 && (
-                  <span className="text-zinc-500" aria-hidden="true">
+                  <span className="text-zinc-400" aria-hidden="true">
                     ›
                   </span>
                 )}
@@ -525,7 +523,7 @@ export default function SimStatus({
                 aria-current={isRunning || isPaused ? 'step' : undefined}
               >
                 {stagesCompleted?.length ? (
-                  <span className="text-zinc-500" aria-hidden="true">
+                  <span className="text-zinc-400" aria-hidden="true">
                     ›
                   </span>
                 ) : null}
@@ -585,7 +583,7 @@ export default function SimStatus({
                 Cores
                 <select
                   aria-label="CPU cores used by this simulation"
-                  className="bg-surface border-border focus:border-gold/60 focus-visible:ring-gold min-h-9 rounded border px-2 font-mono text-sm text-zinc-200 outline-none focus-visible:ring-2 disabled:cursor-wait disabled:opacity-60"
+                  className="field-sm"
                   value={displayedCores}
                   disabled={updatingCores}
                   onChange={(event) => void handleCoresChange(Number(event.target.value))}
@@ -668,7 +666,7 @@ export default function SimStatus({
 
       {isPending ? (
         <div
-          className="border-gold/25 bg-gold/[0.06] w-full max-w-2xl rounded-2xl border px-4 py-4 sm:px-5"
+          className="border-gold/25 bg-gold/[0.06] w-full max-w-2xl rounded-xl border px-4 py-4 sm:px-5"
           role="status"
           aria-live="polite"
         >
@@ -685,10 +683,10 @@ export default function SimStatus({
                 arrives.
               </p>
               <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2 text-xs">
-                <span className="text-gold font-mono font-semibold">
+                <span className="text-gold font-semibold tabular-nums">
                   {queuePosition ? `Queue position #${queuePosition}` : 'Queue position pending'}
                 </span>
-                <span className="text-zinc-600">·</span>
+                <span className="text-zinc-400">·</span>
                 <Link href="/queue" className="text-gold font-semibold hover:underline">
                   Manage queue
                 </Link>
@@ -708,10 +706,7 @@ export default function SimStatus({
               <h3 className="text-sm font-semibold text-zinc-200">
                 {isPaused ? 'Paused on' : 'Now simming'}
               </h3>
-              <span
-                className="truncate text-right text-[13px] text-zinc-200"
-                title={phaseLogInfo.name}
-              >
+              <span className="truncate text-right text-xs text-zinc-200" title={phaseLogInfo.name}>
                 {phaseLogInfo.name}
               </span>
             </div>
@@ -898,14 +893,14 @@ export default function SimStatus({
           <div className="border-border flex w-full min-w-0 flex-wrap gap-x-6 gap-y-3 border-y px-1 py-4 lg:col-span-2">
             <div className="flex flex-col items-center">
               <span className="text-xs text-zinc-400">Elapsed</span>
-              <span className="mt-1 font-mono text-[13px] text-zinc-200">
+              <span className="mt-1 text-xs text-zinc-200 tabular-nums">
                 {formatElapsedCompact(elapsedSeconds)}
               </span>
             </div>
             {cpuPct !== undefined && cpuPct > 0 && (
               <div className="flex flex-col items-center">
                 <span className="text-xs text-zinc-400">CPU Usage</span>
-                <span className="mt-1 font-mono text-[13px] text-zinc-200">
+                <span className="mt-1 text-xs text-zinc-200 tabular-nums">
                   {cpuPct.toFixed(1)}%
                 </span>
               </div>
@@ -913,13 +908,13 @@ export default function SimStatus({
             {cpuCores !== undefined && cpuCores > 0 && (
               <div className="flex flex-col items-center">
                 <span className="text-xs text-zinc-400">Cores</span>
-                <span className="mt-1 font-mono text-[13px] text-zinc-200">{displayedCores}</span>
+                <span className="mt-1 text-xs text-zinc-200 tabular-nums">{displayedCores}</span>
               </div>
             )}
             {memBytes !== undefined && memBytes > 0 && (
               <div className="flex flex-col items-center">
                 <span className="text-xs text-zinc-400">Memory</span>
-                <span className="mt-1 font-mono text-[13px] text-zinc-200">
+                <span className="mt-1 text-xs text-zinc-200 tabular-nums">
                   {formatMegabytes(memBytes)}
                 </span>
               </div>
@@ -927,7 +922,7 @@ export default function SimStatus({
             {displayedIterationsTotal && (
               <div className="flex flex-col items-center">
                 <span className="text-xs text-zinc-400">Iterations</span>
-                <span className="mt-1 font-mono text-[13px] text-zinc-200">
+                <span className="mt-1 text-xs text-zinc-200 tabular-nums">
                   {phaseLogInfo?.simulationTotal !== undefined
                     ? displayedIterationsTotal.toLocaleString()
                     : `${(displayedIterationsTotal / 1000).toFixed(0)}k`}
@@ -937,7 +932,7 @@ export default function SimStatus({
             {fightStyle && (
               <div className="flex flex-col items-center">
                 <span className="text-xs text-zinc-400">Style</span>
-                <span className="mt-1 text-[13px] text-zinc-200">{fightStyle}</span>
+                <span className="mt-1 text-xs text-zinc-200">{fightStyle}</span>
               </div>
             )}
           </div>

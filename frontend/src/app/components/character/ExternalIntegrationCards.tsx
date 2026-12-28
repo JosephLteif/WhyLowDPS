@@ -41,11 +41,11 @@ function ProviderCard<T>({
     >
       <div className="mb-4 flex items-start justify-between gap-3">
         <div>
-          <h3 className="text-xs font-bold tracking-wider text-zinc-500 uppercase">{title}</h3>
-          <p className="mt-1 text-[11px] text-zinc-500">{description}</p>
+          <h3 className="section-title">{title}</h3>
+          <p className="text-2xs mt-1 text-zinc-400">{description}</p>
         </div>
         <div className="flex items-center gap-2">
-          {state.refreshing && <span className="text-[11px] text-zinc-500">Updating…</span>}
+          {state.refreshing && <span className="text-2xs text-zinc-400">Updating…</span>}
           {onRefresh && (
             <button
               type="button"
@@ -62,7 +62,7 @@ function ProviderCard<T>({
       </div>
 
       {isLoading ? (
-        <p className="text-[11px] text-zinc-500" role="status">
+        <p className="text-2xs text-zinc-400" role="status">
           Loading {title}…
         </p>
       ) : data ? (
@@ -73,19 +73,19 @@ function ProviderCard<T>({
               href={profileUrl(data)}
               target="_blank"
               rel="noopener noreferrer"
-              className="text-gold mt-4 inline-flex items-center gap-1 text-[11px] font-semibold hover:underline"
+              className="text-gold text-2xs mt-4 inline-flex items-center gap-1 font-semibold hover:underline"
             >
               Open {title} profile <ExternalLink className="h-3 w-3" />
             </a>
           )}
           {state.error && (
-            <p className="mt-3 text-[11px] text-amber-300" role="status">
+            <p className="text-2xs mt-3 text-amber-300" role="status">
               Refresh failed; showing the last successful snapshot.
             </p>
           )}
         </>
       ) : (
-        <p className="text-[11px] text-zinc-500" role="status">
+        <p className="text-2xs text-zinc-400" role="status">
           {state.error || statusText}
         </p>
       )}
@@ -106,15 +106,17 @@ export function RaiderIoMythicPlusDetails({ data }: { data: RaiderIoData }) {
     <div className="space-y-3">
       {ranks.length > 0 && (
         <div>
-          <p className="mb-2 text-[11px] font-semibold text-zinc-400">Overall season rank</p>
+          <p className="text-2xs mb-2 font-semibold text-zinc-400">Overall season rank</p>
           <div className="flex flex-wrap gap-1.5">
             {ranks.map(([label, value]) => (
               <span
                 key={label}
-                className="rounded border border-white/10 bg-black/20 px-2 py-1 text-[11px] text-zinc-300"
+                className="text-2xs rounded border border-white/10 bg-black/20 px-2 py-1 text-zinc-300"
               >
                 {label}{' '}
-                <span className="font-mono font-semibold text-zinc-100">#{formatRank(value)}</span>
+                <span className="font-semibold text-zinc-100 tabular-nums">
+                  #{formatRank(value)}
+                </span>
               </span>
             ))}
           </div>
@@ -122,11 +124,11 @@ export function RaiderIoMythicPlusDetails({ data }: { data: RaiderIoData }) {
       )}
       {data.best_runs.length > 0 ? (
         <div className="space-y-1.5">
-          <p className="text-[11px] font-semibold text-zinc-400">Raider.IO best runs</p>
+          <p className="text-2xs font-semibold text-zinc-400">Raider.IO best runs</p>
           {data.best_runs.map((run, index) => (
             <div
               key={`${run.dungeon}-${index}`}
-              className="flex items-center justify-between gap-3 rounded border border-white/5 bg-black/20 px-2.5 py-2 text-[11px]"
+              className="text-2xs flex items-center justify-between gap-3 rounded border border-white/5 bg-black/20 px-2.5 py-2"
             >
               <div className="min-w-0">
                 {run.url ? (
@@ -142,12 +144,12 @@ export function RaiderIoMythicPlusDetails({ data }: { data: RaiderIoData }) {
                   <p className="truncate font-medium text-zinc-200">{run.dungeon}</p>
                 )}
                 {formatRaiderIoRunDate(run.completed_at) && (
-                  <p className="mt-0.5 text-[10px] text-zinc-500">
+                  <p className="text-2xs mt-0.5 text-zinc-400">
                     Completed {formatRaiderIoRunDate(run.completed_at)}
                   </p>
                 )}
               </div>
-              <div className="flex shrink-0 items-center gap-1.5 font-mono text-[10px]">
+              <div className="text-2xs flex shrink-0 items-center gap-1.5 tabular-nums">
                 {run.level !== null && (
                   <span className="rounded border border-white/10 px-1.5 py-0.5 text-zinc-300">
                     +{run.level}
@@ -163,9 +165,9 @@ export function RaiderIoMythicPlusDetails({ data }: { data: RaiderIoData }) {
           ))}
         </div>
       ) : (
-        <p className="text-[11px] text-zinc-500">No current-season best runs found.</p>
+        <p className="text-2xs text-zinc-400">No current-season best runs found.</p>
       )}
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[10px] text-zinc-600">
+      <div className="text-2xs flex flex-wrap items-center gap-x-3 gap-y-1 text-zinc-400">
         <span>
           Data by{' '}
           <a
@@ -231,16 +233,16 @@ export function RaiderIoRaidAttribution({
   return (
     <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-md border border-white/10 bg-black/20 px-3 py-2.5">
       <div className="min-w-0">
-        <p className="text-[11px] font-semibold text-zinc-300">Supplemental source: Raider.IO</p>
+        <p className="text-2xs font-semibold text-zinc-300">Supplemental source: Raider.IO</p>
         <p
-          className={`mt-0.5 text-[10px] ${state.error && !state.refreshing ? 'text-amber-300' : 'text-zinc-500'}`}
+          className={`text-2xs mt-0.5 ${state.error && !state.refreshing ? 'text-amber-300' : 'text-zinc-400'}`}
         >
           {status}
           {lastScanned ? ` · Last scanned ${lastScanned}` : ''}
         </p>
         {data && visibleAchievements.length > 0 && (
           <div className="mt-2 flex flex-wrap items-center gap-1.5">
-            <span className="text-[10px] font-semibold text-zinc-500">Achievements</span>
+            <span className="text-2xs font-semibold text-zinc-400">Achievements</span>
             {visibleAchievements.flatMap((achievement) => {
               const labels = [];
               const raidName = formatRaiderIoRaidName(achievement.raid);
@@ -254,7 +256,7 @@ export function RaiderIoRaidAttribution({
                 labels.push(
                   <span
                     key={`${achievement.raid}-aotc`}
-                    className="rounded border border-emerald-400/20 bg-emerald-400/10 px-1.5 py-0.5 text-[10px] text-emerald-200"
+                    className="text-2xs rounded border border-emerald-400/20 bg-emerald-400/10 px-1.5 py-0.5 text-emerald-200"
                   >
                     {raidName} · AOTC · {aheadOfTheCurveDate}
                   </span>
@@ -264,7 +266,7 @@ export function RaiderIoRaidAttribution({
                 labels.push(
                   <span
                     key={`${achievement.raid}-cutting-edge`}
-                    className="rounded border border-violet-400/20 bg-violet-400/10 px-1.5 py-0.5 text-[10px] text-violet-200"
+                    className="text-2xs rounded border border-violet-400/20 bg-violet-400/10 px-1.5 py-0.5 text-violet-200"
                   >
                     {raidName} · Cutting Edge · {cuttingEdgeDate}
                   </span>
@@ -281,7 +283,7 @@ export function RaiderIoRaidAttribution({
             href={data.profile_url}
             target="_blank"
             rel="noopener noreferrer"
-            className="text-gold inline-flex items-center gap-1 text-[11px] font-semibold hover:underline"
+            className="text-gold text-2xs inline-flex items-center gap-1 font-semibold hover:underline"
           >
             Open Raider.IO profile <ExternalLink className="h-3 w-3" />
           </a>
@@ -324,7 +326,7 @@ export function WarcraftLogsRaidCard({
         {(data) => (
           <div className="space-y-3">
             {data.ranking && (
-              <div className="grid grid-cols-2 gap-2 text-[11px] sm:grid-cols-4">
+              <div className="text-2xs grid grid-cols-2 gap-2 sm:grid-cols-4">
                 <RankingStat
                   label="Best parse"
                   value={formatPercentMetric(data.ranking.best_performance_average)}
@@ -335,41 +337,41 @@ export function WarcraftLogsRaidCard({
                 />
                 <RankingStat label="All Stars" value={formatMetric(data.ranking.all_stars)} />
                 <RankingStat
-                  label="Avg ILVL"
+                  label="Avg iLvl"
                   value={formatMetric(data.ranking.average_item_level)}
                 />
               </div>
             )}
             {data.ranking && (
-              <p className="text-[11px] text-zinc-400">
+              <p className="text-2xs text-zinc-400">
                 Public Warcraft Logs percentiles for the latest available zone.
               </p>
             )}
             {data.ranking?.zone_name && (
-              <p className="text-[11px] font-medium text-zinc-300">
+              <p className="text-2xs font-medium text-zinc-300">
                 Latest zone: {data.ranking.zone_name}
               </p>
             )}
             {data.reports.length > 0 ? (
               <div className="space-y-1.5">
-                <p className="text-[11px] font-semibold text-zinc-400">Recent public reports</p>
+                <p className="text-2xs font-semibold text-zinc-400">Recent public reports</p>
                 {data.reports.map((report) => (
                   <a
                     key={report.code}
                     href={report.url}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="hover:border-gold/30 flex items-center justify-between gap-3 rounded border border-white/5 bg-black/20 px-2.5 py-2 text-[11px] transition-colors"
+                    className="hover:border-gold/30 text-2xs flex items-center justify-between gap-3 rounded border border-white/5 bg-black/20 px-2.5 py-2 transition-colors"
                   >
                     <span className="min-w-0">
                       <span className="block truncate text-zinc-200">
                         {report.title || report.code}
                       </span>
-                      <span className="mt-0.5 block truncate text-[11px] text-zinc-400">
+                      <span className="text-2xs mt-0.5 block truncate text-zinc-400">
                         {report.zone_name || 'Public report'}
                       </span>
                       {formatReportTimes(report) ? (
-                        <span className="mt-0.5 block text-[11px] text-zinc-300">
+                        <span className="text-2xs mt-0.5 block text-zinc-300">
                           {formatReportTimes(report)}
                         </span>
                       ) : null}
@@ -379,7 +381,7 @@ export function WarcraftLogsRaidCard({
                 ))}
               </div>
             ) : (
-              <p className="text-[11px] text-zinc-500">No public reports found.</p>
+              <p className="text-2xs text-zinc-400">No public reports found.</p>
             )}
           </div>
         )}
@@ -391,8 +393,8 @@ export function WarcraftLogsRaidCard({
 function RankingStat({ label, value }: { label: string; value: string }) {
   return (
     <div className="min-h-16 rounded border border-white/15 bg-black/30 px-2.5 py-2">
-      <p className="text-[11px] font-semibold tracking-wide text-zinc-300 uppercase">{label}</p>
-      <p className="mt-1 font-mono text-base font-bold text-white">{value}</p>
+      <p className="text-2xs font-semibold text-zinc-300">{label}</p>
+      <p className="mt-1 text-base font-bold text-white tabular-nums">{value}</p>
     </div>
   );
 }

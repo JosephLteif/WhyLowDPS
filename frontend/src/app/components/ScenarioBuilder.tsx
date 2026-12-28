@@ -41,7 +41,7 @@ export default function ScenarioBuilder() {
           {scenarios.map((s) => (
             <div
               key={s.id}
-              className="flex items-center gap-1.5 rounded-lg border border-border bg-surface-2 px-3 py-2 text-[13px] text-zinc-200"
+              className="flex items-center gap-1.5 rounded-lg border border-border bg-surface-2 px-3 py-2 text-xs text-zinc-200"
             >
               <span>{formatScenarioLabel(s)}</span>
               <button
@@ -61,7 +61,7 @@ export default function ScenarioBuilder() {
           type="button"
           onClick={addScenario}
           disabled={scenarios.length >= maxScenarios}
-          className="rounded-md border border-gold/40 bg-gold/15 px-3 py-1.5 text-[13px] font-semibold text-gold transition-colors hover:bg-gold/25 disabled:cursor-not-allowed disabled:border-zinc-700 disabled:bg-zinc-900 disabled:text-zinc-400"
+          className="rounded-md border border-gold/40 bg-gold/15 px-3 py-1.5 text-xs font-semibold text-gold transition-colors hover:bg-gold/25 disabled:cursor-not-allowed disabled:border-zinc-700 disabled:bg-zinc-900 disabled:text-zinc-400"
         >
           + Add this setup
         </button>

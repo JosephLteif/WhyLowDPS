@@ -97,7 +97,7 @@ export default function ConsumableMatrixSelector({ title, options, selected, onC
   return (
     <div className="space-y-2 rounded-md border border-border bg-surface p-3">
       <div className="flex items-center justify-between">
-        <p className="text-xs font-semibold uppercase tracking-wider text-zinc-400">{title}</p>
+        <p className="text-xs font-semibold text-zinc-400">{title}</p>
         <div className="flex items-center gap-2">
           <button
             type="button"
@@ -105,7 +105,7 @@ export default function ConsumableMatrixSelector({ title, options, selected, onC
               const all = options.map((o) => o.token || o.key);
               onChange(all);
             }}
-            className="h-7 rounded-md border border-amber-300/40 bg-amber-500/14 px-2.5 text-[11px] font-semibold text-amber-300 transition-colors hover:bg-amber-500/24 hover:text-amber-200"
+            className="h-7 rounded-md border border-amber-300/40 bg-amber-500/14 px-2.5 text-2xs font-semibold text-amber-300 transition-colors hover:bg-amber-500/24 hover:text-amber-200"
             title="Select All"
           >
             All
@@ -113,7 +113,7 @@ export default function ConsumableMatrixSelector({ title, options, selected, onC
           <button
             type="button"
             onClick={() => onChange([])}
-            className="h-7 rounded-md border border-zinc-600/80 bg-zinc-800/55 px-2.5 text-[11px] font-semibold text-zinc-200 transition-colors hover:border-zinc-500 hover:bg-zinc-700/65"
+            className="h-7 rounded-md border border-zinc-600/80 bg-zinc-800/55 px-2.5 text-2xs font-semibold text-zinc-200 transition-colors hover:border-zinc-500 hover:bg-zinc-700/65"
             title="Clear"
           >
             Clear
@@ -243,7 +243,7 @@ export default function ConsumableMatrixSelector({ title, options, selected, onC
                         alt=""
                         className="h-[22px] w-[22px] shrink-0 rounded-[4px]"
                       />
-                      <span className="truncate text-[12px]">{group.label}</span>
+                      <span className="truncate text-2xs">{group.label}</span>
                     </a>
                   ) : (
                     <span
@@ -256,7 +256,7 @@ export default function ConsumableMatrixSelector({ title, options, selected, onC
                         alt=""
                         className="h-[22px] w-[22px] shrink-0 rounded-[4px]"
                       />
-                      <span className="truncate text-[12px]">{group.label}</span>
+                      <span className="truncate text-2xs">{group.label}</span>
                     </span>
                   )}
                 </div>

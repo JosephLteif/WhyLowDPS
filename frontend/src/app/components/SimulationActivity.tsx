@@ -15,12 +15,15 @@ import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { parseCharacterInfo } from '@/lib/simc-parser';
 import { API_URL, fetchJson, getQueue } from '../lib/api';
+import { setQueueCount } from '../lib/queue-count';
 import { simResultHref } from '../lib/routes';
 import {
   loadTrackedSimulations,
+  simulationEndTitle,
   saveTrackedSimulationState,
   SIMULATION_TRACKED_EVENT,
   type TrackedSimulation,
+  simTypeLabel,
 } from '../lib/sim-tracking';
 import { useNotifications } from './shared/NotificationSystem';
 
@@ -51,23 +54,6 @@ interface SimulationResponse {
 const ACTIVE_STATUSES = new Set<SimulationStatus>(['pending', 'running', 'paused']);
 const TERMINAL_STATUSES = new Set<SimulationStatus>(['done', 'failed', 'cancelled']);
 const SIMULATION_ACTIVITY_MINIMIZED_KEY = 'whylowdps_simulation_activity_minimized';
-
-function simTypeLabel(simType?: string): string {
-  return (
-    (
-      {
-        quick: 'Quick Sim',
-        top_gear: 'Top Gear',
-        droptimizer: 'Drop Finder',
-        upgrade_compare: 'Crest Upgrades',
-        stat_weights: 'Stat Weights',
-        stat_plot: 'Stat Plot',
-      } as Record<string, string>
-    )[simType || ''] ||
-    simType ||
-    'Simulation'
-  );
-}
 
 function playerNameFromResponse(data: SimulationResponse): string | undefined {
   if (data.linked_name?.trim()) return data.linked_name.trim();
@@ -145,17 +131,17 @@ function CompactSimulationRow({
             <span className="flex items-center justify-between gap-2">
               <span className="truncate text-xs font-semibold text-zinc-100">{title}</span>
               {isQueued ? (
-                <span className="text-gold border-gold/20 bg-gold/[0.08] inline-flex shrink-0 items-center gap-1 rounded-full border px-1.5 py-0.5 text-[10px] font-semibold">
+                <span className="text-gold border-gold/20 bg-gold/[0.08] text-2xs inline-flex shrink-0 items-center gap-1 rounded-full border px-1.5 py-0.5 font-semibold">
                   <Clock3 className="h-3 w-3" strokeWidth={2} />
                   Queued
                 </span>
               ) : (
-                <span className="text-gold shrink-0 font-mono text-[11px] tabular-nums">
+                <span className="text-gold text-2xs shrink-0 tabular-nums">
                   {Math.round(progress)}%
                 </span>
               )}
             </span>
-            <span className="mt-0.5 block truncate text-[11px] text-zinc-500">
+            <span className="text-2xs mt-0.5 block truncate text-zinc-400">
               {simTypeLabel(simulation.simType)} · {detail}
             </span>
             <span className="mt-2 block h-1 overflow-hidden rounded-full bg-zinc-800">
@@ -170,7 +156,7 @@ function CompactSimulationRow({
             </span>
           </span>
           <ExternalLink
-            className="group-hover:text-gold mt-1 h-3.5 w-3.5 shrink-0 text-zinc-600 transition-colors"
+            className="group-hover:text-gold mt-1 h-3.5 w-3.5 shrink-0 text-zinc-400 transition-colors"
             strokeWidth={2}
           />
         </div>
@@ -179,7 +165,7 @@ function CompactSimulationRow({
         type="button"
         onClick={() => onCancel(simulation.id)}
         disabled={cancelling}
-        className="focus-visible:ring-gold/60 self-start rounded-md p-2 text-zinc-600 transition-colors hover:bg-red-400/10 hover:text-red-300 focus-visible:ring-2 focus-visible:outline-none disabled:opacity-50"
+        className="focus-visible:ring-gold/60 self-start rounded-md p-2 text-zinc-400 transition-colors hover:bg-red-400/10 hover:text-red-300 focus-visible:ring-2 focus-visible:outline-none disabled:opacity-50"
         aria-label={`Cancel ${title} ${simTypeLabel(simulation.simType)}`}
         title="Cancel simulation"
       >
@@ -286,6 +272,7 @@ export default function SimulationActivity() {
           }
         });
         setSimulations(queued);
+        setQueueCount(queued.length);
         saveTrackedSimulationState(queued);
       } catch {
         // The tracked polling path remains available while the queue endpoint is unavailable.
@@ -363,7 +350,7 @@ export default function SimulationActivity() {
         ) {
           const description = `${playerName || 'Simulation'} · ${simTypeLabel(data.sim_type || simulation.simType)}`;
           notify({
-            title: data.status === 'done' ? 'Simulation finished' : 'Simulation update',
+            title: simulationEndTitle(data.status),
             description,
             variant: data.status === 'done' ? 'success' : 'info',
             durationMs: 6000,
@@ -429,7 +416,7 @@ export default function SimulationActivity() {
           <Activity className="text-gold h-4 w-4 shrink-0" strokeWidth={2} />
           <div className="min-w-0">
             <p className="truncate text-xs font-semibold text-zinc-100">Simulation progress</p>
-            <p className="text-[11px] text-zinc-500">
+            <p className="text-2xs text-zinc-400">
               {activeCount} active · {queuedCount} queued
             </p>
           </div>
@@ -437,14 +424,14 @@ export default function SimulationActivity() {
         <div className="flex items-center gap-1">
           <Link
             href="/queue"
-            className="text-gold hover:bg-gold/10 rounded-md px-2 py-1 text-[11px] font-semibold"
+            className="text-gold hover:bg-gold/10 text-2xs rounded-md px-2 py-1 font-semibold"
           >
             Manage queue
           </Link>
           <button
             type="button"
             onClick={() => setMinimized(true)}
-            className="focus-visible:ring-gold/60 rounded-md p-1.5 text-zinc-500 transition-colors hover:bg-white/10 hover:text-zinc-200 focus-visible:ring-2 focus-visible:outline-none"
+            className="focus-visible:ring-gold/60 rounded-md p-1.5 text-zinc-400 transition-colors hover:bg-white/10 hover:text-zinc-200 focus-visible:ring-2 focus-visible:outline-none"
             title="Minimize simulation progress"
             aria-label="Minimize simulation progress"
           >
@@ -452,7 +439,7 @@ export default function SimulationActivity() {
           </button>
         </div>
       </header>
-      <div className="space-y-2">
+      <div className="max-h-[40vh] space-y-2 overflow-y-auto">
         {simulations.map((simulation) => (
           <CompactSimulationRow
             key={simulation.id}

@@ -68,11 +68,11 @@ function CheckRow({ check, compact }: { check: ReadinessCheck; compact?: boolean
       <CheckIcon id={check.id} />
       <div className="min-w-0 flex-1">
         <p className="text-sm font-semibold text-zinc-200">{check.label}</p>
-        <p className="mt-0.5 text-xs leading-relaxed text-zinc-500">{check.message}</p>
+        <p className="mt-0.5 text-xs leading-relaxed text-zinc-400">{check.message}</p>
       </div>
       {!compact && (
         <span
-          className={`shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide ${readinessStatusClass(check.status)}`}
+          className={`shrink-0 rounded-full border px-2 py-0.5 text-2xs font-semibold ${readinessStatusClass(check.status)}`}
         >
           {readinessStatusLabel(check.status)}
         </span>
@@ -112,7 +112,7 @@ export default function ReadinessPanel({
       <section className="card border-border/70 bg-surface/40 p-4" aria-label="System health">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <p className="text-xs font-bold uppercase tracking-[0.18em] text-gold">System health</p>
+            <p className="text-xs font-bold text-gold">System health</p>
             <h2 className="mt-1 text-lg font-semibold text-zinc-100">
               {loading
                 ? 'Checking WhyLowDPS…'
@@ -130,7 +130,7 @@ export default function ReadinessPanel({
           <div className="flex items-center gap-2">
             {snapshot && (
               <span
-                className={`rounded-full border px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wide ${readinessStatusClass(snapshot.status)}`}
+                className={`rounded-full border px-2.5 py-1 text-2xs font-semibold ${readinessStatusClass(snapshot.status)}`}
               >
                 {readinessStatusLabel(snapshot.status)}
               </span>
@@ -156,7 +156,7 @@ export default function ReadinessPanel({
           </div>
         )}
         <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-border/60 pt-3">
-          <span className="text-xs text-zinc-500">
+          <span className="text-xs text-zinc-400">
             Last game-data sync: {formatReadinessTimestamp(snapshot?.data.last_sync || null)}
           </span>
           <ActionLink href="/settings?tab=health">Open health details</ActionLink>
@@ -170,7 +170,7 @@ export default function ReadinessPanel({
       <div className="rounded-xl border border-border/50 bg-surface/30 p-6 backdrop-blur-sm">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
-            <p className="text-xs font-bold uppercase tracking-[0.18em] text-gold">
+            <p className="text-xs font-bold text-gold">
               Readiness center
             </p>
             <h2 id="health-title" className="mt-1 text-xl font-semibold text-white">
@@ -183,7 +183,7 @@ export default function ReadinessPanel({
           </div>
           {snapshot && (
             <span
-              className={`rounded-full border px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wide ${readinessStatusClass(snapshot.status)}`}
+              className={`rounded-full border px-2.5 py-1 text-2xs font-semibold ${readinessStatusClass(snapshot.status)}`}
             >
               {readinessStatusLabel(snapshot.status)}
             </span>

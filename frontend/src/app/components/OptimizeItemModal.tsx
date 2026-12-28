@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { CircleX, Search, X } from 'lucide-react';
 import { API_URL } from '../lib/api';
+import { QUALITY_COLORS } from '../lib/useItemInfo';
 import type { ResolvedItem } from '../lib/types';
 import { useWowheadTooltips } from '../lib/useWowheadTooltips';
 import { useDismissOnOutside } from '../lib/useDismissOnOutside';
@@ -137,7 +138,7 @@ function LoadingSection({ title, rows = 4, showToggle = false }: LoadingSectionP
   return (
     <section>
       <div className="mb-4 flex items-center justify-between gap-4">
-        <h3 className="text-xs font-bold uppercase tracking-widest text-muted">{title}</h3>
+        <h3 className="section-title">{title}</h3>
         {showToggle ? (
           <div className="h-7 w-32 rounded-md border border-border bg-surface-2/70" />
         ) : null}
@@ -170,13 +171,13 @@ function LoadingOptionCard({
   icon?: React.ReactNode;
 }) {
   return (
-    <div className="flex items-center gap-3 rounded-lg border border-white/5 bg-white/[0.02] p-3 text-left text-gray-400">
+    <div className="flex items-center gap-3 rounded-lg border border-white/5 bg-white/[0.02] p-3 text-left text-zinc-400">
       <div className="flex h-8 w-8 items-center justify-center rounded border border-white/5 bg-black/20 text-muted">
         {icon ?? <div className="h-4 w-4 rounded bg-white/10" />}
       </div>
       <div>
-        <div className="text-[13px] font-bold">{label}</div>
-        {sublabel ? <div className="mt-0.5 text-[10px] text-muted">{sublabel}</div> : null}
+        <div className="text-xs font-bold">{label}</div>
+        {sublabel ? <div className="mt-0.5 text-2xs text-muted">{sublabel}</div> : null}
       </div>
     </div>
   );
@@ -439,17 +440,17 @@ export default function OptimizeItemModal({
               />
               <div
                 className="absolute inset-0 rounded-md ring-1 ring-inset ring-white/10"
-                style={{ boxShadow: `0 0 10px ${item.quality_color}40` }}
+                style={{ boxShadow: `0 0 10px ${QUALITY_COLORS[item.quality] ?? item.quality_color}40` }}
               />
             </div>
             <div>
               <h2
                 className="max-w-[min(65vw,28rem)] truncate text-lg font-bold tracking-tight"
-                style={{ color: item.quality_color }}
+                style={{ color: QUALITY_COLORS[item.quality] ?? item.quality_color }}
               >
                 {item.name}
               </h2>
-              <p className="text-xs font-medium uppercase tracking-[0.2em] text-muted">
+              <p className="text-xs font-medium text-muted">
                 {globalAffixesEnabled ? 'Embellishment' : 'Optimization'}
               </p>
             </div>
@@ -481,9 +482,9 @@ export default function OptimizeItemModal({
                     onChange={(e) => setSearchTerm(e.target.value)}
                     placeholder="Search enchants, gems, embellishments..."
                     disabled={loading}
-                    className="h-9 w-full rounded-md bg-white/5 pl-9 pr-3 text-sm text-white placeholder-gray-500 ring-1 ring-white/10 focus:bg-white/10 focus:outline-none focus:ring-gold/50"
+                    className="h-9 w-full rounded-md bg-white/5 pl-9 pr-3 text-sm text-white placeholder-zinc-500 ring-1 ring-white/10 focus:bg-white/10 focus:outline-none focus:ring-gold/50"
                   />
-                  <Search className="absolute left-3 top-2.5 h-4 w-4 text-gray-500" />
+                  <Search className="absolute left-3 top-2.5 h-4 w-4 text-zinc-400" />
                 </div>
               </section>
             )}
@@ -491,7 +492,7 @@ export default function OptimizeItemModal({
             {showLoadingEnchantSection && (
               <section className={enchantSectionMinHeight}>
                 <div className="mb-4 flex items-center justify-between gap-4">
-                  <h3 className="text-xs font-bold uppercase tracking-widest text-muted">
+                  <h3 className="section-title">
                     Enchantment
                   </h3>
                   <div className="h-7 w-32 rounded-md border border-border bg-surface-2/70" />
@@ -507,7 +508,7 @@ export default function OptimizeItemModal({
             {!loading && hasEnchantSection && (
               <section className={enchantSectionMinHeight}>
                 <div className="mb-4 flex items-center justify-between gap-4">
-                  <h3 className="text-xs font-bold uppercase tracking-widest text-muted">
+                  <h3 className="section-title">
                     Enchantment
                   </h3>
                   <label className="inline-flex items-center gap-2 rounded-md border border-border bg-surface-2 px-2.5 py-1 text-xs font-semibold text-zinc-300">
@@ -515,7 +516,6 @@ export default function OptimizeItemModal({
                       type="checkbox"
                       checked={showAllEnchants}
                       onChange={(event) => setShowAllEnchants(event.target.checked)}
-                      className="h-3.5 w-3.5 rounded border-border bg-surface-2"
                     />
                     <span>Show all enchants</span>
                   </label>
@@ -526,13 +526,13 @@ export default function OptimizeItemModal({
                     className={`flex items-center gap-3 rounded-lg border p-3 text-left transition-all ${
                       selectedEnchant === 0
                         ? 'border-gold bg-gold/5 text-gold'
-                        : 'border-white/5 bg-white/[0.02] text-gray-400 hover:border-white/20 hover:bg-white/[0.04]'
+                        : 'border-white/5 bg-white/[0.02] text-zinc-400 hover:border-white/20 hover:bg-white/[0.04]'
                     }`}
                   >
                     <div className="flex h-8 w-8 items-center justify-center rounded border border-white/5 bg-black/20">
                       <CircleX className="h-4 w-4" />
                     </div>
-                    <div className="text-[13px] font-bold">No Enchant</div>
+                    <div className="text-xs font-bold">No Enchant</div>
                   </button>
                   {filteredEnchants.map((e, idx) => (
                     <button
@@ -541,7 +541,7 @@ export default function OptimizeItemModal({
                       className={`flex items-center gap-3 rounded-lg border p-3 text-left transition-all ${
                         selectedEnchant === e.enchantId
                           ? 'border-gold bg-gold/5 text-gold'
-                          : 'border-white/5 bg-white/[0.02] text-gray-400 hover:border-white/20 hover:bg-white/[0.04]'
+                          : 'border-white/5 bg-white/[0.02] text-zinc-400 hover:border-white/20 hover:bg-white/[0.04]'
                       }`}
                     >
                       <a
@@ -563,7 +563,7 @@ export default function OptimizeItemModal({
                           className="h-8 w-8 rounded border border-white/10"
                         />
                       </a>
-                      <div className="line-clamp-1 text-[13px] font-bold leading-tight">
+                      <div className="line-clamp-1 text-xs font-bold leading-tight">
                         {e.name}
                       </div>
                     </button>
@@ -580,7 +580,7 @@ export default function OptimizeItemModal({
             {!loading && hasEmbellishmentSection && (
               <section>
                 <div className="mb-4">
-                  <h3 className="text-xs font-bold uppercase tracking-widest text-muted">
+                  <h3 className="section-title">
                     Embellishment
                   </h3>
                 </div>
@@ -590,13 +590,13 @@ export default function OptimizeItemModal({
                     className={`flex items-center gap-3 rounded-lg border p-3 text-left transition-all ${
                       selectedEmbellishment === 0
                         ? 'border-gold bg-gold/5 text-gold'
-                        : 'border-white/5 bg-white/[0.02] text-gray-400 hover:border-white/20 hover:bg-white/[0.04]'
+                        : 'border-white/5 bg-white/[0.02] text-zinc-400 hover:border-white/20 hover:bg-white/[0.04]'
                     }`}
                   >
                     <div className="flex h-8 w-8 items-center justify-center rounded border border-white/5 bg-black/20">
                       <CircleX className="h-4 w-4" />
                     </div>
-                    <div className="text-[13px] font-bold">No Embellishment</div>
+                    <div className="text-xs font-bold">No Embellishment</div>
                   </button>
                   {filteredEmbellishments.map((emb, idx) => (
                     <button
@@ -605,7 +605,7 @@ export default function OptimizeItemModal({
                       className={`flex items-center gap-3 rounded-lg border p-3 text-left transition-all ${
                         selectedEmbellishment === emb.item_id
                           ? 'border-gold bg-gold/5 text-gold'
-                          : 'border-white/5 bg-white/[0.02] text-gray-400 hover:border-white/20 hover:bg-white/[0.04]'
+                          : 'border-white/5 bg-white/[0.02] text-zinc-400 hover:border-white/20 hover:bg-white/[0.04]'
                       }`}
                     >
                       <a
@@ -623,7 +623,7 @@ export default function OptimizeItemModal({
                           className="h-8 w-8 rounded border border-white/10"
                         />
                       </a>
-                      <div className="line-clamp-1 text-[13px] font-bold leading-tight">
+                      <div className="line-clamp-1 text-xs font-bold leading-tight">
                         {emb.name}
                       </div>
                     </button>
@@ -635,7 +635,7 @@ export default function OptimizeItemModal({
             {showLoadingSocketSection && (
               <section className={socketSectionMinHeight}>
                 <div className="mb-4 flex items-center justify-between">
-                  <h3 className="text-xs font-bold uppercase tracking-widest text-muted">
+                  <h3 className="section-title">
                     Socket Optimization
                   </h3>
                   <div className="h-7 w-28 rounded-md border border-border bg-surface-2/70" />
@@ -643,7 +643,7 @@ export default function OptimizeItemModal({
                 <div className="space-y-5">
                   {Array.from({ length: socketCount }, (_, socketIndex) => (
                     <div key={`socket-loading-${socketIndex}`} className="space-y-2.5">
-                      <div className="text-[11px] font-semibold uppercase tracking-[0.18em] text-zinc-500">
+                      <div className="text-2xs font-semibold text-zinc-400">
                         {socketCount > 1 ? `Socket ${socketIndex + 1}` : 'Socket'}
                       </div>
                       <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
@@ -664,7 +664,7 @@ export default function OptimizeItemModal({
             {!loading && hasSocketSection && (
               <section className={socketSectionMinHeight}>
                 <div className="mb-4 flex items-center justify-between">
-                  <h3 className="text-xs font-bold uppercase tracking-widest text-muted">
+                  <h3 className="section-title">
                     Socket Optimization
                   </h3>
                   <label className="inline-flex items-center gap-2 rounded-md border border-border bg-surface-2 px-2.5 py-1 text-xs font-semibold text-zinc-300">
@@ -672,7 +672,6 @@ export default function OptimizeItemModal({
                       type="checkbox"
                       checked={showAllGems}
                       onChange={(event) => setShowAllGems(event.target.checked)}
-                      className="h-3.5 w-3.5 rounded border-border bg-surface-2"
                     />
                     <span>Show all gems</span>
                   </label>
@@ -682,7 +681,7 @@ export default function OptimizeItemModal({
                     const selectedGemId = selectedGemIds[socketIndex] || 0;
                     return (
                       <div key={`socket-${socketIndex}`} className="space-y-2.5">
-                        <div className="text-[11px] font-semibold uppercase tracking-[0.18em] text-zinc-500">
+                        <div className="text-2xs font-semibold text-zinc-400">
                           {socketCount > 1 ? `Socket ${socketIndex + 1}` : 'Socket'}
                         </div>
                         <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
@@ -691,13 +690,13 @@ export default function OptimizeItemModal({
                             className={`flex items-center gap-3 rounded-lg border p-3 text-left transition-all ${
                               selectedGemId === 0
                                 ? 'border-gold bg-gold/5 text-gold'
-                                : 'border-white/5 bg-white/[0.02] text-gray-400 hover:border-white/20 hover:bg-white/[0.04]'
+                                : 'border-white/5 bg-white/[0.02] text-zinc-400 hover:border-white/20 hover:bg-white/[0.04]'
                             }`}
                           >
                             <div className="flex h-8 w-8 items-center justify-center rounded border border-white/5 bg-black/20 text-muted">
                               <CircleX className="h-4 w-4" />
                             </div>
-                            <div className="text-[13px] font-bold">Empty Socket</div>
+                            <div className="text-xs font-bold">Empty Socket</div>
                           </button>
                           {filteredGems.map((g, idx) => (
                             <button
@@ -706,7 +705,7 @@ export default function OptimizeItemModal({
                               className={`flex items-center gap-3 rounded-lg border p-3 text-left transition-all ${
                                 selectedGemId === g.gemItemId
                                   ? 'border-gold bg-gold/5 text-gold'
-                                  : 'border-white/5 bg-white/[0.02] text-gray-400 hover:border-white/20 hover:bg-white/[0.04]'
+                                  : 'border-white/5 bg-white/[0.02] text-zinc-400 hover:border-white/20 hover:bg-white/[0.04]'
                               }`}
                             >
                               <a
@@ -725,10 +724,10 @@ export default function OptimizeItemModal({
                                 />
                               </a>
                               <div>
-                                <div className="line-clamp-1 text-[13px] font-bold leading-tight">
+                                <div className="line-clamp-1 text-xs font-bold leading-tight">
                                   {g.name}
                                 </div>
-                                <div className="mt-0.5 text-[10px] text-muted">Gem</div>
+                                <div className="mt-0.5 text-2xs text-muted">Gem</div>
                               </div>
                             </button>
                           ))}
@@ -744,20 +743,20 @@ export default function OptimizeItemModal({
 
         {/* Footer */}
         <div className="mobile-modal-footer flex flex-col items-stretch gap-3 border-t border-white/5 bg-white/[0.02] px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-6 sm:py-4">
-          <p className="text-[11px] text-muted">
+          <p className="text-2xs text-muted">
             {loading ? 'Loading options...' : 'Changes will create a copy of the item.'}
           </p>
           <div className="flex items-center justify-end gap-3">
             <button
               onClick={onClose}
-              className="px-4 py-2 text-xs font-bold uppercase tracking-widest text-muted transition-colors hover:text-white"
+              className="px-4 py-2 text-xs font-bold text-muted transition-colors hover:text-white"
             >
               Cancel
             </button>
             <button
               onClick={handleApply}
               disabled={loading}
-              className="rounded-lg bg-gold px-6 py-3 text-xs font-bold uppercase tracking-widest text-black shadow-lg shadow-gold/20 transition-all hover:scale-[1.02] hover:bg-yellow-400 active:scale-[0.98] disabled:opacity-50 sm:py-2"
+              className="rounded-lg bg-gold px-6 py-3 text-xs font-bold text-black shadow-lg shadow-gold/20 transition-all hover:scale-[1.02] hover:bg-yellow-400 active:scale-[0.98] disabled:opacity-50 sm:py-2"
             >
               Apply Optimization
             </button>

@@ -47,6 +47,16 @@ interface StatWeightsPageContentProps {
   forcedMode?: StatWeightsMode;
 }
 
+const MODE_PURPOSE: Record<StatWeightsMode, string> = {
+  stat_weights:
+    'Find out which stat gives you the most DPS right now. Useful for choosing gems, enchants and similar items.',
+  stat_plot:
+    'See how your DPS changes as you gain or lose a stat, so you can tell when it is worth less.',
+  consumable_matrix: 'Compare flasks, food, potions and runes to find the best mix for you.',
+  tier_heatmap:
+    'See which tier pieces to wear and which slots to leave for other gear. DPS is compared with your current gear.',
+};
+
 export function StatWeightsPageContent({ forcedMode }: StatWeightsPageContentProps = {}) {
   const { simcInput, setLockSingleConsumableOptions } = useSimContext();
   const { flasks, foods, potions, augments, tempEnchants } = useConsumableOptions();
@@ -77,6 +87,8 @@ export function StatWeightsPageContent({ forcedMode }: StatWeightsPageContentPro
   useEffect(() => {
     if (forcedMode) {
       setMode(forcedMode);
+      const forcedNotice = consumeSimReturnNotice(STAT_WEIGHTS_SIM_AGAIN_KEY);
+      if (forcedNotice) setReturnNotice(forcedNotice);
       return;
     }
     const restored = consumeSimAgainState<StatWeightsSimAgainState>(STAT_WEIGHTS_SIM_AGAIN_KEY);
@@ -225,7 +237,7 @@ export function StatWeightsPageContent({ forcedMode }: StatWeightsPageContentPro
 
   const validate = useCallback(() => {
     if (simcInput.trim().length < 10) {
-      return 'SimC input is too short. Paste your full addon export.';
+      return 'This SimC export is too short. In game, type /simc and paste all of the text.';
     }
     if (mode === 'stat_plot') {
       if (plotStats.length === 0) return 'Choose at least one stat to plot.';
@@ -272,7 +284,7 @@ export function StatWeightsPageContent({ forcedMode }: StatWeightsPageContentPro
           onDismiss={() => setReturnNotice(null)}
         />
       ) : null}
-      <p className="text-sm text-zinc-400">Run quick weights, plots, or consumable matrix sims.</p>
+      <p className="max-w-2xl text-sm text-zinc-300">{MODE_PURPOSE[mode]}</p>
 
       <form
         onSubmit={(e) => {
@@ -299,7 +311,7 @@ export function StatWeightsPageContent({ forcedMode }: StatWeightsPageContentPro
                 key={key}
                 type="button"
                 onClick={() => setMode(key as StatWeightsMode)}
-                className={`rounded-md border px-4 py-3 text-left transition-colors ${
+                className={`rounded-lg border px-4 py-3 text-left transition-colors ${
                   mode === key
                     ? 'border-gold/40 bg-gold/[0.08] text-zinc-100'
                     : 'border-border bg-surface-2 text-zinc-300 hover:border-zinc-600'
@@ -333,7 +345,7 @@ export function StatWeightsPageContent({ forcedMode }: StatWeightsPageContentPro
                             : [...prev, stat.value]
                         )
                       }
-                      className={`rounded-md border px-2.5 py-1.5 text-xs transition-colors ${
+                      className={`rounded-lg border px-2.5 py-1.5 text-xs transition-colors ${
                         selected
                           ? 'border-gold/40 bg-gold/[0.10] text-zinc-100'
                           : 'border-border bg-surface text-zinc-400 hover:border-zinc-600'
@@ -353,7 +365,7 @@ export function StatWeightsPageContent({ forcedMode }: StatWeightsPageContentPro
                 step={50}
                 value={plotRange}
                 onChange={(e) => setPlotRange(Number(e.target.value) || 1000)}
-                className="w-full rounded-md border border-border bg-surface px-2.5 py-2 text-sm text-zinc-200 focus:border-gold focus:outline-none"
+                className="input-field"
               />
             </label>
             <label className="space-y-1.5 text-xs text-zinc-400">
@@ -364,7 +376,7 @@ export function StatWeightsPageContent({ forcedMode }: StatWeightsPageContentPro
                 step={10}
                 value={plotStep}
                 onChange={(e) => setPlotStep(Number(e.target.value) || 100)}
-                className="w-full rounded-md border border-border bg-surface px-2.5 py-2 text-sm text-zinc-200 focus:border-gold focus:outline-none"
+                className="input-field"
               />
             </label>
             <label className="space-y-1.5 text-xs text-zinc-400">
@@ -375,10 +387,10 @@ export function StatWeightsPageContent({ forcedMode }: StatWeightsPageContentPro
                 step={100}
                 value={plotIterations}
                 onChange={(e) => setPlotIterations(Number(e.target.value) || 2000)}
-                className="w-full rounded-md border border-border bg-surface px-2.5 py-2 text-sm text-zinc-200 focus:border-gold focus:outline-none"
+                className="input-field"
               />
             </label>
-            <div className="text-xs text-zinc-500 md:col-span-2">
+            <div className="text-xs text-zinc-400 md:col-span-2">
               Generated points: {plotPoints * 2 + 1}
             </div>
           </div>

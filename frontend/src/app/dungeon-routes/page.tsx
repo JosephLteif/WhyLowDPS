@@ -171,6 +171,15 @@ export default function DungeonRoutesPage() {
 
   const handleCreateRoute = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (parseCharacterInfo(newRoute.route_data)?.kind !== 'dungeon') {
+      notify({
+        title: 'This is not a SimC route',
+        description:
+          'Paste the SimulationCraft text of the route. It has lines that start with raid_events+=/pull.',
+        variant: 'error',
+      });
+      return;
+    }
     setIsSubmitting(true);
 
     const dungeonName =
@@ -218,7 +227,7 @@ export default function DungeonRoutesPage() {
   };
 
   const handleDelete = async (id: string) => {
-    if (!window.confirm('Are you sure you want to delete this route?')) return;
+    if (!window.confirm("Delete this route? This can't be undone.")) return;
     setDeletingRouteId(id);
     try {
       await deleteSavedRoute(id);
@@ -298,19 +307,16 @@ export default function DungeonRoutesPage() {
   }
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
-      <div className="mb-8 flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">
+    <div>
+      <div className="mb-6 flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">
         <div>
-          <h1 className="text-3xl font-bold tracking-tight text-white">Saved Routes</h1>
-          <p className="mt-2 text-zinc-400">
+          <h1 className="page-title">Saved routes</h1>
+          <p className="mt-1 text-sm text-zinc-400">
             Manage and browse your saved dungeon routes for simulation.
           </p>
         </div>
-        <button
-          onClick={() => setIsModalOpen(true)}
-          className="bg-gold hover:bg-gold/90 hover:shadow-gold/20 rounded-xl px-6 py-3 text-[15px] font-bold text-black transition-all hover:shadow-lg"
-        >
-          Add Route
+        <button onClick={() => setIsModalOpen(true)} className="btn-primary text-sm">
+          Add route
         </button>
       </div>
 
@@ -332,13 +338,14 @@ export default function DungeonRoutesPage() {
 
       <div className="mb-6 flex flex-wrap items-center gap-4 rounded-xl border border-white/5 bg-white/[0.02] p-4">
         <div className="flex flex-col gap-1.5">
-          <label className="text-[11px] font-bold tracking-wider text-zinc-500 uppercase">
+          <label htmlFor="route-dungeon-filter" className="text-xs font-medium text-zinc-400">
             Dungeon
           </label>
           <select
+            id="route-dungeon-filter"
             value={dungeonFilter}
             onChange={(e) => setDungeonFilter(e.target.value)}
-            className="border-border bg-surface-2 focus:border-gold/50 focus:ring-gold/50 rounded-lg border px-3 py-1.5 text-sm text-zinc-100 focus:ring-1 focus:outline-none"
+            className="field-sm"
             style={{ colorScheme: 'dark' }}
           >
             <option value="all">All Dungeons</option>
@@ -351,13 +358,14 @@ export default function DungeonRoutesPage() {
         </div>
 
         <div className="flex flex-col gap-1.5">
-          <label className="text-[11px] font-bold tracking-wider text-zinc-500 uppercase">
-            Sort By
+          <label htmlFor="route-sort" className="text-xs font-medium text-zinc-400">
+            Sort by
           </label>
           <select
+            id="route-sort"
             value={sortBy}
             onChange={(e) => setSortBy(e.target.value as any)}
-            className="border-border bg-surface-2 focus:border-gold/50 focus:ring-gold/50 rounded-lg border px-3 py-1.5 text-sm text-zinc-100 focus:ring-1 focus:outline-none"
+            className="field-sm"
             style={{ colorScheme: 'dark' }}
           >
             <option value="date">Newest First</option>
@@ -376,18 +384,28 @@ export default function DungeonRoutesPage() {
       </div>
 
       {filteredAndSortedRoutes.length === 0 ? (
-        <div className="flex h-64 flex-col items-center justify-center rounded-2xl border border-dashed border-white/10 bg-white/[0.01]">
-          <p className="text-zinc-500">No saved routes found matching your filters.</p>
-          <Link href="/quick-sim" className="text-gold mt-4 text-sm font-medium hover:underline">
-            Go to Quick Sim to save your first route
-          </Link>
+        <div className="flex h-64 flex-col items-center justify-center rounded-xl border border-dashed border-white/10 bg-white/[0.01]">
+          <p className="text-zinc-300">
+            {routes.length === 0
+              ? 'No routes yet. A route lets you sim a whole dungeon run.'
+              : 'No routes match your filters.'}
+          </p>
+          {routes.length === 0 && (
+            <button
+              type="button"
+              onClick={() => setIsModalOpen(true)}
+              className="text-gold mt-4 text-sm font-medium hover:underline"
+            >
+              Add your first route
+            </button>
+          )}
         </div>
       ) : (
         <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
           {filteredAndSortedRoutes.map((route) => (
             <div
               key={route.id}
-              className="group flex flex-col overflow-hidden rounded-2xl border border-white/5 bg-white/[0.03] transition-all hover:border-white/10 hover:bg-white/[0.05] hover:shadow-2xl hover:shadow-black/40"
+              className="group flex flex-col overflow-hidden rounded-xl border border-white/5 bg-white/[0.03] transition-all hover:border-white/10 hover:bg-white/[0.05] hover:shadow-2xl hover:shadow-black/40"
             >
               <div className="p-5">
                 <div className="mb-4 flex items-start justify-between gap-4">
@@ -396,7 +414,7 @@ export default function DungeonRoutesPage() {
                       {route.name}
                     </h3>
                     <div className="mt-0.5 flex flex-wrap items-center gap-2">
-                      <p className="text-sm font-medium text-zinc-500">{route.dungeon}</p>
+                      <p className="text-sm font-medium text-zinc-400">{route.dungeon}</p>
                       {(() => {
                         const matchedInstanceId = findMatchedInstanceId(route.dungeon);
                         if (!matchedInstanceId) return null;
@@ -405,7 +423,7 @@ export default function DungeonRoutesPage() {
                             href="/dungeons"
                             className="text-gold/90 hover:text-gold text-xs font-semibold transition-colors hover:underline"
                           >
-                            Open Dungeon
+                            Open dungeon
                           </Link>
                         );
                       })()}
@@ -414,12 +432,12 @@ export default function DungeonRoutesPage() {
                   <div className="flex shrink-0 items-center gap-2">
                     <button
                       onClick={() => setViewingRoute(route)}
-                      className="rounded-lg border border-white/10 bg-white/5 px-2 py-1 text-[11px] font-bold text-zinc-400 transition-all hover:border-white/20 hover:text-white"
+                      className="text-2xs rounded-lg border border-white/10 bg-white/5 px-2 py-1 font-bold text-zinc-400 transition-all hover:border-white/20 hover:text-white"
                     >
-                      View Details
+                      View details
                     </button>
                     {route.level && (
-                      <span className="rounded-lg bg-sky-500/10 px-2.5 py-1 font-mono text-xs font-black text-sky-400">
+                      <span className="rounded-lg bg-sky-500/10 px-2.5 py-1 text-xs font-black text-sky-400 tabular-nums">
                         +{route.level}
                       </span>
                     )}
@@ -427,11 +445,11 @@ export default function DungeonRoutesPage() {
                 </div>
 
                 <div className="flex flex-wrap gap-2">
-                  <span className="rounded-md bg-white/5 px-2 py-0.5 text-[10px] font-bold tracking-wider text-zinc-400 uppercase">
+                  <span className="text-2xs rounded-md bg-white/5 px-2 py-0.5 font-bold text-zinc-400">
                     {new Date(route.created_at).toLocaleDateString()}
                   </span>
                   {route.pull_count && (
-                    <span className="rounded-md bg-emerald-500/10 px-2 py-0.5 text-[10px] font-bold tracking-wider text-emerald-400 uppercase">
+                    <span className="text-2xs rounded-md bg-emerald-500/10 px-2 py-0.5 font-bold text-emerald-400">
                       {route.pull_count} Pulls
                     </span>
                   )}
@@ -450,17 +468,17 @@ export default function DungeonRoutesPage() {
                     return (
                       <>
                         {timer > 0 && (
-                          <span className="rounded-md bg-amber-500/10 px-2 py-0.5 text-[10px] font-bold tracking-wider text-amber-400 uppercase">
+                          <span className="text-2xs rounded-md bg-amber-500/10 px-2 py-0.5 font-bold text-amber-400">
                             {formatTime(timer)} Timer
                           </span>
                         )}
                         {totalHealth > 0 && (
-                          <span className="rounded-md bg-sky-500/10 px-2 py-0.5 text-[10px] font-bold tracking-wider text-sky-400 uppercase">
+                          <span className="text-2xs rounded-md bg-sky-500/10 px-2 py-0.5 font-bold text-sky-400">
                             {formatHealth(totalHealth)} HP
                           </span>
                         )}
                         {minDps > 0 && (
-                          <span className="bg-gold/10 text-gold rounded-md px-2 py-0.5 text-[10px] font-bold tracking-wider uppercase">
+                          <span className="bg-gold/10 text-gold text-2xs rounded-md px-2 py-0.5 font-bold">
                             {Math.round(minDps).toLocaleString()} DPS
                           </span>
                         )}
@@ -470,7 +488,7 @@ export default function DungeonRoutesPage() {
                 </div>
 
                 {route.affixes && (
-                  <div className="mt-3 line-clamp-1 text-[11px] font-medium text-zinc-500">
+                  <div className="text-2xs mt-3 line-clamp-1 font-medium text-zinc-400">
                     {route.affixes}
                   </div>
                 )}
@@ -482,7 +500,7 @@ export default function DungeonRoutesPage() {
                     setSimcFooter(route.route_data);
                     router.push('/quick-sim');
                   }}
-                  className="bg-gold/10 text-gold hover:bg-gold/20 flex-1 py-3 text-xs font-bold tracking-widest uppercase transition-colors"
+                  className="bg-gold/10 text-gold hover:bg-gold/20 flex-1 py-3 text-xs font-bold transition-colors"
                 >
                   Use in Sim
                 </button>
@@ -503,14 +521,14 @@ export default function DungeonRoutesPage() {
                         })
                     );
                   }}
-                  className="flex-1 bg-white/[0.02] py-3 text-xs font-bold tracking-widest text-zinc-400 uppercase transition-colors hover:bg-white/[0.05] hover:text-white"
+                  className="flex-1 bg-white/[0.02] py-3 text-xs font-bold text-zinc-400 transition-colors hover:bg-white/[0.05] hover:text-white"
                 >
                   Copy
                 </button>
                 <button
                   disabled={deletingRouteId === route.id}
                   onClick={() => handleDelete(route.id)}
-                  className="bg-white/[0.02] px-4 py-3 text-zinc-500 transition-colors hover:bg-red-500/10 hover:text-red-400 disabled:cursor-wait disabled:opacity-50"
+                  className="bg-white/[0.02] px-4 py-3 text-zinc-400 transition-colors hover:bg-red-500/10 hover:text-red-400 disabled:cursor-wait disabled:opacity-50"
                   title="Delete Route"
                   aria-label={`Delete ${route.name}`}
                 >
@@ -536,13 +554,13 @@ export default function DungeonRoutesPage() {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm">
           <div
             ref={addRouteModalRef}
-            className="animate-in fade-in zoom-in w-full max-w-2xl rounded-2xl border border-white/10 bg-zinc-900 p-6 shadow-2xl duration-200"
+            className="animate-in fade-in zoom-in w-full max-w-2xl rounded-xl border border-white/10 bg-zinc-900 p-6 shadow-2xl duration-200"
           >
             <div className="mb-6 flex items-center justify-between">
               <h2 className="text-xl font-bold text-white">Add New Dungeon Route</h2>
               <button
                 onClick={() => setIsModalOpen(false)}
-                className="text-zinc-500 hover:text-white"
+                className="text-zinc-400 hover:text-white"
               >
                 <X className="h-6 w-6" strokeWidth={2} />
               </button>
@@ -551,27 +569,23 @@ export default function DungeonRoutesPage() {
             <form onSubmit={handleCreateRoute} className="space-y-4">
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div className="flex flex-col gap-1.5">
-                  <label className="text-xs font-bold tracking-wider text-zinc-500 uppercase">
-                    Route Name
-                  </label>
+                  <label className="text-xs font-bold text-zinc-400">Route name</label>
                   <input
                     required
                     type="text"
                     value={newRoute.name}
                     onChange={(e) => setNewRoute({ ...newRoute, name: e.target.value })}
                     placeholder="e.g. Mists +10 Push Route"
-                    className="focus:border-gold/50 focus:ring-gold/50 rounded-lg border border-white/10 bg-black/40 px-3 py-2 text-sm text-white focus:ring-1 focus:outline-none"
+                    className="field-sm"
                   />
                 </div>
                 <div className="flex flex-col gap-1.5">
-                  <label className="text-xs font-bold tracking-wider text-zinc-500 uppercase">
-                    Dungeon
-                  </label>
+                  <label className="text-xs font-bold text-zinc-400">Dungeon</label>
                   <select
                     required
                     value={selectedDungeonId}
                     onChange={(e) => setSelectedDungeonId(e.target.value)}
-                    className="focus:border-gold/50 focus:ring-gold/50 rounded-lg border border-white/10 bg-black/40 px-3 py-2 text-sm text-white focus:ring-1 focus:outline-none"
+                    className="field-sm"
                   >
                     <option value="" disabled>
                       Select a Dungeon
@@ -591,55 +605,49 @@ export default function DungeonRoutesPage() {
 
               {selectedDungeonId === 'other' && (
                 <div className="flex flex-col gap-1.5">
-                  <label className="text-xs font-bold tracking-wider text-zinc-500 uppercase">
-                    Custom Dungeon Name
-                  </label>
+                  <label className="text-xs font-bold text-zinc-400">Custom dungeon name</label>
                   <input
                     required
                     type="text"
                     value={customDungeonName}
                     onChange={(e) => setCustomDungeonName(e.target.value)}
                     placeholder="e.g. Operation: Mechagon"
-                    className="focus:border-gold/50 focus:ring-gold/50 rounded-lg border border-white/10 bg-black/40 px-3 py-2 text-sm text-white focus:ring-1 focus:outline-none"
+                    className="field-sm"
                   />
                 </div>
               )}
 
               <div className="flex flex-col gap-1.5">
-                <label className="text-xs font-bold tracking-wider text-zinc-500 uppercase">
-                  Keystone Level (Optional)
-                </label>
+                <label className="text-xs font-bold text-zinc-400">Keystone Level (Optional)</label>
                 <input
                   type="number"
                   value={newRoute.level}
                   onChange={(e) => setNewRoute({ ...newRoute, level: e.target.value })}
                   placeholder="e.g. 10"
-                  className="focus:border-gold/50 focus:ring-gold/50 w-32 rounded-lg border border-white/10 bg-black/40 px-3 py-2 text-sm text-white focus:ring-1 focus:outline-none"
+                  className="field-sm w-32"
                 />
               </div>
 
               <div className="flex flex-col gap-1.5">
-                <label className="text-xs font-bold tracking-wider text-zinc-500 uppercase">
-                  SimC Route Data
-                </label>
+                <label className="text-xs font-bold text-zinc-400">SimC Route Data</label>
                 <textarea
                   required
                   rows={8}
                   value={newRoute.route_data}
                   onChange={(e) => setNewRoute({ ...newRoute, route_data: e.target.value })}
-                  placeholder="Paste your dungeon_route=... or route=... here"
+                  placeholder="Paste the SimulationCraft text of the route. It has lines that start with raid_events+=/pull."
                   className="focus:border-gold/50 focus:ring-gold/50 rounded-lg border border-white/10 bg-black/40 px-3 py-2 font-mono text-xs text-zinc-300 focus:ring-1 focus:outline-none"
                 />
               </div>
 
               {parsedMdt && (
                 <div className="flex flex-col gap-1.5">
-                  <label className="text-xs font-bold tracking-wider text-zinc-500 uppercase">
+                  <label className="text-xs font-bold text-zinc-400">
                     Pulls Preview ({parsedMdt.pullCount} pulls)
                   </label>
                   <div className="max-h-60 overflow-y-auto rounded-lg border border-white/10 bg-black/40">
-                    <table className="w-full text-left text-[11px]">
-                      <thead className="sticky top-0 bg-zinc-900 text-[10px] font-black tracking-wider text-zinc-500 uppercase">
+                    <table className="text-2xs w-full text-left">
+                      <thead className="text-2xs sticky top-0 bg-zinc-900 font-black text-zinc-400">
                         <tr>
                           <th className="px-4 py-2">Pull</th>
                           <th className="px-2 py-2 text-center">BL</th>
@@ -649,12 +657,12 @@ export default function DungeonRoutesPage() {
                       <tbody className="divide-y divide-white/5">
                         {parsedMdt.pulls.map((pull: any, idx: number) => (
                           <tr key={idx} className="hover:bg-white/[0.02]">
-                            <td className="px-4 py-2 font-mono font-bold text-zinc-400">
+                            <td className="px-4 py-2 font-bold text-zinc-400 tabular-nums">
                               {pull.pull || String(idx + 1).padStart(2, '0')}
                             </td>
                             <td className="px-2 py-2 text-center">
                               {pull.bloodlust && (
-                                <span className="inline-block rounded bg-red-500/20 px-1 py-0.5 text-[9px] font-black text-red-400">
+                                <span className="text-2xs inline-block rounded bg-red-500/20 px-1 py-0.5 font-black text-red-400">
                                   BL
                                 </span>
                               )}
@@ -666,7 +674,7 @@ export default function DungeonRoutesPage() {
                                     {e.count > 1 ? (
                                       <span className="font-bold text-sky-400/90">{e.count}x </span>
                                     ) : (
-                                      <span className="text-zinc-500">1x </span>
+                                      <span className="text-zinc-400">1x </span>
                                     )}
                                     {e.name}
                                   </span>

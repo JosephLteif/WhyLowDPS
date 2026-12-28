@@ -112,15 +112,6 @@ export interface DropItem {
   off_spec?: boolean;
 }
 
-export const QUALITY_COLORS: Record<number, string> = {
-  1: 'text-gray-400',
-  2: 'text-green-400',
-  3: 'text-blue-400',
-  4: 'text-purple-400',
-  5: 'text-orange-400',
-  6: 'text-amber-300',
-};
-
 export function getTrackInfo(
   item: DropItem,
   raidDiff: string,

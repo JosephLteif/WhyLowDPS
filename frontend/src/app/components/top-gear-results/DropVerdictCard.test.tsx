@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import type { TopGearResult } from '../../lib/types';
+import type { ItemInfo } from '../../lib/useItemInfo';
 import DropVerdictCard from './DropVerdictCard';
 
 vi.mock('next/link', () => ({
@@ -29,12 +30,12 @@ describe('DropVerdictCard', () => {
         results={results}
         baseDps={100_000}
         dpsError={100}
-        itemName={(item) => (item.item_id === 7 ? 'Sunfire Ring' : undefined)}
+        itemInfo={{ 7: { name: 'Sunfire Ring', quality: 4 } as ItemInfo }}
       />
     );
 
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Best drop: Sunfire Ring');
-    expect(screen.getByText('+2,000 DPS')).toBeInTheDocument();
+    expect(screen.getByText('+2,000')).toBeInTheDocument();
     expect(screen.getByText('+2.0%')).toBeInTheDocument();
     expect(screen.getByText('± 277 DPS')).toBeInTheDocument();
   });
@@ -53,7 +54,7 @@ describe('DropVerdictCard', () => {
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(
       'No upgrades in these drops'
     );
-    expect(screen.getByText('100,000 DPS')).toBeInTheDocument();
+    expect(screen.getByText('100,000')).toBeInTheDocument();
     expect(screen.queryByText(/^[+-]500/)).not.toBeInTheDocument();
   });
 });

@@ -271,7 +271,7 @@ export default function LanPairingScanner() {
             </button>
           )}
 
-          <p className="text-center text-xs text-zinc-500">
+          <p className="text-center text-xs text-zinc-400">
             Keep the QR code visible and make sure both devices are on the same Wi-Fi.
           </p>
           {error && <p className="text-center text-xs text-amber-200">{error}</p>}

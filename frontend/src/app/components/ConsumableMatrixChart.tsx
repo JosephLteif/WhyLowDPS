@@ -173,7 +173,7 @@ export default function ConsumableMatrixChart({
       <div className="space-y-4">
         {categories.map((category) => (
           <div key={category} className="space-y-2">
-            <div className="text-xs font-semibold uppercase tracking-wider text-zinc-400">
+            <div className="text-xs font-semibold text-zinc-400">
               {CATEGORY_LABELS[category] || category}
             </div>
             {grouped[category].map((row, rowIndex) => {
@@ -229,7 +229,7 @@ export default function ConsumableMatrixChart({
                       )}
                       <span className="truncate">{displayName}</span>
                       {quality ? <QualityBadge quality={quality} /> : null}
-                      {tier ? <span className="text-[11px] text-zinc-500">{tier}</span> : null}
+                      {tier ? <span className="text-2xs text-zinc-400">{tier}</span> : null}
                     </a>
                   </div>
                   <span className={row.delta >= 0 ? 'text-emerald-300' : 'text-red-300'}>

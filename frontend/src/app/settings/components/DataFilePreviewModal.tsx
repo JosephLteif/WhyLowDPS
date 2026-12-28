@@ -74,11 +74,11 @@ export default function DataFilePreviewModal({
             <h3 className="text-lg font-semibold text-white">
               {dataFilePreview?.label || 'File Content'}
             </h3>
-            <p className="mt-0.5 text-xs text-zinc-500">
+            <p className="mt-0.5 text-xs text-zinc-400">
               {dataFilePreview?.relative_path || 'Loading...'}
             </p>
             {dataFilePreview?.resolved_path && (
-              <p className="mt-0.5 truncate font-mono text-[11px] text-zinc-600">
+              <p className="mt-0.5 truncate font-mono text-2xs text-zinc-400">
                 {dataFilePreview.resolved_path}
               </p>
             )}
@@ -106,7 +106,7 @@ export default function DataFilePreviewModal({
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder="Search in file..."
-                  className="min-w-[240px] flex-1 rounded-md border border-zinc-700 bg-black/40 px-3 py-2 text-sm text-zinc-100 placeholder:text-zinc-500"
+                  className="field-sm min-w-[240px] flex-1"
                 />
                 <span className="text-xs text-zinc-400">
                   {normalizedQuery ? `${matchPositions.length} matches` : 'No search'}
@@ -137,7 +137,7 @@ export default function DataFilePreviewModal({
                 ref={contentRef}
                 readOnly
                 value={dataFilePreview.content}
-                className="h-[60vh] w-full rounded-lg border border-border bg-black/50 p-4 font-mono text-[12px] leading-5 text-zinc-200 outline-none"
+                className="h-[60vh] w-full rounded-lg border border-border bg-black/50 p-4 font-mono text-2xs leading-5 text-zinc-200 outline-none"
               />
             </div>
           )}

@@ -72,7 +72,7 @@ export default function FightStyleSelector({ value, onChange, allowedValues }: F
         <button
           type="button"
           onClick={() => setOpen(!open)}
-          className="input-field flex w-full items-center justify-between text-[15px] font-medium"
+          className="input-field flex w-full items-center justify-between text-base font-medium"
         >
           <span>{activeLabel}</span>
           <ChevronDown
@@ -96,9 +96,9 @@ export default function FightStyleSelector({ value, onChange, allowedValues }: F
                     : 'text-zinc-200 hover:bg-white/[0.04] hover:text-white'
                 }`}
               >
-                <span className="text-[15px]">{fs.label}</span>
+                <span className="text-base">{fs.label}</span>
                 <span
-                  className={`mt-0.5 text-[13px] ${
+                  className={`mt-0.5 text-xs ${
                     fs.value === value ? 'text-gold/90' : 'text-zinc-300'
                   }`}
                 >
@@ -109,7 +109,7 @@ export default function FightStyleSelector({ value, onChange, allowedValues }: F
           </div>
         )}
       </div>
-      {activeDescription && <p className="text-[13px] text-zinc-300">{activeDescription}</p>}
+      {activeDescription && <p className="text-xs text-zinc-300">{activeDescription}</p>}
     </div>
   );
 }

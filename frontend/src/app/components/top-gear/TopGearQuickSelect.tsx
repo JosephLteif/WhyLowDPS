@@ -33,13 +33,6 @@ export default function TopGearQuickSelect({
   onClear,
   comboBreakdown = null,
 }: TopGearQuickSelectProps) {
-  const baseButtonClass =
-    'rounded-md border px-2.5 py-1 text-[12px] font-semibold transition-colors';
-  const goldButtonClass =
-    'border-gold/45 bg-gold/[0.12] text-gold hover:bg-gold/[0.2]';
-  const mutedButtonClass =
-    'border-zinc-600 bg-zinc-900/70 text-zinc-200 hover:border-zinc-500 hover:bg-zinc-800';
-
   const breakdownPlaceholder = '0 combinations and your equipped gear';
 
   return (
@@ -49,7 +42,7 @@ export default function TopGearQuickSelect({
           <button
             type="button"
             onClick={onToggleVault}
-            className={`${baseButtonClass} ${goldButtonClass}`}
+            className="btn-sm"
           >
             Vault
           </button>
@@ -58,10 +51,10 @@ export default function TopGearQuickSelect({
           <button
             type="button"
             onClick={onToggleCatalyst}
-            className={`rounded-md px-2 py-1 text-[11px] font-bold uppercase tracking-wider transition-all ${
+            className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
               allCatalystSelected
                 ? 'bg-purple-400/20 text-purple-300 ring-1 ring-purple-400/30'
-                : 'text-purple-400/60 hover:bg-purple-400/10 hover:text-purple-300'
+                : 'text-purple-300 hover:bg-purple-400/10'
             }`}
           >
             Catalyst
@@ -70,14 +63,14 @@ export default function TopGearQuickSelect({
         <button
           type="button"
           onClick={onSelectAll}
-          className={`${baseButtonClass} ${goldButtonClass}`}
+          className="btn-sm"
         >
           All
         </button>
         <button
           type="button"
           onClick={onSelectAllEligible}
-          className={`${baseButtonClass} ${goldButtonClass}`}
+          className="btn-sm"
           title="Select all eligible items"
         >
           Eligible
@@ -85,7 +78,7 @@ export default function TopGearQuickSelect({
         <button
           type="button"
           onClick={onClear}
-          className={`${baseButtonClass} ${mutedButtonClass}`}
+          className="btn-sm"
         >
           Clear
         </button>
@@ -97,7 +90,7 @@ export default function TopGearQuickSelect({
         />
       </div>
       <p
-        className={`min-h-[18px] text-right text-[12px] font-medium ${
+        className={`min-h-[18px] text-right text-2xs font-medium ${
           comboBreakdown ? 'text-emerald-300/90' : 'invisible'
         }`}
       >

@@ -9,17 +9,15 @@ export default function MythicDungeonBests({
 }) {
   return (
     <section aria-label="Season dungeon bests" className="min-w-0">
-      <h4 className="text-xs font-bold tracking-wider text-zinc-400 uppercase">
-        Season dungeon bests
-      </h4>
-      <p className="mt-1 mb-3 text-[11px] text-zinc-500">
+      <h4 className="text-xs font-bold text-zinc-400">Season dungeon bests</h4>
+      <p className="text-2xs mt-1 mb-3 text-zinc-400">
         {seasonLoaded
           ? 'Highest completed key per dungeon this season. Fastest run breaks ties.'
           : 'Season records unavailable. Showing available runs.'}
       </p>
       {dungeons.length ? (
         <table className="w-full table-fixed text-left text-xs">
-          <thead className="text-[11px] text-zinc-500">
+          <thead className="text-2xs text-zinc-400">
             <tr>
               <th scope="col" className="pb-2 font-medium">
                 Dungeon
@@ -50,14 +48,14 @@ export default function MythicDungeonBests({
                     <span className="min-w-0 break-words">{dungeon.dungeon}</span>
                   </div>
                 </th>
-                <td className="py-2 text-right font-mono font-bold text-zinc-100">
+                <td className="py-2 text-right font-bold text-zinc-100 tabular-nums">
                   {dungeon.level ? `+${dungeon.level}` : seasonLoaded ? '0' : '-'}
                 </td>
-                <td className="text-gold py-2 text-right font-mono">
+                <td className="text-gold py-2 text-right tabular-nums">
                   {dungeon.score ?? (seasonLoaded && !dungeon.level ? '0' : '-')}
                 </td>
                 <td
-                  className={`py-2 text-right font-mono ${dungeon.timed === true ? 'text-emerald-300' : dungeon.timed === false ? 'text-amber-300' : 'text-zinc-400'}`}
+                  className={`py-2 text-right tabular-nums ${dungeon.timed === true ? 'text-emerald-300' : dungeon.timed === false ? 'text-amber-300' : 'text-zinc-400'}`}
                 >
                   <span
                     title={
@@ -76,7 +74,7 @@ export default function MythicDungeonBests({
           </tbody>
         </table>
       ) : (
-        <p className="text-xs text-zinc-500">No dungeon runs available.</p>
+        <p className="text-xs text-zinc-400">No dungeon runs available.</p>
       )}
     </section>
   );

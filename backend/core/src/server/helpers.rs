@@ -237,6 +237,13 @@ pub(super) fn apply_shared_simc_options(
     }
 }
 
+/// Finish a generated SimC input: expert fields, the chosen rotation, and the ranking metric.
+/// Every sim type goes through here.
+pub(super) fn inject_expert_fields(simc_input: &str, options: &SimOptions) -> String {
+    let injected = inject_expert_sections(simc_input, options);
+    super::group_metric::apply(super::rotation::apply(&injected, &options.rotation))
+}
+
 /// Inject expert mode fields at the correct positions in the SimC profile.
 ///
 /// For profileset sims (has `# Base Actor` and `### Combo` markers):
@@ -245,7 +252,7 @@ pub(super) fn apply_shared_simc_options(
 ///
 /// For quick sim (no markers):
 ///   {header} → {raw input} → {base_player} → {raid_actors} → {post_combos} → {footer}
-pub(super) fn inject_expert_fields(simc_input: &str, options: &SimOptions) -> String {
+fn inject_expert_sections(simc_input: &str, options: &SimOptions) -> String {
     let header = sanitize_custom_simc(&options.simc_header);
     let base_player = sanitize_custom_simc(&options.simc_base_player);
     let custom_apl = sanitize_custom_simc(&options.custom_apl);
@@ -672,6 +679,7 @@ pub(super) fn spawn_staged_sim(
                 }
 
                 inject_realm(&mut parsed, &simc_input);
+                super::rotation::inject_result(&mut parsed, &simc_input);
                 inject_skipped_items(&mut parsed, &simc_input, &unknown_items.lock().unwrap());
                 let result_str = serde_json::to_string(&parsed).unwrap_or_default();
                 let raw_str = serde_json::to_string(&output.json).ok();
@@ -764,6 +772,7 @@ pub(super) fn spawn_direct_sim(
                     }
                 }
                 inject_realm(&mut parsed, &simc_input);
+                super::rotation::inject_result(&mut parsed, &simc_input);
                 inject_skipped_items(&mut parsed, &simc_input, &unknown_items.lock().unwrap());
                 let result_str = serde_json::to_string(&parsed).unwrap_or_default();
                 let raw_str = serde_json::to_string(&output.json).ok();
@@ -925,6 +934,39 @@ mod tests {
         assert!(!injected.contains("xml=raid.xml"));
         assert!(!injected.contains("json2=post.json"));
         assert!(!injected.contains("output=footer.simc"));
+    }
+
+    #[test]
+    fn rotation_applies_to_every_kind_of_input_and_only_to_the_player() {
+        let options = sim_options(json!({
+            "rotation": "one_button",
+            "simc_raid_actors": "priest=\"Helper\""
+        }));
+        for input in [
+            "mage=\"A\"\nspec=fire",
+            // Top Gear, Drop Finder and Crest Upgrades.
+            "# Base Actor\nmage=\"A\"\n### Combo 1\nhead=,id=1\n### Combo 2\nprofileset.\"Combo 2\"+=head=,id=2",
+            // The heatmap has no `### Combo 1` marker.
+            "# Base Actor\nmage=\"A\"\nhead=,id=1\n### Trinket 2\nprofileset.\"Trinket 2\"+=trinket1=,id=2",
+        ] {
+            let output = inject_expert_fields(input, &options);
+            assert!(output.contains("mage=\"A\"\nuse_blizzard_action_list=1\none_button_mode=1"));
+            assert_eq!(output.matches("use_blizzard_action_list").count(), 1);
+        }
+    }
+
+    #[test]
+    fn augmentation_ranks_by_group_dps_unless_raid_actors_are_added() {
+        let input =
+            "evoker=\"A\"\nspec=augmentation\n### Combo 2\nprofileset.\"Combo 2\"+=head=,id=2";
+        let solo = inject_expert_fields(input, &sim_options(json!({})));
+        assert!(solo.contains("profileset_metric=raid_dps"));
+        // The early stages of a staged sim keep the metric when they drop combinations.
+        let filtered = simc_runner::filter_simc_input(&solo, &std::collections::HashSet::new());
+        assert!(filtered.contains("profileset_metric=raid_dps"));
+
+        let raid = sim_options(json!({ "simc_raid_actors": "priest=\"B\"" }));
+        assert!(!inject_expert_fields(input, &raid).contains("profileset_metric"));
     }
 
     #[test]

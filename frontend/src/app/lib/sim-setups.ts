@@ -6,6 +6,7 @@ import {
   type AppDefaultKey,
   type AppDefaultValues,
 } from './default-options';
+import { DEFAULT_ROTATION, findRotation } from './rotation';
 import { createUuid } from './uuid';
 
 /** Values of one setup, by field key. May hold keys this version does not know. */
@@ -169,6 +170,22 @@ function unavailable(label: string, saved: string, next: string): string {
   return `${label}: ${readableToken(saved)} is no longer available. Using the default (${replacement}).`;
 }
 
+const rotationField: SetupField = {
+  ...access('rotation'),
+  label: 'Rotation',
+  validate: (raw) => (raw === DEFAULT_ROTATION || isToken(raw) ? raw : undefined),
+  fallback: () => DEFAULT_ROTATION,
+  resolve: (value) => {
+    const { value: known, label } = findRotation(value);
+    return known === value
+      ? { value }
+      : {
+          value: known,
+          notice: `Rotation: ${readableToken(value as string)} is no longer available. Using ${label}.`,
+        };
+  },
+};
+
 const ROUTE_STYLE = 'DungeonRoute';
 const fightStyles: readonly string[] = APP_DEFAULTS_REGISTRY['fight.fightStyle'].options.map(
   (option) => option.value
@@ -300,6 +317,7 @@ export const SETUP_FIELDS: readonly SetupField[] = [
   ),
   flag('includeTimeline', 'Timeline', true),
   choice('simcChannel', 'SimC version', ['bundled', 'nightly'], 'bundled'),
+  rotationField,
   simcText('customApl', 'Custom APL'),
   simcText('simcHeader', 'Header'),
   simcText('simcBasePlayer', 'Base player'),

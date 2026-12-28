@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SimContextType } from '../components/SimContext';
 import { getAllAppDefaultOptions } from './default-options';
+import { ROTATION_OPTIONS } from './rotation';
 import {
   MAX_SIMC_TEXT_LENGTH,
   readCurrentValues,
@@ -135,6 +136,24 @@ describe('resolveSetup', () => {
     expect(values.scenarios).toEqual([scenario('Patchwerk')]);
     expect(notices).toEqual([
       'Scenarios with a fight style that cannot be used now were left out: Old Style. This server runs at most 1 at once, so the last ones were left out.',
+    ]);
+  });
+});
+
+describe('rotation', () => {
+  it('keeps every current choice without a notice', () => {
+    for (const { value } of ROTATION_OPTIONS) {
+      const { values, notices } = resolveSetup({ rotation: value }, env());
+      expect(values.rotation).toBe(value);
+      expect(notices).toEqual([]);
+    }
+  });
+
+  it('names the rotation used when a saved one is gone', () => {
+    const { values, notices } = resolveSetup({ rotation: 'old_helper' }, env());
+    expect(values.rotation).toBe('');
+    expect(notices).toEqual([
+      expect.stringMatching(/^Rotation: .*no longer available\. Using Best rotation\.$/),
     ]);
   });
 });

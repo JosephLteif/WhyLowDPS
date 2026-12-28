@@ -8,6 +8,7 @@ import {
   classifyDpsDifference,
   type DpsDifferenceStatus,
 } from '../lib/result-insights';
+import { useDpsMetric } from './DpsMetricContext';
 
 interface ResultInsightsProps {
   dps: number;
@@ -46,13 +47,14 @@ export function MeaningfulDifferenceIndicator({
   dpsError,
   resultError,
 }: MeaningfulDifferenceIndicatorProps) {
+  const { label: dpsLabel } = useDpsMetric();
   const threshold = calculateMeaningfulDifferenceThreshold(dpsError, resultError);
   const status = classifyDpsDifference(delta, threshold);
   const explanation =
     status === 'meaningful'
-      ? `The ${Math.abs(delta).toLocaleString(undefined, { maximumFractionDigits: 0 })} DPS difference is larger than the ${threshold?.toLocaleString(undefined, { maximumFractionDigits: 0 })} DPS that chance alone could explain.`
+      ? `The ${Math.abs(delta).toLocaleString(undefined, { maximumFractionDigits: 0 })} ${dpsLabel} difference is larger than the ${threshold?.toLocaleString(undefined, { maximumFractionDigits: 0 })} ${dpsLabel} that chance alone could explain.`
       : status === 'within-noise'
-        ? `The ${Math.abs(delta).toLocaleString(undefined, { maximumFractionDigits: 0 })} DPS difference is smaller than the ${threshold?.toLocaleString(undefined, { maximumFractionDigits: 0 })} DPS that chance alone could explain.`
+        ? `The ${Math.abs(delta).toLocaleString(undefined, { maximumFractionDigits: 0 })} ${dpsLabel} difference is smaller than the ${threshold?.toLocaleString(undefined, { maximumFractionDigits: 0 })} ${dpsLabel} that chance alone could explain.`
         : 'This sim did not report a margin of error, so the difference cannot be judged.';
 
   return (
@@ -82,6 +84,7 @@ function DistributionChart({
   p95: number;
   points: Array<{ dps: number; density: number }>;
 }) {
+  const { label: dpsLabel } = useDpsMetric();
   const chart = useMemo(() => {
     const height = 220;
     const left = 22;
@@ -121,11 +124,11 @@ function DistributionChart({
       viewBox={`0 0 640 ${chart.height}`}
       className="h-auto w-full"
       role="img"
-      aria-label={`Estimated DPS distribution centered at ${formatDps(mean)} DPS`}
+      aria-label={`Estimated ${dpsLabel} distribution centered at ${formatDps(mean)} ${dpsLabel}`}
     >
-      <title>Estimated DPS distribution</title>
+      <title>{`Estimated ${dpsLabel} distribution`}</title>
       <desc>
-        A normal approximation centered on the reported DPS mean. The shaded band covers the
+        A normal approximation centered on the reported {dpsLabel} mean. The shaded band covers the
         estimated 5th to 95th percentiles.
       </desc>
       <rect
@@ -187,13 +190,14 @@ function DistributionChart({
         );
       })}
       <text x={chart.left} y={18} fill="currentColor" className="text-muted text-xs">
-        DPS density
+        {dpsLabel} density
       </text>
     </svg>
   );
 }
 
 export default function ResultInsights({ dps, dpsError, iterations }: ResultInsightsProps) {
+  const { label: dpsLabel } = useDpsMetric();
   const summary = useMemo(
     () => buildDpsDistributionSummary(dps, dpsError, iterations),
     [dps, dpsError, iterations]
@@ -211,9 +215,9 @@ export default function ResultInsights({ dps, dpsError, iterations }: ResultInsi
         className="flex w-full items-center justify-between gap-4 px-5 py-4 text-left transition-colors hover:bg-white/[0.03]"
       >
         <div>
-          <h3 className="section-title">How much DPS varies</h3>
+          <h3 className="section-title">How much {dpsLabel} varies</h3>
           <p className="text-muted mt-1 text-sm">
-            See how much DPS can change from one simulated fight to the next.
+            See how much {dpsLabel} can change from one simulated fight to the next.
           </p>
         </div>
         <div className="flex shrink-0 items-center gap-3">
@@ -239,7 +243,7 @@ export default function ResultInsights({ dps, dpsError, iterations }: ResultInsi
                 />
               ) : (
                 <p className="text-muted py-10 text-center text-sm">
-                  This sim did not report how much DPS varies.
+                  This sim did not report how much {dpsLabel} varies.
                 </p>
               )}
               <p className="text-muted mt-1 text-xs">
@@ -271,15 +275,15 @@ export default function ResultInsights({ dps, dpsError, iterations }: ResultInsi
 
               <div className="border-border/60 border-t pt-4">
                 <p className="text-muted mb-2 text-xs font-medium">
-                  Likely average DPS (95% confidence)
+                  Likely average {dpsLabel} (95% confidence)
                 </p>
                 <p className="text-lg text-zinc-100 tabular-nums">
                   {formatDps(summary.confidenceInterval.low)} -{' '}
-                  {formatDps(summary.confidenceInterval.high)} DPS
+                  {formatDps(summary.confidenceInterval.high)} {dpsLabel}
                 </p>
                 <p className="text-muted mt-1 text-xs">
                   Based on {summary.iterations.toLocaleString()} iterations. Single fights usually
-                  land within ±{formatDps(summary.standardDeviation)} DPS of the average.
+                  land within ±{formatDps(summary.standardDeviation)} {dpsLabel} of the average.
                 </p>
               </div>
             </div>

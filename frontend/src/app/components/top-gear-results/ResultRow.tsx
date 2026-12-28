@@ -14,6 +14,7 @@ import {
 import { boostDelta, findAppliedBoost } from '../../lib/itemBoosts';
 import { useItemBoosts } from '../../lib/useGameContext';
 import ItemTag from './ItemTag';
+import { useDpsMetric } from '../DpsMetricContext';
 import { MeaningfulDifferenceIndicator } from '../ResultInsights';
 import {
   AUGMENT_RUNE_OPTIONS,
@@ -254,6 +255,7 @@ export default function ResultRow({
   sourceInstances = [],
   baselineTierBySlot = {},
 }: ResultRowProps) {
+  const { percentDigits } = useDpsMetric();
   const [contextMenu, setContextMenu] = useState<{ x: number; y: number } | null>(null);
   const contextMenuRef = useRef<HTMLDivElement | null>(null);
   const barWidth = maxDps > 0 ? (result.dps / maxDps) * 100 : 0;
@@ -724,7 +726,7 @@ export default function ResultRow({
             {!isEquipped && result.delta !== 0 && baseDps > 0 && (
               <span className="text-2xs opacity-85">
                 ({result.delta > 0 ? '+' : ''}
-                {((result.delta / baseDps) * 100).toFixed(1)}%)
+                {((result.delta / baseDps) * 100).toFixed(percentDigits)}%)
               </span>
             )}
             {!isEquipped && result.delta !== 0 && (

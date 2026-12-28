@@ -5,6 +5,7 @@ import { useConsumableOptions } from '../lib/useConsumableOptions';
 import { useItemIcons, useSpellIcons } from '../lib/useWowheadIcons';
 import { useWowheadTooltips } from '../lib/useWowheadTooltips';
 import { RAID_BUFF_MATRIX_OPTIONS } from '../lib/sim-options-catalog';
+import { useDpsMetric } from './DpsMetricContext';
 
 interface MatrixResult {
   name: string;
@@ -70,6 +71,7 @@ export default function ConsumableMatrixChart({
   baseDps: number;
   results: MatrixResult[];
 }) {
+  const { label: dpsLabel } = useDpsMetric();
   const { flasks, foods, potions, augments, tempEnchants } = useConsumableOptions();
   const raidBuffByKey = useMemo(() => new Map(RAID_BUFF_MATRIX_OPTIONS.map((b) => [b.key, b])), []);
 
@@ -167,7 +169,7 @@ export default function ConsumableMatrixChart({
     <div className="card p-5">
       <h3 className="mb-2 text-sm font-semibold text-zinc-100">Consumable Matrix</h3>
       <p className="mb-4 text-xs text-zinc-400">
-        Baseline DPS: {Math.round(baseDps).toLocaleString()}. Positive values are gains over
+        Baseline {dpsLabel}: {Math.round(baseDps).toLocaleString()}. Positive values are gains over
         baseline.
       </p>
       <div className="space-y-4">
@@ -234,7 +236,7 @@ export default function ConsumableMatrixChart({
                   </div>
                   <span className={row.delta >= 0 ? 'text-emerald-300' : 'text-red-300'}>
                     {row.delta >= 0 ? '+' : ''}
-                    {Math.round(row.delta).toLocaleString()} DPS
+                    {Math.round(row.delta).toLocaleString()} {dpsLabel}
                   </span>
                 </div>
               );

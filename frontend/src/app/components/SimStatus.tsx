@@ -13,6 +13,7 @@ import {
   TriangleAlert,
 } from 'lucide-react';
 import { API_URL, pauseSim, resumeSim, setSimCores } from '../lib/api';
+import { useDpsMetric } from './DpsMetricContext';
 import { formatElapsedCompact, formatEta, formatMegabytes } from '../lib/format';
 
 interface StageTiming {
@@ -290,6 +291,7 @@ export default function SimStatus({
   iterationsCompleted,
   fightStyle,
 }: SimStatusProps) {
+  const { label: dpsLabel } = useDpsMetric();
   const isRunning = status === 'running';
   const isPending = status === 'pending';
   const isPaused = status === 'paused';
@@ -717,7 +719,7 @@ export default function SimStatus({
                     className="text-xs text-zinc-400"
                     title="The current mean of SimC's configured performance metric"
                   >
-                    Live estimate
+                    {dpsLabel === 'DPS' ? 'Live estimate' : `Live ${dpsLabel}`}
                   </dt>
                   <dd className="mt-1 text-2xl font-semibold text-zinc-100 tabular-nums">
                     {Math.round(phaseLogInfo.mean).toLocaleString()}

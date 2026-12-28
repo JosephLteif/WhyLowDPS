@@ -4,6 +4,7 @@ import { API_URL, fetchJson } from '../lib/api';
 import { pluralize } from '../lib/result-summary';
 import { characterHref } from '../lib/routes';
 import { useAuth } from './AuthContext';
+import { useDpsMetric } from './DpsMetricContext';
 import ResultBanner, { type BannerStat } from './ResultBanner';
 
 interface DpsHeroCardProps {
@@ -89,6 +90,7 @@ export default function DpsHeroCard({
   children,
 }: DpsHeroCardProps) {
   const { lightMode } = useAuth();
+  const { label: dpsLabel } = useDpsMetric();
   const faction = useFaction(playerRealm, playerName, playerRegion, lightMode);
 
   const stats: BannerStat[] = [];
@@ -104,7 +106,7 @@ export default function DpsHeroCard({
   if (dpsError != null && dpsError > 0) {
     stats.push({
       label: 'Margin of error',
-      value: `± ${Math.round(dpsError).toLocaleString()} DPS`,
+      value: `± ${Math.round(dpsError).toLocaleString()} ${dpsLabel}`,
       note: dpsErrorPct != null ? `${dpsErrorPct}%` : undefined,
     });
   }

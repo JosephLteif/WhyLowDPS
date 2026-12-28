@@ -13,6 +13,7 @@ import {
   isWishlisted,
   removeFromWishlist,
 } from '../lib/wishlist';
+import { useDpsMetric } from './DpsMetricContext';
 
 type HeatmapResult = {
   name: string;
@@ -169,6 +170,7 @@ export default function TrinketTierHeatmap({
   playerRealm?: string;
   playerRegion?: string;
 }) {
+  const { label: dpsLabel } = useDpsMetric();
   const [includeLegacyTrinkets, setIncludeLegacyTrinkets] = useState(false);
   const [trinketSearch, setTrinketSearch] = useState('');
   const [wishlistFeedback, setWishlistFeedback] = useState('');
@@ -476,10 +478,10 @@ export default function TrinketTierHeatmap({
     <div className="space-y-6">
       <div className="card border-gold/10 bg-gold/[0.02] p-5">
         <h3 className="text-sm font-semibold text-zinc-100">
-          DPS change compared with your current gear
+          {dpsLabel} change compared with your current gear
         </h3>
         <p className="mt-1 text-xs text-zinc-400">
-          Baseline DPS: {Math.round(baseDps).toLocaleString()}.
+          Baseline {dpsLabel}: {Math.round(baseDps).toLocaleString()}.
         </p>
         {typeof elapsedSeconds === 'number' && elapsedSeconds > 0 ? (
           <p className="mt-1 text-xs text-zinc-400">
@@ -786,7 +788,7 @@ export default function TrinketTierHeatmap({
                           className={`text-right text-xs font-semibold ${row.delta >= 0 ? 'text-emerald-300' : 'text-red-300'}`}
                         >
                           {row.delta >= 0 ? '+' : ''}
-                          {Math.round(row.delta).toLocaleString()} DPS
+                          {Math.round(row.delta).toLocaleString()} {dpsLabel}
                         </span>
                       </div>
                     </div>
@@ -799,7 +801,9 @@ export default function TrinketTierHeatmap({
             <div className="border-border bg-surface-2 mt-3 rounded-md border p-3">
               <div className="mb-2 flex items-center justify-between gap-2">
                 <p className="text-2xs font-medium text-zinc-400">Ranked Pair Results</p>
-                <p className="text-2xs text-zinc-400">Two trinkets per row, sorted by DPS gain.</p>
+                <p className="text-2xs text-zinc-400">
+                  Two trinkets per row, sorted by {dpsLabel} gain.
+                </p>
               </div>
               <div className="space-y-1.5">
                 {filteredRankedTrinketPairs.length === 0 ? (
@@ -892,7 +896,7 @@ export default function TrinketTierHeatmap({
                             className={`text-right text-xs font-semibold ${pair.delta >= 0 ? 'text-emerald-300' : 'text-red-300'}`}
                           >
                             {pair.delta >= 0 ? '+' : ''}
-                            {Math.round(pair.delta).toLocaleString()} DPS
+                            {Math.round(pair.delta).toLocaleString()} {dpsLabel}
                           </span>
                         </div>
                       </div>
@@ -959,7 +963,7 @@ export default function TrinketTierHeatmap({
             <div className="border-border bg-surface-2 rounded-md border p-3">
               <h5 className="text-sm font-semibold text-zinc-200">Best tier slots</h5>
               <p className="mt-1 mb-2 text-xs text-zinc-400">
-                Average DPS change with a tier piece in each slot. Fill the top slots first.
+                Average {dpsLabel} change with a tier piece in each slot. Fill the top slots first.
               </p>
               {tierSlotPriority.length === 0 ? (
                 <p className="text-xs text-zinc-400">Not enough tier data yet.</p>

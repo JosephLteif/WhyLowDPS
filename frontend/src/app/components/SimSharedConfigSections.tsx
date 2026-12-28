@@ -67,6 +67,11 @@ const EXPERT_TABS = [
 
 type ExpertTabKey = (typeof EXPERT_TABS)[number]['key'];
 
+/** SimC writes names in lower case with underscores, e.g. `night_elf`. */
+function readable(value: string | null): string | null {
+  return value && value.replace(/_/g, ' ').replace(/(^|[\s/])([a-z])/g, (match) => match.toUpperCase());
+}
+
 export function CharacterInfoBar({
   info,
   changing = false,
@@ -112,10 +117,10 @@ export function CharacterInfoBar({
     : undefined;
   const realm = [info.server, info.region?.toUpperCase()].filter(Boolean).join(' ');
   const details = [
-    ['Race', info.race],
-    ['Role', info.role],
-    ['Loot spec', info.lootSpec],
-    ['Professions', info.professions],
+    ['Race', readable(info.race)],
+    ['Role', readable(info.role)],
+    ['Loot spec', readable(info.lootSpec)],
+    ['Professions', readable(info.professions)],
     ['Talent builds', String(info.talentsCount)],
     ['Saved loadouts', String(info.savedLoadouts)],
     ['WoW version', info.wowVersion],
@@ -140,7 +145,7 @@ export function CharacterInfoBar({
             <p className="truncate text-lg leading-tight font-semibold text-white">{info.name}</p>
             <p className="text-sm text-zinc-300">
               {info.level && `Level ${info.level} `}
-              <span style={{ color: classColor }}>
+              <span className="capitalize" style={{ color: classColor }}>
                 {specDisplayName(info.spec)} {info.className}
               </span>
               {realm && <span className="text-zinc-400">, {realm}</span>}

@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { fetchJson } from '../lib/api';
 import AddItemModal from './AddItemModal';
 
 const info = (level: number) => ({
@@ -34,6 +35,13 @@ vi.mock('../lib/api', async (importOriginal) => ({
     if (url.endsWith('/api/instances')) {
       return [
         {
+          id: 9,
+          name: 'Last Season Raid',
+          type: 'raid',
+          current_season: false,
+          encounters: [{ id: 2, name: 'Old Boss' }],
+        },
+        {
           id: 10,
           name: 'Raid',
           type: 'raid',
@@ -46,6 +54,7 @@ vi.mock('../lib/api', async (importOriginal) => ({
       return {
         raid_difficulties: [{ key: 'heroic', label: 'Heroic', track: 'Hero' }],
         dungeon_difficulties: [],
+        dungeon_categories: [],
       };
     }
     if (url.includes('/upgrade-tracks')) {
@@ -87,5 +96,16 @@ describe('Loot Browser shared level', () => {
     view.rerender(modal(false));
     view.rerender(modal());
     expect(await screen.findByLabelText('Upgrade all to')).toHaveValue('');
+  });
+
+  it('goes to a current raid when the Raid tab is chosen', async () => {
+    render(modal());
+    await screen.findByLabelText('Upgrade all to');
+    vi.mocked(fetchJson).mockClear();
+    fireEvent.click(screen.getByRole('button', { name: 'Tier' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Raid' }));
+    await screen.findByText('Late Helm');
+    const urls = vi.mocked(fetchJson).mock.calls.map(([url]) => String(url));
+    expect(urls.some((url) => url.includes('/instances/9/'))).toBe(false);
   });
 });

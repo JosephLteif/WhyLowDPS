@@ -2,6 +2,7 @@
 
 import { type MouseEvent, useEffect, useMemo, useRef, useState } from 'react';
 import { Search, X } from 'lucide-react';
+import { getCurrentRaidInstances } from '../lib/raid-catalog';
 import { API_URL } from '../lib/api';
 import { INVENTORY_TYPE_TO_SLOT } from '../lib/gear-utils';
 import {
@@ -587,6 +588,7 @@ export default function AddItemModal({
     globalSearch,
     setGlobalSearch,
     localSearch,
+    gameContext,
     seasonConfig,
     selectedDifficulty,
     setSelectedDifficulty,
@@ -1099,7 +1101,7 @@ export default function AddItemModal({
                 </h2>
               </div>
               {/* Category Switcher */}
-              <div className="border-border bg-surface-2 flex flex-wrap rounded-lg border p-0.5">
+              <div className="border-border bg-surface-2 flex max-w-full overflow-x-auto rounded-lg border p-0.5 sm:flex-wrap">
                 {LOOT_CATEGORIES.map((cat) => (
                   <button
                     key={cat.key}
@@ -1115,10 +1117,14 @@ export default function AddItemModal({
                         cat.key === 'dungeon'
                           ? instances.find((i) => i.type === 'mplus-chest') ||
                             instances.find((i) => instanceMatchesCategory(i, cat.key))
-                          : instances.find((i) => instanceMatchesCategory(i, cat.key));
+                          : (cat.key === 'raid' &&
+                              getCurrentRaidInstances(instances, gameContext).find(
+                                (raid) => !/world boss/i.test(raid.name)
+                              )) ||
+                            instances.find((i) => instanceMatchesCategory(i, cat.key));
                       if (first) setSelectedInstance(first.id);
                     }}
-                    className={`rounded-md px-3 py-1.5 text-[13px] font-semibold transition-colors ${category === cat.key ? 'bg-gold text-black shadow-sm' : 'text-zinc-300 hover:text-white'}`}
+                    className={`shrink-0 rounded-md px-3 py-1.5 text-[13px] font-semibold whitespace-nowrap transition-colors ${category === cat.key ? 'bg-gold text-black shadow-sm' : 'text-zinc-300 hover:text-white'}`}
                   >
                     {cat.label}
                   </button>
@@ -1151,7 +1157,7 @@ export default function AddItemModal({
             </div>
             <div className="flex items-center gap-3">
               {category !== 'crafted' && (
-                <div className="w-full shrink-0 sm:w-48">
+                <div className="min-w-0 flex-1 sm:w-48 sm:flex-none">
                   <CustomSelect
                     variant="header"
                     value={normalizeSlotFilter(filterSlot) || ''}
@@ -1167,7 +1173,7 @@ export default function AddItemModal({
               <button
                 onClick={onClose}
                 data-tour="loot-browser-close"
-                className="border-border bg-surface-2 flex h-10 w-10 items-center justify-center self-end rounded-lg border text-zinc-500 transition-all hover:border-red-500/30 hover:bg-red-500/10 hover:text-white sm:h-8 sm:w-8 sm:self-auto"
+                className="border-border bg-surface-2 ml-auto flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border text-zinc-500 transition-all hover:border-red-500/30 hover:bg-red-500/10 hover:text-white sm:h-8 sm:w-8"
                 aria-label="Close loot browser"
               >
                 <X className="h-4 w-4" strokeWidth={2.5} />
@@ -1192,17 +1198,6 @@ export default function AddItemModal({
                 strokeWidth={2}
               />
             </div>
-            {(category === 'raid' ||
-              category === 'dungeon' ||
-              category === 'tier' ||
-              (category === 'delves' && difficulties.length > 1)) && (
-              <AddItemDifficultyToggle
-                difficulties={difficulties}
-                selectedDifficulty={selectedDifficulty}
-                onSelect={setSelectedDifficulty}
-                label={category === 'delves' || category === 'tier' ? 'Track' : 'Difficulty'}
-              />
-            )}
             {sharedMaxLevel > 1 && (
               <label className="flex shrink-0 items-center gap-2 text-[13px] text-zinc-300">
                 {category === 'crafted' ? 'Quality for all' : 'Upgrade all to'}
@@ -1222,6 +1217,17 @@ export default function AddItemModal({
                   ))}
                 </select>
               </label>
+            )}
+            {(category === 'raid' ||
+              category === 'dungeon' ||
+              category === 'tier' ||
+              (category === 'delves' && difficulties.length > 1)) && (
+              <AddItemDifficultyToggle
+                difficulties={difficulties}
+                selectedDifficulty={selectedDifficulty}
+                onSelect={setSelectedDifficulty}
+                label={category === 'delves' || category === 'tier' ? 'Track' : 'Difficulty'}
+              />
             )}
           </div>
         </div>

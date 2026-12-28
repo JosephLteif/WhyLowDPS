@@ -42,6 +42,7 @@ The format is based on Keep a Changelog and this project uses semantic versionin
 - Fixed Mages being offered one-handed weapons in the off-hand because they share the Frost
   specialization name with Death Knights.
 - Fixed the Add Item raid list opening with dungeon loot instead of the current raid.
+- Fixed the loot browser's Raid tab opening on an old season, and its close button being off screen on phones.
 - Fixed wrong dungeon names on imported Mythic Dungeon Tools routes.
 - Fixed Mythic+ loot for dungeons that share an ID with a raid boss, such as Ruby Life Pools.
 - Fixed trinket heatmaps using the Hero version of trinkets that also drop above the Myth track.

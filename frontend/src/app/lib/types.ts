@@ -71,6 +71,8 @@ export interface TopGearResult {
   items: ResultItem[];
   talent_build?: string;
   talent_spec?: string;
+  /** Trait choices this result used. Read it with `readUsedTraits`. */
+  expansion_traits?: unknown;
   target_error?: number;
   currencies?: Record<string, { id: number; name: string; icon: string }>;
 }

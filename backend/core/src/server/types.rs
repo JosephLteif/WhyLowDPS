@@ -239,12 +239,21 @@ pub struct TopGearRequest {
     pub max_combinations: Option<usize>,
     #[serde(default)]
     pub talent_builds: Vec<TalentBuild>,
+    /// Entry ids of the expansion trait choices to compare with the equipped ones.
+    #[serde(default)]
+    pub expansion_trait_choices: Vec<u64>,
     #[serde(default)]
     pub catalyst: bool,
     #[serde(default)]
     pub catalyst_charges: Option<u32>,
     #[serde(flatten)]
     pub options: SimOptions,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct ExpansionTraitChoicesRequest {
+    #[serde(default)]
+    pub simc_input: String,
 }
 
 #[derive(Debug, Deserialize)]

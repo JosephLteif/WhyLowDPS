@@ -6,6 +6,7 @@ import {
   calculateMeaningfulDifferenceThreshold,
   classifyDpsDifference,
 } from '../../lib/result-insights';
+import { readUsedTraits } from '../../lib/expansion-traits';
 import { pluralize } from '../../lib/result-summary';
 import type { TopGearResult } from '../../lib/types';
 import type { ItemInfo } from '../../lib/useItemInfo';
@@ -32,6 +33,12 @@ function getAdvice(
     return 'Your current gear is about as good';
   }
   const changed = result.items.filter((item) => !item.is_kept && item.item_id > 0);
+  const changedTraits = (readUsedTraits(result.expansion_traits)?.choices ?? [])
+    .filter((choice) => choice.changed)
+    .map((choice) => choice.name);
+  if (changed.length === 0 && changedTraits.length > 0) {
+    return `Switch to ${changedTraits.join(' and ')}`;
+  }
   if (changed.length === 0) return 'Best gear combination';
   if (changed.length > MAX_NAMED_ITEMS) return `Equip these ${pluralize(changed.length, 'item')}`;
   return (

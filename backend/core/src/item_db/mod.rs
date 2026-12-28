@@ -47,6 +47,7 @@ pub fn load(data_dir: &Path) {
     loader::load_squish_data(data_dir);
     loader::load_catalyst_conversions(data_dir);
     loader::load_consumables(data_dir);
+    crate::expansion_traits::load(data_dir);
     loader::load_game_context(data_dir);
 }
 

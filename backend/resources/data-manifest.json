@@ -368,6 +368,18 @@
       "compact_mode": "copy"
     },
     {
+      "key": "expansion_traits",
+      "label": "Expansion Traits",
+      "section": "Talents",
+      "local_path": "omnium-talents.json",
+      "required": false,
+      "source": "raidbots",
+      "entry_type": "file",
+      "remote_path": "omnium-talents.json",
+      "compact_fields": null,
+      "compact_mode": null
+    },
+    {
       "key": "consumables_flasks",
       "label": "Consumables: Flasks",
       "section": "Consumables",

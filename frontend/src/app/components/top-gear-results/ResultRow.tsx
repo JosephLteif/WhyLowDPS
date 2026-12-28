@@ -11,8 +11,10 @@ import {
   labelsEqual,
   parseUpgradeTierLevel,
 } from '../../lib/upgrade-preview';
+import { readUsedTraits } from '../../lib/expansion-traits';
 import { boostDelta, findAppliedBoost } from '../../lib/itemBoosts';
 import { useItemBoosts } from '../../lib/useGameContext';
+import ExpansionTraitBadges from './ExpansionTraitBadges';
 import ItemTag from './ItemTag';
 import { useDpsMetric } from '../DpsMetricContext';
 import { MeaningfulDifferenceIndicator } from '../ResultInsights';
@@ -325,6 +327,9 @@ export default function ResultRow({
   const changedSlots = new Set(changedItems.map((it) => it.slot));
   const hasConsumableOnlyEquippedRow =
     !isEquipped && changedItems.length === 0 && consumableBadges.length > 0;
+  // Only the trait choices differ, so say that the gear stays the same.
+  const hasTraitOnlyRow =
+    !isEquipped && changedItems.length === 0 && !!readUsedTraits(result.expansion_traits);
 
   const showBothRings = changedSlots.has('finger1') || changedSlots.has('finger2');
   const showBothTrinkets = changedSlots.has('trinket1') || changedSlots.has('trinket2');
@@ -547,7 +552,7 @@ export default function ResultRow({
             {(() => {
               const hasChangedItems = changedItems.length > 0;
 
-            if (isEquipped || hasConsumableOnlyEquippedRow) {
+            if (isEquipped || hasConsumableOnlyEquippedRow || hasTraitOnlyRow) {
               return (
                 <div className="flex min-w-0 flex-wrap items-center gap-2">
                   <span className="text-base font-semibold text-zinc-100">
@@ -701,6 +706,7 @@ export default function ResultRow({
               </div>
             );
             })()}
+            <ExpansionTraitBadges traits={result.expansion_traits} />
             {isBest && (
               <span className="mt-1 inline-flex rounded bg-gold/10 px-2 py-0.5 text-xs font-semibold text-gold">
                 Best

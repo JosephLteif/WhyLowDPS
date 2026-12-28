@@ -26,7 +26,9 @@ use heatmap::*;
 use items::*;
 use matrix::*;
 use matrix_handlers::*;
-pub(super) use top_gear::{create_top_gear_sim, get_top_gear_combo_count};
+pub(super) use top_gear::{
+    create_top_gear_sim, get_expansion_trait_choices, get_top_gear_combo_count,
+};
 
 pub(super) async fn create_sim(
     http_req: HttpRequest,

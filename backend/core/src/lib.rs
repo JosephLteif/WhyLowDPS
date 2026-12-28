@@ -3,6 +3,7 @@
 pub mod addon_parser;
 pub mod dps_metric;
 pub mod error;
+pub mod expansion_traits;
 pub mod game_data;
 pub mod gear_resolver;
 pub mod item_db;

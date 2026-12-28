@@ -58,6 +58,7 @@ import { simResultHref } from '../../lib/routes';
 import { simulationTypeRoute } from '../../lib/simulation-routes';
 import { buildCharacterBackgroundUrl } from '../../lib/profile-format';
 import SkippedItemsWarning from '../../components/SkippedItemsWarning';
+import ExpansionTraitWarning from '../../components/ExpansionTraitWarning';
 import { hasTalents } from '../../lib/simc-input-utils';
 import { simulationEndTitle, trackSimulations, simTypeLabel } from '../../lib/sim-tracking';
 import {
@@ -1453,6 +1454,7 @@ export default function SimResultClient({ initialJob, shared = false }: SimResul
       {scenarioToolbar}
       <SkippedItemsWarning items={r.skipped_items} />
       <ResultNotes result={r} />
+      <ExpansionTraitWarning warning={r.expansion_trait_warning} />
 
       {isTopGear && isTrinketTierHeatmap ? (
         <TrinketTierHeatmap

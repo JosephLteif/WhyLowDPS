@@ -139,7 +139,7 @@ export function formatUpgradePreviewLabel({
     return `${target.tier} ${target.level - levels}/${target.max} -> ${target.tier} ${target.level}/${target.max}`;
   }
 
-  if (equippedIlevel <= 0 || itemIlevel <= 0 || equippedIlevel === itemIlevel) return collapsed;
+  if (equippedIlevel <= 0 || itemIlevel <= equippedIlevel) return collapsed;
 
   const targetBaseIlevel = Math.max(equippedIlevel, itemIlevel - boostIlevelDelta);
   const ilevelDelta = targetBaseIlevel - equippedIlevel;

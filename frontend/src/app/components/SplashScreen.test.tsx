@@ -138,4 +138,12 @@ describe('SplashScreen credential flow', () => {
     expect(content).toHaveClass('min-h-full', 'shrink-0', 'py-12');
     expect(viewport).toHaveClass('overflow-y-auto');
   });
+
+  it('numbers the recovery steps in order when there is no file to download', async () => {
+    render(<SplashScreen status="error" progress="" />);
+
+    expect(await screen.findByText(/^1\. Check your internet/)).toBeInTheDocument();
+    expect(screen.getByText('2. Click Try again.')).toBeInTheDocument();
+    expect(screen.queryByText(/put the file there/)).not.toBeInTheDocument();
+  });
 });

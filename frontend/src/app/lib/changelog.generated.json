@@ -1,6 +1,146 @@
 {
-  "contentRevision": "v6.2.2-c32212dcffbc",
+  "contentRevision": "Unreleased-decb81b35490",
   "releases": [
+    {
+      "version": "Unreleased",
+      "date": "",
+      "title": "Clearer results and an easier app",
+      "entries": [
+        {
+          "category": "feature",
+          "title": "Get a plain answer in Drop Finder",
+          "summary": "Results now start with the answer: the best drop, that your current gear is better, or that it is too close to call.",
+          "items": [
+            "Bosses and dungeons with the most likely upgrades come first.",
+            "Small gains that may just be chance no longer count as upgrades."
+          ]
+        },
+        {
+          "category": "feature",
+          "title": "Choose how your sidebar looks",
+          "summary": "Pick between Pages in view, Menus and Slim rail in Settings, or with the customize button at the bottom of the sidebar.",
+          "items": [
+            "Reorder sections, or hide the ones you don't use.",
+            "See how many sims are in the queue."
+          ]
+        },
+        {
+          "category": "feature",
+          "title": "See the stats of any result",
+          "summary": "Top Gear and Drop Finder can show the stats of a result right above its gear, and how far each one moves from your current stats."
+        },
+        {
+          "category": "feature",
+          "title": "Try the app with a sample character",
+          "summary": "You can look around and run a sim without a SimC export. When you're ready for your own, a link next to the export box takes you to the addon."
+        },
+        {
+          "category": "feature",
+          "title": "Set upgrade levels for all loot at once",
+          "summary": "The loot browser has one upgrade level for everything, and you can still change it for a single item."
+        },
+        {
+          "category": "feature",
+          "title": "Get a warning when a sim may be wrong",
+          "summary": "The app now tells you when something would make your DPS misleading.",
+          "items": [
+            "SimC doesn't know one of your items and leaves it out.",
+            "Your export has no weapon, or several items are missing.",
+            "Your talent build was made for a different version of the talent tree."
+          ]
+        },
+        {
+          "category": "feature",
+          "title": "Import newer Mythic Dungeon Tools routes",
+          "summary": "Routes from current versions of Mythic Dungeon Tools now work. You can also stop using a route without deleting it."
+        },
+        {
+          "category": "feature",
+          "title": "Try an upcoming season early",
+          "summary": "If you host the app yourself, the new `RAIDBOTS_CHANNEL` setting loads test realm data. It is kept apart from live data."
+        },
+        {
+          "category": "improvement",
+          "title": "Read results faster",
+          "summary": "Each result opens with one banner that shows your character, your DPS and what to do next.",
+          "items": [
+            "Item names use their quality color. Hover to see the item, or click to open it on Wowhead.",
+            "Top Gear shows the margin of error next to the difference with your gear.",
+            "Rankings come before gear and stat details in Drop Finder."
+          ]
+        },
+        {
+          "category": "improvement",
+          "title": "A more consistent look",
+          "summary": "Fonts, colors, buttons, icons and wording now match across the app, and small text is larger."
+        },
+        {
+          "category": "improvement",
+          "title": "Do more without Battle.net",
+          "summary": "Settings and the wishlist now work without signing in. Pages that do need Battle.net say so and offer to connect."
+        },
+        {
+          "category": "improvement",
+          "title": "Set up sims with less scrolling",
+          "summary": "Fight and consumable settings are now one-line summaries that open when you need them."
+        },
+        {
+          "category": "improvement",
+          "title": "A calmer first visit",
+          "summary": "The changelog, guided tours and install prompt no longer open by themselves, and the menu starts closed on narrow windows."
+        },
+        {
+          "category": "improvement",
+          "title": "Keep seasonal item boosts up to date",
+          "summary": "Boosts such as Ascendant Voidcore now follow the current season's data, and Top Gear shows the boosted item level."
+        },
+        {
+          "category": "improvement",
+          "title": "Get help when a sim fails",
+          "summary": "Failed, cancelled and missing sims now explain what happened and what to do next. \"Run again\" in your history starts the same sim right away, and deleting a sim asks first."
+        },
+        {
+          "category": "fix",
+          "title": "Show the right trinkets for Discipline Priests",
+          "summary": "The Trinkets page treated Discipline as a damage spec. It now counts as a healer."
+        },
+        {
+          "category": "fix",
+          "title": "Correct loot and item levels",
+          "summary": "Several drops were shown with the wrong item level or from the wrong place.",
+          "items": [
+            "Raid bosses, Mythic final bosses and very rare Mythic drops.",
+            "Heroic dungeons, +6 keys, and Great Vault slots for Mythic 0 and keys below +7.",
+            "Dungeons that share an ID with a raid boss, such as Ruby Life Pools.",
+            "Trinket heatmaps that used the Hero version of some trinkets."
+          ]
+        },
+        {
+          "category": "fix",
+          "title": "Stop calling tiny differences meaningful",
+          "summary": "DPS differences inside the margin of error are no longer shown as real gains."
+        },
+        {
+          "category": "fix",
+          "title": "Fix adding items by hand",
+          "summary": "Items added to an empty slot, such as an off-hand next to a staff, are now part of the Top Gear comparison.",
+          "items": [
+            "Mages are no longer offered one-handed weapons in the off-hand.",
+            "The raid list opens on the current raid."
+          ]
+        },
+        {
+          "category": "fix",
+          "title": "Report sims correctly",
+          "summary": "Failed and cancelled sims are no longer announced as finished, and a sim no longer starts with a wrong step count."
+        },
+        {
+          "category": "fix",
+          "title": "Use more of the app with a keyboard",
+          "summary": "The Top Gear item menu, item checkboxes and history groups now work without a mouse."
+        }
+      ]
+    },
     {
       "version": "v6.2.2",
       "date": "2026-11-03",

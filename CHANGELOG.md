@@ -16,6 +16,13 @@ The format is based on Keep a Changelog and this project uses semantic versionin
   or that they are too close to call.
 - Added a sample character, so the app can be tried without a SimC export.
 - Added one upgrade level choice for everything in the loot browser, with a separate choice per item.
+- Added three sidebar layouts (Pages in view, Menus and Slim rail), a queue count, and hiding and reordering
+  of sections.
+- Added the stats of any Top Gear or Drop Finder result next to its gear, with the change from current stats.
+- Added a warning when SimC does not know an item and leaves it out of the sim.
+- Added a warning when a SimC export has no weapon or is missing several items.
+- Added a way to stop using a dungeon route without deleting it.
+- Added a link to the Simulationcraft addon next to the export box.
 
 ### Changed
 
@@ -29,6 +36,16 @@ The format is based on Keep a Changelog and this project uses semantic versionin
   invitation moved to the account menu.
 - Offline mode is now called "Without Battle.net", and pages that need it say so and offer to connect.
 - The menu starts closed on narrow windows, and small text is larger.
+- Fonts, colors, buttons, icons and wording are now consistent across the app.
+- Results start with one banner that shows the character, the DPS and what to do next. Item names use their
+  quality color, show a tooltip and link to Wowhead.
+- Settings and the wishlist now work without Battle.net.
+- Drop Finder lists bosses and dungeons with likely upgrades first, and no longer counts gains inside the
+  margin of error.
+- "Run again" in the history now starts the same sim directly.
+- Failed, cancelled and missing sims now explain what happened and what to do.
+- Deleting a sim from the history now asks first.
+- Release container images are now built on a runner of their own architecture instead of through emulation.
 
 ### Fixed
 
@@ -47,6 +64,13 @@ The format is based on Keep a Changelog and this project uses semantic versionin
 - Fixed Mythic+ loot for dungeons that share an ID with a raid boss, such as Ruby Life Pools.
 - Fixed trinket heatmaps using the Hero version of trinkets that also drop above the Myth track.
 - Fixed data repair filling a test realm folder with live data.
+- Fixed Discipline Priests being treated as a damage spec on the Trinkets page.
+- Fixed items added by hand to an empty slot, such as an off-hand next to a staff, being dropped from Top Gear.
+- Fixed failed and cancelled sims being announced as finished or updated.
+- Fixed a wrong step count at the start of a sim, which was read from SimC's version line.
+- Fixed the Top Gear item menu, history groups and item checkboxes not working with a keyboard.
+- Fixed text that is not a dungeon route being saved as one.
+- Fixed the recovery steps on the start screen skipping a number.
 
 ## [6.2.2] - 2026-11-03
 

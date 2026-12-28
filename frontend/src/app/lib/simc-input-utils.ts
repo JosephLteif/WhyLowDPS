@@ -62,6 +62,11 @@ export function missingGearWarning(input: string): string | null {
   return null;
 }
 
+/** SimC takes one talent string, or separate class, spec and hero talents. */
+export function hasTalents(input: string): boolean {
+  return /^[ \t]*(?:(?:class|spec|hero)_)?talents[ \t]*=[ \t]*\S/m.test(input);
+}
+
 function looksLikeSimcInput(input: string): boolean {
   const text = input.trim();
   if (text.length < 10) return false;

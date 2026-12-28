@@ -558,17 +558,13 @@ export default function SplashScreen({
                             <p>
                               2. Save it as {primaryFailedFile} (not {primaryFailedFile}.txt).
                             </p>
+                            <p>3. Click Open Data Folder below, then put the file there.</p>
+                            <p>4. Click Try again.</p>
                           </>
                         ) : (
-                          <p>1. Check your internet/firewall/proxy and keep the app open.</p>
-                        )}
-                        {!isBlizzardAuthOrApiIssue && (
                           <>
-                            <p>
-                              3. Press Open Data Folder next to this message, then put the file
-                              there.
-                            </p>
-                            <p>4. Click Try again.</p>
+                            <p>1. Check your internet/firewall/proxy and keep the app open.</p>
+                            <p>2. Click Try again.</p>
                           </>
                         )}
                       </div>

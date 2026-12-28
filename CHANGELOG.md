@@ -70,7 +70,6 @@ The format is based on Keep a Changelog and this project uses semantic versionin
 - Fixed a wrong step count at the start of a sim, which was read from SimC's version line.
 - Fixed the Top Gear item menu, history groups and item checkboxes not working with a keyboard.
 - Fixed text that is not a dungeon route being saved as one.
-- Fixed characters with separate class, spec and hero talents being told they have no talents.
 - Fixed the recovery steps on the start screen skipping a number.
 
 ## [6.2.2] - 2026-11-03

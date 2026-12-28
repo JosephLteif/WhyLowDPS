@@ -48,6 +48,8 @@ desktop/dist/
 *.swp
 *.swo
 /.codex
+/.impeccable/
+/assets/plates/
 
 
 tools/

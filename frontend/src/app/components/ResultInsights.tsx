@@ -18,6 +18,8 @@ interface ResultInsightsProps {
 interface MeaningfulDifferenceIndicatorProps {
   delta: number;
   dpsError?: number;
+  /** Error of the compared result, when it differs from the equipped gear's. */
+  resultError?: number;
 }
 
 function formatDps(value: number, digits = 0): string {
@@ -42,8 +44,9 @@ function statusClassName(status: DpsDifferenceStatus, delta: number): string {
 export function MeaningfulDifferenceIndicator({
   delta,
   dpsError,
+  resultError,
 }: MeaningfulDifferenceIndicatorProps) {
-  const threshold = calculateMeaningfulDifferenceThreshold(dpsError);
+  const threshold = calculateMeaningfulDifferenceThreshold(dpsError, resultError);
   const status = classifyDpsDifference(delta, threshold);
   const explanation =
     status === 'meaningful'

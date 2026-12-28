@@ -33,4 +33,9 @@ describe('result insights calculations', () => {
     expect(classifyDpsDifference(-200, threshold)).toBe('within-noise');
     expect(classifyDpsDifference(100, null)).toBe('unknown');
   });
+
+  it('widens the threshold for a result that ran fewer iterations', () => {
+    expect(calculateMeaningfulDifferenceThreshold(30, 40)).toBeCloseTo(98, 1);
+    expect(calculateMeaningfulDifferenceThreshold(100, 0)).toBeCloseTo(277.19, 1);
+  });
 });

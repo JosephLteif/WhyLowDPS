@@ -733,6 +733,7 @@ export default function ResultRow({
               <MeaningfulDifferenceIndicator
                 delta={result.delta}
                 dpsError={dpsError}
+                resultError={result.dps_error}
               />
             )}
           </span>

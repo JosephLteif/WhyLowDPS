@@ -1,12 +1,11 @@
 'use client';
 
 import Link from 'next/link';
-import { getGearVerdict } from '../../lib/gear-verdict';
-import { calculateMeaningfulDifferenceThreshold } from '../../lib/result-insights';
+import { getDropVerdict } from '../../lib/drop-verdict';
 import { pluralize } from '../../lib/result-summary';
 import type { ResultItem, TopGearResult } from '../../lib/types';
 
-interface VerdictCardProps {
+interface DropVerdictCardProps {
   playerName: string;
   playerClass: string;
   profileHref?: string | null;
@@ -18,7 +17,6 @@ interface VerdictCardProps {
   iterations?: number;
   elapsedTime?: number;
   stageTimings?: Array<{ name: string; elapsed: number }>;
-  mode?: 'gear' | 'drops';
   itemName?: (item: ResultItem) => string | undefined;
 }
 
@@ -31,7 +29,8 @@ function formatElapsed(seconds: number): string {
   return seconds < 60 ? `${seconds.toFixed(1)}s` : formatClock(seconds);
 }
 
-export default function VerdictCard({
+/** Opens a drop sim with the answer: is there an upgrade, or is the gear already good? */
+export default function DropVerdictCard({
   playerName,
   playerClass,
   profileHref,
@@ -43,12 +42,11 @@ export default function VerdictCard({
   iterations,
   elapsedTime,
   stageTimings,
-  mode = 'gear',
   itemName,
-}: VerdictCardProps) {
-  const verdict = getGearVerdict({ results, baseDps, dpsError, mode, itemName });
-  const margin = calculateMeaningfulDifferenceThreshold(dpsError);
-  const showsGain = verdict.kind === 'change' || verdict.kind === 'close';
+}: DropVerdictCardProps) {
+  const verdict = getDropVerdict({ results, baseDps, dpsError, itemName });
+  const { margin } = verdict;
+  const showsGain = verdict.kind === 'upgrade' || verdict.kind === 'close';
   const details: Array<[label: string, value: string, title?: string]> = [];
   if (margin != null) {
     details.push([
@@ -93,7 +91,7 @@ export default function VerdictCard({
             <>
               <p
                 className={`text-3xl font-semibold sm:text-4xl ${
-                  verdict.kind === 'change' ? 'text-emerald-400' : 'text-amber-300'
+                  verdict.kind === 'upgrade' ? 'text-emerald-400' : 'text-amber-300'
                 }`}
               >
                 +{Math.round(verdict.delta).toLocaleString()} DPS

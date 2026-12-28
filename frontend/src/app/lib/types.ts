@@ -64,6 +64,8 @@ export interface TopGearResult {
   profileset_name?: string;
   dps: number;
   delta: number;
+  /** Error of this result's average. Larger when it dropped out in an early stage. */
+  dps_error?: number;
   items: ResultItem[];
   talent_build?: string;
   talent_spec?: string;

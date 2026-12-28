@@ -1467,6 +1467,7 @@ export default function SimResultClient({ initialJob, shared = false }: SimResul
             fightLength={r.fight_length as number | undefined}
             desiredTargets={r.desired_targets as number | undefined}
             iterations={r.iterations as number | undefined}
+            targetError={r.target_error as number | undefined}
             elapsedTime={r.elapsed_time_seconds as number | undefined}
             stageTimings={job.stage_timings}
             talentString={r.talent_string as string | undefined}

@@ -976,6 +976,10 @@ pub fn parse_top_gear_result(
             "dps": round1(mean_dps),
             "delta": round1(mean_dps - base_dps),
         });
+        // Combinations dropped in an early stage keep the error of that shorter run.
+        if let Some(error) = ps.get("mean_stddev").and_then(|v| v.as_f64()) {
+            entry["dps_error"] = json!(round1(error));
+        }
         if !talent_build.is_empty() {
             entry["talent_build"] = json!(talent_build);
         }
@@ -1308,7 +1312,7 @@ mod tests {
                 }],
                 "profilesets": {
                     "results": [
-                        { "name": "Combo Upgrade", "mean": 10250.4 },
+                        { "name": "Combo Upgrade", "mean": 10250.4, "mean_stddev": 310.26 },
                         { "name": "Combo Downgrade", "mean": 9800.0 }
                     ]
                 },
@@ -1345,6 +1349,8 @@ mod tests {
         assert_eq!(results[0]["delta"], 0);
         assert_eq!(results[1]["name"], "Combo Upgrade");
         assert_eq!(results[1]["talent_build"], "AoE");
+        assert_eq!(results[1]["dps_error"], 310.3);
+        assert!(results[2].get("dps_error").is_none());
         assert_eq!(results[2]["name"], "Combo Downgrade");
         assert_eq!(results[2]["delta"], -200.0);
     }

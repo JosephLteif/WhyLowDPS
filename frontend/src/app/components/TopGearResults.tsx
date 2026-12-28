@@ -4,7 +4,9 @@ import Link from 'next/link';
 import { ChevronDown } from 'lucide-react';
 import { API_URL, fetchJson, fetchJsonCached } from '../lib/api';
 import { characterHref } from '../lib/routes';
-import VerdictCard from './top-gear-results/VerdictCard';
+import DpsHeroCard from './DpsHeroCard';
+import DropVerdictCard from './top-gear-results/DropVerdictCard';
+import SelectedResultSummary from './top-gear-results/SelectedResultSummary';
 import ResultInsights from './ResultInsights';
 import GearOverview from './GearOverview';
 import SimStatsComparisonCard from './SimStatsComparisonCard';
@@ -22,6 +24,7 @@ import RankedResults, { ResultList } from './top-gear-results/RankedResults';
 import SimResultTalentsCard from './SimResultTalentsCard';
 import { addItemsToWishlist, buildWishlistOwnerKey, isWishlisted, removeFromWishlist } from '../lib/wishlist';
 import type { DropItem, Instance } from '../drop-finder/types';
+import { calculateMeaningfulDifferenceThreshold } from '../lib/result-insights';
 import { pluralize } from '../lib/result-summary';
 import { trackSimulations } from '../lib/sim-tracking';
 import { filterResultsByDropSource } from '../lib/drop-source-priority';
@@ -41,6 +44,7 @@ interface TopGearResultsProps {
   fightLength?: number;
   desiredTargets?: number;
   iterations?: number;
+  targetError?: number;
   elapsedTime?: number;
   stageTimings?: Array<{ name: string; elapsed: number }>;
   talentString?: string;
@@ -186,6 +190,7 @@ export default function TopGearResults({
   fightLength,
   desiredTargets,
   iterations,
+  targetError,
   elapsedTime,
   stageTimings,
   talentString,
@@ -210,6 +215,7 @@ export default function TopGearResults({
     groupedResults,
     bestGearSet,
     baseAvgIlevel,
+    selectedAvgIlevel,
     upgradeSlots,
     downgradeSlots,
     hasGroupingData,
@@ -736,10 +742,17 @@ export default function TopGearResults({
         }`
       : null;
   const characterBackgroundUrl = !lightMode ? buildCharacterBackgroundUrl(playerClass) : null;
-  const gearPanelTitle =
-    selectedResultName && selectedResultName !== results[0]?.name
-      ? `Gear for ${selectedResultName}`
-      : 'Gear for the top result';
+  const viewsTopResult = !selectedResultName || selectedResultName === results[0]?.name;
+  const isDropSim = enableWishlistActions;
+  const gearPanelTitle = !isDropSim
+    ? 'Character Panel'
+    : viewsTopResult
+      ? 'Gear for the top result'
+      : `Gear for ${selectedResultName}`;
+  const selectedMargin = calculateMeaningfulDifferenceThreshold(
+    dpsError,
+    selectedResult?.dps_error
+  );
   const hasStatsPanel = Boolean(simulatedStats || generatedInput);
 
   const rankingSlotOptions = useMemo(() => {
@@ -797,28 +810,7 @@ export default function TopGearResults({
       .filter(([, group]) => group.length > 0);
   }, [groupedResults, slotFilter, sourceFilter, sourceInstances]);
 
-  return (
-    <div className="space-y-6">
-      <VerdictCard
-        playerName={playerName}
-        playerClass={playerClass}
-        profileHref={
-          playerRealm && !lightMode
-            ? characterHref(playerRegion || 'us', playerRealm, playerName)
-            : null
-        }
-        results={results}
-        baseDps={baseDps}
-        dpsError={dpsError}
-        fightLength={fightLength}
-        desiredTargets={desiredTargets}
-        iterations={iterations}
-        elapsedTime={elapsedTime}
-        stageTimings={stageTimings}
-        mode={enableWishlistActions ? 'drops' : 'gear'}
-        itemName={(item) => itemInfoMap[item.item_id]?.name}
-      />
-
+  const rankings = (
       <CollapsibleSection title="Rankings">
         {enableWishlistActions ? (
           <DropSourcePriority
@@ -842,7 +834,7 @@ export default function TopGearResults({
             )}
             <span className="text-sm text-zinc-300">
               {pluralize(sourceFilteredResults.length, 'result')}. Select one to see its gear and
-              stats below.
+              stats {isDropSim ? 'below' : 'above'}.
             </span>
           </div>
           <div className="ml-auto flex flex-wrap items-center justify-end gap-4">
@@ -963,7 +955,10 @@ export default function TopGearResults({
           />
         )}
       </CollapsibleSection>
+  );
 
+  const gearDetails = (
+    <>
       {hasGearOverview && (
         <div
           className={
@@ -1061,6 +1056,65 @@ export default function TopGearResults({
         <CollapsibleSection title="Talents" defaultOpen={false}>
           <SimResultTalentsCard talentString={talentString} />
         </CollapsibleSection>
+      )}
+    </>
+  );
+
+  return (
+    <div className="space-y-6">
+      {isDropSim ? (
+        <>
+          <DropVerdictCard
+            playerName={playerName}
+            playerClass={playerClass}
+            profileHref={
+              playerRealm && !lightMode
+                ? characterHref(playerRegion || 'us', playerRealm, playerName)
+                : null
+            }
+            results={results}
+            baseDps={baseDps}
+            dpsError={dpsError}
+            fightLength={fightLength}
+            desiredTargets={desiredTargets}
+            iterations={iterations}
+            elapsedTime={elapsedTime}
+            stageTimings={stageTimings}
+            itemName={(item) => itemInfoMap[item.item_id]?.name}
+          />
+          {rankings}
+          {gearDetails}
+        </>
+      ) : (
+        <>
+          <DpsHeroCard
+            playerName={playerName}
+            playerClass={playerClass}
+            playerRealm={playerRealm}
+            playerRegion={playerRegion}
+            dps={selectedResult?.dps || baseDps}
+            dpsError={selectedMargin ?? undefined}
+            fightLength={fightLength}
+            desiredTargets={desiredTargets}
+            iterations={iterations}
+            targetError={targetError}
+            elapsedTime={elapsedTime}
+            stageTimings={stageTimings}
+            avgIlevel={selectedAvgIlevel}
+            avgIlevelGain={selectedAvgIlevel - baseAvgIlevel}
+          >
+            {selectedResult && (
+              <SelectedResultSummary
+                result={selectedResult}
+                baseDps={baseDps}
+                dpsError={dpsError}
+                isTopResult={viewsTopResult}
+              />
+            )}
+          </DpsHeroCard>
+          {gearDetails}
+          {rankings}
+        </>
       )}
 
       <ResultInsights

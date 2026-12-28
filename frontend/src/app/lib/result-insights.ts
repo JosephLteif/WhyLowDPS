@@ -88,16 +88,20 @@ export function buildDpsDistributionSummary(
 }
 
 /**
- * Returns the 95% threshold for separating two independent means when both
- * values use the same reported run-to-run standard deviation and iteration count.
+ * The smallest difference between two sims that is unlikely to be chance (95%).
+ *
+ * Combinations that drop out in an early stage ran fewer iterations, so their
+ * own error can be much larger than the one of the equipped gear. Without it,
+ * both sides count as equally precise.
  */
-/** The smallest difference between two sims that is unlikely to be chance (95%). */
 export function calculateMeaningfulDifferenceThreshold(
-  standardErrorInput: number | undefined
+  baseErrorInput: number | undefined,
+  otherErrorInput?: number
 ): number | null {
-  const standardError = finiteNumber(standardErrorInput);
-  if (standardError == null || standardError <= 0) return null;
-  return Z_95 * Math.sqrt(2) * standardError;
+  const baseError = finiteNumber(baseErrorInput);
+  if (baseError == null || baseError <= 0) return null;
+  const otherError = finiteNumber(otherErrorInput) || baseError;
+  return Z_95 * Math.hypot(baseError, otherError);
 }
 
 export function classifyDpsDifference(

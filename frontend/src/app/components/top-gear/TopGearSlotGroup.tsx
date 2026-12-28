@@ -111,20 +111,20 @@ export default function TopGearSlotGroup({
     <div className="card group/card space-y-1.5 p-4 transition-all hover:bg-white/[0.02]">
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
-          <h2 className="text-[11px] font-bold uppercase tracking-[0.2em] text-zinc-300 group-hover/card:text-zinc-100">
+          <h2 className="text-sm font-semibold text-zinc-200 group-hover/card:text-zinc-100">
             {label}
           </h2>
           {onToggleAll && (
             <button
               onClick={onToggleAll}
-              className="rounded-md border border-gold/45 bg-gold/[0.12] px-2.5 py-1 text-[12px] font-semibold text-gold transition-colors hover:bg-gold/[0.2]"
+              className="btn-sm"
             >
               All
             </button>
           )}
           {globalSelectionSummary && (
             <span
-              className="cursor-help text-[12px] font-semibold text-gold"
+              className="cursor-help text-2xs font-semibold text-gold"
               title={globalSelectionSummary.tooltip}
             >
               {globalSelectionSummary.text}
@@ -174,7 +174,7 @@ export default function TopGearSlotGroup({
               type="button"
               onClick={(event) => onItemContextMenu(item, event)}
               onContextMenu={(event) => onItemContextMenu(item, event)}
-              className="mt-0.5 inline-flex h-6 items-center gap-1 rounded-md border border-white/15 bg-white/[0.03] px-2 text-[11px] font-semibold text-zinc-200 transition-colors hover:border-white/25 hover:bg-white/[0.08]"
+              className="mt-0.5 inline-flex h-6 items-center gap-1 rounded-lg border border-white/15 bg-white/[0.03] px-2 text-2xs font-semibold text-zinc-200 transition-colors hover:border-white/25 hover:bg-white/[0.08]"
               title="Open item actions"
             >
               <Ellipsis className="h-3.5 w-3.5" strokeWidth={2} />
@@ -224,7 +224,7 @@ export default function TopGearSlotGroup({
               type="button"
               onClick={(event) => onItemContextMenu(item, event)}
               onContextMenu={(event) => onItemContextMenu(item, event)}
-              className="mt-0.5 inline-flex h-6 items-center gap-1 rounded-md border border-white/15 bg-white/[0.03] px-2 text-[11px] font-semibold text-zinc-200 transition-colors hover:border-white/25 hover:bg-white/[0.08]"
+              className="mt-0.5 inline-flex h-6 items-center gap-1 rounded-lg border border-white/15 bg-white/[0.03] px-2 text-2xs font-semibold text-zinc-200 transition-colors hover:border-white/25 hover:bg-white/[0.08]"
               title="Open item actions"
             >
               <Ellipsis className="h-3.5 w-3.5" strokeWidth={2} />
@@ -234,7 +234,7 @@ export default function TopGearSlotGroup({
           })()
         ))}
         {hiddenAlternativeCount > 0 && onToggleHiddenAlternatives ? (
-          <div className="pt-1 text-center text-[12px] text-zinc-500">
+          <div className="pt-1 text-center text-2xs text-zinc-400">
             {showingAllAlternatives ? (
               <button
                 type="button"

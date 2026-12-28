@@ -29,7 +29,7 @@ describe('SelectedResultSummary', () => {
 
   it('says when the equipped gear is selected', () => {
     show({ delta: 0 });
-    expect(screen.getByText('Currently Equipped')).toBeInTheDocument();
+    expect(screen.getByText('Currently equipped')).toBeInTheDocument();
     expect(screen.queryByText('± 277')).not.toBeInTheDocument();
   });
 

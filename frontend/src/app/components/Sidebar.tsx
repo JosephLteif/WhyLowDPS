@@ -511,7 +511,7 @@ export default function Sidebar() {
                   {showAddMenu && (
                     <div className="absolute left-0 z-50 mt-1 w-max max-w-[calc(100vw-2rem)] min-w-44 rounded-md border border-white/10 bg-[#111218] p-1 shadow-xl">
                       {addableNavItems.length === 0 ? (
-                        <div className="px-2 py-1.5 text-xs text-zinc-500">No sections to add</div>
+                        <div className="px-2 py-1.5 text-xs text-zinc-400">No sections to add</div>
                       ) : (
                         addableNavItems.map((addItem) => (
                           <button
@@ -528,7 +528,7 @@ export default function Sidebar() {
                               });
                               setShowAddMenu(false);
                             }}
-                            className="block w-full rounded px-2 py-1.5 text-left text-xs text-zinc-200 transition-colors hover:bg-white/10"
+                            className="block w-full rounded-lg px-2 py-1.5 text-left text-xs text-zinc-200 transition-colors hover:bg-white/10"
                           >
                             {addItem.label}
                           </button>
@@ -618,7 +618,7 @@ export default function Sidebar() {
                             });
                           }
                         }}
-                        className={`shrink-0 cursor-grab rounded-md px-2 text-zinc-600 transition-all hover:bg-white/5 hover:text-zinc-300 active:cursor-grabbing ${
+                        className={`shrink-0 cursor-grab rounded-lg px-2 text-zinc-400 transition-all hover:bg-white/5 hover:text-zinc-300 active:cursor-grabbing ${
                           draggingLabel === item.label ? 'bg-gold/10 text-gold' : ''
                         }`}
                         title={`Drag to reorder ${item.label}`}
@@ -668,11 +668,11 @@ export default function Sidebar() {
                       title={item.label}
                     >
                       <item.icon
-                        className={`h-6 w-6 shrink-0 ${isActive ? 'text-gold' : 'text-zinc-500 group-hover:text-zinc-300'}`}
+                        className={`h-6 w-6 shrink-0 ${isActive ? 'text-gold' : 'text-zinc-400 group-hover:text-zinc-300'}`}
                         strokeWidth={2}
                       />
                       {!isCollapsed && (
-                        <span className="min-w-0 flex-1 text-[15px] font-medium">{item.label}</span>
+                        <span className="min-w-0 flex-1 text-base font-medium">{item.label}</span>
                       )}
                     </Link>
                     {isEditMode && !isCollapsed && (
@@ -686,7 +686,7 @@ export default function Sidebar() {
                             return current.filter((label) => label !== item.label);
                           })
                         }
-                        className="shrink-0 rounded-md px-2 text-zinc-500 transition-colors hover:bg-red-500/15 hover:text-red-300"
+                        className="shrink-0 rounded-lg px-2 text-zinc-400 transition-colors hover:bg-red-500/15 hover:text-red-300"
                         title={`Remove ${item.label} from sidebar`}
                         aria-label={`Remove ${item.label} from sidebar`}
                       >
@@ -719,13 +719,13 @@ export default function Sidebar() {
                               }
                               if (isNarrowViewport) setIsMobileOpen(false);
                             }}
-                            className={`flex min-h-11 flex-col justify-center rounded-md px-3 py-2 transition-colors ${
+                            className={`flex min-h-11 flex-col justify-center rounded-lg px-3 py-2 transition-colors ${
                               childActive
                                 ? 'text-gold'
                                 : 'hover:bg-surface-2 text-zinc-200 hover:text-white'
                             }`}
                           >
-                            <span className="text-[15px] font-medium">{child.label}</span>
+                            <span className="text-base font-medium">{child.label}</span>
                           </Link>
                         );
                       })}
@@ -745,7 +745,7 @@ export default function Sidebar() {
                 transform: 'rotate(-1deg)',
               }}
             >
-              <div className="text-[15px] font-medium text-zinc-100">{draggingLabel}</div>
+              <div className="text-base font-medium text-zinc-100">{draggingLabel}</div>
             </div>
           )}
           {!isNarrowViewport && (
@@ -753,7 +753,7 @@ export default function Sidebar() {
               <button
                 type="button"
                 onClick={() => setIsCollapsed((v) => !v)}
-                className="rounded-md border border-white/15 bg-white/[0.04] px-2 py-1 text-xs font-semibold text-zinc-200 transition-colors hover:bg-white/[0.1] hover:text-white"
+                className="rounded-lg border border-white/15 bg-white/[0.04] px-2 py-1 text-xs font-semibold text-zinc-200 transition-colors hover:bg-white/[0.1] hover:text-white"
                 title={isCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
               >
                 {isCollapsed ? '>>' : '<<'}
@@ -769,7 +769,7 @@ export default function Sidebar() {
           {!isCollapsed && simcRuntimeStatus && (
             <div
               aria-label="SimC runtime status"
-              className="px-2 text-center text-xs leading-tight text-zinc-500"
+              className="px-2 text-center text-xs leading-tight text-zinc-400"
             >
               <div className="font-medium text-zinc-300">
                 SimC {simcRuntimeStatus.channel === 'nightly' ? 'Nightly' : 'Weekly'}

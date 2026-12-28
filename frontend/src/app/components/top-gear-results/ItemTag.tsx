@@ -149,15 +149,15 @@ export default function ItemTag({
               <span className="whitespace-normal break-words text-left leading-tight">{tag.text}</span>
             </button>
           ))}
-          <span className="shrink-0 text-xs font-semibold uppercase tracking-wider text-zinc-400">
+          <span className="shrink-0 text-xs font-semibold text-zinc-400">
             {slotName}
           </span>
           {item.upgrade_levels ? (
-            <span className="shrink-0 text-xs font-bold uppercase tracking-wider text-emerald-400">
+            <span className="shrink-0 text-xs font-semibold text-emerald-400">
               +{item.upgrade_levels}
             </span>
           ) : item.origin === 'vault' ? (
-            <span className="shrink-0 text-xs font-bold uppercase tracking-wider text-amber-400">
+            <span className="shrink-0 text-xs font-semibold text-amber-400">
               V
             </span>
           ) : null}
@@ -165,7 +165,7 @@ export default function ItemTag({
 
         <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
           <span
-            className="min-w-0 whitespace-normal break-words text-[16px] leading-tight"
+            className="min-w-0 whitespace-normal break-words text-base leading-tight"
             style={{ color: qc }}
           >
             {name}

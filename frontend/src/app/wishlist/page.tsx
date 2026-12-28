@@ -113,7 +113,7 @@ function WishlistItemIcon({ icon, name }: { icon: string; name: string }) {
 
   if (sources.length === 0) {
     return (
-      <div className="border-border bg-surface flex h-9 w-9 items-center justify-center rounded border text-[10px] text-zinc-500">
+      <div className="border-border bg-surface text-2xs flex h-9 w-9 items-center justify-center rounded border text-zinc-400">
         ?
       </div>
     );
@@ -240,7 +240,7 @@ function RoadmapItemRow({
           {entry.roadmap_completed ? (
             <Check className="h-3 w-3" strokeWidth={2.5} aria-hidden="true" />
           ) : (
-            <span className="text-[10px]">✓</span>
+            <span className="text-2xs">✓</span>
           )}
         </button>
       ) : (
@@ -268,7 +268,7 @@ function RoadmapItemRow({
             {itemName}
           </a>
           <span
-            className={`rounded border px-1.5 py-0.5 text-[10px] font-semibold tracking-wide uppercase ${
+            className={`text-2xs rounded border px-1.5 py-0.5 font-semibold ${
               status.status === 'complete'
                 ? 'border-emerald-400/40 bg-emerald-500/10 text-emerald-200'
                 : status.status === 'ready_to_upgrade'
@@ -279,7 +279,7 @@ function RoadmapItemRow({
             {STATUS_LABELS[status.status]}
           </span>
         </div>
-        <div className="mt-1 flex flex-wrap gap-1.5 text-[11px] text-zinc-500">
+        <div className="text-2xs mt-1 flex flex-wrap gap-1.5 text-zinc-400">
           {itemIlvl ? (
             <span>
               {entry.roadmap_source === 'owned-upgrade' && status.ownedItem
@@ -314,7 +314,7 @@ function RoadmapItemRow({
           <button
             type="button"
             onClick={onReopen}
-            className="border-border inline-flex items-center gap-1 rounded border px-2 py-1 text-[11px] text-zinc-400 hover:text-zinc-200"
+            className="border-border text-2xs inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-zinc-400 hover:text-zinc-200"
           >
             <RotateCcw className="h-3 w-3" aria-hidden="true" />
             Reopen
@@ -323,7 +323,7 @@ function RoadmapItemRow({
         <button
           type="button"
           onClick={onRemove}
-          className="rounded border border-red-500/20 px-2 py-1 text-xs text-red-300 hover:bg-red-500/15"
+          className="rounded-lg border border-red-500/20 px-2 py-1 text-xs text-red-300 hover:bg-red-500/15"
         >
           Remove
         </button>
@@ -582,15 +582,7 @@ export default function WishlistPage() {
           if (!exists) {
             const itemInfo = itemInfoMap[wish.item_id];
             const quality = typeof itemInfo?.quality === 'number' ? itemInfo.quality : wish.quality;
-            const qualityColor =
-              QUALITY_COLORS[quality] ||
-              (quality >= 5
-                ? '#ff8000'
-                : quality === 4
-                  ? QUALITY_COLORS[4]
-                  : quality === 3
-                    ? '#0070dd'
-                    : '#1eff00');
+            const qualityColor = QUALITY_COLORS[quality] ?? QUALITY_COLORS[quality >= 5 ? 5 : 2];
             const newItem: ResolvedItem = {
               uid,
               slot,
@@ -700,7 +692,7 @@ export default function WishlistPage() {
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h3 className="text-sm font-semibold text-zinc-100">{STATUS_LABELS[status]}</h3>
-            <p className="mt-0.5 text-xs text-zinc-500">
+            <p className="mt-0.5 text-xs text-zinc-400">
               {status === 'to_obtain'
                 ? 'Targets not found in the current export.'
                 : status === 'ready_to_upgrade'
@@ -768,9 +760,9 @@ export default function WishlistPage() {
     <div className="mobile-page-bottom space-y-6 pb-28">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div>
-          <h2 className="text-lg font-semibold text-zinc-100">Gear Roadmap</h2>
+          <h1 className="page-title">Gear roadmap</h1>
           <p className="text-sm text-zinc-400">{counts}</p>
-          <p className="mt-1 text-xs text-zinc-500">
+          <p className="mt-1 text-xs text-zinc-400">
             Follow saved drops and owned upgrades here; use{' '}
             <Link href="/upgrade-compare" className="hover:text-gold text-zinc-300 underline">
               Crest Upgrades
@@ -784,17 +776,14 @@ export default function WishlistPage() {
           ) : null}
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <label
-            className="text-xs tracking-wider text-zinc-500 uppercase"
-            htmlFor="roadmap-character"
-          >
+          <label className="text-xs text-zinc-400" htmlFor="roadmap-character">
             Character
           </label>
           <select
             id="roadmap-character"
             value={selectedOwnerKey}
             onChange={(event) => setSelectedOwnerKey(event.target.value)}
-            className="border-border bg-surface-2 rounded border px-2 py-1.5 text-xs text-zinc-100"
+            className="border-border bg-surface-2 rounded-lg border px-2 py-1.5 text-xs text-zinc-100"
           >
             {selectorOwners.map((owner) => (
               <option key={owner.key} value={owner.key}>
@@ -808,7 +797,7 @@ export default function WishlistPage() {
               clearDropWishlist(selectedOwnerKey);
               refreshWishlist();
             }}
-            className="rounded border border-red-500/30 bg-red-500/10 px-3 py-1.5 text-xs text-red-300 hover:bg-red-500/20"
+            className="rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-1.5 text-xs text-red-300 hover:bg-red-500/20"
             disabled={dropEntries.length === 0}
           >
             Clear drops
@@ -822,7 +811,7 @@ export default function WishlistPage() {
               !hasSimSource ||
               !canGenerateForSelectedOwner
             }
-            className="bg-gold/20 text-gold hover:bg-gold/30 rounded px-3 py-1.5 text-xs font-semibold disabled:opacity-50"
+            className="btn-primary px-3 py-1.5 text-xs"
           >
             {preparingTopGear ? 'Preparing Top Gear...' : 'Simulate drops'}
           </button>
@@ -833,20 +822,20 @@ export default function WishlistPage() {
 
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
-          <span className="text-xs tracking-wider text-zinc-500 uppercase">Group By</span>
-          <div className="border-border bg-surface-2 inline-flex rounded border p-0.5">
+          <span className="text-xs text-zinc-400">Group by</span>
+          <div className="border-border bg-surface-2 inline-flex rounded-lg border p-0.5">
             {(['instance', 'slot'] as const).map((mode) => (
               <button
                 key={mode}
                 type="button"
                 onClick={() => setGroupBy(mode)}
-                className={`rounded px-2 py-1 text-xs transition ${
+                className={`rounded-md px-2 py-1 text-xs transition ${
                   groupBy === mode
-                    ? 'bg-gold/20 text-gold'
+                    ? 'bg-gold/[0.12] text-gold'
                     : 'hover:bg-surface-3 text-zinc-300 hover:text-zinc-100'
                 }`}
               >
-                {mode === 'instance' ? 'By Instance' : 'By Slot'}
+                {mode === 'instance' ? 'By instance' : 'By slot'}
               </button>
             ))}
           </div>
@@ -857,7 +846,7 @@ export default function WishlistPage() {
       </div>
 
       {wishlist.length === 0 ? (
-        <div className="card p-8 text-center text-sm text-zinc-500">
+        <div className="card p-8 text-center text-sm text-zinc-400">
           No roadmap entries yet. Save target drops from Drop Finder or owned upgrades from Crest
           Upgrades.
         </div>

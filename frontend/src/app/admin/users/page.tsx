@@ -42,7 +42,7 @@ export default function UsersAdminPage() {
   return (
     <main className="mx-auto max-w-4xl space-y-6 p-6 text-zinc-100">
       <div>
-        <h1 className="text-2xl font-semibold">Users</h1>
+        <h1 className="page-title">Users</h1>
         <p className="mt-1 text-sm text-zinc-400">
           Allow Battle.net accounts to use this private instance.
         </p>

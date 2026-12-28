@@ -114,9 +114,9 @@ function CollapsibleSection({
         aria-expanded={open}
         className="flex w-full items-center justify-between border-b border-border/60 bg-white/[0.01] px-5 py-3.5 text-left transition-colors hover:bg-white/[0.03]"
       >
-        <h2 className="text-[15px] font-semibold text-zinc-100">{title}</h2>
+        <h2 className="section-title">{title}</h2>
         <ChevronDown
-          className={`h-3.5 w-3.5 text-zinc-500 transition-transform duration-200 ${open ? 'rotate-180' : ''}`}
+          className={`h-3.5 w-3.5 text-zinc-400 transition-transform duration-200 ${open ? 'rotate-180' : ''}`}
           strokeWidth={2}
         />
       </button>
@@ -745,7 +745,7 @@ export default function TopGearResults({
   const viewsTopResult = !selectedResultName || selectedResultName === results[0]?.name;
   const isDropSim = enableWishlistActions;
   const gearPanelTitle = !isDropSim
-    ? 'Character Panel'
+    ? 'Character panel'
     : viewsTopResult
       ? 'Gear for the top result'
       : `Gear for ${selectedResultName}`;
@@ -826,9 +826,9 @@ export default function TopGearResults({
               <div className="flex items-center gap-2">
                 <Link
                   href="/wishlist"
-                  className="rounded border border-border bg-surface-2 px-3 py-1.5 text-xs text-zinc-200 transition-colors hover:border-zinc-500 hover:text-white"
+                  className="btn-sm"
                 >
-                  Open Wishlist
+                  Open wishlist
                 </Link>
               </div>
             )}
@@ -846,9 +846,9 @@ export default function TopGearResults({
                 id="ranking-slot"
                 value={slotFilter}
                 onChange={(e) => setSlotFilter(e.target.value)}
-                className="rounded border border-border bg-surface-2 px-2.5 py-1.5 text-[13px] text-zinc-200 focus:border-zinc-500 focus:outline-none"
+                className="rounded-lg border border-border bg-surface-2 px-2.5 py-1.5 text-xs text-zinc-200 focus:border-zinc-500 focus:outline-none"
               >
-                <option value="all">All Slots</option>
+                <option value="all">All slots</option>
                 {rankingSlotOptions.map((slot) => (
                   <option key={slot} value={slot}>
                     {slot.replace(/_/g, ' ')}
@@ -862,17 +862,17 @@ export default function TopGearResults({
                 {(
                   [
                     ['rank', 'Rank'],
-                    ['instance', 'Dungeon/Raid'],
+                    ['instance', 'Dungeon/raid'],
                   ] as const
                 ).map(([mode, label]) => (
                   <button
                     key={mode}
                     onClick={() => setGroupMode(mode)}
                     aria-pressed={groupMode === mode}
-                    className={`rounded border px-3 py-1.5 text-[14px] font-medium transition-all ${
+                    className={`rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors ${
                       groupMode === mode
-                        ? 'border-white bg-white text-black'
-                        : 'border-border bg-surface-2 text-gray-400 hover:border-gray-500 hover:text-white'
+                        ? 'border-gold/40 bg-gold/[0.08] text-gold'
+                        : 'border-border bg-surface-2 text-zinc-300 hover:border-zinc-500 hover:text-zinc-100'
                     }`}
                   >
                     {label}
@@ -889,13 +889,13 @@ export default function TopGearResults({
         {groupMode === 'instance' ? (
           <div className="space-y-6">
             {(filteredGroupedResults ??
-              [[hasGroupingData ? 'Unknown' : 'All Results', sourceFilteredResults]]).map(
+              [[hasGroupingData ? 'Unknown' : 'All results', sourceFilteredResults]]).map(
               ([instance, group]) => (
                 <div key={instance}>
                   {instance !== '__ungrouped__' && (
                     <div className="mb-2 flex items-center gap-2 border-b border-border/50 pb-1.5">
-                      <span className="text-[15px] font-semibold text-zinc-200">{instance}</span>
-                      <span className="font-mono text-[13px] text-zinc-400">
+                      <span className="text-base font-semibold text-zinc-200">{instance}</span>
+                      <span className="tabular-nums text-xs text-zinc-400">
                         {pluralize(group.length, 'result')}
                       </span>
                     </div>
@@ -973,8 +973,8 @@ export default function TopGearResults({
                 gear={bestGearSet}
                 title={
                   selectedResultName && selectedResultName !== results[0]?.name
-                    ? 'Selected Gear'
-                    : 'Best Gear'
+                    ? 'Selected gear'
+                    : 'Best gear'
                 }
                 characterRenderUrl={characterRenderUrl}
                 characterBackgroundUrl={characterBackgroundUrl}
@@ -997,7 +997,7 @@ export default function TopGearResults({
                 <SimStatsComparisonCard
                   current={simulatedStats}
                   simulated={selectedExactSimulatedStats}
-                  title="Base vs Exact Selected Stats"
+                  title="Base and selected stats"
                   description="Base is the currently equipped simulated profile from the main Top Gear run. Selected is the exact follow-up simulation for the row you chose."
                   currentLabel="Base"
                   simulatedLabel="Selected"
@@ -1006,8 +1006,8 @@ export default function TopGearResults({
                 <div className="card overflow-hidden border-border/70 bg-surface/95">
                   <div className="flex items-start justify-between gap-4 border-b border-border/60 px-4 py-4 sm:px-5">
                     <div className="space-y-1">
-                      <h3 className="text-[15px] font-semibold text-zinc-100">Exact stats</h3>
-                      <p className="max-w-xl text-[12px] leading-5 text-zinc-400">
+                      <h3 className="section-title">Exact stats</h3>
+                      <p className="max-w-xl text-2xs leading-5 text-zinc-400">
                         Load an exact follow-up sim for the selected Top Gear row to compare it
                         against the base simulated profile from the main Top Gear run.
                       </p>
@@ -1019,16 +1019,16 @@ export default function TopGearResults({
                           if (selectedResult) void loadExactStats(selectedResult);
                         }}
                         disabled={selectedExactStatsEntry?.status === 'loading'}
-                        className="shrink-0 rounded border border-gold/35 bg-gold/10 px-3 py-1.5 text-xs font-semibold text-gold transition-colors hover:bg-gold/20 disabled:cursor-wait disabled:opacity-60"
+                        className="btn-sm shrink-0 disabled:cursor-wait"
                       >
                         {selectedExactStatsEntry?.status === 'loading'
-                          ? 'Loading Exact Stats...'
-                          : 'Load Exact Stats'}
+                          ? 'Loading exact stats...'
+                          : 'Load exact stats'}
                       </button>
                     ) : null}
                   </div>
                   <div className="space-y-3 px-4 py-5 sm:px-5">
-                    <p className="text-[13px] text-zinc-300">
+                    <p className="text-xs text-zinc-300">
                       {!canLoadSelectedExactStats
                         ? 'Exact stats are unavailable for this older result. Run Top Gear again to enable row-specific stat snapshots.'
                         : selectedResultName && selectedResultName !== results[0]?.name
@@ -1036,11 +1036,11 @@ export default function TopGearResults({
                           : 'The top result exact stats are being prepared or can be loaded on demand.'}
                     </p>
                     {selectedExactStatsEntry?.status === 'error' ? (
-                      <p className="text-[12px] text-red-300">
+                      <p className="text-2xs text-red-300">
                         {selectedExactStatsEntry.error || 'Failed to load exact stats.'}
                       </p>
                     ) : null}
-                    <p className="text-[12px] text-zinc-500">
+                    <p className="text-2xs text-zinc-400">
                       Exact stats are loaded only on demand and cached for this sim for future
                       opens.
                     </p>

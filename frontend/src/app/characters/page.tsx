@@ -389,7 +389,7 @@ export default function CharactersPage() {
   if (!user) {
     return (
       <div className="flex h-[50vh] flex-col items-center justify-center text-center">
-        <h1 className="mb-2 text-2xl font-bold tracking-tight text-gray-100">Access Denied</h1>
+        <h1 className="page-title mb-2">Access denied</h1>
         <p className="text-base text-zinc-400">
           Please log in with Battle.net to view your characters.
         </p>
@@ -401,7 +401,7 @@ export default function CharactersPage() {
     <div className="space-y-6">
       <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
         <div className="lg:max-w-[330px]">
-          <h1 className="text-2xl font-bold tracking-tight text-gray-100">My Characters</h1>
+          <h1 className="page-title">My characters</h1>
           <p className="mt-1 text-sm text-zinc-500">
             Favorite the ones you use most and hide inactive alts from your default view.
           </p>

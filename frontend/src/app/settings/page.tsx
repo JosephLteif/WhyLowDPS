@@ -857,7 +857,7 @@ export default function SettingsPage() {
         type: 'error',
         text:
           nextMode === 'ask' && /command not found|not allowed/i.test(detail)
-            ? 'Ask Every Time requires the latest desktop runtime. Restart the app and try again.'
+            ? 'Ask every time requires the latest desktop runtime. Restart the app and try again.'
             : detail || 'Failed to update close behavior.',
       });
     } finally {
@@ -1216,8 +1216,8 @@ export default function SettingsPage() {
   return (
     <div className="animate-in fade-in slide-in-from-bottom-4 space-y-8 duration-500">
       <header>
-        <h1 className="text-3xl font-bold tracking-tight text-white">Settings</h1>
-        <p className="mt-2 text-zinc-400">Manage your account and integrations.</p>
+        <h1 className="page-title">Settings</h1>
+        <p className="mt-1 text-sm text-zinc-400">Manage your account and integrations.</p>
       </header>
 
       <div role="tablist" aria-label="Settings sections" className="flex flex-wrap gap-2">
@@ -1336,7 +1336,7 @@ export default function SettingsPage() {
               <div className="space-y-3">
                 <div className="flex items-center justify-between">
                   <span className="text-sm font-medium text-zinc-300">CPU Threads</span>
-                  <span className="border-border bg-surface-2 rounded border px-2 py-0.5 font-mono text-[11px] text-white tabular-nums">
+                  <span className="border-border bg-surface-2 rounded border px-2 py-0.5 text-[11px] text-white tabular-nums">
                     {threads}/{maxThreads}
                   </span>
                 </div>
@@ -1349,7 +1349,7 @@ export default function SettingsPage() {
                         onClick={() => setThreads(val)}
                         className={`rounded-lg border px-3 py-2 text-center transition-all ${
                           activePresetIdx === i
-                            ? 'border-white bg-white text-black'
+                            ? 'border-gold/40 bg-gold/[0.08] text-gold'
                             : 'border-border bg-surface-2 text-zinc-400 hover:border-gray-500 hover:text-white'
                         }`}
                       >
@@ -1377,7 +1377,7 @@ export default function SettingsPage() {
                   const val = parseInt(e.target.value, 10);
                   if (Number.isFinite(val) && val > 0) setMaxCombinations(val);
                 }}
-                className="border-border bg-surface-2 focus:border-gold/50 w-24 [appearance:textfield] rounded border px-2 py-1 text-center font-mono text-xs text-white tabular-nums focus:outline-none [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+                className="border-border bg-surface-2 focus:border-gold/50 w-24 [appearance:textfield] rounded border px-2 py-1 text-center text-xs text-white tabular-nums focus:outline-none [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
               />
             </div>
 
@@ -1403,7 +1403,7 @@ export default function SettingsPage() {
                     const val = parseInt(e.target.value, 10);
                     if (Number.isFinite(val) && val > 0) setMaxParallelJobs(val);
                   }}
-                  className="border-border bg-surface-2 focus:border-gold/50 w-24 [appearance:textfield] rounded border px-2 py-1 text-center font-mono text-xs text-white tabular-nums focus:outline-none [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+                  className="border-border bg-surface-2 focus:border-gold/50 w-24 [appearance:textfield] rounded border px-2 py-1 text-center text-xs text-white tabular-nums focus:outline-none [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
                 />
               </div>
             )}
@@ -1432,7 +1432,7 @@ export default function SettingsPage() {
                           setSimTimeoutSeconds(hours * 3600);
                         }
                       }}
-                      className="border-border bg-surface-2 focus:border-gold/50 w-24 [appearance:textfield] rounded border px-2 py-1 text-center font-mono text-xs text-white tabular-nums focus:outline-none [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+                      className="border-border bg-surface-2 focus:border-gold/50 w-24 [appearance:textfield] rounded border px-2 py-1 text-center text-xs text-white tabular-nums focus:outline-none [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
                     />
                     <span className="text-xs text-zinc-500">hours</span>
                   </div>
@@ -1452,7 +1452,7 @@ export default function SettingsPage() {
                           setSimIdleTimeoutSeconds(minutes * 60);
                         }
                       }}
-                      className="border-border bg-surface-2 focus:border-gold/50 w-24 [appearance:textfield] rounded border px-2 py-1 text-center font-mono text-xs text-white tabular-nums focus:outline-none [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+                      className="border-border bg-surface-2 focus:border-gold/50 w-24 [appearance:textfield] rounded border px-2 py-1 text-center text-xs text-white tabular-nums focus:outline-none [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
                     />
                     <span className="text-xs text-zinc-500">minutes</span>
                   </div>
@@ -1516,11 +1516,11 @@ export default function SettingsPage() {
                 onClick={() => void updateCloseBehavior('ask')}
                 className={`rounded-md px-4 py-2 text-sm font-semibold transition-colors ${
                   closeBehaviorMode === 'ask'
-                    ? 'bg-white text-black'
+                    ? 'bg-gold/[0.12] text-gold'
                     : 'text-zinc-300 hover:text-white'
                 }`}
               >
-                Ask Every Time
+                Ask every time
               </button>
               <button
                 type="button"
@@ -1528,11 +1528,11 @@ export default function SettingsPage() {
                 onClick={() => void updateCloseBehavior('close')}
                 className={`rounded-md px-4 py-2 text-sm font-semibold transition-colors ${
                   closeBehaviorMode === 'close'
-                    ? 'bg-white text-black'
+                    ? 'bg-gold/[0.12] text-gold'
                     : 'text-zinc-300 hover:text-white'
                 }`}
               >
-                Close App
+                Close app
               </button>
               <button
                 type="button"
@@ -1540,11 +1540,11 @@ export default function SettingsPage() {
                 onClick={() => void updateCloseBehavior('tray')}
                 className={`rounded-md px-4 py-2 text-sm font-semibold transition-colors ${
                   closeBehaviorMode === 'tray'
-                    ? 'bg-gold/20 text-gold'
+                    ? 'bg-gold/[0.12] text-gold'
                     : 'text-zinc-300 hover:text-white'
                 }`}
               >
-                Minimize to Tray
+                Minimize to tray
               </button>
             </div>
 

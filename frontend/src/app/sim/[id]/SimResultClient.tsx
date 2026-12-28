@@ -440,11 +440,12 @@ function CollapsibleSection({
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
+        aria-expanded={open}
         className="border-border/60 flex w-full items-center justify-between border-b bg-white/[0.01] px-5 py-3.5 text-left transition-colors hover:bg-white/[0.03]"
       >
-        <span className="text-muted text-xs font-medium tracking-widest uppercase">{title}</span>
+        <h2 className="section-title">{title}</h2>
         <ChevronDown
-          className={`h-3.5 w-3.5 text-zinc-500 transition-transform duration-200 ${open ? 'rotate-180' : ''}`}
+          className={`h-3.5 w-3.5 text-zinc-400 transition-transform duration-200 ${open ? 'rotate-180' : ''}`}
           strokeWidth={2}
         />
       </button>
@@ -1187,7 +1188,7 @@ export default function SimResultClient({ initialJob, shared = false }: SimResul
     return (
       <div className="card border-red-500/20 bg-red-500/[0.03] p-6">
         <p className="mb-2 text-sm font-semibold text-red-400">Simulation Failed</p>
-        <p className="font-mono text-[13px] leading-relaxed whitespace-pre-wrap text-red-400/60">
+        <p className="font-mono text-xs leading-relaxed whitespace-pre-wrap text-red-400/60">
           {job.error || 'Unknown error'}
         </p>
       </div>
@@ -1199,7 +1200,7 @@ export default function SimResultClient({ initialJob, shared = false }: SimResul
       {toolbarScenarios.length > 1 ? (
         <div className="border-border/70 bg-surface/90 w-full overflow-x-auto rounded-xl border p-3 shadow-lg backdrop-blur sm:w-auto">
           <div className="flex min-w-max items-center gap-2">
-            <span className="text-muted shrink-0 text-[13px] tracking-wider uppercase">
+            <span className="text-muted shrink-0 text-xs">
               Scenarios
             </span>
             <span className="bg-border h-4 w-px shrink-0" />
@@ -1211,17 +1212,17 @@ export default function SimResultClient({ initialJob, shared = false }: SimResul
                   key={s.id}
                   type="button"
                   onClick={() => navigateToScenario(s.id)}
-                  className={`rounded-lg border px-2.5 py-1 text-[14px] font-medium transition-all ${
+                  className={`rounded-lg border px-2.5 py-1 text-sm font-medium transition-all ${
                     isCurrent
                       ? 'border-gold/40 bg-gold/[0.08] text-gold'
-                      : 'border-border bg-surface-2 text-zinc-500 hover:border-zinc-600 hover:text-zinc-300'
+                      : 'border-border bg-surface-2 text-zinc-400 hover:border-zinc-600 hover:text-zinc-300'
                   }`}
                 >
                   <span className="inline-flex items-center gap-1.5">
                     <span>{formatScenarioLabel(s)}</span>
-                    <span className={`text-[11px] ${scenarioStatusTone(status, isCurrent)}`}>
+                    <span className={`text-2xs ${scenarioStatusTone(status, isCurrent)}`}>
                       {status === 'running'
-                        ? 'In Progress'
+                        ? 'In progress'
                         : status === 'pending'
                           ? 'Pending'
                           : status === 'paused'
@@ -1244,7 +1245,7 @@ export default function SimResultClient({ initialJob, shared = false }: SimResul
         <div />
       )}
       {job.status === 'done' ? (
-        <div className="border-border bg-surface-2/90 flex w-full flex-wrap items-center gap-2 rounded-2xl border px-3 py-2 shadow-[0_10px_30px_rgba(0,0,0,0.35)] backdrop-blur-md sm:w-auto sm:gap-3">
+        <div className="border-border bg-surface-2/90 flex w-full flex-wrap items-center gap-2 rounded-xl border px-3 py-2 shadow-[0_10px_30px_rgba(0,0,0,0.35)] backdrop-blur-md sm:w-auto sm:gap-3">
           {shared ? (
             <span className="px-2 text-xs font-medium text-sky-200/80">
               Shared result · read-only
@@ -1254,7 +1255,7 @@ export default function SimResultClient({ initialJob, shared = false }: SimResul
               <button
                 type="button"
                 onClick={handleSimAgain}
-                className="inline-flex min-h-11 flex-1 items-center justify-center rounded-xl border border-emerald-400/65 bg-emerald-500/30 px-4 py-2.5 text-[15px] font-semibold text-emerald-50 transition-colors hover:bg-emerald-500/45 hover:text-white sm:flex-none"
+                className="btn-primary inline-flex min-h-11 flex-1 items-center justify-center px-4 text-sm sm:flex-none"
               >
                 Edit and run
               </button>
@@ -1262,7 +1263,7 @@ export default function SimResultClient({ initialJob, shared = false }: SimResul
                 type="button"
                 onClick={handleRerunInput}
                 disabled={!job.simc_input || rerunning}
-                className="inline-flex min-h-11 flex-1 items-center justify-center rounded-xl border border-white/15 bg-white/[0.05] px-3 py-2.5 text-sm font-semibold text-zinc-200 transition-colors hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-40 sm:flex-none"
+                className="btn-sm min-h-11 flex-1 px-4 text-sm sm:flex-none"
               >
                 {rerunning ? 'Starting…' : 'Run the same again'}
               </button>
@@ -1284,7 +1285,7 @@ export default function SimResultClient({ initialJob, shared = false }: SimResul
           <button
             type="button"
             onClick={handleShareResult}
-            className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl border border-sky-400/40 bg-sky-500/15 px-3 py-2.5 text-sm font-semibold text-sky-100 transition-colors hover:bg-sky-500/25 sm:flex-none"
+            className="btn-sm min-h-11 flex-1 gap-2 px-4 text-sm sm:flex-none"
           >
             <Download className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
             {shared ? 'Save result file' : 'Share result file'}
@@ -1506,11 +1507,11 @@ export default function SimResultClient({ initialJob, shared = false }: SimResul
             )
           )}
           {(baselineLiveStats || simulatedStats) && (
-            <CollapsibleSection title="Character Panel">
+            <CollapsibleSection title="Character panel">
               <SimStatsComparisonCard
                 current={baselineLiveStats}
                 simulated={simulatedStats}
-                title="Live vs Simulated Stats"
+                title="Live and simulated stats"
                 description="The simulated values reflect the active run setup, including raid buffs, consumables, and other selected sim modifiers."
                 framed={false}
               />
@@ -1543,12 +1544,12 @@ export default function SimResultClient({ initialJob, shared = false }: SimResul
             avgIlevel={avgIlevel}
           >
             {info?.kind === 'dungeon' && (
-              <div className="mt-6 grid grid-cols-1 gap-3 border-t border-white/5 pt-6 sm:grid-cols-3 sm:gap-4">
-                <div className="text-center">
-                  <p className="text-[10px] font-black tracking-widest text-zinc-500 uppercase">
+              <div className="border-border mt-5 flex flex-wrap gap-x-8 gap-y-3 border-t pt-4">
+                <div>
+                  <p className="text-2xs font-semibold text-zinc-400">
                     Route HP
                   </p>
-                  <p className="mt-1 text-lg font-bold text-emerald-400">
+                  <p className="mt-1 text-lg font-semibold text-zinc-100">
                     {(() => {
                       const hp = info.pulls.reduce((sum, p) => sum + (p.totalHealth || 0), 0);
                       if (hp <= 0) return '-';
@@ -1558,11 +1559,11 @@ export default function SimResultClient({ initialJob, shared = false }: SimResul
                     })()}
                   </p>
                 </div>
-                <div className="text-center">
-                  <p className="text-[10px] font-black tracking-widest text-zinc-500 uppercase">
+                <div>
+                  <p className="text-2xs font-semibold text-zinc-400">
                     Timer
                   </p>
-                  <p className="mt-1 text-lg font-bold text-amber-400">
+                  <p className="mt-1 text-lg font-semibold text-zinc-100">
                     {(() => {
                       const s = info.maxTime ? Number(info.maxTime) : 0;
                       if (s <= 0) return '-';
@@ -1572,11 +1573,11 @@ export default function SimResultClient({ initialJob, shared = false }: SimResul
                     })()}
                   </p>
                 </div>
-                <div className="text-center">
-                  <p className="text-[10px] font-black tracking-widest text-zinc-500 uppercase">
-                    Min. Per DPS
+                <div>
+                  <p className="text-2xs font-semibold text-zinc-400">
+                    Min. per DPS
                   </p>
-                  <p className="mt-1 text-lg font-bold text-sky-400">
+                  <p className="mt-1 text-lg font-semibold text-zinc-100">
                     {(() => {
                       const hp = info.pulls.reduce((sum, p) => sum + (p.totalHealth || 0), 0);
                       const s = info.maxTime ? Number(info.maxTime) : 0;
@@ -1597,7 +1598,7 @@ export default function SimResultClient({ initialJob, shared = false }: SimResul
               }
             >
               {hasEquippedGear && (
-                <CollapsibleSection title="Character Panel">
+                <CollapsibleSection title="Character panel">
                   <div className="-m-5">
                     <GearOverview
                       gear={equippedGear as Record<string, GearItem>}
@@ -1619,7 +1620,7 @@ export default function SimResultClient({ initialJob, shared = false }: SimResul
                   <SimStatsComparisonCard
                     current={baselineLiveStats}
                     simulated={simulatedStats}
-                    title="Live vs Simulated Stats"
+                    title="Live and simulated stats"
                     description="The simulated values reflect the active run setup, including raid buffs, consumables, and other selected sim modifiers."
                   />
                 </div>
@@ -1633,10 +1634,10 @@ export default function SimResultClient({ initialJob, shared = false }: SimResul
           )}
 
           {activeBuffs.length > 0 && (
-            <CollapsibleSection title="Buffs & Consumables">
+            <CollapsibleSection title="Buffs and consumables">
               <div className="space-y-6">
                 {[
-                  { title: 'Raid Buffs', category: 'raid_buff' },
+                  { title: 'Raid buffs', category: 'raid_buff' },
                   { title: 'Consumables', category: 'consumable' },
                 ].map((group) => {
                   const items =
@@ -1648,7 +1649,7 @@ export default function SimResultClient({ initialJob, shared = false }: SimResul
 
                   return (
                     <div key={group.title}>
-                      <h3 className="mb-3 text-[11px] font-black tracking-[0.2em] text-zinc-500 uppercase">
+                      <h3 className="mb-3 text-sm font-semibold text-zinc-200">
                         {group.title}
                       </h3>
                       <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
@@ -1696,7 +1697,7 @@ export default function SimResultClient({ initialJob, shared = false }: SimResul
                                     ) : (
                                       <div className="flex h-7 w-7 items-center justify-center rounded-[4px] bg-white/10">
                                         <CircleAlert
-                                          className="h-4 w-4 text-zinc-600"
+                                          className="h-4 w-4 text-zinc-400"
                                           strokeWidth={2}
                                         />
                                       </div>
@@ -1711,7 +1712,7 @@ export default function SimResultClient({ initialJob, shared = false }: SimResul
                                 ) : (
                                   <div className="flex h-7 w-7 items-center justify-center rounded-[4px] bg-white/10">
                                     <CircleAlert
-                                      className="h-4 w-4 text-zinc-600"
+                                      className="h-4 w-4 text-zinc-400"
                                       strokeWidth={2}
                                     />
                                   </div>
@@ -1725,7 +1726,7 @@ export default function SimResultClient({ initialJob, shared = false }: SimResul
                                       data-wowhead={`${buff.spellId ? 'spell' : 'item'}=${buff.spellId || buff.itemId}`}
                                       target="_blank"
                                       rel="noopener noreferrer"
-                                      className="truncate text-[14px] leading-tight font-bold capitalize hover:underline"
+                                      className="truncate text-sm leading-tight font-bold capitalize hover:underline"
                                       onClick={(e) => {
                                         e.preventDefault();
                                         if (wowheadHref)
@@ -1740,7 +1741,7 @@ export default function SimResultClient({ initialJob, shared = false }: SimResul
                                       })()}
                                     </a>
                                   ) : (
-                                    <p className="truncate text-[14px] leading-tight font-bold capitalize">
+                                    <p className="truncate text-sm leading-tight font-bold capitalize">
                                       {(() => {
                                         const rawName = buff.name.replace(/_/g, ' ');
                                         return rawName
@@ -1786,7 +1787,7 @@ export default function SimResultClient({ initialJob, shared = false }: SimResul
               </div>
             </CollapsibleSection>
           )}
-          <CollapsibleSection title="Damage Breakdown" defaultOpen={false}>
+          <CollapsibleSection title="Damage breakdown" defaultOpen={false}>
             <ResultsChart
               dps={r.dps as number}
               abilities={
@@ -1798,7 +1799,7 @@ export default function SimResultClient({ initialJob, shared = false }: SimResul
               }
             />
           </CollapsibleSection>
-          <CollapsibleSection title="Timeline & APL Analyzer" defaultOpen={false}>
+          <CollapsibleSection title="Timeline and APL analyzer" defaultOpen={false}>
             {timelineData || aplData ? (
               <SimTimelineAnalyzer
                 timeline={(timelineData || {}) as any}
@@ -1806,9 +1807,9 @@ export default function SimResultClient({ initialJob, shared = false }: SimResul
                 equippedGear={r.equipped_gear as any}
               />
             ) : timelineLoading ? (
-              <p className="text-sm text-zinc-500">Loading timeline data...</p>
+              <p className="text-sm text-zinc-400">Loading timeline data...</p>
             ) : (
-              <p className="text-sm text-zinc-500">
+              <p className="text-sm text-zinc-400">
                 Timeline data is not available for this result. Run this sim again after updating.
               </p>
             )}
@@ -1887,7 +1888,7 @@ export default function SimResultClient({ initialJob, shared = false }: SimResul
               type="button"
               onClick={() => setOpenedResource(null)}
               aria-label="Close viewer"
-              className="inline-flex items-center gap-2 rounded-md px-3 py-1.5 text-sm hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+              className="inline-flex items-center gap-2 rounded-lg px-3 py-1.5 text-sm hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
             >
               <X size={16} aria-hidden="true" />
               Close

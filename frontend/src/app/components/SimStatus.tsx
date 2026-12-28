@@ -585,7 +585,7 @@ export default function SimStatus({
                 Cores
                 <select
                   aria-label="CPU cores used by this simulation"
-                  className="bg-surface border-border focus:border-gold/60 focus-visible:ring-gold min-h-9 rounded border px-2 font-mono text-sm text-zinc-200 outline-none focus-visible:ring-2 disabled:cursor-wait disabled:opacity-60"
+                  className="bg-surface border-border focus:border-gold/60 focus-visible:ring-gold min-h-9 rounded border px-2 text-sm text-zinc-200 tabular-nums outline-none focus-visible:ring-2 disabled:cursor-wait disabled:opacity-60"
                   value={displayedCores}
                   disabled={updatingCores}
                   onChange={(event) => void handleCoresChange(Number(event.target.value))}
@@ -685,7 +685,7 @@ export default function SimStatus({
                 arrives.
               </p>
               <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2 text-xs">
-                <span className="text-gold font-mono font-semibold">
+                <span className="text-gold font-semibold tabular-nums">
                   {queuePosition ? `Queue position #${queuePosition}` : 'Queue position pending'}
                 </span>
                 <span className="text-zinc-600">·</span>
@@ -898,14 +898,14 @@ export default function SimStatus({
           <div className="border-border flex w-full min-w-0 flex-wrap gap-x-6 gap-y-3 border-y px-1 py-4 lg:col-span-2">
             <div className="flex flex-col items-center">
               <span className="text-xs text-zinc-400">Elapsed</span>
-              <span className="mt-1 font-mono text-[13px] text-zinc-200">
+              <span className="mt-1 text-[13px] text-zinc-200 tabular-nums">
                 {formatElapsedCompact(elapsedSeconds)}
               </span>
             </div>
             {cpuPct !== undefined && cpuPct > 0 && (
               <div className="flex flex-col items-center">
                 <span className="text-xs text-zinc-400">CPU Usage</span>
-                <span className="mt-1 font-mono text-[13px] text-zinc-200">
+                <span className="mt-1 text-[13px] text-zinc-200 tabular-nums">
                   {cpuPct.toFixed(1)}%
                 </span>
               </div>
@@ -913,13 +913,15 @@ export default function SimStatus({
             {cpuCores !== undefined && cpuCores > 0 && (
               <div className="flex flex-col items-center">
                 <span className="text-xs text-zinc-400">Cores</span>
-                <span className="mt-1 font-mono text-[13px] text-zinc-200">{displayedCores}</span>
+                <span className="mt-1 text-[13px] text-zinc-200 tabular-nums">
+                  {displayedCores}
+                </span>
               </div>
             )}
             {memBytes !== undefined && memBytes > 0 && (
               <div className="flex flex-col items-center">
                 <span className="text-xs text-zinc-400">Memory</span>
-                <span className="mt-1 font-mono text-[13px] text-zinc-200">
+                <span className="mt-1 text-[13px] text-zinc-200 tabular-nums">
                   {formatMegabytes(memBytes)}
                 </span>
               </div>
@@ -927,7 +929,7 @@ export default function SimStatus({
             {displayedIterationsTotal && (
               <div className="flex flex-col items-center">
                 <span className="text-xs text-zinc-400">Iterations</span>
-                <span className="mt-1 font-mono text-[13px] text-zinc-200">
+                <span className="mt-1 text-[13px] text-zinc-200 tabular-nums">
                   {phaseLogInfo?.simulationTotal !== undefined
                     ? displayedIterationsTotal.toLocaleString()
                     : `${(displayedIterationsTotal / 1000).toFixed(0)}k`}

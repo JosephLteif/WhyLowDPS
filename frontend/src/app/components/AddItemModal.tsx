@@ -1088,7 +1088,7 @@ export default function AddItemModal({
         ref={modalRef}
         data-tour="loot-browser"
         tabIndex={-1}
-        className="mobile-modal-shell animate-in fade-in zoom-in border-border bg-bg relative flex h-full max-h-[calc(100dvh-var(--app-header-height))] min-h-0 w-full max-w-[88rem] flex-col overflow-hidden rounded-2xl border shadow-2xl duration-200 sm:max-h-[calc(100dvh-var(--app-header-height)-2rem)]"
+        className="mobile-modal-shell animate-in fade-in zoom-in border-border bg-bg relative flex h-full max-h-[calc(100dvh-var(--app-header-height))] min-h-0 w-full max-w-[88rem] flex-col overflow-hidden rounded-xl border shadow-2xl duration-200 sm:max-h-[calc(100dvh-var(--app-header-height)-2rem)]"
       >
         {/* ── Header ─────────────────────────────────────────── */}
         <div className="border-border bg-surface/80 relative z-10 shrink-0 border-b px-4 py-3 sm:px-5 sm:py-4">
@@ -1124,7 +1124,7 @@ export default function AddItemModal({
                             instances.find((i) => instanceMatchesCategory(i, cat.key));
                       if (first) setSelectedInstance(first.id);
                     }}
-                    className={`shrink-0 rounded-md px-3 py-1.5 text-[13px] font-semibold whitespace-nowrap transition-colors ${category === cat.key ? 'bg-gold text-black shadow-sm' : 'text-zinc-300 hover:text-white'}`}
+                    className={`shrink-0 rounded-lg px-3 py-1.5 text-xs font-semibold whitespace-nowrap transition-colors ${category === cat.key ? 'bg-gold text-black shadow-sm' : 'text-zinc-300 hover:text-white'}`}
                   >
                     {cat.label}
                   </button>
@@ -1142,7 +1142,7 @@ export default function AddItemModal({
                         key={mode.id}
                         aria-pressed={groupBy === mode.id}
                         onClick={() => setGroupBy(mode.id)}
-                        className={`rounded-md px-3 py-1.5 text-[13px] font-semibold transition-colors ${
+                        className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
                           groupBy === mode.id
                             ? 'bg-gold border-transparent text-black shadow-sm'
                             : 'border-transparent text-zinc-300 hover:bg-white/5 hover:text-white'
@@ -1173,7 +1173,7 @@ export default function AddItemModal({
               <button
                 onClick={onClose}
                 data-tour="loot-browser-close"
-                className="border-border bg-surface-2 ml-auto flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border text-zinc-500 transition-all hover:border-red-500/30 hover:bg-red-500/10 hover:text-white sm:h-8 sm:w-8"
+                className="border-border bg-surface-2 ml-auto flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border text-zinc-400 transition-all hover:border-red-500/30 hover:bg-red-500/10 hover:text-white sm:h-8 sm:w-8"
                 aria-label="Close loot browser"
               >
                 <X className="h-4 w-4" strokeWidth={2.5} />
@@ -1194,12 +1194,12 @@ export default function AddItemModal({
                 className="input-field w-full py-2.5 pr-4 pl-10 text-sm"
               />
               <Search
-                className="group-focus-within:text-gold absolute top-3 left-3.5 h-4 w-4 text-zinc-500 transition-colors"
+                className="group-focus-within:text-gold absolute top-3 left-3.5 h-4 w-4 text-zinc-400 transition-colors"
                 strokeWidth={2}
               />
             </div>
             {sharedMaxLevel > 1 && (
-              <label className="flex shrink-0 items-center gap-2 text-[13px] text-zinc-300">
+              <label className="flex shrink-0 items-center gap-2 text-xs text-zinc-300">
                 {category === 'crafted' ? 'Quality for all' : 'Upgrade all to'}
                 <select
                   value={sharedLevel ? Math.min(sharedLevel, sharedMaxLevel) : ''}
@@ -1207,7 +1207,7 @@ export default function AddItemModal({
                     setSharedLevel(Number(event.target.value) || null);
                     setItemTiers({});
                   }}
-                  className="border-border bg-surface-2 h-9 rounded-md border px-2 text-[13px] font-medium text-zinc-100"
+                  className="border-border bg-surface-2 h-9 rounded-lg border px-2 text-xs font-medium text-zinc-100"
                 >
                   <option value="">{category === 'crafted' ? 'Lowest' : 'As it drops'}</option>
                   {Array.from({ length: sharedMaxLevel }, (_, index) => index + 1).map((level) => (
@@ -1266,9 +1266,9 @@ export default function AddItemModal({
                     key={slot}
                     className="border-border grid gap-2 border-t py-3 first:border-t-0 first:pt-0 lg:grid-cols-[7.5rem_minmax(0,1fr)] lg:gap-4"
                   >
-                    <h3 className="flex items-baseline gap-2 text-[15px] font-semibold text-zinc-100 lg:flex-col lg:gap-0 lg:pt-2">
+                    <h3 className="flex items-baseline gap-2 text-base font-semibold text-zinc-100 lg:flex-col lg:gap-0 lg:pt-2">
                       {slot}
-                      <span className="text-[13px] font-normal text-zinc-400">
+                      <span className="text-xs font-normal text-zinc-400">
                         {pluralize(items.length, 'item')}
                       </span>
                     </h3>
@@ -1369,7 +1369,7 @@ export default function AddItemModal({
                                 >
                                   {item.name}
                                 </div>
-                                <div className="text-[13px] leading-snug text-zinc-300">
+                                <div className="text-xs leading-snug text-zinc-300">
                                   {item.encounter}
                                 </div>
                               </div>
@@ -1382,7 +1382,7 @@ export default function AddItemModal({
                                       const level = Number(event.target.value);
                                       setItemTiers((prev) => ({ ...prev, [item.item_id]: level }));
                                     }}
-                                    className="border-border bg-surface-2 h-8 max-w-40 rounded-md border px-1.5 text-[13px] text-zinc-100"
+                                    className="border-border bg-surface-2 h-8 max-w-40 rounded-lg border px-1.5 text-xs text-zinc-100"
                                   >
                                     {Array.from(
                                       { length: tier.maxLevel - (tier.baseLevel || 1) + 1 },
@@ -1400,12 +1400,12 @@ export default function AddItemModal({
                                     )}
                                   </select>
                                 ) : tier ? (
-                                  <span className="text-[13px] text-zinc-400">
+                                  <span className="text-xs text-zinc-400">
                                     Can&apos;t be upgraded
                                   </span>
                                 ) : null}
                                 <span
-                                  className={`rounded-md border px-1.5 py-0.5 text-[13px] font-semibold tabular-nums ${badgeClass}`}
+                                  className={`rounded-md border px-1.5 py-0.5 text-xs font-semibold tabular-nums ${badgeClass}`}
                                   title={`Item level ${currentIlvl}`}
                                 >
                                   {currentIlvl}
@@ -1414,7 +1414,7 @@ export default function AddItemModal({
                                   type="button"
                                   onClick={() => handleAdd(item)}
                                   aria-label={`Add ${item.name}`}
-                                  className="border-gold/45 bg-gold/[0.12] text-gold hover:bg-gold/25 h-8 rounded-md border px-2.5 text-[13px] font-semibold transition-colors"
+                                  className="border-gold/45 bg-gold/[0.12] text-gold hover:bg-gold/25 h-8 rounded-lg border px-2.5 text-xs font-semibold transition-colors"
                                 >
                                   Add
                                 </button>
@@ -1427,7 +1427,7 @@ export default function AddItemModal({
                                 onClick={(e) => e.stopPropagation()}
                               >
                                 <div className="flex items-center justify-between gap-2">
-                                  <span className="text-[13px] font-medium text-zinc-300">
+                                  <span className="text-xs font-medium text-zinc-300">
                                     Embellishment
                                   </span>
                                 </div>
@@ -1475,7 +1475,7 @@ export default function AddItemModal({
                                 onClick={(e) => e.stopPropagation()}
                               >
                                 <div className="flex items-center justify-between gap-2">
-                                  <span className="text-[13px] font-medium text-zinc-300">
+                                  <span className="text-xs font-medium text-zinc-300">
                                     Gem
                                   </span>
                                 </div>
@@ -1513,7 +1513,7 @@ export default function AddItemModal({
                                 onClick={(e) => e.stopPropagation()}
                               >
                                 <div className="flex items-center justify-between gap-2">
-                                  <span className="text-[13px] font-medium text-zinc-300">
+                                  <span className="text-xs font-medium text-zinc-300">
                                     Stats
                                   </span>
                                 </div>

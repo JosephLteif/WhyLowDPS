@@ -301,7 +301,7 @@ export default function DungeonRoutesPage() {
     <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
       <div className="mb-8 flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">
         <div>
-          <h1 className="text-3xl font-bold tracking-tight text-white">Saved Routes</h1>
+          <h1 className="page-title">Saved routes</h1>
           <p className="mt-2 text-zinc-400">
             Manage and browse your saved dungeon routes for simulation.
           </p>
@@ -419,7 +419,7 @@ export default function DungeonRoutesPage() {
                       View Details
                     </button>
                     {route.level && (
-                      <span className="rounded-lg bg-sky-500/10 px-2.5 py-1 font-mono text-xs font-black text-sky-400">
+                      <span className="rounded-lg bg-sky-500/10 px-2.5 py-1 text-xs font-black text-sky-400 tabular-nums">
                         +{route.level}
                       </span>
                     )}
@@ -649,7 +649,7 @@ export default function DungeonRoutesPage() {
                       <tbody className="divide-y divide-white/5">
                         {parsedMdt.pulls.map((pull: any, idx: number) => (
                           <tr key={idx} className="hover:bg-white/[0.02]">
-                            <td className="px-4 py-2 font-mono font-bold text-zinc-400">
+                            <td className="px-4 py-2 font-bold text-zinc-400 tabular-nums">
                               {pull.pull || String(idx + 1).padStart(2, '0')}
                             </td>
                             <td className="px-2 py-2 text-center">

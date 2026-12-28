@@ -114,7 +114,9 @@ export function RaiderIoMythicPlusDetails({ data }: { data: RaiderIoData }) {
                 className="rounded border border-white/10 bg-black/20 px-2 py-1 text-[11px] text-zinc-300"
               >
                 {label}{' '}
-                <span className="font-mono font-semibold text-zinc-100">#{formatRank(value)}</span>
+                <span className="font-semibold text-zinc-100 tabular-nums">
+                  #{formatRank(value)}
+                </span>
               </span>
             ))}
           </div>
@@ -147,7 +149,7 @@ export function RaiderIoMythicPlusDetails({ data }: { data: RaiderIoData }) {
                   </p>
                 )}
               </div>
-              <div className="flex shrink-0 items-center gap-1.5 font-mono text-[10px]">
+              <div className="flex shrink-0 items-center gap-1.5 text-[10px] tabular-nums">
                 {run.level !== null && (
                   <span className="rounded border border-white/10 px-1.5 py-0.5 text-zinc-300">
                     +{run.level}
@@ -392,7 +394,7 @@ function RankingStat({ label, value }: { label: string; value: string }) {
   return (
     <div className="min-h-16 rounded border border-white/15 bg-black/30 px-2.5 py-2">
       <p className="text-[11px] font-semibold tracking-wide text-zinc-300 uppercase">{label}</p>
-      <p className="mt-1 font-mono text-base font-bold text-white">{value}</p>
+      <p className="mt-1 text-base font-bold text-white tabular-nums">{value}</p>
     </div>
   );
 }

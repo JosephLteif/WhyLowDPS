@@ -67,7 +67,7 @@ export default function SimcInputEditor({
         <button
           type="button"
           onClick={() => setExpanded((current) => !current)}
-          className="rounded-md border border-gold/45 bg-gold/[0.12] px-2.5 py-1 text-[12px] font-semibold text-gold transition-colors hover:bg-gold/[0.2]"
+          className="btn-sm"
         >
           {expanded ? 'Collapse' : 'Expand'}
         </button>

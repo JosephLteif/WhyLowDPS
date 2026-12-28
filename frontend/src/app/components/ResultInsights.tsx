@@ -211,19 +211,15 @@ export default function ResultInsights({ dps, dpsError, iterations }: ResultInsi
         className="flex w-full items-center justify-between gap-4 px-5 py-4 text-left transition-colors hover:bg-white/[0.03]"
       >
         <div>
-          <h3 className="text-muted text-xs font-medium tracking-widest uppercase">
-            Result Insights
-          </h3>
+          <h3 className="section-title">Result insights</h3>
           <p className="text-muted mt-1 text-sm">
             See the expected run-to-run spread before deciding whether a gain is worth acting on.
           </p>
         </div>
         <div className="flex shrink-0 items-center gap-3">
-          <span className="text-xs tracking-wider text-sky-300 uppercase">
-            Normal approximation
-          </span>
+          <span className="text-xs text-sky-300">Normal approximation</span>
           <ChevronDown
-            className={`h-4 w-4 text-zinc-500 transition-transform duration-200 ${open ? 'rotate-180' : ''}`}
+            className={`h-4 w-4 text-zinc-400 transition-transform duration-200 ${open ? 'rotate-180' : ''}`}
             strokeWidth={2}
           />
         </div>
@@ -254,9 +250,7 @@ export default function ResultInsights({ dps, dpsError, iterations }: ResultInsi
 
             <div className="space-y-4">
               <div>
-                <p className="text-muted mb-2 text-xs font-medium tracking-wider uppercase">
-                  Estimated percentiles
-                </p>
+                <p className="text-muted mb-2 text-xs font-medium">Estimated percentiles</p>
                 <div className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm sm:grid-cols-3 xl:grid-cols-2">
                   {(
                     [
@@ -269,19 +263,17 @@ export default function ResultInsights({ dps, dpsError, iterations }: ResultInsi
                   ).map(([label, value]) => (
                     <div key={label} className="flex items-center justify-between gap-2">
                       <span className="text-muted">{label}</span>
-                      <span className="font-mono text-zinc-200 tabular-nums">
-                        {formatDps(value)}
-                      </span>
+                      <span className="text-zinc-200 tabular-nums">{formatDps(value)}</span>
                     </div>
                   ))}
                 </div>
               </div>
 
               <div className="border-border/60 border-t pt-4">
-                <p className="text-muted mb-2 text-xs font-medium tracking-wider uppercase">
+                <p className="text-muted mb-2 text-xs font-medium">
                   95% confidence interval for the mean
                 </p>
-                <p className="font-mono text-lg text-zinc-100 tabular-nums">
+                <p className="text-lg text-zinc-100 tabular-nums">
                   {formatDps(summary.confidenceInterval.low)} -{' '}
                   {formatDps(summary.confidenceInterval.high)} DPS
                 </p>

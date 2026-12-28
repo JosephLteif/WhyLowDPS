@@ -317,7 +317,7 @@ export default function RaidProgressionGrid({
         </p>
         <div className="mb-2 flex items-center justify-between text-[11px] text-zinc-400">
           <span>{`${bossProgressSummary.fullyCleared}/${bossProgressSummary.totalBosses} fully cleared`}</span>
-          <span className="font-mono text-zinc-300">{`${bossProgressSummary.totalBosses} total`}</span>
+          <span className="tabular-nums text-zinc-300">{`${bossProgressSummary.totalBosses} total`}</span>
         </div>
         <div className="mb-2 grid grid-cols-[minmax(240px,1fr)_repeat(4,36px)_60px] items-center gap-2 border-b border-white/10 pb-1 text-[10px] font-bold tracking-wide text-zinc-500 uppercase">
           <span>Boss</span>

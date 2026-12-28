@@ -45,7 +45,7 @@ function OverviewRow({ label, value }: { label: string; value: string }) {
   return (
     <div className="flex justify-between gap-4 text-[13px]">
       <span className="text-zinc-400">{label}</span>
-      <span className="text-right font-mono font-bold text-zinc-200">{value}</span>
+      <span className="text-right font-bold text-zinc-200 tabular-nums">{value}</span>
     </div>
   );
 }

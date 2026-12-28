@@ -573,13 +573,13 @@ export default function DataGuard({ children }: { children: ReactNode }) {
             <button
               type="button"
               onClick={disableLightMode}
-              className="bg-gold hover:bg-gold-light rounded-md px-3 py-2 text-sm font-semibold text-black transition-colors"
+              className="bg-gold hover:bg-gold-light rounded-lg px-3 py-2 text-sm font-semibold text-black transition-colors"
             >
               Connect Battle.net
             </button>
             <a
               href="/top-gear"
-              className="border-border bg-surface-2 rounded-md border px-3 py-2 text-sm font-semibold text-zinc-100 transition-colors hover:border-zinc-500"
+              className="border-border bg-surface-2 rounded-lg border px-3 py-2 text-sm font-semibold text-zinc-100 transition-colors hover:border-zinc-500"
             >
               Open Top Gear
             </a>
@@ -694,14 +694,14 @@ export default function DataGuard({ children }: { children: ReactNode }) {
                 type="button"
                 onClick={() => void startMissingDataDownload()}
                 disabled={missingDataDownloadBusy}
-                className="rounded-md border border-amber-400/40 bg-amber-400/15 px-3 py-1.5 text-xs font-semibold text-amber-100 hover:bg-amber-400/25 disabled:opacity-60"
+                className="rounded-lg border border-amber-400/40 bg-amber-400/15 px-3 py-1.5 text-xs font-semibold text-amber-100 hover:bg-amber-400/25 disabled:opacity-60"
               >
                 {missingDataDownloadBusy ? 'Repairing...' : 'Repair Missing Files'}
               </button>
               <button
                 type="button"
                 onClick={() => void openDataFolder()}
-                className="rounded-md border border-white/20 bg-white/5 px-3 py-1.5 text-xs font-semibold text-zinc-100 hover:bg-white/10"
+                className="rounded-lg border border-white/20 bg-white/5 px-3 py-1.5 text-xs font-semibold text-zinc-100 hover:bg-white/10"
               >
                 Open Data Folder
               </button>

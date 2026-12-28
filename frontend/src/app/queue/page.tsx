@@ -391,7 +391,7 @@ export default function QueuePage() {
         <div>
           <div className="flex items-center gap-2">
             <ListOrdered className="text-gold h-6 w-6" strokeWidth={2} />
-            <h1 className="text-2xl font-semibold">Simulation Queue</h1>
+            <h1 className="page-title">Simulation queue</h1>
           </div>
           <p className="mt-1 max-w-2xl text-sm text-zinc-400">
             Arrange pending simulations before they claim an available SimC slot. Running jobs keep

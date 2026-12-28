@@ -110,11 +110,8 @@ export function ResultList({
                 exact.status === 'loading'
                   ? 'Starting...'
                   : exact.status === 'ready' || exact.status === 'error'
-                    ? 'Go to Sim'
-                    : 'Start Sim'
-              }
-              exactStatsButtonVariant={
-                exact.status === 'ready' || exact.status === 'error' ? 'goto' : 'start'
+                    ? 'Go to sim'
+                    : 'Start sim'
               }
               exactStatsButtonDisabled={exact.status === 'loading'}
               onAddToWishlist={
@@ -139,7 +136,7 @@ export function ResultList({
                 type="button"
                 onClick={() => setPage((current) => Math.max(0, current - 1))}
                 disabled={currentPage === 0}
-                className="border-border rounded border px-3 py-1.5 text-sm text-zinc-300 transition-colors hover:border-zinc-600 hover:text-zinc-100"
+                className="border-border rounded-lg border px-3 py-1.5 text-sm text-zinc-300 transition-colors hover:border-zinc-600 hover:text-zinc-100"
               >
                 Previous
               </button>
@@ -147,11 +144,11 @@ export function ResultList({
                 type="button"
                 onClick={() => setPage((current) => Math.min(pageCount - 1, current + 1))}
                 disabled={currentPage === pageCount - 1}
-                className="border-border rounded border px-3 py-1.5 text-sm text-zinc-300 transition-colors hover:border-zinc-600 hover:text-zinc-100"
+                className="border-border rounded-lg border px-3 py-1.5 text-sm text-zinc-300 transition-colors hover:border-zinc-600 hover:text-zinc-100"
               >
                 Next
               </button>
-              <span className="flex items-center px-1 text-xs text-zinc-500">
+              <span className="flex items-center px-1 text-xs text-zinc-400">
                 Page {formatCount(currentPage + 1)} of {formatCount(pageCount)}
               </span>
             </div>

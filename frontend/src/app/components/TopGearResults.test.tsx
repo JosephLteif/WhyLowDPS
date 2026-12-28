@@ -42,16 +42,16 @@ describe('TopGearResults', () => {
   it('opens Top Gear with the DPS and the character panel, then the rankings', () => {
     show(false);
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Tester');
-    expect(screen.getByText('Damage Per Second')).toBeInTheDocument();
+    expect(screen.getByText('102,000 DPS')).toBeInTheDocument();
     expect(screen.getByText('+2,000 DPS (+2.0%)')).toBeInTheDocument();
-    expect(screen.getByText('Margin of Error')).toBeInTheDocument();
-    expect(sectionTitles().slice(0, 2)).toEqual(['Character Panel', 'Rankings']);
+    expect(screen.getByText('Margin of error')).toBeInTheDocument();
+    expect(sectionTitles().slice(0, 2)).toEqual(['Character panel', 'Rankings']);
   });
 
   it('opens a drop sim with the best drop and the rankings', () => {
     show(true);
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Best drop: Sunfire Ring');
-    expect(screen.queryByText('Damage Per Second')).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Tester' })).not.toBeInTheDocument();
     expect(sectionTitles().slice(0, 2)).toEqual(['Rankings', 'Gear for the top result']);
   });
 

@@ -79,7 +79,7 @@ describe('QueuePage', () => {
   it('loads the member queue and runs a job next within that queue', async () => {
     render(<QueuePage />);
 
-    expect(await screen.findByText('Simulation Queue')).toBeInTheDocument();
+    expect(await screen.findByText('Simulation queue')).toBeInTheDocument();
     expect(screen.getAllByText('Alice')).toHaveLength(2);
     expect(screen.getAllByText('Batch · 2 jobs')).toHaveLength(2);
 
@@ -96,7 +96,7 @@ describe('QueuePage', () => {
       new Error('The queue changed. Refresh and try again.')
     );
     render(<QueuePage />);
-    await screen.findByText('Simulation Queue');
+    await screen.findByText('Simulation queue');
 
     await act(async () => {
       fireEvent.click(screen.getAllByRole('button', { name: 'Move Alice down' })[0]);
@@ -112,7 +112,7 @@ describe('QueuePage', () => {
 
   it('supports drag-and-drop ordering and cancellation', async () => {
     render(<QueuePage />);
-    await screen.findByText('Simulation Queue');
+    await screen.findByText('Simulation queue');
 
     const rows = screen
       .getAllByText('Alice')

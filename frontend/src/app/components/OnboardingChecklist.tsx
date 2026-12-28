@@ -145,7 +145,7 @@ export default function OnboardingChecklist() {
         <div className="mt-4 flex flex-wrap gap-2">
           <Link
             href="/top-gear"
-            className="rounded-md bg-gold px-3 py-2 text-sm font-semibold text-black transition-colors hover:bg-gold-light"
+            className="rounded-lg bg-gold px-3 py-2 text-sm font-semibold text-black transition-colors hover:bg-gold-light"
           >
             Paste my character
           </Link>
@@ -155,7 +155,7 @@ export default function OnboardingChecklist() {
               setSimcInput(SAMPLE_CHARACTER_SIMC);
               router.push('/top-gear');
             }}
-            className="rounded-md border border-border bg-surface-2 px-3 py-2 text-sm font-semibold text-zinc-100 transition-colors hover:border-zinc-500"
+            className="rounded-lg border border-border bg-surface-2 px-3 py-2 text-sm font-semibold text-zinc-100 transition-colors hover:border-zinc-500"
           >
             Try a sample character
           </button>
@@ -171,10 +171,10 @@ export default function OnboardingChecklist() {
             {done ? (
               <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-400" />
             ) : (
-              <Circle className="h-4 w-4 shrink-0 text-zinc-500" />
+              <Circle className="h-4 w-4 shrink-0 text-zinc-400" />
             )}
             <Icon className="h-4 w-4 shrink-0 text-zinc-400" strokeWidth={1.8} />
-            <span className={done ? 'text-zinc-500 line-through' : 'text-zinc-200'}>{label}</span>
+            <span className={done ? 'text-zinc-400 line-through' : 'text-zinc-200'}>{label}</span>
           </Link>
         ))}
       </div>

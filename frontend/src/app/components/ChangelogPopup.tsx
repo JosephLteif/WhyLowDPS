@@ -155,14 +155,12 @@ export default function ChangelogPopup() {
           />
           <div className="relative flex items-start justify-between gap-6">
             <div className="flex items-center gap-4">
-              <span className="border-gold/40 bg-gold/10 text-gold inline-flex h-14 w-14 shrink-0 items-center justify-center rounded-xl border font-mono text-lg font-black tracking-tight shadow-[0_0_24px_rgba(212,168,67,0.14)]">
+              <span className="border-gold/40 bg-gold/10 text-gold inline-flex h-14 w-14 shrink-0 items-center justify-center rounded-xl border text-lg font-bold tracking-tight tabular-nums shadow-[0_0_24px_rgba(212,168,67,0.14)]">
                 v
               </span>
               <div>
-                <p className="text-gold/75 text-[10px] font-semibold tracking-[0.2em] uppercase">
-                  What&apos;s new · WhyLowDPS release
-                </p>
-                <p className="text-gold mt-0.5 font-mono text-2xl font-black tracking-tight">
+                <p className="text-gold/75 text-2xs font-semibold">What&apos;s new in WhyLowDPS</p>
+                <p className="text-gold mt-0.5 text-2xl font-bold tracking-tight tabular-nums">
                   {LATEST_CHANGELOG_RELEASE.version}
                 </p>
                 <p className="mt-2 text-sm text-zinc-400">
@@ -183,10 +181,7 @@ export default function ChangelogPopup() {
             What&apos;s new
           </h2>
           <div className="relative mt-6 border-t border-white/[0.08] pt-4">
-            <p
-              id="changelog-version-filter-label"
-              className="text-[10px] font-semibold tracking-[0.18em] text-zinc-500 uppercase"
-            >
+            <p id="changelog-version-filter-label" className="text-2xs font-semibold text-zinc-400">
               Browse by version
             </p>
             <div
@@ -212,7 +207,7 @@ export default function ChangelogPopup() {
                   type="button"
                   onClick={() => setSelectedVersion(version)}
                   aria-pressed={activeVersionFilter === version}
-                  className={`rounded-full border px-3 py-1.5 font-mono text-xs font-semibold transition-colors ${
+                  className={`rounded-full border px-3 py-1.5 text-xs font-semibold tabular-nums transition-colors ${
                     activeVersionFilter === version
                       ? 'border-gold/40 bg-gold/15 text-gold'
                       : 'border-white/10 bg-white/[0.04] text-zinc-400 hover:bg-white/[0.1] hover:text-zinc-100'
@@ -237,11 +232,9 @@ export default function ChangelogPopup() {
                   data-changelog-release={release.version}
                 >
                   <div className="mb-4 flex items-center gap-3">
-                    <p className="text-gold text-xs font-bold tracking-[0.18em] uppercase">
-                      {release.version}
-                    </p>
+                    <p className="text-gold text-xs font-semibold">{release.version}</p>
                     {isMajorChangelogRelease(release.version) ? (
-                      <span className="border-gold/25 bg-gold/10 text-gold rounded border px-2 py-0.5 text-[10px] font-semibold tracking-wide uppercase">
+                      <span className="border-gold/25 bg-gold/10 text-gold text-2xs rounded border px-2 py-0.5 font-semibold">
                         Major release highlights
                       </span>
                     ) : null}
@@ -260,7 +253,7 @@ export default function ChangelogPopup() {
                           <div className="mb-3 flex items-center gap-3">
                             <h3
                               id={`changelog-${releaseSlug}-${category}`}
-                              className="text-gold text-xs font-bold tracking-[0.18em] uppercase"
+                              className="text-gold text-xs font-semibold"
                             >
                               {CHANGELOG_CATEGORY_LABELS[category]}
                             </h3>
@@ -303,14 +296,14 @@ export default function ChangelogPopup() {
             href={CHANGELOG_HISTORY_URL}
             target="_blank"
             rel="noreferrer"
-            className="rounded-md border border-white/10 bg-white/[0.04] px-4 py-2 text-sm font-semibold text-zinc-300 transition-colors hover:bg-white/[0.1] hover:text-white"
+            className="rounded-lg border border-white/10 bg-white/[0.04] px-4 py-2 text-sm font-semibold text-zinc-300 transition-colors hover:bg-white/[0.1] hover:text-white"
           >
             View changelog history
           </a>
           <button
             type="button"
             onClick={dismiss}
-            className="border-gold/35 bg-gold/15 text-gold hover:bg-gold/25 rounded-md border px-4 py-2 text-sm font-semibold transition-colors"
+            className="border-gold/35 bg-gold/15 text-gold hover:bg-gold/25 rounded-lg border px-4 py-2 text-sm font-semibold transition-colors"
           >
             Got it
           </button>

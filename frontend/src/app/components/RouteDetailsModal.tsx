@@ -280,14 +280,16 @@ export default function RouteDetailsModal({
                           <p className="text-[9px] font-black tracking-widest text-zinc-600 uppercase">
                             Wait/Travel
                           </p>
-                          <p className="font-mono text-sm font-bold text-zinc-400">{pull.delay}s</p>
+                          <p className="text-sm font-bold text-zinc-400 tabular-nums">
+                            {pull.delay}s
+                          </p>
                         </div>
                       )}
                       <div className="text-right">
                         <p className="text-[9px] font-black tracking-widest text-zinc-600 uppercase">
                           Pull HP
                         </p>
-                        <p className="font-mono text-[15px] font-black text-emerald-400">
+                        <p className="text-[15px] font-black text-emerald-400 tabular-nums">
                           {formatHealth(pull.totalHealth || 0)}
                         </p>
                       </div>
@@ -295,7 +297,7 @@ export default function RouteDetailsModal({
                         <p className="text-[9px] font-black tracking-widest text-zinc-600 uppercase">
                           Progress
                         </p>
-                        <p className="font-mono text-[15px] font-black text-sky-400">
+                        <p className="text-[15px] font-black text-sky-400 tabular-nums">
                           {pull.progress ? `${pull.progress}%` : '-'}
                         </p>
                       </div>

@@ -86,20 +86,20 @@ function TrashIcon() {
 function ChevronIcon({ open }: { open: boolean }) {
   return (
     <ChevronDown
-      className={`h-4 w-4 text-zinc-500 transition-transform ${open ? 'rotate-180' : ''}`}
+      className={`h-4 w-4 text-zinc-400 transition-transform ${open ? 'rotate-180' : ''}`}
       strokeWidth={2}
     />
   );
 }
 
 function SearchIcon() {
-  return <Search className="h-4 w-4 text-zinc-500" strokeWidth={2} />;
+  return <Search className="h-4 w-4 text-zinc-400" strokeWidth={2} />;
 }
 
 function PinIcon({ pinned }: { pinned: boolean }) {
   return (
     <Pin
-      className={`h-4 w-4 ${pinned ? 'fill-gold text-gold' : 'text-zinc-500'}`}
+      className={`h-4 w-4 ${pinned ? 'fill-gold text-gold' : 'text-zinc-400'}`}
       strokeWidth={2}
     />
   );
@@ -154,7 +154,7 @@ function SimulationComparison({ sims, onClose }: { sims: JobSummary[]; onClose: 
     <section className="card border-gold/20 bg-gold/[0.03] p-4">
       <div className="mb-3 flex items-center justify-between gap-3">
         <div>
-          <p className="text-gold text-xs font-bold tracking-[0.16em] uppercase">Comparison</p>
+          <p className="text-xs text-zinc-400">Comparison</p>
           <h2 className="mt-1 text-base font-semibold text-zinc-100">
             Selected simulation results
           </h2>
@@ -175,26 +175,26 @@ function SimulationComparison({ sims, onClose }: { sims: JobSummary[]; onClose: 
             href={simResultHref(sim.id)}
             className="border-border bg-surface-2/70 hover:border-gold/30 rounded-lg border p-3"
           >
-            <p className="text-xs font-semibold text-zinc-400">
+            <p className="text-sm font-semibold text-zinc-200">
               {index === 0 ? 'Simulation A' : 'Simulation B'}
             </p>
             <p className="mt-1 truncate text-sm font-semibold text-zinc-100">
               {sim.player_name || 'Unnamed character'}
             </p>
             <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-1 text-xs">
-              <dt className="text-zinc-500">DPS</dt>
-              <dd className="text-right font-mono text-zinc-200">
+              <dt className="text-zinc-400">DPS</dt>
+              <dd className="text-right text-zinc-200 tabular-nums">
                 {sim.dps == null ? '—' : Math.round(sim.dps).toLocaleString()}
               </dd>
-              <dt className="text-zinc-500">Type</dt>
+              <dt className="text-zinc-400">Type</dt>
               <dd className="text-right text-zinc-300">
                 {SIM_TYPE_LABELS[sim.sim_type] || sim.sim_type}
               </dd>
-              <dt className="text-zinc-500">Fight</dt>
+              <dt className="text-zinc-400">Fight</dt>
               <dd className="text-right text-zinc-300">{renderValue(sim.fight_style)}</dd>
-              <dt className="text-zinc-500">Iterations</dt>
+              <dt className="text-zinc-400">Iterations</dt>
               <dd className="text-right text-zinc-300">{renderValue(sim.iterations)}</dd>
-              <dt className="text-zinc-500">Status</dt>
+              <dt className="text-zinc-400">Status</dt>
               <dd className="text-right text-zinc-300">{renderValue(sim.status)}</dd>
             </dl>
           </Link>
@@ -289,7 +289,7 @@ function SimRow({
           className={`h-1.5 w-1.5 shrink-0 rounded-full ${STATUS_COLORS[sim.status] || STATUS_COLORS.pending}`}
         />
         {!compact && (
-          <span className="bg-gold/[0.08] text-gold hidden w-[80px] shrink-0 rounded-md px-2 py-0.5 text-center text-[12px] font-medium lg:inline-block">
+          <span className="bg-gold/[0.08] text-gold text-2xs hidden w-[80px] shrink-0 rounded-md px-2 py-0.5 text-center font-medium lg:inline-block">
             {SIM_TYPE_LABELS[sim.sim_type] || sim.sim_type}
           </span>
         )}
@@ -303,7 +303,7 @@ function SimRow({
                   Pinned
                 </span>
               )}
-              {sim.player_class && <span className="ml-1.5 text-zinc-500">{sim.player_class}</span>}
+              {sim.player_class && <span className="ml-1.5 text-zinc-400">{sim.player_class}</span>}
               {sim.sim_type === 'top_gear_exact_stats' && (
                 <span className="ml-2 inline-flex items-center rounded border border-sky-400/30 bg-sky-500/10 px-1.5 py-0.5 text-xs font-medium text-sky-300">
                   Stats Sim
@@ -324,7 +324,7 @@ function SimRow({
               {sim.error_message || 'Failed'}
             </span>
           ) : (
-            <span className={`block truncate text-zinc-500 ${compact ? 'text-xs' : 'text-sm'}`}>
+            <span className={`block truncate text-zinc-400 ${compact ? 'text-xs' : 'text-sm'}`}>
               {sim.status === 'running'
                 ? 'Simulating...'
                 : sim.status === 'paused'
@@ -333,16 +333,16 @@ function SimRow({
             </span>
           )}
         </div>
-        <span className="w-16 shrink-0 text-right font-mono text-sm text-zinc-200 tabular-nums sm:w-20">
+        <span className="w-16 shrink-0 text-right text-sm text-zinc-200 tabular-nums sm:w-20">
           {sim.dps ? Math.round(sim.dps).toLocaleString() : '—'}
         </span>
-        <span className="hidden w-20 shrink-0 text-right text-[13px] text-zinc-500 sm:block">
+        <span className="hidden w-20 shrink-0 text-right text-xs text-zinc-400 sm:block">
           {FIGHT_STYLE_SHORT[sim.fight_style] || sim.fight_style}
         </span>
         <div className="hidden w-20 shrink-0 text-right sm:block">
-          <div className="text-[12px] text-zinc-500">{timeAgo(sim.created_at)}</div>
+          <div className="text-2xs text-zinc-400">{timeAgo(sim.created_at)}</div>
           {sim.size_bytes > 0 && (
-            <div className="text-xs text-zinc-600 tabular-nums">{formatSize(sim.size_bytes)}</div>
+            <div className="text-xs text-zinc-400 tabular-nums">{formatSize(sim.size_bytes)}</div>
           )}
         </div>
       </Link>
@@ -370,7 +370,7 @@ function SimRow({
               e.stopPropagation();
               onRerun(sim);
             }}
-            className="inline-flex h-7 items-center justify-center rounded-md border border-sky-400/30 bg-sky-500/10 px-2 text-xs font-semibold text-sky-200 transition-colors hover:bg-sky-500/20 focus-visible:ring-2 focus-visible:ring-sky-300/60 focus-visible:outline-none"
+            className="btn-sm focus-visible:ring-gold/60 h-7 px-2 py-0 focus-visible:ring-2 focus-visible:outline-none"
             title="Rerun this simulation input"
             aria-label="Rerun simulation"
           >
@@ -528,7 +528,7 @@ function BatchGroup({
         />
         <ChevronIcon open={isOpen} />
 
-        <span className="bg-gold/[0.08] text-gold hidden w-[80px] shrink-0 rounded-md px-2 py-0.5 text-center text-[12px] font-medium lg:inline-block">
+        <span className="bg-gold/[0.08] text-gold text-2xs hidden w-[80px] shrink-0 rounded-md px-2 py-0.5 text-center font-medium lg:inline-block">
           {simType}
         </span>
 
@@ -538,16 +538,16 @@ function BatchGroup({
           </span>
         </div>
 
-        <span className="w-16 shrink-0 text-right font-mono text-sm text-zinc-200 tabular-nums sm:w-20">
+        <span className="w-16 shrink-0 text-right text-sm text-zinc-200 tabular-nums sm:w-20">
           {bestDps > 0 ? Math.round(bestDps).toLocaleString() : '—'}
         </span>
 
         <span className="hidden w-20 shrink-0 sm:block" />
 
         <div className="hidden w-20 shrink-0 text-right sm:block">
-          <div className="text-[12px] text-zinc-600">{timeAgo(first?.created_at)}</div>
+          <div className="text-2xs text-zinc-400">{timeAgo(first?.created_at)}</div>
           {batchSize > 0 && (
-            <div className="text-xs text-zinc-700 tabular-nums">{formatSize(batchSize)}</div>
+            <div className="text-xs text-zinc-400 tabular-nums">{formatSize(batchSize)}</div>
           )}
         </div>
 
@@ -953,11 +953,11 @@ export default function HistoryPage() {
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-col gap-4 px-1 xl:flex-row xl:items-center xl:justify-between">
-        <div className="flex items-baseline gap-2">
-          <h2 className="text-lg font-medium text-zinc-100">Simulation History</h2>
+      <div className="flex flex-col gap-4 px-1">
+        <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+          <h1 className="page-title">Simulation history</h1>
           {stats && (
-            <span className="text-xs text-zinc-500">
+            <span className="text-xs text-zinc-400">
               {unpinnedCount} regular + {pinnedCount} pinned &middot; {formatSize(stats.size_bytes)}
             </span>
           )}
@@ -980,22 +980,22 @@ export default function HistoryPage() {
           </div>
         )}
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:flex xl:flex-wrap xl:items-center">
-          <div className="xl:border-border grid min-w-0 grid-cols-[7.5rem_minmax(0,1fr)] items-center gap-2 xl:border-r xl:pr-2">
+          <div className="xl:border-border grid min-w-0 grid-cols-[7.5rem_minmax(0,1fr)] items-center gap-2 xl:flex xl:border-r xl:pr-3">
             <label
               htmlFor="history-character-filter"
-              className="text-right text-xs whitespace-nowrap text-zinc-500"
+              className="text-right text-xs whitespace-nowrap text-zinc-400"
             >
-              Filter by Character:
+              Character
             </label>
             <select
               id="history-character-filter"
-              className="border-border bg-surface-2 focus:border-gold w-full min-w-0 rounded-md border px-2 py-1.5 text-xs text-zinc-200 focus:outline-none xl:w-48"
+              className="border-border bg-surface-2 focus:border-gold w-full min-w-0 rounded-lg border px-2 py-1.5 text-xs text-zinc-200 focus:outline-none xl:w-48"
               value={character ? encodeHistoryCharacterFilter(character) : 'all'}
               onChange={(e) => {
                 setCharacter(decodeHistoryCharacterFilter(e.target.value));
               }}
             >
-              <option value="all">All Sims</option>
+              <option value="all">All sims</option>
               {bnetCharacters.map((c, i) => (
                 <option key={i} value={encodeHistoryCharacterFilter(c)}>
                   {c.name} - {c.realm} {c.source === 'history' ? '(History)' : ''}
@@ -1003,16 +1003,16 @@ export default function HistoryPage() {
               ))}
             </select>
           </div>
-          <div className="xl:border-border grid min-w-0 grid-cols-[7.5rem_minmax(0,1fr)] items-center gap-2 xl:border-r xl:pr-2">
+          <div className="xl:border-border grid min-w-0 grid-cols-[7.5rem_minmax(0,1fr)] items-center gap-2 xl:flex xl:border-r xl:pr-3">
             <label
               htmlFor="history-pin-filter"
-              className="text-right text-xs whitespace-nowrap text-zinc-500"
+              className="text-right text-xs whitespace-nowrap text-zinc-400"
             >
-              Pin Filter:
+              Pinned
             </label>
             <select
               id="history-pin-filter"
-              className="border-border bg-surface-2 focus:border-gold w-full min-w-0 rounded-md border px-2 py-1.5 text-xs text-zinc-200 focus:outline-none xl:w-28"
+              className="border-border bg-surface-2 focus:border-gold w-full min-w-0 rounded-lg border px-2 py-1.5 text-xs text-zinc-200 focus:outline-none xl:w-28"
               value={pinFilter}
               onChange={(e) => {
                 const val = e.target.value as 'all' | 'pinned' | 'unpinned';
@@ -1022,23 +1022,23 @@ export default function HistoryPage() {
             >
               <option value="all">All</option>
               <option value="pinned">Pinned</option>
-              <option value="unpinned">Not Pinned</option>
+              <option value="unpinned">Not pinned</option>
             </select>
           </div>
-          <div className="xl:border-border grid min-w-0 grid-cols-[7.5rem_minmax(0,1fr)] items-center gap-2 xl:border-r xl:pr-2">
+          <div className="xl:border-border grid min-w-0 grid-cols-[7.5rem_minmax(0,1fr)] items-center gap-2 xl:flex xl:border-r xl:pr-3">
             <label
               htmlFor="history-sim-type-filter"
-              className="text-right text-xs whitespace-nowrap text-zinc-500"
+              className="text-right text-xs whitespace-nowrap text-zinc-400"
             >
-              Sim Type:
+              Sim type
             </label>
             <select
               id="history-sim-type-filter"
-              className="border-border bg-surface-2 focus:border-gold w-full min-w-0 rounded-md border px-2 py-1.5 text-xs text-zinc-200 focus:outline-none xl:w-40"
+              className="border-border bg-surface-2 focus:border-gold w-full min-w-0 rounded-lg border px-2 py-1.5 text-xs text-zinc-200 focus:outline-none xl:w-40"
               value={simTypeFilter}
               onChange={(e) => setSimTypeFilter(e.target.value)}
             >
-              <option value="all">All Sim Types</option>
+              <option value="all">All sim types</option>
               {availableSimTypes.map((simType) => (
                 <option key={simType} value={simType}>
                   {SIM_TYPE_LABELS[simType] || simType.replaceAll('_', ' ')}
@@ -1046,10 +1046,10 @@ export default function HistoryPage() {
               ))}
             </select>
           </div>
-          <div className="grid grid-cols-[7.5rem_auto] items-center gap-2">
+          <div className="grid grid-cols-[7.5rem_auto] items-center gap-2 xl:flex">
             <label
               htmlFor="history-max-jobs"
-              className="text-right text-xs whitespace-nowrap text-zinc-500"
+              className="text-right text-xs whitespace-nowrap text-zinc-400"
             >
               Keep last:
             </label>
@@ -1059,7 +1059,7 @@ export default function HistoryPage() {
               value={maxJobs}
               onChange={(e) => setMaxJobs(parseInt(e.target.value) || 0)}
               onBlur={(e) => handleMaxJobsChange(e.target.value)}
-              className="border-border bg-surface-2 focus:border-gold w-16 rounded border px-1.5 py-1 text-xs text-zinc-300 focus:outline-none"
+              className="border-border bg-surface-2 focus:border-gold w-16 rounded-lg border px-1.5 py-1 text-xs text-zinc-300 focus:outline-none"
             />
           </div>
           <div className="relative min-w-0">
@@ -1078,9 +1078,9 @@ export default function HistoryPage() {
           {sims.length > 0 && (
             <button
               onClick={handleClear}
-              className="w-full rounded bg-red-500/10 px-3 py-1.5 text-xs font-medium text-red-400 transition-colors hover:bg-red-500/20 xl:ml-auto xl:w-auto"
+              className="w-full rounded-lg bg-red-500/10 px-3 py-1.5 text-xs font-medium text-red-400 transition-colors hover:bg-red-500/20 xl:ml-auto xl:w-auto"
             >
-              Clear All
+              Clear all
             </button>
           )}
         </div>
@@ -1128,7 +1128,7 @@ export default function HistoryPage() {
               />
               Select all visible
             </label>
-            <span className="text-xs text-zinc-500">{selectedIds.size} selected</span>
+            <span className="text-xs text-zinc-400">{selectedIds.size} selected</span>
           </div>
           {groupKeys.map((group) => {
             const groupIds = historyEntryIds(filteredEntries[group]);
@@ -1137,7 +1137,7 @@ export default function HistoryPage() {
 
             return (
               <div key={group} className="space-y-2">
-                <h3 className="flex items-center px-1 text-xs font-bold tracking-wider text-zinc-500 uppercase">
+                <h3 className="flex items-center px-1 text-sm font-semibold text-zinc-200">
                   <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-2">
                     <input
                       type="checkbox"
@@ -1156,7 +1156,7 @@ export default function HistoryPage() {
                       className="border-border bg-surface-2 text-gold focus:ring-gold h-4 w-4 shrink-0 rounded"
                     />
                     <span className="truncate">{group}</span>
-                    <span className="ml-auto shrink-0 text-xs font-normal tracking-normal text-zinc-600 normal-case">
+                    <span className="ml-auto shrink-0 text-xs font-normal tracking-normal text-zinc-400 normal-case">
                       {groupSelectedCount > 0
                         ? `${groupSelectedCount}/${groupIds.length} selected`
                         : pluralize(groupIds.length, 'sim')}
@@ -1212,7 +1212,7 @@ export default function HistoryPage() {
               <button
                 onClick={() => setCompareIds(Array.from(selectedIds))}
                 disabled={bulkDeleting || bulkPinning}
-                className="inline-flex items-center gap-1.5 rounded-md border border-sky-400/30 bg-sky-500/10 px-3 py-1.5 text-xs font-medium text-sky-200 hover:bg-sky-500/20 disabled:opacity-50"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-sky-400/30 bg-sky-500/10 px-3 py-1.5 text-xs font-medium text-sky-200 hover:bg-sky-500/20 disabled:opacity-50"
               >
                 <GitCompareArrows className="h-3.5 w-3.5" />
                 Compare Selected
@@ -1221,28 +1221,28 @@ export default function HistoryPage() {
             <button
               onClick={() => handleBulkPin(true)}
               disabled={bulkDeleting || bulkPinning}
-              className="border-gold/30 text-gold hover:bg-gold/10 rounded-md border px-3 py-1.5 text-xs disabled:opacity-50"
+              className="border-gold/30 text-gold hover:bg-gold/10 rounded-lg border px-3 py-1.5 text-xs disabled:opacity-50"
             >
               {bulkPinning ? 'Pinning...' : 'Pin Selected'}
             </button>
             <button
               onClick={() => handleBulkPin(false)}
               disabled={bulkDeleting || bulkPinning}
-              className="border-border hover:bg-surface-2 rounded-md border px-3 py-1.5 text-xs text-zinc-300 disabled:opacity-50"
+              className="border-border hover:bg-surface-2 rounded-lg border px-3 py-1.5 text-xs text-zinc-300 disabled:opacity-50"
             >
               {bulkPinning ? 'Updating...' : 'Unpin Selected'}
             </button>
             <button
               onClick={() => setSelectedIds(new Set())}
               disabled={bulkDeleting || bulkPinning}
-              className="border-border hover:bg-surface-2 rounded-md border px-3 py-1.5 text-xs text-zinc-300 disabled:opacity-50"
+              className="border-border hover:bg-surface-2 rounded-lg border px-3 py-1.5 text-xs text-zinc-300 disabled:opacity-50"
             >
               Cancel Selection
             </button>
             <button
               onClick={handleBulkDelete}
               disabled={bulkDeleting || bulkPinning}
-              className="inline-flex items-center gap-2 rounded-md bg-red-500/15 px-3 py-1.5 text-xs font-medium text-red-300 hover:bg-red-500/25 disabled:opacity-50"
+              className="inline-flex items-center gap-2 rounded-lg bg-red-500/15 px-3 py-1.5 text-xs font-medium text-red-300 hover:bg-red-500/25 disabled:opacity-50"
             >
               {bulkDeleting && (
                 <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-red-200/40 border-t-red-300" />

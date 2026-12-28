@@ -563,7 +563,7 @@ export default function DefaultOptionsSettingsCard() {
                     onChange={(e) => updateDefault('fight.fightLength', Number(e.target.value))}
                     className="flex-1 accent-gold"
                   />
-                  <span className="w-16 text-right font-mono text-sm tabular-nums text-white">
+                  <span className="w-16 text-right text-sm tabular-nums text-white">
                     {Math.floor(defaults['fight.fightLength'] / 60)}:
                     {String(defaults['fight.fightLength'] % 60).padStart(2, '0')}
                   </span>
@@ -596,7 +596,7 @@ export default function DefaultOptionsSettingsCard() {
                     onChange={(e) => updateDefault('fight.targetCount', Number(e.target.value))}
                     className="flex-1 accent-gold"
                   />
-                  <span className="w-6 text-right font-mono text-sm tabular-nums text-white">
+                  <span className="w-6 text-right text-sm tabular-nums text-white">
                     {defaults['fight.targetCount']}
                   </span>
                 </div>

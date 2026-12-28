@@ -30,14 +30,11 @@ export default function DropSourcePriority({
     <section
       data-tour="drop-finder-priority"
       aria-labelledby="drop-source-priority-title"
-      className="border-gold/20 bg-gold/[0.035] mb-5 rounded-lg border p-4"
+      className="border-border mb-5 border-b pb-5"
     >
       <div className="mb-3 flex flex-wrap items-start justify-between gap-2">
         <div>
-          <h3
-            id="drop-source-priority-title"
-            className="text-gold text-xs font-bold tracking-[0.18em] uppercase"
-          >
+          <h3 id="drop-source-priority-title" className="section-title">
             Activity priority
           </h3>
           <p className="mt-1 text-xs leading-5 text-zinc-400">
@@ -45,7 +42,7 @@ export default function DropSourcePriority({
             upgrades, then more unique rewards; DPS gain breaks ties.
           </p>
         </div>
-        <span className="text-[11px] font-semibold tracking-[0.16em] text-zinc-500 uppercase">
+        <span className="text-xs text-zinc-400">
           {priorities.length} {priorities.length === 1 ? 'source' : 'sources'}
         </span>
       </div>
@@ -58,7 +55,7 @@ export default function DropSourcePriority({
           <button
             type="button"
             onClick={() => onSelectSource(null)}
-            className="text-gold border-gold/30 hover:border-gold/60 hover:bg-gold/10 focus-visible:ring-gold/60 rounded border px-2.5 py-1 font-semibold transition-colors focus-visible:ring-2 focus-visible:outline-none"
+            className="btn-sm focus-visible:ring-gold/60 focus-visible:ring-2 focus-visible:outline-none"
           >
             Show all sources
           </button>
@@ -77,18 +74,16 @@ export default function DropSourcePriority({
               aria-pressed={isSelected}
               title={`Show only ${priority.name} items`}
               onClick={() => onSelectSource(isSelected ? null : priority.key)}
-              className={`hover:border-gold/60 focus-visible:ring-gold/60 w-full rounded-md border p-3 text-left transition-colors focus-visible:ring-2 focus-visible:outline-none ${
+              className={`hover:border-gold/60 focus-visible:ring-gold/60 w-full rounded-lg border p-3 text-left transition-colors focus-visible:ring-2 focus-visible:outline-none ${
                 isSelected
                   ? 'border-gold/60 bg-gold/[0.12] ring-gold/30 ring-1'
-                  : index === 0
-                    ? 'border-gold/40 bg-gold/[0.08]'
-                    : 'border-border/70 bg-surface-2/70'
+                  : 'border-border/70 bg-surface-2/70'
               }`}
             >
               <div className="flex items-start gap-2.5">
                 <span
                   className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-bold ${
-                    isSelected || index === 0 ? 'bg-gold text-black' : 'bg-white/10 text-zinc-300'
+                    isSelected ? 'bg-gold text-black' : 'bg-white/10 text-zinc-300'
                   }`}
                 >
                   {index + 1}
@@ -97,22 +92,20 @@ export default function DropSourcePriority({
                   <p className="truncate text-sm font-semibold text-zinc-100" title={priority.name}>
                     {priority.name}
                   </p>
-                  <p className="mt-0.5 text-[11px] tracking-[0.14em] text-zinc-500 uppercase">
-                    {kindLabel}
-                  </p>
+                  <p className="text-2xs mt-0.5 text-zinc-400">{kindLabel}</p>
                 </div>
                 <div className="shrink-0 text-right">
                   <p className="text-lg leading-none font-bold text-zinc-100 tabular-nums">
                     {priority.itemCount}
                   </p>
-                  <p className="mt-1 text-[10px] tracking-[0.12em] text-zinc-500 uppercase">
+                  <p className="text-2xs mt-1 text-zinc-400">
                     {priority.itemCount === 1 ? 'item' : 'items'}
                   </p>
                 </div>
               </div>
 
               <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
-                <span className={priority.upgradeCount > 0 ? 'text-emerald-300' : 'text-zinc-500'}>
+                <span className={priority.upgradeCount > 0 ? 'text-emerald-300' : 'text-zinc-400'}>
                   {priority.upgradeCount} likely{' '}
                   {priority.upgradeCount === 1 ? 'upgrade' : 'upgrades'}
                 </span>
@@ -121,14 +114,11 @@ export default function DropSourcePriority({
                     Best +{Math.round(priority.bestDelta).toLocaleString()} DPS
                   </span>
                 ) : (
-                  <span className="text-zinc-500">No positive DPS gain</span>
+                  <span className="text-zinc-400">No positive DPS gain</span>
                 )}
               </div>
               {priority.bestItemName ? (
-                <p
-                  className="mt-1 truncate text-[11px] text-zinc-500"
-                  title={priority.bestItemName}
-                >
+                <p className="text-2xs mt-1 truncate text-zinc-400" title={priority.bestItemName}>
                   {priority.bestItemName}
                 </p>
               ) : null}

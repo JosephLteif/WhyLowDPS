@@ -293,6 +293,7 @@ test('tracked character dashboard gives the vault room to breathe', async ({ pag
   ]) {
     await page.setViewportSize(viewport);
     await page.goto('/');
+    await expect(page.locator('[data-tracked-character-card]')).toBeVisible();
     await page.evaluate(() => {
       localStorage.setItem('whylowdps_tracked_characters', JSON.stringify(['us|Illidan|Alice']));
     });
@@ -483,10 +484,11 @@ test('history aligns filter controls on mobile', async ({ page }) => {
   await page.goto('/history');
   await dismissOptionalPrompts(page);
 
-  const characterFilter = page.getByLabel('Filter by Character:', { exact: true });
-  const pinFilter = page.getByLabel('Pin Filter:', { exact: true });
+  const characterFilter = page.getByLabel('Character', { exact: true });
+  const pinFilter = page.getByLabel('Pinned', { exact: true });
   const keepLast = page.getByLabel('Keep last:', { exact: true });
   const search = page.getByLabel('Search history', { exact: true });
+  await expect(page.getByRole('link', { name: /Alice/ })).toBeVisible();
   const [characterBox, pinBox, keepBox, searchBox] = await Promise.all([
     characterFilter.boundingBox(),
     pinFilter.boundingBox(),
@@ -508,7 +510,7 @@ test('history filters rows by simulation type', async ({ page }) => {
   await page.goto('/history');
   await dismissOptionalPrompts(page);
 
-  const simTypeFilter = page.getByLabel('Sim Type:', { exact: true });
+  const simTypeFilter = page.getByLabel('Sim type', { exact: true });
   await expect(simTypeFilter).toBeVisible();
   await simTypeFilter.selectOption('top_gear');
 

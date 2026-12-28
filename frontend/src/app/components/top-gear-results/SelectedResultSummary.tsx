@@ -20,10 +20,10 @@ export default function SelectedResultSummary({
   const sign = result.delta > 0 ? '+' : '';
 
   return (
-    <div className="mt-3 flex flex-col items-center gap-2">
-      <div className="border-border flex flex-wrap items-center justify-center gap-x-3 gap-y-1 rounded-md border bg-black/55 px-3.5 py-2 text-sm tabular-nums">
+    <div className="mt-1 flex flex-col gap-1 md:items-end">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm tabular-nums">
         {result.delta === 0 ? (
-          <span className="font-semibold text-zinc-200">Currently Equipped</span>
+          <span className="font-semibold text-zinc-200">Currently equipped</span>
         ) : (
           <>
             <span className="font-semibold text-white">

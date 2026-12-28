@@ -120,7 +120,7 @@ export default function GearItemRow({
           {showCheckbox && (
             <div
               className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-[3px] border transition-all ${
-                checked ? 'border-gold bg-gold' : 'border-gray-600 group-hover:border-gray-500'
+                checked ? 'border-gold bg-gold' : 'border-zinc-600 group-hover:border-zinc-500'
               }`}
             >
               {checked && (
@@ -210,7 +210,7 @@ export default function GearItemRow({
         )}
         <div className={`flex min-w-0 items-center gap-1.5 ${reverse ? 'justify-end' : ''}`}>
           <span
-            className={`block min-w-0 whitespace-normal break-words text-[16px] leading-tight ${
+            className={`block min-w-0 whitespace-normal break-words text-base leading-tight ${
               dimmed ? 'opacity-70' : ''
             }`}
             style={{ color: nameColor }}
@@ -225,7 +225,7 @@ export default function GearItemRow({
       {children}
       {ilevel != null && ilevel > 0 && (
         <span
-          className={`mt-0.5 shrink-0 font-mono text-[15px] font-semibold tabular-nums text-zinc-200 ${
+          className={`mt-0.5 shrink-0 text-base font-semibold tabular-nums text-zinc-200 ${
             dimmed ? 'opacity-70' : ''
           }`}
         >
@@ -264,7 +264,7 @@ export default function GearItemRow({
                       className="h-full w-full"
                     />
                   ) : (
-                    <span className="text-[10px]">?</span>
+                    <span className="text-2xs">?</span>
                   )}
                 </a>
                   );
@@ -283,7 +283,7 @@ export default function GearItemRow({
               ) : p.kind === 'plain' ? (
                 <span
                   key={i}
-                  className={`text-[13px] leading-snug ${p.color || 'text-zinc-300'}`}
+                  className={`text-xs leading-snug ${p.color || 'text-zinc-300'}`}
                   title={p.tooltip || p.text}
                 >
                   {p.text}
@@ -304,7 +304,7 @@ export default function GearItemRow({
 
       {specWarning && (
         <div className={`min-w-0 basis-full pt-1 ${detailsIndentClass} ${reverse ? 'text-right' : ''}`}>
-          <div className="inline-flex max-w-full items-center gap-2 rounded-md border border-amber-400/40 bg-amber-500/12 px-2 py-1 text-[12px] font-semibold text-amber-200">
+          <div className="inline-flex max-w-full items-center gap-2 rounded-md border border-amber-400/40 bg-amber-500/12 px-2 py-1 text-2xs font-semibold text-amber-200">
             <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-sm bg-amber-500/20 text-amber-300">
               <AlertTriangle className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
             </span>
@@ -315,7 +315,7 @@ export default function GearItemRow({
 
       {limitWarning && (
         <div className={`min-w-0 basis-full pt-1 ${detailsIndentClass}`}>
-          <div className="inline-flex max-w-full items-center gap-2 rounded-md border border-red-400/45 bg-red-500/12 px-2 py-1 text-[12px] font-semibold text-red-200">
+          <div className="inline-flex max-w-full items-center gap-2 rounded-md border border-red-400/45 bg-red-500/12 px-2 py-1 text-2xs font-semibold text-red-200">
             <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-sm bg-red-500/20 text-red-300">
               <AlertTriangle className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
             </span>

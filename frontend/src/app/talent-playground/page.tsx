@@ -519,7 +519,7 @@ export default function TalentPlaygroundPage() {
       <div className="card p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h1 className="text-lg font-semibold text-zinc-100">Talent Playground</h1>
+            <h1 className="page-title">Talent playground</h1>
             <p className="mt-1 text-sm text-zinc-400">
               Build talents per character, import new trees, and export final strings.
             </p>

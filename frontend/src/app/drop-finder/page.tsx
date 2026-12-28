@@ -820,7 +820,7 @@ export default function DropFinderPage() {
         </div>
       )}
       {catalogLoading && (
-        <p className="text-xs text-zinc-500" role="status" aria-live="polite">
+        <p className="text-xs text-zinc-400" role="status" aria-live="polite">
           Loading current raid and dungeon data...
         </p>
       )}
@@ -851,9 +851,7 @@ export default function DropFinderPage() {
           />
           {(isRaid || isDungeon) && (
             <div className="card space-y-3 p-4">
-              <p className="text-xs font-semibold tracking-wider text-zinc-400 uppercase">
-                {selectionSummaryLabel}
-              </p>
+              <p className="text-xs font-semibold text-zinc-400">{selectionSummaryLabel}</p>
               {selectionChips.length > 0 && (
                 <div className="flex flex-wrap gap-2">
                   {selectionChips.map((chip) => (
@@ -933,9 +931,7 @@ export default function DropFinderPage() {
           )}
           {(isRaid || isDungeon) && (
             <div className="mt-4 space-y-3 rounded-lg border border-white/10 bg-white/[0.02] p-3">
-              <p className="text-xs font-semibold tracking-wider text-zinc-400 uppercase">
-                {selectionSummaryLabel}
-              </p>
+              <p className="text-xs font-semibold text-zinc-400">{selectionSummaryLabel}</p>
               {selectionChips.length > 0 && (
                 <div className="flex flex-wrap gap-2">
                   {selectionChips.map((chip) => (
@@ -985,13 +981,13 @@ export default function DropFinderPage() {
                     }`}
                   >
                     <span
-                      className={`text-lg leading-none font-black ${isActive && tc ? tc.text : isActive ? 'text-gold' : 'text-zinc-200'}`}
+                      className={`text-lg leading-none font-bold ${isActive && tc ? tc.text : isActive ? 'text-gold' : 'text-zinc-200'}`}
                     >
                       {d.label}
                     </span>
                     {ilvl && (
                       <span
-                        className={`mt-1.5 text-[13px] font-semibold tracking-wide tabular-nums ${isActive ? 'text-zinc-100' : 'text-zinc-300'}`}
+                        className={`mt-1.5 text-xs font-semibold tracking-wide tabular-nums ${isActive ? 'text-zinc-100' : 'text-zinc-300'}`}
                       >
                         ilvl {ilvl}
                       </span>
@@ -1025,7 +1021,7 @@ export default function DropFinderPage() {
                     showDescription={false}
                   />
                 </div>
-                <div className="mt-1.5 flex flex-col gap-1 text-[13px] sm:flex-row sm:items-center sm:justify-between sm:gap-3">
+                <div className="mt-1.5 flex flex-col gap-1 text-xs sm:flex-row sm:items-center sm:justify-between sm:gap-3">
                   <p className="truncate text-zinc-300">
                     {
                       UPGRADE_SIMULATION_MODE_OPTIONS.find(
@@ -1044,16 +1040,16 @@ export default function DropFinderPage() {
               onToggle={() => setAutoCatalyze((prev) => !prev)}
               title="Auto Catalyst"
               description="Add catalyst-converted alternatives for eligible items."
-              titleClassName="text-[15px] font-medium text-zinc-100 transition-colors group-hover:text-white"
-              descriptionClassName="text-[13px] text-zinc-300"
+              titleClassName="text-base font-medium text-zinc-100 transition-colors group-hover:text-white"
+              descriptionClassName="text-xs text-zinc-300"
             />
             <ToggleOptionCard
               checked={copyEnchantsGems}
               onToggle={() => setCopyEnchantsGems((prev) => !prev)}
               title="Copy Enchants/Gems"
               description="Apply equipped enchants and gems to items that don't have one."
-              titleClassName="text-[15px] font-medium text-zinc-100 transition-colors group-hover:text-white"
-              descriptionClassName="text-[13px] text-zinc-300"
+              titleClassName="text-base font-medium text-zinc-100 transition-colors group-hover:text-white"
+              descriptionClassName="text-xs text-zinc-300"
             />
           </div>
         </div>
@@ -1076,7 +1072,7 @@ export default function DropFinderPage() {
                     <button
                       key={spec}
                       onClick={() => toggleSpec(spec)}
-                      className={`rounded-md border px-2.5 py-1.5 text-sm font-medium transition-all duration-150 ${
+                      className={`rounded-lg border px-2.5 py-1.5 text-sm font-medium transition-all duration-150 ${
                         isActive
                           ? 'border-gold/40 bg-gold/[0.08] text-gold'
                           : 'border-border bg-surface-2 text-zinc-300 hover:border-zinc-500 hover:text-zinc-100'

@@ -11,7 +11,7 @@ function Harness() {
       summary="Patchwerk, 5:00, 1 boss"
       open={open}
       onToggle={() => setOpen((value) => !value)}
-      actions={<button type="button">Apply Defaults</button>}
+      actions={<button type="button">Apply defaults</button>}
       dataTour="fight-setup"
     >
       <input aria-label="Fight length" defaultValue="300" />
@@ -25,12 +25,12 @@ describe('SetupSection', () => {
 
     expect(screen.getByText('Patchwerk, 5:00, 1 boss')).toBeInTheDocument();
     expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Apply Defaults' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Apply defaults' })).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Edit fight' }));
     const input = screen.getByRole('textbox', { name: 'Fight length' });
     fireEvent.change(input, { target: { value: '240' } });
-    expect(screen.getByRole('button', { name: 'Apply Defaults' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Apply defaults' })).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Done editing fight' }));
     expect(screen.queryByRole('textbox')).not.toBeInTheDocument();

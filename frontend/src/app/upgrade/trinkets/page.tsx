@@ -832,7 +832,7 @@ export default function UpgradeTrinketsPage() {
 
       <StickyPageHeader
         left={
-          <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-300">
+          <span className="text-2xs font-semibold text-zinc-300">
             Expected Run Size
           </span>
         }
@@ -865,7 +865,7 @@ export default function UpgradeTrinketsPage() {
               value={selectedTier}
               onChange={(e) => setSelectedTier(e.target.value)}
               disabled={tierOptions.length === 0}
-              className="w-full rounded-md border border-zinc-700 bg-zinc-900 px-3 py-2.5 text-sm text-zinc-100 focus:border-gold focus:outline-none disabled:cursor-not-allowed disabled:opacity-60"
+              className="w-full rounded-lg border border-zinc-700 bg-zinc-900 px-3 py-2.5 text-sm text-zinc-100 focus:border-gold focus:outline-none disabled:cursor-not-allowed disabled:opacity-60"
             >
               {tierOptions.length > 0 ? (
                 tierOptions.map((tier) => (
@@ -884,7 +884,7 @@ export default function UpgradeTrinketsPage() {
             <select
               value={targetIlevel}
               onChange={(e) => setTargetIlevel(Number(e.target.value) || targetIlevel)}
-              className="w-full rounded-md border border-zinc-700 bg-zinc-900 px-3 py-2.5 text-sm text-zinc-100 focus:border-gold focus:outline-none"
+              className="w-full rounded-lg border border-zinc-700 bg-zinc-900 px-3 py-2.5 text-sm text-zinc-100 focus:border-gold focus:outline-none"
             >
               {(targetIlevelOptions.length > 0
                 ? targetIlevelOptions
@@ -898,7 +898,7 @@ export default function UpgradeTrinketsPage() {
           </label>
         </div>
 
-        <span className="block text-[11px] text-zinc-500">
+        <span className="block text-2xs text-zinc-400">
           Tier and ilvl options are derived from current drop-pool data and upgrade tracks.
         </span>
 
@@ -908,7 +908,7 @@ export default function UpgradeTrinketsPage() {
             <label className="flex min-h-12 items-center justify-between gap-2 rounded-md border border-zinc-700 bg-zinc-900/70 px-3 py-2.5">
               <span className="min-w-0">
                 <span className="block text-zinc-100">Full Matrix</span>
-                <span className="block text-[11px] text-zinc-400">No trinket is fixed</span>
+                <span className="block text-2xs text-zinc-400">No trinket is fixed</span>
               </span>
               <input
                 type="radio"
@@ -920,7 +920,7 @@ export default function UpgradeTrinketsPage() {
             </label>
             <label className="flex min-h-12 items-center justify-between gap-2 rounded-md border border-zinc-700 bg-zinc-900/70 px-3 py-2.5">
               <span className="min-w-0">
-                <span className="block text-[11px] text-zinc-400">Fixed: Trinket 1</span>
+                <span className="block text-2xs text-zinc-400">Fixed: Trinket 1</span>
                 {lockLabel(equippedTrinket1, 'Lock Trinket 1')}
               </span>
               <input
@@ -933,7 +933,7 @@ export default function UpgradeTrinketsPage() {
             </label>
             <label className="flex min-h-12 items-center justify-between gap-2 rounded-md border border-zinc-700 bg-zinc-900/70 px-3 py-2.5">
               <span className="min-w-0">
-                <span className="block text-[11px] text-zinc-400">Fixed: Trinket 2</span>
+                <span className="block text-2xs text-zinc-400">Fixed: Trinket 2</span>
                 {lockLabel(equippedTrinket2, 'Lock Trinket 2')}
               </span>
               <input
@@ -1002,7 +1002,7 @@ export default function UpgradeTrinketsPage() {
         <label className="flex min-h-12 items-center justify-between rounded-md border border-zinc-700 bg-zinc-900/70 px-3 py-2.5">
           <span className="min-w-0">
             <span className="block text-zinc-100">Include Old-Season / Turbulent Trinkets</span>
-            <span className="block text-[11px] text-zinc-400">
+            <span className="block text-2xs text-zinc-400">
               Off by default: use only trinkets from the current season raid and dungeon rotation.
             </span>
           </span>

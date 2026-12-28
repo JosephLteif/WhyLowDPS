@@ -2,7 +2,8 @@ import { type ReactNode, useMemo, useState } from 'react';
 import { Heart } from 'lucide-react';
 import { useWowheadTooltips } from '../lib/useWowheadTooltips';
 import type { DropItem, UpgradeTracks } from './types';
-import { getTrackInfo, itemMatchesActiveLootSpec, resolveUpgrade, QUALITY_COLORS } from './types';
+import { getTrackInfo, itemMatchesActiveLootSpec, resolveUpgrade } from './types';
+import { QUALITY_COLORS } from '../lib/useItemInfo';
 import WowIcon from '../components/shared/WowIcon';
 
 const SLOT_ORDER = [
@@ -67,10 +68,9 @@ export default function DropSlotList({
 }: DropSlotListProps) {
   const [groupMode, setGroupMode] = useState<GroupMode>('slot');
   const baseButtonClass =
-    'min-h-10 rounded-md border px-3 py-1.5 text-sm font-medium transition-colors sm:min-h-0';
-  const goldButtonClass = 'border-gold/45 bg-gold/[0.12] text-gold hover:bg-gold/[0.2]';
+    'min-h-10 rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors sm:min-h-0';
   const mutedButtonClass =
-    'border-zinc-600 bg-zinc-900/70 text-zinc-200 hover:border-zinc-500 hover:bg-zinc-800';
+    'border-border bg-surface-2 text-zinc-100 hover:border-zinc-500';
 
   const visibleDrops = useMemo(() => {
     const next: Record<string, DropItem[]> = {};
@@ -149,15 +149,15 @@ export default function DropSlotList({
               <div className="flex gap-1.5">
                 {(
                   [
-                    ['instance', 'By Instance'],
-                    ['slot', 'By Slot'],
+                    ['instance', 'By instance'],
+                    ['slot', 'By slot'],
                   ] as const
                 ).map(([mode, label]) => (
                   <button
                     key={mode}
                     onClick={() => setGroupMode(mode)}
                     className={`${baseButtonClass} ${
-                      groupMode === mode ? 'border-white bg-white text-black' : mutedButtonClass
+                      groupMode === mode ? 'border-gold/40 bg-gold/[0.08] text-gold' : mutedButtonClass
                     }`}
                   >
                     {label}
@@ -167,7 +167,7 @@ export default function DropSlotList({
               <button
                 onClick={() => onSelectAll(visibleItemIds)}
                 data-tour-action="drop-finder-item-choice"
-                className={`${baseButtonClass} ${goldButtonClass}`}
+                className={`${baseButtonClass} ${mutedButtonClass}`}
               >
                 Select all
               </button>
@@ -185,9 +185,9 @@ export default function DropSlotList({
 
       {(groupMode === 'instance' ? instanceSorted : slotSorted).map(([groupLabel, items]) => (
         <div key={groupLabel} className="card p-4">
-          <h3 className="mb-3 text-sm font-semibold uppercase tracking-widest text-muted">
+          <h3 className="mb-3 text-sm font-semibold text-zinc-200 first-letter:uppercase">
             {groupLabel}
-            <span className="ml-1.5 font-medium normal-case tracking-normal text-zinc-300">
+            <span className="ml-1.5 font-medium text-zinc-300">
               ({items.length})
             </span>
           </h3>
@@ -258,7 +258,7 @@ function DropItemCard({
       className={`relative flex items-start gap-3 rounded-lg border px-3.5 py-2.5 pr-10 text-left transition-all ${
         isSelected
           ? 'border-gold/40 bg-gold/10'
-          : 'border-border bg-surface-2 hover:border-gray-500'
+          : 'border-border bg-surface-2 hover:border-zinc-500'
       }`}
     >
       <button
@@ -275,7 +275,7 @@ function DropItemCard({
         className={`absolute right-1.5 top-1.5 inline-flex h-9 w-9 items-center justify-center rounded p-1 transition-colors ${
           isWishlisted
             ? 'text-rose-300 hover:bg-rose-500/20'
-            : 'text-zinc-500 hover:bg-white/10 hover:text-zinc-200'
+            : 'text-zinc-400 hover:bg-white/10 hover:text-zinc-200'
         }`}
         title={isWishlisted ? 'Remove from wishlist' : 'Add to wishlist'}
         aria-label={isWishlisted ? 'Remove from wishlist' : 'Add to wishlist'}
@@ -306,7 +306,7 @@ function DropItemCard({
         </a>
         {isOffSpec && (
           <div
-            className="absolute -right-1 -top-1 flex h-4 w-4 items-center justify-center rounded-full bg-amber-500 text-[11px] font-bold text-black"
+            className="absolute -right-1 -top-1 flex h-4 w-4 items-center justify-center rounded-full bg-amber-500 text-2xs font-bold text-black"
             title="Off-spec: may not drop for your main spec"
           >
             !
@@ -320,7 +320,8 @@ function DropItemCard({
           target="_blank"
           rel="noreferrer"
           onClick={(e) => e.stopPropagation()}
-          className={`block text-sm font-semibold leading-tight ${QUALITY_COLORS[resolved.quality] || 'text-gray-300'}`}
+          className="block text-sm font-semibold leading-tight"
+          style={{ color: QUALITY_COLORS[resolved.quality] || '#ffffff' }}
         >
           {item.name}
         </a>

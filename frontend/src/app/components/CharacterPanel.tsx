@@ -553,14 +553,14 @@ function MythicPlusCard({
                         ) : null}
                         <div className="min-w-0 flex-1">
                           <p className="truncate text-[12px] font-semibold text-zinc-100">
-                            {run.dungeon} <span className="text-gold font-mono">+{run.level}</span>
+                            {run.dungeon} <span className="text-gold tabular-nums">+{run.level}</span>
                           </p>
                           <p className="text-[10px] text-zinc-500">
                             {formatRelative(run.timestamp)}
                           </p>
                         </div>
                         <div className="text-right">
-                          <p className="font-mono text-[11px] text-zinc-200">{run.duration}</p>
+                          <p className="tabular-nums text-[11px] text-zinc-200">{run.duration}</p>
                           {statusOrDelta ? (
                             <p
                               className={`text-[10px] font-bold ${
@@ -978,7 +978,7 @@ function StatRow({ label, value }: { label: string; value: string }) {
   return (
     <div className="flex justify-between text-[13px]">
       <span className="text-zinc-400">{label}</span>
-      <span className="font-mono font-bold text-zinc-200">{value}</span>
+      <span className="tabular-nums font-bold text-zinc-200">{value}</span>
     </div>
   );
 }
@@ -1084,7 +1084,7 @@ function StatsCard({ statistics }: { statistics: CharacterStatisticsPayload }) {
           ) : (
             <div key={s.label} className="flex justify-between text-[13px]">
               <span className="text-zinc-400">{s.label}</span>
-              <span className="font-mono font-bold text-zinc-200">{s.value}</span>
+              <span className="tabular-nums font-bold text-zinc-200">{s.value}</span>
             </div>
           )
         )}

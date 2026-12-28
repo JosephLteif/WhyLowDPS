@@ -1104,13 +1104,7 @@ export default function TopGearItemSelector({
         icon: item.icon,
         quality: effectiveQuality,
         quality_color:
-          effectiveQuality === 5
-            ? '#ff8000'
-            : effectiveQuality === 4
-              ? QUALITY_COLORS[4]
-              : effectiveQuality === 3
-                ? '#0070dd'
-                : '#1eff00',
+          QUALITY_COLORS[effectiveQuality] ?? QUALITY_COLORS[2],
         tag: isCraftedSource(item)
           ? (item.instance_name || item.encounter || 'Crafted')
           : 'Search',
@@ -2268,14 +2262,14 @@ export default function TopGearItemSelector({
         className="mb-4"
         left={
           <div className="flex items-center gap-4">
-            <h2 className="text-[15px] font-semibold text-zinc-100">
+            <h2 className="text-base font-semibold text-zinc-100">
               Select items
             </h2>
             <button
               onClick={() => openAddItem()}
-              className="flex items-center gap-1.5 rounded-md border border-gold/45 bg-gold/[0.12] px-2.5 py-1 text-[12px] font-semibold text-gold transition-colors hover:bg-gold/[0.2]"
+              className="btn-sm"
             >
-              Add Item
+              Add item
             </button>
             <button
               onClick={() => setVariantStudioOpen(true)}
@@ -2287,7 +2281,7 @@ export default function TopGearItemSelector({
                     ? 'No compatible equipped or selected items are available for Enchant & Gem Rules.'
                     : 'Open Enchant & Gem Rules'
               }
-              className="flex items-center gap-1.5 rounded-md border border-white/12 bg-white/[0.04] px-2.5 py-1 text-[12px] font-semibold text-zinc-200 transition-colors hover:bg-white/[0.08] disabled:cursor-not-allowed disabled:opacity-50"
+              className="flex items-center gap-1.5 rounded-lg border border-white/12 bg-white/[0.04] px-2.5 py-1 text-2xs font-semibold text-zinc-200 transition-colors hover:bg-white/[0.08] disabled:cursor-not-allowed disabled:opacity-50"
             >
               Enchant & Gem Rules
               {savedVariantCount > 0 ? (

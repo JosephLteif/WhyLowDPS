@@ -150,7 +150,7 @@ function CompactSimulationRow({
                   Queued
                 </span>
               ) : (
-                <span className="text-gold shrink-0 font-mono text-[11px] tabular-nums">
+                <span className="text-gold shrink-0 text-[11px] tabular-nums">
                   {Math.round(progress)}%
                 </span>
               )}

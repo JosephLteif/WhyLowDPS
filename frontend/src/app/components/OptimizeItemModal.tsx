@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { CircleX, Search, X } from 'lucide-react';
 import { API_URL } from '../lib/api';
+import { QUALITY_COLORS } from '../lib/useItemInfo';
 import type { ResolvedItem } from '../lib/types';
 import { useWowheadTooltips } from '../lib/useWowheadTooltips';
 import { useDismissOnOutside } from '../lib/useDismissOnOutside';
@@ -439,13 +440,13 @@ export default function OptimizeItemModal({
               />
               <div
                 className="absolute inset-0 rounded-md ring-1 ring-inset ring-white/10"
-                style={{ boxShadow: `0 0 10px ${item.quality_color}40` }}
+                style={{ boxShadow: `0 0 10px ${QUALITY_COLORS[item.quality] ?? item.quality_color}40` }}
               />
             </div>
             <div>
               <h2
                 className="max-w-[min(65vw,28rem)] truncate text-lg font-bold tracking-tight"
-                style={{ color: item.quality_color }}
+                style={{ color: QUALITY_COLORS[item.quality] ?? item.quality_color }}
               >
                 {item.name}
               </h2>

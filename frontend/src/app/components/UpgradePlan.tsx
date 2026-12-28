@@ -369,7 +369,7 @@ export default function UpgradePlan({
                         className="h-3.5 w-3.5 rounded-sm"
                       />
                       <span>{currency?.name || `Currency ${currencyId}`}</span>
-                      <span className="font-mono tabular-nums">
+                      <span className="tabular-nums">
                         {spent}
                         {budget != null ? ` / ${budget}` : ''}
                       </span>

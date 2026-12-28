@@ -990,9 +990,9 @@ export default function TopGearPage() {
                   const v = parseInt(e.target.value, 10);
                   if (!isNaN(v) && v >= 0) setCatalystCharges(v);
                 }}
-                className="input-field !w-12 !px-1.5 !py-0.5 text-center !text-[13px]"
+                className="input-field !w-12 !px-1.5 !py-0.5 text-center !text-xs"
               />
-              <span className="text-[13px] text-gray-500">charges</span>
+              <span className="text-xs text-zinc-400">charges</span>
             </div>
           </div>
         )}
@@ -1012,7 +1012,7 @@ export default function TopGearPage() {
                 getAppDefaultOption('topgear.catalyst', { characterKey: characterDefaultsKey })
               );
             }}
-            className="shrink-0 self-start rounded-md border border-gold/45 bg-gold/[0.12] px-2.5 py-1 text-[12px] font-semibold text-gold transition-colors hover:bg-gold/[0.2]"
+            className="shrink-0 self-start btn-sm"
           >
             Apply defaults
           </button>

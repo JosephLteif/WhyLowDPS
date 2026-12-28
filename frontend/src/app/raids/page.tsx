@@ -96,7 +96,7 @@ function RaidCard({ raid }: { raid: Instance }) {
             ))}
           </ul>
         ) : (
-          <p className="mt-4 text-sm text-zinc-500">No encounter details are available.</p>
+          <p className="mt-4 text-sm text-zinc-400">No encounter details are available.</p>
         )}
       </div>
     </article>
@@ -195,7 +195,7 @@ export default function RaidsPage() {
       <div className="mx-auto max-w-lg py-20 text-center">
         <AlertTriangle className="mx-auto mb-4 h-8 w-8 text-red-400" />
         <h1 className="text-xl font-bold text-zinc-100">Failed to load raids</h1>
-        <p className="mt-2 text-zinc-500">{error}</p>
+        <p className="mt-2 text-zinc-400">{error}</p>
         <button
           type="button"
           onClick={() => window.location.reload()}
@@ -211,12 +211,10 @@ export default function RaidsPage() {
     <div className="space-y-6">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <h1 className="text-3xl font-extrabold tracking-tight text-white lg:text-4xl">Raids</h1>
-          <p className="mt-2 text-base font-semibold text-zinc-300">
-            Blizzard raid names, artwork, and encounters
-          </p>
+          <h1 className="page-title">Raids</h1>
+          <p className="mt-1 text-sm text-zinc-400">Blizzard raid names, artwork, and encounters</p>
         </div>
-        <label className="flex flex-col gap-1 text-[11px] font-semibold tracking-wide text-zinc-400 uppercase">
+        <label className="text-2xs flex flex-col gap-1 font-semibold text-zinc-400">
           Expansion
           <select
             value={effectiveExpansionId ?? ''}
@@ -244,7 +242,7 @@ export default function RaidsPage() {
           ))}
         </section>
       ) : (
-        <div className="rounded-xl border border-white/10 bg-zinc-900/50 p-10 text-center text-zinc-500">
+        <div className="rounded-xl border border-white/10 bg-zinc-900/50 p-10 text-center text-zinc-400">
           No raids are available for this expansion.
         </div>
       )}

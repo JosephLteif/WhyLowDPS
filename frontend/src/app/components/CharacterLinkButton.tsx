@@ -377,7 +377,7 @@ export default function CharacterLinkButton({
 
   const currentLabel = currentLinkedName
     ? `${currentLinkedName} - ${currentLinkedRealm}`
-    : 'Not Linked';
+    : 'Not linked';
 
   useDismissOnOutside(rootRef, isOpen, () => setIsOpen(false));
 
@@ -385,9 +385,9 @@ export default function CharacterLinkButton({
     <div ref={rootRef} className="relative">
       <button
         onClick={() => setIsOpen(!isOpen)}
-        className="flex items-center gap-2 rounded-lg border border-border bg-surface-2 px-3 py-1.5 text-xs font-medium text-zinc-300 transition-colors hover:bg-surface-3"
+        className="btn-sm min-h-11 px-4 text-sm"
       >
-        <Link2 className="h-4 w-4 text-zinc-500" strokeWidth={2} />
+        <Link2 className="h-4 w-4 text-zinc-400" strokeWidth={2} />
         <span style={currentClassMeta ? { color: currentClassMeta.color } : undefined}>
           {currentLabel}
         </span>
@@ -396,14 +396,14 @@ export default function CharacterLinkButton({
       {isOpen && (
         <div className="absolute right-0 top-full z-50 mt-2 w-64 rounded-xl border border-border bg-surface-2 p-2 shadow-xl">
           <div className="mb-2 flex items-center justify-between px-2 pt-1">
-            <div className="text-xs font-semibold uppercase tracking-widest text-zinc-500">
-              Link to Character
+            <div className="text-xs font-semibold text-zinc-400">
+              Link to character
             </div>
             {currentLinkedName && (
               <button
                 onClick={handleUnlink}
                 disabled={linking}
-                className="rounded bg-red-500/10 px-1.5 py-0.5 text-[10px] text-red-500 transition-colors hover:bg-red-500/20"
+                className="rounded bg-red-500/10 px-1.5 py-0.5 text-2xs text-red-500 transition-colors hover:bg-red-500/20"
               >
                 Unlink
               </button>
@@ -429,13 +429,13 @@ export default function CharacterLinkButton({
                       {c.name}
                     </div>
                     {c.source === 'history' && (
-                      <span className="rounded bg-zinc-800 px-1 text-[10px] uppercase tracking-tighter text-zinc-500">
+                      <span className="rounded bg-zinc-800 px-1 text-2xs text-zinc-400">
                         History
                       </span>
                     )}
                   </div>
                   <div className="flex items-center justify-between gap-2">
-                    <div className="text-xs text-zinc-500">{c.realm}</div>
+                    <div className="text-xs text-zinc-400">{c.realm}</div>
                     {resolveClassMeta(c)?.label ? (
                       <div
                         className="text-xs font-semibold"

@@ -493,19 +493,19 @@ export default function SimTimelineAnalyzer({
       <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
         <div className="rounded-lg border border-border/70 bg-surface-2/70 px-3 py-2">
           <p className="text-[11px] uppercase tracking-wide text-zinc-500">Actions</p>
-          <p className="mt-1 font-mono text-sm text-zinc-100">{aplAnalysis?.total_actions ?? 0}</p>
+          <p className="mt-1 tabular-nums text-sm text-zinc-100">{aplAnalysis?.total_actions ?? 0}</p>
         </div>
         <div className="rounded-lg border border-border/70 bg-surface-2/70 px-3 py-2">
           <p className="text-[11px] uppercase tracking-wide text-zinc-500">Unique Actions</p>
-          <p className="mt-1 font-mono text-sm text-zinc-100">{aplAnalysis?.unique_actions ?? 0}</p>
+          <p className="mt-1 tabular-nums text-sm text-zinc-100">{aplAnalysis?.unique_actions ?? 0}</p>
         </div>
         <div className="rounded-lg border border-border/70 bg-surface-2/70 px-3 py-2">
           <p className="text-[11px] uppercase tracking-wide text-zinc-500">Queue Failures</p>
-          <p className="mt-1 font-mono text-sm text-zinc-100">{aplAnalysis?.queue_failures ?? 0}</p>
+          <p className="mt-1 tabular-nums text-sm text-zinc-100">{aplAnalysis?.queue_failures ?? 0}</p>
         </div>
         <div className="rounded-lg border border-border/70 bg-surface-2/70 px-3 py-2">
           <p className="text-[11px] uppercase tracking-wide text-zinc-500">Avg Action Gap</p>
-          <p className="mt-1 font-mono text-sm text-zinc-100">
+          <p className="mt-1 tabular-nums text-sm text-zinc-100">
             {aplAnalysis?.gcd_spacing?.avg != null
               ? `${aplAnalysis.gcd_spacing.avg.toFixed(3)}s`
               : '-'}
@@ -718,10 +718,10 @@ export default function SimTimelineAnalyzer({
                   <span className="min-w-0 flex-1 truncate text-sm text-zinc-200">
                     {resolveTimelineAction(action.name, action.spell_id).label}
                   </span>
-                  <span className="w-12 text-right font-mono text-xs text-zinc-400">
+                  <span className="w-12 text-right tabular-nums text-xs text-zinc-400">
                     {action.count}
                   </span>
-                  <span className="w-14 text-right font-mono text-xs text-zinc-500">
+                  <span className="w-14 text-right tabular-nums text-xs text-zinc-500">
                     {action.share_pct.toFixed(1)}%
                   </span>
                 </div>
@@ -757,7 +757,7 @@ export default function SimTimelineAnalyzer({
                     <span className="min-w-0 flex-1 truncate text-sm text-zinc-200">
                       {buff.name}
                     </span>
-                    <span className="w-14 text-right font-mono text-xs text-zinc-400">
+                    <span className="w-14 text-right tabular-nums text-xs text-zinc-400">
                       {buff.uptime_pct.toFixed(2)}%
                     </span>
                   </div>
@@ -1078,7 +1078,7 @@ export default function SimTimelineAnalyzer({
                     key={`${event.t}_${event.spell_name}_${idx}`}
                     className="border-t border-border/40"
                   >
-                    <td className="px-2 py-1.5 font-mono text-zinc-400">{formatTime(event.t)}s</td>
+                    <td className="px-2 py-1.5 tabular-nums text-zinc-400">{formatTime(event.t)}s</td>
                     <td className="px-2 py-1.5">
                       <div className="flex items-center gap-2">
                         {(() => {

@@ -336,8 +336,8 @@ export default function GearOverview({
 
     return (
       <div className="mt-4 flex flex-wrap items-center gap-4 rounded-lg border border-border/50 bg-black/20 px-4 py-2">
-        <span className="text-[11px] font-bold uppercase tracking-widest text-zinc-500">
-          Total Upgrade Cost
+        <span className="text-2xs font-semibold text-zinc-400">
+          Total upgrade cost
         </span>
         <div className="flex flex-wrap items-center gap-4">
           {entries.map(([cid, amount]) => {
@@ -347,7 +347,7 @@ export default function GearOverview({
               <a
                 key={cid}
                 href={`https://www.wowhead.com/currency=${cid}`}
-                className="flex items-center gap-2 font-mono text-[14px] text-gold/90 no-underline"
+                className="flex items-center gap-2 tabular-nums text-sm text-gold/90 no-underline"
                 data-wowhead={`currency=${cid}`}
                 target="_blank"
                 rel="noopener noreferrer"
@@ -402,7 +402,7 @@ export default function GearOverview({
         {showTitle ? (
           <>
             <div className="mb-4 flex items-center justify-between gap-4">
-              <p className="text-sm font-medium uppercase tracking-widest text-muted">{title}</p>
+              <p className="section-title">{title}</p>
               {totalCostsDisplay && <div className="hidden md:block">{totalCostsDisplay}</div>}
             </div>
             {totalCostsDisplay && <div className="mb-4 md:hidden">{totalCostsDisplay}</div>}
@@ -435,7 +435,7 @@ export default function GearOverview({
         </div>
 
         <div
-          className={`mx-auto hidden w-full max-w-[1600px] md:grid ${hasCharacterImage ? 'md:grid-cols-[1fr_200px_1fr] lg:grid-cols-[1fr_230px_1fr] xl:grid-cols-[1fr_260px_1fr]' : 'md:grid-cols-2'} md:gap-x-4 lg:gap-x-6`}
+          className={`mx-auto hidden w-full max-w-[1600px] md:grid ${hasCharacterImage ? 'md:grid-cols-[minmax(11rem,1fr)_minmax(0,200px)_minmax(11rem,1fr)] lg:grid-cols-[minmax(11rem,1fr)_minmax(0,230px)_minmax(11rem,1fr)] xl:grid-cols-[minmax(11rem,1fr)_minmax(0,260px)_minmax(11rem,1fr)]' : 'md:grid-cols-2'} md:gap-x-4 lg:gap-x-6`}
         >
           <div className="space-y-2">
             {GEAR_ORDER_LEFT.map((slot) => (
@@ -814,7 +814,7 @@ export function GearSlotRow({
                       event.stopPropagation();
                       router.push(tag.path);
                     }}
-                    className="rounded border border-amber-400/45 bg-amber-500/10 px-2 py-0.5 text-[11px] font-semibold leading-none text-amber-200 transition-colors hover:bg-amber-500/20"
+                    className="rounded border border-amber-400/45 bg-amber-500/10 px-2 py-0.5 text-2xs font-semibold leading-none text-amber-200 transition-colors hover:bg-amber-500/20"
                   >
                     {tag.text}
                   </button>
@@ -822,7 +822,7 @@ export function GearSlotRow({
               : null}
             {ilevelTagText ? (
               <span
-                className={`rounded border px-2 py-0.5 text-[11px] font-semibold leading-none ${ilevelTagClass}`}
+                className={`rounded border px-2 py-0.5 text-2xs font-semibold leading-none ${ilevelTagClass}`}
                 title={
                   levelChanged
                     ? `${slot}: ${Number(equippedItem?.ilevel || 0)} -> ${item.ilevel}`
@@ -838,7 +838,7 @@ export function GearSlotRow({
                 if (!split) {
                   return (
                     <span
-                      className={`rounded border px-2 py-0.5 text-[11px] font-semibold leading-none ${tierTransitionClass(displayedUpgradeLabel)}`}
+                      className={`rounded border px-2 py-0.5 text-2xs font-semibold leading-none ${tierTransitionClass(displayedUpgradeLabel)}`}
                     >
                       {displayedUpgradeLabel}
                     </span>
@@ -846,7 +846,7 @@ export function GearSlotRow({
                 }
                 return (
                   <span
-                    className={`rounded border px-2 py-0.5 text-[11px] font-semibold leading-none ${tierPalette(split.to).border} ${tierPalette(split.to).text}`}
+                    className={`rounded border px-2 py-0.5 text-2xs font-semibold leading-none ${tierPalette(split.to).border} ${tierPalette(split.to).text}`}
                     style={{
                       backgroundImage: `linear-gradient(90deg, ${tierColorHex(split.from)} 0%, ${tierColorHex(split.from)} 50%, ${tierColorHex(split.to)} 50%, ${tierColorHex(split.to)} 100%)`,
                     }}

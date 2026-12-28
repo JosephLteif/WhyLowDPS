@@ -50,14 +50,14 @@ export default function MythicDungeonBests({
                     <span className="min-w-0 break-words">{dungeon.dungeon}</span>
                   </div>
                 </th>
-                <td className="py-2 text-right font-mono font-bold text-zinc-100">
+                <td className="py-2 text-right font-bold text-zinc-100 tabular-nums">
                   {dungeon.level ? `+${dungeon.level}` : seasonLoaded ? '0' : '-'}
                 </td>
-                <td className="text-gold py-2 text-right font-mono">
+                <td className="text-gold py-2 text-right tabular-nums">
                   {dungeon.score ?? (seasonLoaded && !dungeon.level ? '0' : '-')}
                 </td>
                 <td
-                  className={`py-2 text-right font-mono ${dungeon.timed === true ? 'text-emerald-300' : dungeon.timed === false ? 'text-amber-300' : 'text-zinc-400'}`}
+                  className={`py-2 text-right tabular-nums ${dungeon.timed === true ? 'text-emerald-300' : dungeon.timed === false ? 'text-amber-300' : 'text-zinc-400'}`}
                 >
                   <span
                     title={

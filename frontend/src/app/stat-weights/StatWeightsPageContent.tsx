@@ -299,7 +299,7 @@ export function StatWeightsPageContent({ forcedMode }: StatWeightsPageContentPro
                 key={key}
                 type="button"
                 onClick={() => setMode(key as StatWeightsMode)}
-                className={`rounded-md border px-4 py-3 text-left transition-colors ${
+                className={`rounded-lg border px-4 py-3 text-left transition-colors ${
                   mode === key
                     ? 'border-gold/40 bg-gold/[0.08] text-zinc-100'
                     : 'border-border bg-surface-2 text-zinc-300 hover:border-zinc-600'
@@ -333,7 +333,7 @@ export function StatWeightsPageContent({ forcedMode }: StatWeightsPageContentPro
                             : [...prev, stat.value]
                         )
                       }
-                      className={`rounded-md border px-2.5 py-1.5 text-xs transition-colors ${
+                      className={`rounded-lg border px-2.5 py-1.5 text-xs transition-colors ${
                         selected
                           ? 'border-gold/40 bg-gold/[0.10] text-zinc-100'
                           : 'border-border bg-surface text-zinc-400 hover:border-zinc-600'
@@ -353,7 +353,7 @@ export function StatWeightsPageContent({ forcedMode }: StatWeightsPageContentPro
                 step={50}
                 value={plotRange}
                 onChange={(e) => setPlotRange(Number(e.target.value) || 1000)}
-                className="w-full rounded-md border border-border bg-surface px-2.5 py-2 text-sm text-zinc-200 focus:border-gold focus:outline-none"
+                className="w-full rounded-lg border border-border bg-surface px-2.5 py-2 text-sm text-zinc-200 focus:border-gold focus:outline-none"
               />
             </label>
             <label className="space-y-1.5 text-xs text-zinc-400">
@@ -364,7 +364,7 @@ export function StatWeightsPageContent({ forcedMode }: StatWeightsPageContentPro
                 step={10}
                 value={plotStep}
                 onChange={(e) => setPlotStep(Number(e.target.value) || 100)}
-                className="w-full rounded-md border border-border bg-surface px-2.5 py-2 text-sm text-zinc-200 focus:border-gold focus:outline-none"
+                className="w-full rounded-lg border border-border bg-surface px-2.5 py-2 text-sm text-zinc-200 focus:border-gold focus:outline-none"
               />
             </label>
             <label className="space-y-1.5 text-xs text-zinc-400">
@@ -375,10 +375,10 @@ export function StatWeightsPageContent({ forcedMode }: StatWeightsPageContentPro
                 step={100}
                 value={plotIterations}
                 onChange={(e) => setPlotIterations(Number(e.target.value) || 2000)}
-                className="w-full rounded-md border border-border bg-surface px-2.5 py-2 text-sm text-zinc-200 focus:border-gold focus:outline-none"
+                className="w-full rounded-lg border border-border bg-surface px-2.5 py-2 text-sm text-zinc-200 focus:border-gold focus:outline-none"
               />
             </label>
-            <div className="text-xs text-zinc-500 md:col-span-2">
+            <div className="text-xs text-zinc-400 md:col-span-2">
               Generated points: {plotPoints * 2 + 1}
             </div>
           </div>

@@ -581,7 +581,7 @@ export default function CharacterClient() {
       <div className="flex flex-col items-start justify-between gap-4 md:flex-row md:items-center">
         <div>
           <div className="flex items-center gap-3">
-            <h1 className="text-3xl font-black tracking-tight text-white">{profileName}</h1>
+            <h1 className="page-title">{profileName}</h1>
             <span className="rounded-full bg-zinc-800 px-3 py-1 text-xs font-bold tracking-wider text-zinc-400 uppercase">
               {[
                 profileLevel !== null ? `Lv ${profileLevel}` : null,

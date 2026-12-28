@@ -970,12 +970,12 @@ function GuidedTourOverlay() {
         aria-modal="true"
         aria-labelledby="guided-tour-title"
         tabIndex={-1}
-        className="border-gold/30 pointer-events-auto absolute rounded-2xl border bg-[#14151d] p-5 text-left shadow-2xl shadow-black/60 outline-none"
+        className="border-gold/30 pointer-events-auto absolute rounded-xl border bg-[#14151d] p-5 text-left shadow-2xl shadow-black/60 outline-none"
         style={cardPosition}
       >
         <div className="flex items-start justify-between gap-4">
           <div>
-            <p className="text-gold text-[10px] font-bold tracking-[0.2em] uppercase">
+            <p className="text-gold text-2xs font-semibold">
               {activeTour.label} · {currentStep + 1} of {activeTour.steps.length}
             </p>
             <h2 id="guided-tour-title" className="mt-2 text-lg font-semibold text-zinc-100">
@@ -985,7 +985,7 @@ function GuidedTourOverlay() {
           <button
             type="button"
             onClick={closeTour}
-            className="rounded-md p-1 text-zinc-500 transition-colors hover:bg-white/10 hover:text-white"
+            className="rounded-md p-1 text-zinc-400 transition-colors hover:bg-white/10 hover:text-white"
             aria-label="Close tour"
           >
             <X className="h-4 w-4" />
@@ -996,7 +996,7 @@ function GuidedTourOverlay() {
           <button
             type="button"
             onClick={closeTour}
-            className="text-xs font-semibold text-zinc-500 transition-colors hover:text-zinc-200"
+            className="text-xs font-semibold text-zinc-400 transition-colors hover:text-zinc-200"
           >
             Skip tour
           </button>

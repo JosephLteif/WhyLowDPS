@@ -1,16 +1,18 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Loader2 } from 'lucide-react';
 import ErrorAlert from '../components/ErrorAlert';
 import SimulationLaunchButton from '../components/SimulationLaunchButton';
 import { useSimContext } from '../components/SimContext';
 import TopGearItemSelector from '../components/TopGearItemSelector';
+import ExpansionTraitSection from '../components/top-gear/ExpansionTraitSection';
 import type { SavedVariantStudioState } from '../components/top-gear/TopGearVariantStudio';
 import SimReturnNotice from '../components/shared/SimReturnNotice';
 import ToggleOptionCard from '../components/shared/ToggleOptionCard';
 import { API_URL } from '../lib/api';
 import { getAppDefaultOption, getCharacterDefaultsKeyFromSimcInput } from '../lib/default-options';
+import { usableTraitChoices, useExpansionTraits } from '../lib/expansion-traits';
 import { buildGearItemIdentity } from '../lib/gear-utils';
 import { useConsumableOptions } from '../lib/useConsumableOptions';
 import { useSimSubmit } from '../lib/useSimSubmit';
@@ -151,6 +153,7 @@ interface TopGearSimAgainState {
   matrixPotions?: string[];
   matrixAugments?: string[];
   matrixTempEnchants?: string[];
+  traitChoices?: number[];
 }
 
 export default function TopGearPage() {
@@ -189,6 +192,12 @@ export default function TopGearPage() {
   const [matrixPotions, setMatrixPotions] = useState<string[]>([]);
   const [matrixAugments, setMatrixAugments] = useState<string[]>([]);
   const [matrixTempEnchants, setMatrixTempEnchants] = useState<string[]>([]);
+  const [tickedTraits, setTickedTraits] = useState<number[]>([]);
+  const expansionTraits = useExpansionTraits(simcInput);
+  const traitChoices = useMemo(
+    () => usableTraitChoices(expansionTraits, tickedTraits),
+    [expansionTraits, tickedTraits]
+  );
   const prevInputRef = useRef('');
   const prevUpgradeRef = useRef(false);
   const prevCatalystRef = useRef(false);
@@ -350,6 +359,10 @@ export default function TopGearPage() {
       ? restored.matrixTempEnchants.filter((x) => typeof x === 'string')
       : null;
 
+    if (Array.isArray(restored.traitChoices)) {
+      setTickedTraits(restored.traitChoices.filter((id) => typeof id === 'number'));
+    }
+
     if (restoredFlasks) setMatrixFlasks(restoredFlasks);
     if (restoredFoods) setMatrixFoods(restoredFoods);
     if (restoredPotions) setMatrixPotions(restoredPotions);
@@ -480,6 +493,7 @@ export default function TopGearPage() {
               return;
             }
             setSelectedUids({});
+            setTickedTraits([]);
             setLocalItems([]);
             setSavedVariantCopiesBySlot({});
             setSavedVariantRuleState(null);
@@ -655,8 +669,8 @@ export default function TopGearPage() {
     const selectedItemsForSubmit = buildSelectedUidsJson();
     const hasRawGearSelection = Object.values(selectedUids).some((uids) => uids.size > 0);
     const hasGearSelection = Object.values(selectedItemsForSubmit).some((uids) => uids.length > 0);
-    const hasTalentCompare = talentBuilds.length > 1;
-    if (!resolved || (!hasRawGearSelection && !hasTalentCompare)) {
+    const hasSetupCompare = talentBuilds.length > 1 || traitChoices.length > 0;
+    if (!resolved || (!hasRawGearSelection && !hasSetupCompare)) {
       setComboCount(0);
       setComboComputing(false);
       setComboCountComputed(false);
@@ -666,7 +680,7 @@ export default function TopGearPage() {
     }
     // Keep the previous value while a selection is being normalized against a
     // freshly resolved item list instead of flashing back to zero.
-    if (!hasGearSelection && !hasTalentCompare) {
+    if (!hasGearSelection && !hasSetupCompare) {
       setComboComputing(true);
       setComboCountComputed(false);
       setComboLimitReached(false);
@@ -728,6 +742,7 @@ export default function TopGearPage() {
                   })),
                 }
               : {}),
+            ...(traitChoices.length > 0 ? { expansion_trait_choices: traitChoices } : {}),
             catalyst,
             ...(catalystCharges != null ? { catalyst_charges: catalystCharges } : {}),
             ...(useMatrix && hasStoredMatrix
@@ -793,6 +808,7 @@ export default function TopGearPage() {
     globalAffixesEnabled,
     maxCombinations,
     talentBuilds,
+    traitChoices,
     catalyst,
     catalystCharges,
     hasConsumableMatrix,
@@ -849,6 +865,7 @@ export default function TopGearPage() {
               })),
             }
           : {}),
+        ...(traitChoices.length > 0 ? { expansion_trait_choices: traitChoices } : {}),
         catalyst,
         ...(catalystCharges != null ? { catalyst_charges: catalystCharges } : {}),
         ...(useMatrix
@@ -862,7 +879,7 @@ export default function TopGearPage() {
           : {}),
       };
     },
-    [buildSubmitInput, buildSelectedUidsJson, maxUpgrade, copyEnchants, globalAffixesEnabled, maxCombinations, talentBuilds, catalyst, catalystCharges, flasks, foods, potions, augments, tempEnchants, buildItemsBySlotJson],
+    [buildSubmitInput, buildSelectedUidsJson, maxUpgrade, copyEnchants, globalAffixesEnabled, maxCombinations, talentBuilds, traitChoices, catalyst, catalystCharges, flasks, foods, potions, augments, tempEnchants, buildItemsBySlotJson],
   );
 
   const isEmbellishmentComboError =
@@ -916,6 +933,7 @@ export default function TopGearPage() {
         matrixPotions: readStoredMatrixTokens('whylowdps_matrix_potions'),
         matrixAugments: readStoredMatrixTokens('whylowdps_matrix_augments'),
         matrixTempEnchants: readStoredMatrixTokens('whylowdps_matrix_temp_enchants'),
+        traitChoices,
       }),
     },
   });
@@ -1018,6 +1036,14 @@ export default function TopGearPage() {
           </button>
         </div>
       </div>
+
+      {resolved && (
+        <ExpansionTraitSection
+          traits={expansionTraits}
+          ticked={tickedTraits}
+          onChange={setTickedTraits}
+        />
+      )}
 
       <div data-tour="top-gear-items">
         {resolved ? (

@@ -13,6 +13,7 @@ import { useSimSubmit } from '../../lib/useSimSubmit';
 import { useGameContext } from '../../lib/useGameContext';
 import { useWowheadTooltips } from '../../lib/useWowheadTooltips';
 import { consumeSimAgainState, consumeSimReturnNotice, type SimReturnNotice as SimReturnNoticeType } from '../../lib/sim-return';
+import { RolePool, specToRole } from '../../lib/spec-role';
 
 type TrinketSimMode = 'matrix' | 'lock_trinket1' | 'lock_trinket2';
 type TrinketRolePool = 'auto' | 'dps' | 'tank' | 'healer';
@@ -56,12 +57,6 @@ type TierOption = {
   ilevelOptions: IlevelOption[];
   maxIlevel: number;
 };
-
-enum RolePool {
-  Dps = 'dps',
-  Tank = 'tank',
-  Healer = 'healer',
-}
 
 const DEFAULT_SOURCE_TYPES: SourceKey[] = ['raid', 'dungeon', 'delve', 'pvp', 'profession'];
 const UPGRADE_TRINKETS_SIM_AGAIN_KEY = 'upgrade-trinkets';
@@ -166,12 +161,6 @@ function parseEquippedTrinket(simcInput: string, slot: 'trinket1' | 'trinket2'):
     .filter((n) => Number.isFinite(n) && n > 0);
   const ilevel = Number(line.match(/(?:^|,)ilevel=(\d+)/)?.[1] || 0);
   return { slot, itemId, bonusIds, ilevel };
-}
-
-function specToRole(specId: number): RolePool {
-  if ([66, 73, 104, 250, 268, 581].includes(specId)) return RolePool.Tank;
-  if ([65, 105, 257, 264, 270, 1468].includes(specId)) return RolePool.Healer;
-  return RolePool.Dps;
 }
 
 function classSupportsRole(classId: number, role: RolePool): boolean {

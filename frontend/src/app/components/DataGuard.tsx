@@ -29,6 +29,10 @@ function isSyncAlreadyRunningError(error: unknown): boolean {
   return candidate?.status === 409 || candidate?.message === 'Sync already in progress';
 }
 
+function isSyncRefusedError(error: unknown): boolean {
+  return (error as { status?: number } | null)?.status === 400;
+}
+
 export default function DataGuard({ children }: { children: ReactNode }) {
   const [dataStatus, setDataStatus] = useState<any>({ status: 'syncing', progress: '' });
   const [syncError, setSyncError] = useState<string | null>(null);
@@ -64,6 +68,10 @@ export default function DataGuard({ children }: { children: ReactNode }) {
   const autoRetryTimerRef = useRef<number | null>(null);
   const syncRequestAcceptedRef = useRef(false);
   const syncRequestInFlightRef = useRef(false);
+  const startupCheckDoneRef = useRef(false);
+  const lightModeRef = useRef(lightMode);
+  // The saved mode is restored after the first render. Until then, `lightMode` may be wrong.
+  const isModeKnown = lightMode || !loading;
   const pathname = usePathname();
   const router = useRouter();
   const normalizedPath =
@@ -192,6 +200,8 @@ export default function DataGuard({ children }: { children: ReactNode }) {
         if (isSyncAlreadyRunningError(error)) {
           syncRequestAcceptedRef.current = true;
         }
+        // Without Battle.net, a sync refused for missing credentials is expected.
+        if (lightModeRef.current && isSyncRefusedError(error)) return;
         markSyncFailure(error);
       } finally {
         syncRequestInFlightRef.current = false;
@@ -199,6 +209,16 @@ export default function DataGuard({ children }: { children: ReactNode }) {
     },
     [markSyncFailure]
   );
+
+  // Declared before the effects that send requests, so their responses see the current mode.
+  useEffect(() => {
+    lightModeRef.current = lightMode;
+    if (!lightMode) return;
+    setSyncError(null);
+    setDataStatus((current: any) =>
+      current?.status === 'error' ? { status: 'syncing', progress: '' } : current
+    );
+  }, [lightMode]);
 
   useEffect(() => {
     setIsReady(localStorage.getItem('whylowdps_data_ready') === 'true');
@@ -240,6 +260,7 @@ export default function DataGuard({ children }: { children: ReactNode }) {
 
   const checkStatus = useCallback(async () => {
     if (
+      !isModeKnown ||
       isSharedResultPage ||
       lanAccessRequired ||
       localStorage.getItem(LAN_ACCESS_REQUIRED_STORAGE_KEY) === '1'
@@ -260,8 +281,10 @@ export default function DataGuard({ children }: { children: ReactNode }) {
       }
 
       if (data.status === 'ready') {
-        if (!syncRequestAcceptedRef.current && !isReady) {
-          void requestSync('Initializing synchronization...');
+        const cannotSync = lightModeRef.current && data.can_sync === false;
+        if (!syncRequestAcceptedRef.current && !isReady && !cannotSync) {
+          await requestSync('Initializing synchronization...');
+          if (syncRequestAcceptedRef.current) void checkStatus();
           return;
         }
         if (autoRetryTimerRef.current != null) {
@@ -284,7 +307,7 @@ export default function DataGuard({ children }: { children: ReactNode }) {
         autoRetryAttemptRef.current = 0;
         setAutoRetryAttempt(0);
         setSyncError(null);
-        if (lightMode) {
+        if (lightModeRef.current) {
           setDataStatus(data);
           setIsReady(true);
           return;
@@ -348,27 +371,41 @@ export default function DataGuard({ children }: { children: ReactNode }) {
       }
     }
   }, [
+    isModeKnown,
     isReady,
     isSharedResultPage,
     lanAccessRequired,
-    lightMode,
     markSyncFailure,
     missingDataDownloadBusy,
     requestSync,
   ]);
 
   useEffect(() => {
-    if (isSharedResultPage) return;
+    if (isSharedResultPage || !isModeKnown) return;
     if (
-      !isReady &&
+      (!isReady || !startupCheckDoneRef.current) &&
       !lanAccessRequired &&
       localStorage.getItem(LAN_ACCESS_REQUIRED_STORAGE_KEY) !== '1'
     ) {
+      startupCheckDoneRef.current = true;
+      if (lightMode) {
+        // Check first: without Battle.net credentials the backend refuses every sync.
+        void checkStatus();
+        return;
+      }
       requestSync('Initializing synchronization...').finally(() => {
         void checkStatus();
       });
     }
-  }, [checkStatus, isReady, isSharedResultPage, lanAccessRequired, requestSync]);
+  }, [
+    checkStatus,
+    isModeKnown,
+    isReady,
+    isSharedResultPage,
+    lanAccessRequired,
+    lightMode,
+    requestSync,
+  ]);
 
   useEffect(() => {
     if (

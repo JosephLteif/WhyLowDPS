@@ -91,6 +91,7 @@ The format is based on Keep a Changelog and this project uses semantic versionin
 - Fixed the Top Gear item menu, history groups and item checkboxes not working with a keyboard.
 - Fixed text that is not a dungeon route being saved as one.
 - Fixed the recovery steps on the start screen skipping a number.
+- Fixed a synchronization error that could cover the whole app when it was used without Battle.net.
 
 ## [6.2.2] - 2026-11-03
 

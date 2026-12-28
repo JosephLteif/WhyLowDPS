@@ -39,4 +39,14 @@ describe('formatUpgradePreviewLabel', () => {
       })
     ).toBe('Hero 3/6 -> Hero 6/6');
   });
+
+  it('does not invent an upgrade step for an item below the equipped item level', () => {
+    expect(
+      formatUpgradePreviewLabel({
+        upgradeLabel: 'Myth 6/6',
+        itemIlevel: 334,
+        equippedIlevel: 341,
+      })
+    ).toBe('Myth 6/6');
+  });
 });

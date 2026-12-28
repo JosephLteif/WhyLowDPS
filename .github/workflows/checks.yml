@@ -176,6 +176,10 @@ jobs:
       - name: Run desktop tests
         run: cargo test --manifest-path desktop/src-tauri/Cargo.toml app_logic::tests
 
+      # Windows locks files differently, so these tests only mean something here.
+      - name: Run SimC install tests on Windows
+        run: cargo test -p whylowdps-core simc_runtime
+
   container_build_check_arch:
     if: (github.event_name == 'pull_request' || github.event_name == 'push') && needs.changes.outputs.container == 'true' && (github.event_name != 'push' || !startsWith(github.event.head_commit.message, 'chore(release):'))
     needs: changes

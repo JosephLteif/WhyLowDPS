@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dropModeFor, dropSourceKind } from './drop-source-kinds';
+import { dropModeFor, dropSourceKind, sourceTypeText } from './drop-source-kinds';
 
 describe('drop source kinds', () => {
   it.each([
@@ -22,5 +22,18 @@ describe('drop source kinds', () => {
   ])('reads %s as %s (%s)', (type, kind, mode) => {
     expect(dropSourceKind(type)).toBe(kind);
     expect(dropModeFor(type)).toBe(mode);
+  });
+});
+
+describe('sourceTypeText', () => {
+  it.each([
+    ['bonus-roll', 'Bonus roll'],
+    ['world-boss', 'World boss'],
+    ['delve', 'Delve'],
+    ['raid', 'raid'],
+    ['Drop Finder Result', 'Drop Finder Result'],
+    ['', ''],
+  ])('shows %j as %j', (type, text) => {
+    expect(sourceTypeText(type)).toBe(text);
   });
 });

@@ -59,6 +59,13 @@ export function dropModeFor(sourceType: unknown): DropMode {
   return matchSourceType(sourceType)?.[2] ?? 'unknown';
 }
 
+/** Source types that are ids, such as "bonus-roll", as words. Any other text stays as it is. */
+export function sourceTypeText(sourceType: string): string {
+  const kind = dropSourceKind(sourceType);
+  const isPlainText = kind === 'raid' || kind === 'dungeon' || kind === 'other';
+  return isPlainText || /\s/.test(sourceType) ? sourceType : KIND_LABELS[kind];
+}
+
 export function dropSourceKindLabel(kind: DropSourceKind): string {
   return KIND_LABELS[kind];
 }

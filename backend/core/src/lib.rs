@@ -9,6 +9,7 @@ pub mod log_buffer;
 pub mod models;
 pub mod profileset;
 pub mod profileset_generator;
+pub mod raidbots_channel;
 pub mod result_parser;
 pub mod server;
 pub mod simc_runner;

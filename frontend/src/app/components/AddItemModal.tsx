@@ -6,7 +6,6 @@ import { API_URL } from '../lib/api';
 import { INVENTORY_TYPE_TO_SLOT } from '../lib/gear-utils';
 import {
   DEFAULT_TRACK_BADGE_CLASS,
-  RAID_TRACK_BY_DIFFICULTY,
   TRACK_COLORS,
 } from '../lib/loot-track';
 import { useWowheadTooltips } from '../lib/useWowheadTooltips';
@@ -14,6 +13,8 @@ import { getWowheadData, QUALITY_COLORS } from '../lib/useItemInfo';
 import { wowExpansions, wowMythicPlusDungeons, wowSeasons } from '../lib/wow-season-content';
 import {
   type GemDisplay,
+  getFixedDropTier,
+  getMappedTrackName,
   isPvpCraftedItem,
   normalizeSlotFilter,
   type RawGem,
@@ -31,6 +32,8 @@ import AddItemInstanceSidebar from './add-item/AddItemInstanceSidebar';
 import CustomSelect from './shared/CustomSelect';
 import WowIcon from './shared/WowIcon';
 import { useDismissOnOutside } from '../lib/useDismissOnOutside';
+import { findBoostForTrack, type ItemBoost } from '../lib/itemBoosts';
+import { useItemBoosts } from '../lib/useGameContext';
 
 interface AddItemModalProps {
   isOpen: boolean;
@@ -60,7 +63,7 @@ interface AddItemModalProps {
         icon: string;
         quality: number;
       };
-      ascendant_voidcore?: boolean;
+      boost?: ItemBoost;
     }
   ) => void;
   className?: string | null;
@@ -278,16 +281,6 @@ const LOOT_CATEGORIES = [
 
 type LootCategory = (typeof LOOT_CATEGORIES)[number]['key'];
 
-function isWeaponOrTrinketInventoryType(inventoryType: number): boolean {
-  return [12, 13, 14, 17, 21, 22, 23].includes(Number(inventoryType));
-}
-
-function isAscendantEligible(item: ExternalItem, tier: any): boolean {
-  if (!tier || !isWeaponOrTrinketInventoryType(item.inventory_type)) return false;
-  const track = String(tier.track || '').toLowerCase();
-  return track.includes('hero') || track.includes('myth');
-}
-
 function isActualCraftedItem(item: ExternalItem): boolean {
   const sourceType = String(item.source_type || '').toLowerCase();
   return (
@@ -373,14 +366,6 @@ function instanceMatchesCategory(inst: { name?: string; type?: string }, cat: st
       return false;
   }
 }
-
-const getMappedTrackName = (
-  selectedDifficulty: string,
-  info: { track?: string } | null | undefined
-): string => {
-  const raidTrack = RAID_TRACK_BY_DIFFICULTY[selectedDifficulty?.toLowerCase()];
-  return info?.track || raidTrack || '';
-};
 
 function dungeonDifficultyKeyCandidates(selectedDifficulty: string): string[] {
   const raw = String(selectedDifficulty || '').trim();
@@ -538,6 +523,9 @@ const getEffectiveTier = (
     };
   }
 
+  const fixedTier = getFixedDropTier(info);
+  if (fixedTier) return fixedTier;
+
   const trackName = getMappedTrackName(selectedDifficulty, info);
   if (!info || !trackName) return null;
 
@@ -576,6 +564,7 @@ export default function AddItemModal({
   const state = useAddItemState(isOpen, className, spec, preferredSlot);
   const modalRef = useRef<HTMLDivElement | null>(null);
   useDismissOnOutside(modalRef, isOpen, onClose);
+  const itemBoosts = useItemBoosts();
   const [embellishmentOptionsByItem, setEmbellishmentOptionsByItem] = useState<
     Record<number, EmbellishmentOption[]>
   >({});
@@ -842,12 +831,16 @@ export default function AddItemModal({
     );
     const effectiveTier = canSelectIlvl ? resolvedTier : null;
     const selectedRawLevel = itemTiers[item.item_id] || effectiveTier?.level || 1;
-    const ascendantLevel = effectiveTier ? effectiveTier.maxLevel + 1 : 0;
-    const ascendantApplied =
-      Boolean(effectiveTier) &&
-      isAscendantEligible(item, effectiveTier) &&
-      selectedRawLevel === ascendantLevel;
-    const ascendantBonusIlvl = ascendantApplied ? 9 : 0;
+    // The step after the last upgrade rank selects the seasonal boost.
+    const eligibleBoost = findBoostForTrack(
+      item.inventory_type,
+      effectiveTier?.track,
+      itemBoosts
+    );
+    const boost =
+      effectiveTier && eligibleBoost && selectedRawLevel === effectiveTier.maxLevel + 1
+        ? eligibleBoost
+        : undefined;
     const selectedLevel = effectiveTier
       ? Math.max(effectiveTier.baseLevel || 1, Math.min(effectiveTier.maxLevel, selectedRawLevel))
       : selectedRawLevel;
@@ -930,7 +923,7 @@ export default function AddItemModal({
       if (tier) {
         onAdd(item, 'normal', {
           bonus_ids: withEmbellishment(withCraftingBonuses(tier.bonus_id ? [tier.bonus_id] : [])),
-          ilvl: tier.ilvl + ascendantBonusIlvl,
+          ilvl: boost?.item_level ?? tier.ilvl,
           track_name: tier.track,
           level: tier.level,
           max_level: tier.maxLevel,
@@ -940,12 +933,12 @@ export default function AddItemModal({
           crafted_variable_bonus_pool: craftedVariableBonusPool,
           embellishment: embellishmentOverride,
           gem: gemOverride,
-          ascendant_voidcore: ascendantApplied,
+          boost,
         });
       } else {
         onAdd(item, 'normal', {
           bonus_ids: withEmbellishment(withCraftingBonuses([])),
-          ilvl: item.ilevel + ascendantBonusIlvl,
+          ilvl: item.ilevel,
           track_name: '',
           level: 0,
           crafted_stats: missiveTokens.length > 0 ? missiveTokens : undefined,
@@ -953,7 +946,7 @@ export default function AddItemModal({
           crafted_variable_bonus_pool: craftedVariableBonusPool,
           embellishment: embellishmentOverride,
           gem: gemOverride,
-          ascendant_voidcore: ascendantApplied,
+          boost,
         });
       }
       return;
@@ -977,7 +970,7 @@ export default function AddItemModal({
 
       onAdd(item, levelInfo.key, {
         bonus_ids: withEmbellishment(withCraftingBonuses(craftedBaseBonusIds)),
-        ilvl: levelInfo.ilvl + ascendantBonusIlvl,
+        ilvl: levelInfo.ilvl,
         track_name: 'Radiance Crafted',
         level: boundedLevel,
         max_level: levels.length,
@@ -987,7 +980,7 @@ export default function AddItemModal({
         crafted_variable_bonus_pool: craftedVariableBonusPool,
         embellishment: embellishmentOverride,
         gem: gemOverride,
-        ascendant_voidcore: ascendantApplied,
+        boost,
       });
       return;
     }
@@ -1000,7 +993,7 @@ export default function AddItemModal({
           bonus_ids: withEmbellishment(
             withCraftingBonuses(Array.from(new Set([...baseBonusIds, levelInfo.bonus_id])))
           ),
-          ilvl: levelInfo.ilvl + ascendantBonusIlvl,
+          ilvl: boost?.item_level ?? levelInfo.ilvl,
           track_name: trackName,
           level: selectedLevel,
           max_level: effectiveTier?.maxLevel,
@@ -1010,7 +1003,7 @@ export default function AddItemModal({
           crafted_variable_bonus_pool: craftedVariableBonusPool,
           embellishment: embellishmentOverride,
           gem: gemOverride,
-          ascendant_voidcore: ascendantApplied,
+          boost,
         });
         return;
       }
@@ -1031,7 +1024,7 @@ export default function AddItemModal({
             crafted_variable_bonus_pool: craftedVariableBonusPool,
             embellishment: embellishmentOverride,
             gem: gemOverride,
-            ascendant_voidcore: ascendantApplied,
+            boost,
           }
         : {
             bonus_ids: withEmbellishment(withCraftingBonuses([])),
@@ -1043,7 +1036,7 @@ export default function AddItemModal({
             crafted_variable_bonus_pool: craftedVariableBonusPool,
             embellishment: embellishmentOverride,
             gem: gemOverride,
-            ascendant_voidcore: ascendantApplied,
+            boost,
           }
     );
   };
@@ -1240,13 +1233,16 @@ export default function AddItemModal({
                               category
                             )
                           : null;
-                        const ascendantEligible = Boolean(tier) && isAscendantEligible(item, tier);
-                        const ascendantLevel = tier ? tier.maxLevel + 1 : 0;
+                        const eligibleBoost = tier
+                          ? findBoostForTrack(item.inventory_type, tier.track, itemBoosts)
+                          : null;
                         const rawSliderLevel = tier ? itemTiers[item.item_id] || tier.level : 0;
-                        const ascendantApplied =
-                          Boolean(tier) && ascendantEligible && rawSliderLevel === ascendantLevel;
+                        const appliedBoost =
+                          tier && eligibleBoost && rawSliderLevel === tier.maxLevel + 1
+                            ? eligibleBoost
+                            : null;
                         const currentIlvl = canSelectIlvl
-                          ? (tier?.ilvl || item.ilevel) + (ascendantApplied ? 9 : 0)
+                          ? (appliedBoost?.item_level ?? (tier?.ilvl || item.ilevel))
                           : item.ilevel;
                         const trackName = tier?.track || '';
                         const tc = trackName ? TRACK_COLORS[trackName] : null;
@@ -1458,7 +1454,7 @@ export default function AddItemModal({
                               <div className="mt-2 space-y-1">
                                 {(() => {
                                   const sliderMin = tier.baseLevel || 1;
-                                  const sliderMax = ascendantEligible
+                                  const sliderMax = eligibleBoost
                                     ? tier.maxLevel + 1
                                     : tier.maxLevel;
                                   const rawSliderValue = itemTiers[item.item_id] || tier.level;
@@ -1466,12 +1462,12 @@ export default function AddItemModal({
                                     sliderMin,
                                     Math.min(sliderMax, rawSliderValue)
                                   );
-                                  const displayIlvl = tier.ilvl + (ascendantApplied ? 9 : 0);
+                                  const displayIlvl = appliedBoost?.item_level ?? tier.ilvl;
                                   const trackText =
                                     tier.track === 'Crafted'
                                       ? `Quality ${tier.level}/${tier.maxLevel}`
-                                      : ascendantApplied
-                                        ? `${tier.track} ${tier.maxLevel}/${tier.maxLevel} + Ascendant Voidcore`
+                                      : appliedBoost
+                                        ? `${tier.track} ${tier.maxLevel}/${tier.maxLevel} + ${appliedBoost.item_name}`
                                         : `${tier.track} ${sliderValue}/${tier.maxLevel}`;
                                   return (
                                     <>

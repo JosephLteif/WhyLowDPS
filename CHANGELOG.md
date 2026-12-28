@@ -6,7 +6,33 @@ The format is based on Keep a Changelog and this project uses semantic versionin
 
 ## [Unreleased]
 
-No unreleased changes yet.
+### Added
+
+- Added the `RAIDBOTS_CHANNEL` setting (`live`, `ptr` or `xptr`) to try an upcoming season. Test data is
+  kept in its own folder and never replaces live data.
+- Added support for routes exported by current versions of Mythic Dungeon Tools.
+- Added a warning when a talent build was exported for a different version of the talent tree.
+
+### Changed
+
+- Seasonal item boosts such as Ascendant Voidcore and Ascendant Venomstone now follow the synced season
+  data, including their item levels and eligible slots. Seasons without a boost no longer offer one.
+- Boosted items in Top Gear now show their boosted item level.
+
+### Fixed
+
+- Fixed raid loot levels for bosses whose loot rank does not match their position in the raid.
+- Fixed Mythic loot from final bosses and very rare Mythic drops, which have a fixed item level above the
+  Myth track.
+- Fixed rewards for Heroic dungeons, +6 keys, and Great Vault slots for Mythic 0 and keys below +7.
+- Fixed high item level drops being shown as boosted items.
+- Fixed Mages being offered one-handed weapons in the off-hand because they share the Frost
+  specialization name with Death Knights.
+- Fixed the Add Item raid list opening with dungeon loot instead of the current raid.
+- Fixed wrong dungeon names on imported Mythic Dungeon Tools routes.
+- Fixed Mythic+ loot for dungeons that share an ID with a raid boss, such as Ruby Life Pools.
+- Fixed trinket heatmaps using the Hero version of trinkets that also drop above the Myth track.
+- Fixed data repair filling a test realm folder with live data.
 
 ## [6.2.2] - 2026-11-03
 

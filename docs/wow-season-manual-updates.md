@@ -10,6 +10,29 @@ It covers the curated pieces that are not fully derived from one upstream source
 
 For the Blizzard-derived base files and generator usage, see [docs/wow-season-data.md](./wow-season-data.md).
 
+## What Updates On Its Own
+
+These follow the synced Raidbots data and need no edits for a new season:
+
+- the active season, its raid, dungeon, delve, prey, PvP and Catalyst pools
+- upgrade tracks, item levels and upgrade costs
+- raid loot ranks (`itemSequenceLevel`) and fixed Mythic drops above the top track
+- seasonal item boosts (`boostUpgrades` in `seasons.json`)
+- the season shown first on the Raids and Dungeons pages
+
+These are game rules that the feed does not publish. Check them when a season starts:
+
+- end-of-dungeon and Great Vault ranks per key level, in `generated_season_config`
+  (`backend/core/src/item_db/loader.rs`)
+- Mythic Dungeon Tools dungeon indexes, in `frontend/src/lib/mdt-parser.ts`
+
+### Try A Season Before It Is Live
+
+Set `RAIDBOTS_CHANNEL` to `ptr` or `xptr` before starting the app or server, then run a data sync.
+Test data is stored separately (`data-xptr` next to the desktop data folder, `channels/xptr` inside the
+server data folder). Unset the variable to return to live data. This only changes game data: the
+SimulationCraft build must also support the upcoming patch for results to be meaningful.
+
 ## Source Of Truth
 
 Bundled repo files:

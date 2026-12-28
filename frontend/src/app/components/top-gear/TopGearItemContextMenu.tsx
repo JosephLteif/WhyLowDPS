@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ResolvedItem } from '../../lib/types';
 import { getIconUrl } from '../../lib/useItemInfo';
 import { useDismissOnOutside } from '../../lib/useDismissOnOutside';
-import { isAscendantApplied } from './topGearItemUtils';
+import { hasBoostMarker, type ItemBoost } from '../../lib/itemBoosts';
 import type { UpgradeCurrency } from './useTopGearState';
 
 interface UpgradeOption {
@@ -37,8 +37,9 @@ interface TopGearItemContextMenuProps {
   onOptimize: (item: ResolvedItem) => void;
   onSetOrigin: (item: ResolvedItem, origin: 'bags' | 'vault') => void;
   onSetWishlist: (item: ResolvedItem, enabled: boolean) => void;
-  canSetAscendant: boolean;
-  onSetAscendant: (item: ResolvedItem, enabled: boolean) => void;
+  /** Seasonal boost this item qualifies for, if any. */
+  boost: ItemBoost | null;
+  onSetBoost: (item: ResolvedItem, enabled: boolean) => void;
 }
 
 type SubmenuKey = 'upgrade' | 'tier' | 'enchant' | 'gem' | 'tags' | null;
@@ -108,8 +109,8 @@ export default function TopGearItemContextMenu({
   onOptimize,
   onSetOrigin,
   onSetWishlist,
-  canSetAscendant,
-  onSetAscendant,
+  boost,
+  onSetBoost,
 }: TopGearItemContextMenuProps) {
   const rootRef = useRef<HTMLDivElement | null>(null);
   const [activeSubmenu, setActiveSubmenu] = useState<SubmenuKey>(null);
@@ -170,7 +171,7 @@ export default function TopGearItemContextMenu({
   const canMarkOrigin = item.origin !== 'equipped';
   const canUpgrade = !!item.upgrade;
   const canCatalyst = !!item.can_catalyst;
-  const isAscendantAppliedForItem = isAscendantApplied(item);
+  const boostApplied = Boolean(boost && hasBoostMarker(item, boost));
 
   const openUpgradeSubmenu = async () => {
     setActiveSubmenu('upgrade');
@@ -381,17 +382,17 @@ export default function TopGearItemContextMenu({
             }}
           />
         )}
-        {canSetAscendant && (
+        {boost && (
           <Action
-            actionKey="ascendant"
-            label={isAscendantAppliedForItem ? 'Remove Ascendant Voidcore' : 'Apply Ascendant Voidcore'}
+            actionKey="boost"
+            label={`${boostApplied ? 'Remove' : 'Apply'} ${boost.item_name}`}
             onHover={() => {
               setActiveSubmenu(null);
               setActiveNestedSubmenu(null);
               setActiveTierGroup(null);
             }}
             onClick={() => {
-              onSetAscendant(item, !isAscendantAppliedForItem);
+              onSetBoost(item, !boostApplied);
               onClose();
             }}
           />

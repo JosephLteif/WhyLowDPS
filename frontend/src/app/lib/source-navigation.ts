@@ -92,7 +92,8 @@ export function buildSourceTagLinks(
   const listPath = sourceListPath(item);
   const tags = [
     { text: item.instance_name || '', path: detailsPath },
-    { text: item.source_type || '', path: listPath },
+    // The app marks boosted items with a `mod:<id>` token that is not a source.
+    { text: (item.source_type || '').replace(/(^|\s)mod:\d+(?=\s|$)/gi, ''), path: listPath },
     { text: item.encounter || '', path: detailsPath },
   ]
     .map((tag) => ({ ...tag, text: normalizeTagText(tag.text) }))

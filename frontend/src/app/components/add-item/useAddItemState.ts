@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { API_URL, fetchJson, getGameContext, type GameContext } from '../../lib/api';
 import type { SeasonConfigResponse } from '../../lib/types';
+import { getCurrentRaidInstances } from '../../lib/raid-catalog';
 
 export interface ExternalItem {
   item_id: number;
@@ -203,21 +204,9 @@ export function useAddItemState(
         setGameContext(contextData);
 
         if (instData.length > 0 && !selectedInstance) {
-          const activeRaidPool = contextData?.pools?.raids;
-          const activeRaidIds = new Set(
-            instData
-              .find((instance: any) => instance.id === activeRaidPool)
-              ?.encounters?.map((encounter: any) => encounter.id) ?? [],
+          const firstRaid = getCurrentRaidInstances(instData, contextData).find(
+            (raid) => !raid.name.toLowerCase().includes('world boss')
           );
-          const firstRaid = instData.find((i: any) => {
-            const type = String(i.type || '').toLowerCase();
-            const name = String(i.name || '').toLowerCase();
-            return (
-              type === 'raid' &&
-              !name.includes('world boss') &&
-              (activeRaidIds.size === 0 || activeRaidIds.has(i.id))
-            );
-          });
           if (firstRaid) setSelectedInstance(firstRaid.id);
           else setSelectedInstance(instData[0].id);
         }

@@ -221,6 +221,24 @@ fn blizzard_instances_from_content(
 
 // ---- Drop Resolver ----
 
+/// Loot tier (`itemSequenceLevel`) that Raidbots assigns to a raid's closing bosses.
+const FINAL_RAID_LOOT_TIER: u64 = 4;
+
+/// Mythic loot from closing bosses, and very rare Mythic loot, drops at a fixed
+/// item level above the top upgrade track. It has no track, so it is marked
+/// `fixed` instead of carrying a rank that could be upgraded. The caller adds
+/// the track rank it takes the place of as `replaces`.
+fn above_track_drop_info() -> Option<Value> {
+    let cfg = item_db::season_cfg();
+    let drop = cfg.get("aboveTrackDrop")?;
+    Some(json!({
+        "ilvl": drop.get("ilvl")?.as_u64()?,
+        "bonus_id": drop.get("bonus_id")?.as_u64()?,
+        "quality": drop.get("quality").and_then(Value::as_u64).unwrap_or(4),
+        "fixed": true,
+    }))
+}
+
 pub fn get_instance_drops(
     instance_id: i64,
     class_name: Option<&str>,
@@ -288,12 +306,20 @@ pub fn get_instance_drops(
         })
         .collect();
 
-    // Build encounter->level progression for all raid instances.
-    // This keeps raid loot tiers aligned with boss order even if config overrides drift.
+    // Dungeon pools list instance IDs where raid pools list boss IDs, and the two
+    // ranges overlap (Ruby Life Pools and Oregorger are both 1202).
+    let lists_dungeons = instance
+        .get("type")
+        .and_then(Value::as_str)
+        .is_some_and(|kind| kind.starts_with("mplus") || kind == "expansion-dungeon");
+
+    // Raidbots publishes the loot tier of each boss. Boss order is only a
+    // fallback for bundled content that has no sequence level.
     let raid_progression_levels: HashMap<i64, u64> = instances
         .iter()
         .filter(|inst| {
-            inst.get("type").and_then(|t| t.as_str()) == Some("raid")
+            !lists_dungeons
+                && inst.get("type").and_then(|t| t.as_str()) == Some("raid")
                 && inst.get("id").and_then(|id| id.as_i64()).unwrap_or(0) > 0
         })
         .flat_map(|inst| {
@@ -309,7 +335,13 @@ pub fn get_instance_drops(
                 .filter_map(move |(idx, e)| {
                     let id = e.get("id")?.as_i64()?;
                     let pos = idx + 1;
-                    let level = if total <= 1 {
+                    let feed_level = e
+                        .get("itemSequenceLevel")
+                        .and_then(|v| v.as_u64())
+                        .filter(|level| *level > 0);
+                    let level = if let Some(level) = feed_level {
+                        level
+                    } else if total <= 1 {
                         4
                     } else if pos == 1 {
                         1
@@ -323,6 +355,20 @@ pub fn get_instance_drops(
                     Some((id, level))
                 })
         })
+        .collect();
+
+    // The feed marks a raid's closing bosses with the final loot tier.
+    let final_tier_encounters: HashSet<i64> = instances
+        .iter()
+        .filter(|inst| inst.get("type").and_then(|t| t.as_str()) == Some("raid"))
+        .filter_map(|inst| inst.get("encounters")?.as_array())
+        .flatten()
+        .filter(|e| {
+            e.get("itemSequenceLevel")
+                .and_then(|v| v.as_u64())
+                .is_some_and(|level| level >= FINAL_RAID_LOOT_TIER)
+        })
+        .filter_map(|e| e.get("id")?.as_i64())
         .collect();
 
     // Meta-instances (pools) identify sources either by instance ID (older
@@ -340,6 +386,9 @@ pub fn get_instance_drops(
                 let iid = inst.get("id").and_then(|v| v.as_i64()).unwrap_or(0);
                 if iid <= 0 {
                     return false;
+                }
+                if lists_dungeons {
+                    return iid == *eid;
                 }
                 iid == *eid
                     || inst
@@ -561,6 +610,21 @@ pub fn get_instance_drops(
                                     }),
                                 );
                             }
+                        }
+                    }
+                    let very_rare = item.sources.as_ref().is_some_and(|sources| {
+                        sources
+                            .iter()
+                            .any(|src| src.very_rare && src.encounter_id == Some(*eid))
+                    });
+                    if source_current_season
+                        && raid_progression_levels.contains_key(eid)
+                        && (very_rare || final_tier_encounters.contains(eid))
+                    {
+                        if let Some(mut info) = above_track_drop_info() {
+                            info["replaces"] =
+                                diff_info.get("mythic").cloned().unwrap_or(Value::Null);
+                            diff_info.insert("mythic".to_string(), info);
                         }
                     }
                 }

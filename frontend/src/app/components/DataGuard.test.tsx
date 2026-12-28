@@ -6,6 +6,7 @@ const mocks = vi.hoisted(() => ({
   fetchJson: vi.fn(),
   useAuth: vi.fn(),
   replace: vi.fn(),
+  pathname: '/',
   isNetworkUnavailableError: vi.fn(() => false),
 }));
 
@@ -22,7 +23,7 @@ vi.mock('./AuthContext', () => ({
 }));
 
 vi.mock('next/navigation', () => ({
-  usePathname: () => '/',
+  usePathname: () => mocks.pathname,
   useRouter: () => ({ replace: mocks.replace }),
 }));
 
@@ -54,6 +55,7 @@ describe('DataGuard auth gating', () => {
   beforeEach(() => {
     localStorage.clear();
     vi.restoreAllMocks();
+    mocks.pathname = '/';
     mocks.replace.mockReset();
     mocks.fetchJson.mockImplementation((url: string) => {
       if (url.endsWith('/api/data/status')) return Promise.resolve({ status: 'ready' });
@@ -159,6 +161,29 @@ describe('DataGuard auth gating', () => {
       },
       { timeout: 6000 }
     );
+  });
+
+  it('offers to connect Battle.net on pages that need it', async () => {
+    mocks.pathname = '/wishlist';
+    const disableLightMode = vi.fn();
+    mocks.useAuth.mockReturnValue({
+      user: null,
+      loading: false,
+      lanAccessRequired: false,
+      lightMode: true,
+      disableLightMode,
+      checkCredentialsStatus: vi.fn().mockResolvedValue({ globally_configured: false }),
+    });
+
+    render(
+      <DataGuard>
+        <div>App content</div>
+      </DataGuard>
+    );
+
+    expect(screen.getByRole('heading', { name: 'This page needs Battle.net' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Connect Battle.net' }));
+    expect(disableLightMode).toHaveBeenCalledOnce();
   });
 
   it('prioritizes LAN pairing over credential entry and Light mode', () => {

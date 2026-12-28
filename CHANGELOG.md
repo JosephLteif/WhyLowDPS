@@ -12,15 +12,28 @@ The format is based on Keep a Changelog and this project uses semantic versionin
   kept in its own folder and never replaces live data.
 - Added support for routes exported by current versions of Mythic Dungeon Tools.
 - Added a warning when a talent build was exported for a different version of the talent tree.
+- Added a plain answer at the top of Drop Finder results: the best drop, that your current gear is better,
+  or that they are too close to call.
+- Added a sample character, so the app can be tried without a SimC export.
+- Added one upgrade level choice for everything in the loot browser, with a separate choice per item.
 
 ### Changed
 
 - Seasonal item boosts such as Ascendant Voidcore and Ascendant Venomstone now follow the synced season
   data, including their item levels and eligible slots. Seasons without a boost no longer offer one.
 - Boosted items in Top Gear now show their boosted item level.
+- Fight and consumable settings on simulation pages are now one-line summaries that open when needed.
+- Rankings now come before the gear and stat details in Drop Finder results.
+- Top Gear results now show the margin of error next to the difference with your equipped gear.
+- The changelog, guided tours and install prompt no longer open by themselves on a first visit. The Discord
+  invitation moved to the account menu.
+- Offline mode is now called "Without Battle.net", and pages that need it say so and offer to connect.
+- The menu starts closed on narrow windows, and small text is larger.
 
 ### Fixed
 
+- Fixed small DPS differences being called meaningful when they were inside the simulation's margin of
+  error, including combinations that were dropped after a short first stage.
 - Fixed raid loot levels for bosses whose loot rank does not match their position in the raid.
 - Fixed Mythic loot from final bosses and very rare Mythic drops, which have a fixed item level above the
   Myth track.
@@ -29,6 +42,7 @@ The format is based on Keep a Changelog and this project uses semantic versionin
 - Fixed Mages being offered one-handed weapons in the off-hand because they share the Frost
   specialization name with Death Knights.
 - Fixed the Add Item raid list opening with dungeon loot instead of the current raid.
+- Fixed the loot browser's Raid tab opening on an old season, and its close button being off screen on phones.
 - Fixed wrong dungeon names on imported Mythic Dungeon Tools routes.
 - Fixed Mythic+ loot for dungeons that share an ID with a raid boss, such as Ruby Life Pools.
 - Fixed trinket heatmaps using the Hero version of trinkets that also drop above the Myth track.

@@ -69,7 +69,7 @@ export function buildReadinessChecks(
         id: 'account',
         label: 'Account access',
         status: 'ready',
-        message: 'Light mode is active. Battle.net features are optional.',
+        message: 'You are using the app without Battle.net. Character features are optional.',
         href: '/quick-sim',
       }
     : options.authenticated

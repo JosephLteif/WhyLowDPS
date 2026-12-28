@@ -1,5 +1,32 @@
 import { describe, expect, it } from 'vitest';
-import { getFixedDropTier, getMappedTrackName } from './addItemDomain';
+import { getFixedDropTier, getMappedTrackName, resolveUpgradeLevel } from './addItemDomain';
+
+describe('resolveUpgradeLevel', () => {
+  const tier = { level: 2, maxLevel: 6 };
+
+  it('keeps the level an item drops at until something is chosen', () => {
+    expect(resolveUpgradeLevel(tier, undefined, null)).toBe(2);
+  });
+
+  it('applies the shared level, limited to what the item allows', () => {
+    expect(resolveUpgradeLevel(tier, undefined, 4)).toBe(4);
+    expect(resolveUpgradeLevel({ ...tier, maxLevel: 3 }, undefined, 6)).toBe(3);
+  });
+
+  it('never lets the shared level lower an item below its drop level', () => {
+    expect(resolveUpgradeLevel({ level: 4, maxLevel: 6 }, undefined, 2)).toBe(4);
+    expect(resolveUpgradeLevel({ level: 4, maxLevel: 6 }, 2, null)).toBe(2);
+  });
+
+  it('never lets the shared level select the seasonal boost', () => {
+    expect(resolveUpgradeLevel({ level: 1, maxLevel: 1 }, undefined, 2)).toBe(1);
+  });
+
+  it('lets one item override the shared level, boost included', () => {
+    expect(resolveUpgradeLevel(tier, 5, 3)).toBe(5);
+    expect(resolveUpgradeLevel(tier, 7, 3)).toBe(7);
+  });
+});
 
 const fixed = { ilvl: 344, bonus_id: 13848, quality: 4, fixed: true };
 

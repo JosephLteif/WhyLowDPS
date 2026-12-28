@@ -116,8 +116,8 @@ describe('current raid catalog', () => {
     );
 
     expect(catalog.map((raid) => [raid.name, raid.expansion])).toEqual([
-      ['The Voidspire', 516],
       ['The Tidebound Grotto', 516],
+      ['The Voidspire', 516],
       ['Nerub-ar Palace', 503],
     ]);
   });
@@ -128,5 +128,17 @@ describe('current raid catalog', () => {
     expect(sources).toContain(
       'https://bnetcmsus-a.akamaihd.net/cms/blog_header/7t/7TRTKV368HRY1785353626933.jpg'
     );
+  });
+
+  it('lists current raids before older ones', () => {
+    const raid = (id: number, current = false) => ({
+      id,
+      name: `Raid ${id}`,
+      type: 'raid',
+      current_season: current,
+      encounters: [],
+    });
+    const catalog = getRaidCatalog([raid(1), raid(2, true), raid(3), raid(4, true)], null, null);
+    expect(catalog.map((entry) => entry.id)).toEqual([2, 4, 1, 3]);
   });
 });

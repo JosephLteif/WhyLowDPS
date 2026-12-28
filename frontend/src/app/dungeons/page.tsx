@@ -22,6 +22,7 @@ import {
   type WowInstanceType,
   type WowSeasonContent,
 } from '../lib/wow-season-content';
+import { displaySeasonName } from '../lib/season-label';
 import { AffixCard, type DisplayAffix, DungeonCard } from './shared';
 
 type DungeonDataResponse = DungeonSeasonData & { error?: string };
@@ -154,12 +155,6 @@ function normalized(value: string | undefined): string {
   return String(value || '')
     .trim()
     .toLowerCase();
-}
-
-function displaySeasonName(value: string | undefined): string {
-  const name = String(value || '').trim();
-  const parenthesizedName = name.match(/\(([^)]+)\)\s*$/)?.[1]?.trim();
-  return parenthesizedName || name || 'Current Season';
 }
 
 function DungeonsPageSkeleton() {

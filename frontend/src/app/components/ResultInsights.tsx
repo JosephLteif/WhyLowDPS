@@ -17,9 +17,9 @@ interface ResultInsightsProps {
 
 interface MeaningfulDifferenceIndicatorProps {
   delta: number;
-  standardDeviation?: number;
-  iterations?: number;
-  compact?: boolean;
+  dpsError?: number;
+  /** Error of the compared result, when it differs from the equipped gear's. */
+  resultError?: number;
 }
 
 function formatDps(value: number, digits = 0): string {
@@ -29,43 +29,42 @@ function formatDps(value: number, digits = 0): string {
   });
 }
 
-function statusLabel(status: DpsDifferenceStatus): string {
-  if (status === 'meaningful') return 'Meaningful';
-  if (status === 'within-noise') return 'Within noise';
-  return 'Needs more data';
+function statusLabel(status: DpsDifferenceStatus, delta: number): string {
+  if (status === 'meaningful') return delta < 0 ? 'Clear loss' : 'Clear gain';
+  if (status === 'within-noise') return 'Too close to call';
+  return 'Margin unknown';
 }
 
-function statusClassName(status: DpsDifferenceStatus): string {
-  if (status === 'meaningful') return 'text-emerald-400';
+function statusClassName(status: DpsDifferenceStatus, delta: number): string {
+  if (status === 'meaningful') return delta < 0 ? 'text-red-400' : 'text-emerald-400';
   if (status === 'within-noise') return 'text-amber-300';
   return 'text-muted';
 }
 
 export function MeaningfulDifferenceIndicator({
   delta,
-  standardDeviation,
-  iterations,
-  compact = false,
+  dpsError,
+  resultError,
 }: MeaningfulDifferenceIndicatorProps) {
-  const threshold = calculateMeaningfulDifferenceThreshold(standardDeviation, iterations);
+  const threshold = calculateMeaningfulDifferenceThreshold(dpsError, resultError);
   const status = classifyDpsDifference(delta, threshold);
   const explanation =
     status === 'meaningful'
-      ? `The ${Math.abs(delta).toLocaleString(undefined, { maximumFractionDigits: 0 })} DPS difference clears the estimated ${threshold?.toLocaleString(undefined, { maximumFractionDigits: 0 })} DPS noise threshold.`
+      ? `The ${Math.abs(delta).toLocaleString(undefined, { maximumFractionDigits: 0 })} DPS difference is larger than the ${threshold?.toLocaleString(undefined, { maximumFractionDigits: 0 })} DPS that chance alone could explain.`
       : status === 'within-noise'
-        ? `The ${Math.abs(delta).toLocaleString(undefined, { maximumFractionDigits: 0 })} DPS difference is smaller than the estimated ${threshold?.toLocaleString(undefined, { maximumFractionDigits: 0 })} DPS noise threshold.`
-        : 'Iteration data is not available to judge whether this difference is meaningful.';
+        ? `The ${Math.abs(delta).toLocaleString(undefined, { maximumFractionDigits: 0 })} DPS difference is smaller than the ${threshold?.toLocaleString(undefined, { maximumFractionDigits: 0 })} DPS that chance alone could explain.`
+        : 'This sim did not report a margin of error, so the difference cannot be judged.';
 
   return (
     <span
-      className={`inline-flex items-center gap-1 text-[11px] font-medium ${statusClassName(status)}`}
+      className={`inline-flex items-center gap-1 font-sans text-xs font-medium whitespace-nowrap ${statusClassName(status, delta)}`}
       data-tooltip={explanation}
-      aria-label={`${statusLabel(status)} DPS difference. ${explanation}`}
+      aria-label={`${statusLabel(status, delta)}. ${explanation}`}
     >
       <span aria-hidden="true">
         {status === 'meaningful' ? '●' : status === 'within-noise' ? '≈' : '?'}
       </span>
-      {compact ? statusLabel(status) : `${statusLabel(status)} difference`}
+      <span>{statusLabel(status, delta)}</span>
     </span>
   );
 }
@@ -180,14 +179,14 @@ function DistributionChart({
               y={chart.baseline + 22}
               textAnchor="middle"
               fill="currentColor"
-              className="text-muted text-[11px]"
+              className="text-muted text-xs"
             >
               {label} {formatDps(value)}
             </text>
           </g>
         );
       })}
-      <text x={chart.left} y={18} fill="currentColor" className="text-muted text-[11px]">
+      <text x={chart.left} y={18} fill="currentColor" className="text-muted text-xs">
         DPS density
       </text>
     </svg>
@@ -220,7 +219,7 @@ export default function ResultInsights({ dps, dpsError, iterations }: ResultInsi
           </p>
         </div>
         <div className="flex shrink-0 items-center gap-3">
-          <span className="text-[11px] tracking-wider text-sky-300 uppercase">
+          <span className="text-xs tracking-wider text-sky-300 uppercase">
             Normal approximation
           </span>
           <ChevronDown
@@ -247,7 +246,7 @@ export default function ResultInsights({ dps, dpsError, iterations }: ResultInsi
                   This result reported no measurable run-to-run spread.
                 </p>
               )}
-              <p className="text-muted mt-1 text-[11px]">
+              <p className="text-muted mt-1 text-xs">
                 Shaded range: estimated P5-P95. The distribution is reconstructed from the reported
                 standard deviation; it is not a raw sample histogram.
               </p>
@@ -255,7 +254,7 @@ export default function ResultInsights({ dps, dpsError, iterations }: ResultInsi
 
             <div className="space-y-4">
               <div>
-                <p className="text-muted mb-2 text-[11px] font-medium tracking-wider uppercase">
+                <p className="text-muted mb-2 text-xs font-medium tracking-wider uppercase">
                   Estimated percentiles
                 </p>
                 <div className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm sm:grid-cols-3 xl:grid-cols-2">
@@ -279,21 +278,16 @@ export default function ResultInsights({ dps, dpsError, iterations }: ResultInsi
               </div>
 
               <div className="border-border/60 border-t pt-4">
-                <p className="text-muted mb-2 text-[11px] font-medium tracking-wider uppercase">
+                <p className="text-muted mb-2 text-xs font-medium tracking-wider uppercase">
                   95% confidence interval for the mean
                 </p>
-                {summary.confidenceInterval ? (
-                  <p className="font-mono text-lg text-zinc-100 tabular-nums">
-                    {formatDps(summary.confidenceInterval.low)} -{' '}
-                    {formatDps(summary.confidenceInterval.high)} DPS
-                  </p>
-                ) : (
-                  <p className="text-muted text-sm">Iteration count is needed to calculate this.</p>
-                )}
-                <p className="text-muted mt-1 text-[11px]">
-                  {summary.iterations != null
-                    ? `Based on ${summary.iterations.toLocaleString()} iterations and +/-${formatDps(summary.standardDeviation)} DPS standard deviation.`
-                    : `Run-to-run spread: +/-${formatDps(summary.standardDeviation)} DPS.`}
+                <p className="font-mono text-lg text-zinc-100 tabular-nums">
+                  {formatDps(summary.confidenceInterval.low)} -{' '}
+                  {formatDps(summary.confidenceInterval.high)} DPS
+                </p>
+                <p className="text-muted mt-1 text-xs">
+                  Based on {summary.iterations.toLocaleString()} iterations and +/-
+                  {formatDps(summary.standardDeviation)} DPS standard deviation.
                 </p>
               </div>
             </div>

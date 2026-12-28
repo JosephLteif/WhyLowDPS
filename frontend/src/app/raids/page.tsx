@@ -10,6 +10,7 @@ import {
   type WowInstance,
 } from '../lib/wow-season-content';
 import { getCurrentRaidInstances, getRaidCatalog } from '../lib/raid-catalog';
+import { pluralize } from '../lib/result-summary';
 import { getInstanceImageSources } from '../lib/instance-artwork';
 import type { Instance } from '../drop-finder/types';
 
@@ -80,8 +81,8 @@ function RaidCard({ raid }: { raid: Instance }) {
       <RaidArtwork raid={raid} />
       <div className="p-4">
         <h2 className="text-xl font-bold text-zinc-100">{raid.name}</h2>
-        <p className="mt-1 text-xs font-semibold tracking-wide text-zinc-500 uppercase">
-          {encounters.length} encounters
+        <p className="mt-1 text-xs font-medium text-zinc-400">
+          {pluralize(encounters.length, 'encounter')}
         </p>
         {encounters.length > 0 ? (
           <ul className="mt-4 space-y-2">
@@ -233,8 +234,7 @@ export default function RaidsPage() {
       </div>
 
       <div className="rounded-xl border border-white/10 bg-zinc-900/50 p-4 text-sm text-zinc-400">
-        {visibleRaids.length} raid{visibleRaids.length === 1 ? '' : 's'} available from Blizzard
-        data.
+        {pluralize(visibleRaids.length, 'raid')} available from Blizzard data.
       </div>
 
       {visibleRaids.length > 0 ? (

@@ -41,8 +41,11 @@ export function getRaidCatalog(
     getCurrentRaidInstances(instances, context).map((raid) => raid.id)
   );
 
+  const isOlder = (raid: Instance) => Number(!currentRaidIds.has(raid.id));
+
   return instances
     .filter((instance) => instance.type === 'raid' && instance.id > 0)
+    .sort((left, right) => isOlder(left) - isOlder(right))
     .map((raid) =>
       currentRaidIds.has(raid.id) && raid.expansion == null && activeExpansionId != null
         ? { ...raid, expansion: activeExpansionId }

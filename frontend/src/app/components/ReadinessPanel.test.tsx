@@ -58,7 +58,7 @@ describe('ReadinessPanel', () => {
     );
 
     expect(
-      screen.getByText('Light mode is active. Battle.net features are optional.')
+      screen.getByText('You are using the app without Battle.net. Character features are optional.')
     ).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Open health details' })).toHaveAttribute(
       'href',

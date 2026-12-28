@@ -1,11 +1,15 @@
 'use client';
 
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { CheckCircle2, Circle, Database, KeyRound, Play, UserRound } from 'lucide-react';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { parseCharacterInfo } from '@/lib/simc-parser';
 import { listCharacterProfiles, listSims } from '../lib/api';
 import { fetchReadiness } from '../lib/readiness';
 import { useAuth } from './AuthContext';
+import { useSimContext } from './SimContext';
+import { SAMPLE_CHARACTER_SIMC } from '../lib/sample-character';
 
 type ChecklistState = {
   dataReady: boolean;
@@ -23,16 +27,23 @@ const EMPTY_STATE: ChecklistState = {
 
 export default function OnboardingChecklist() {
   const { lightMode } = useAuth();
+  const { simcInput, setSimcInput } = useSimContext();
+  const hasCharacter = useMemo(
+    () => parseCharacterInfo(simcInput || '')?.kind === 'character',
+    [simcInput]
+  );
+  const router = useRouter();
   const [state, setState] = useState<ChecklistState>(EMPTY_STATE);
   const [loading, setLoading] = useState(true);
 
   const refresh = useCallback(async () => {
     if (lightMode) {
+      const sims = await listSims().catch(() => []);
       setState({
         dataReady: true,
         credentialsReady: true,
         profileReady: false,
-        simulationReady: false,
+        simulationReady: sims.length > 0,
       });
       setLoading(false);
       return;
@@ -71,7 +82,7 @@ export default function OnboardingChecklist() {
           icon: Database,
         },
         {
-          done: state.profileReady,
+          done: hasCharacter || state.simulationReady,
           label: 'Import a SimC profile',
           href: '/quick-sim',
           icon: UserRound,
@@ -117,8 +128,7 @@ export default function OnboardingChecklist() {
     <section className="card border-gold/20 bg-gold/[0.03] p-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <p className="text-xs font-bold uppercase tracking-[0.18em] text-gold">Getting started</p>
-          <h2 className="mt-1 text-lg font-semibold text-zinc-100">Finish setting up WhyLowDPS</h2>
+          <h2 className="text-lg font-semibold text-zinc-100">Finish setting up WhyLowDPS</h2>
           <p className="mt-1 text-sm text-zinc-400">
             {completed} of {items.length} steps complete.
           </p>
@@ -131,6 +141,26 @@ export default function OnboardingChecklist() {
           Refresh status
         </button>
       </div>
+      {!state.simulationReady && !hasCharacter && (
+        <div className="mt-4 flex flex-wrap gap-2">
+          <Link
+            href="/top-gear"
+            className="rounded-md bg-gold px-3 py-2 text-sm font-semibold text-black transition-colors hover:bg-gold-light"
+          >
+            Paste my character
+          </Link>
+          <button
+            type="button"
+            onClick={() => {
+              setSimcInput(SAMPLE_CHARACTER_SIMC);
+              router.push('/top-gear');
+            }}
+            className="rounded-md border border-border bg-surface-2 px-3 py-2 text-sm font-semibold text-zinc-100 transition-colors hover:border-zinc-500"
+          >
+            Try a sample character
+          </button>
+        </div>
+      )}
       <div className="mt-4 grid gap-2 sm:grid-cols-2">
         {items.map(({ done, label, href, icon: Icon }) => (
           <Link

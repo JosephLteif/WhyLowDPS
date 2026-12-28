@@ -3,8 +3,11 @@
 import Link from 'next/link';
 import { ChevronDown } from 'lucide-react';
 import { API_URL, fetchJson, fetchJsonCached } from '../lib/api';
+import { characterHref } from '../lib/routes';
 import DpsHeroCard from './DpsHeroCard';
-import ResultInsights, { MeaningfulDifferenceIndicator } from './ResultInsights';
+import DropVerdictCard from './top-gear-results/DropVerdictCard';
+import SelectedResultSummary from './top-gear-results/SelectedResultSummary';
+import ResultInsights from './ResultInsights';
 import GearOverview from './GearOverview';
 import SimStatsComparisonCard from './SimStatsComparisonCard';
 import type { StatSnapshot } from '../lib/stat-snapshot';
@@ -21,6 +24,8 @@ import RankedResults, { ResultList } from './top-gear-results/RankedResults';
 import SimResultTalentsCard from './SimResultTalentsCard';
 import { addItemsToWishlist, buildWishlistOwnerKey, isWishlisted, removeFromWishlist } from '../lib/wishlist';
 import type { DropItem, Instance } from '../drop-finder/types';
+import { calculateMeaningfulDifferenceThreshold } from '../lib/result-insights';
+import { pluralize } from '../lib/result-summary';
 import { trackSimulations } from '../lib/sim-tracking';
 import { filterResultsByDropSource } from '../lib/drop-source-priority';
 import DropSourcePriority from './DropSourcePriority';
@@ -36,7 +41,6 @@ interface TopGearResultsProps {
   results: TopGearResult[];
   equippedGear?: Record<string, ResultItem>;
   dpsError?: number;
-  dpsErrorPct?: number;
   fightLength?: number;
   desiredTargets?: number;
   iterations?: number;
@@ -107,9 +111,10 @@ function CollapsibleSection({
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
+        aria-expanded={open}
         className="flex w-full items-center justify-between border-b border-border/60 bg-white/[0.01] px-5 py-3.5 text-left transition-colors hover:bg-white/[0.03]"
       >
-        <span className="text-xs font-medium uppercase tracking-widest text-muted">{title}</span>
+        <h2 className="text-[15px] font-semibold text-zinc-100">{title}</h2>
         <ChevronDown
           className={`h-3.5 w-3.5 text-zinc-500 transition-transform duration-200 ${open ? 'rotate-180' : ''}`}
           strokeWidth={2}
@@ -182,7 +187,6 @@ export default function TopGearResults({
   results,
   equippedGear,
   dpsError,
-  dpsErrorPct,
   fightLength,
   desiredTargets,
   iterations,
@@ -738,6 +742,17 @@ export default function TopGearResults({
         }`
       : null;
   const characterBackgroundUrl = !lightMode ? buildCharacterBackgroundUrl(playerClass) : null;
+  const viewsTopResult = !selectedResultName || selectedResultName === results[0]?.name;
+  const isDropSim = enableWishlistActions;
+  const gearPanelTitle = !isDropSim
+    ? 'Character Panel'
+    : viewsTopResult
+      ? 'Gear for the top result'
+      : `Gear for ${selectedResultName}`;
+  const selectedMargin = calculateMeaningfulDifferenceThreshold(
+    dpsError,
+    selectedResult?.dps_error
+  );
   const hasStatsPanel = Boolean(simulatedStats || generatedInput);
 
   const rankingSlotOptions = useMemo(() => {
@@ -795,71 +810,155 @@ export default function TopGearResults({
       .filter(([, group]) => group.length > 0);
   }, [groupedResults, slotFilter, sourceFilter, sourceInstances]);
 
-  return (
-    <div className="space-y-6">
-      <DpsHeroCard
-        playerName={playerName}
-        playerClass={playerClass}
-        playerRealm={playerRealm}
-        playerRegion={playerRegion}
-        dps={selectedResult?.dps || baseDps}
-        dpsError={selectedResult?.target_error ?? dpsError}
-        dpsErrorPct={dpsErrorPct}
-        fightLength={fightLength}
-        desiredTargets={desiredTargets}
-        iterations={iterations}
-        targetError={targetError}
-        elapsedTime={elapsedTime}
-        stageTimings={stageTimings}
-        avgIlevel={selectedAvgIlevel}
-        avgIlevelGain={selectedAvgIlevel - baseAvgIlevel}
-      >
-        {selectedResult && (
-          <div className="mt-4 flex flex-col items-center gap-2">
-            {selectedResult.delta > 0 ? (
-              <div className="flex items-center gap-1.5 rounded-md bg-emerald-500/10 px-3 py-1.5 text-emerald-400">
-                <span className="text-sm font-bold">
-                  +{Math.round(selectedResult.delta).toLocaleString()} DPS (
-                  {((selectedResult.delta / baseDps) * 100).toFixed(1)}%)
-                </span>
-                <span className="text-xs opacity-60">upgrade</span>
-              </div>
-            ) : selectedResult.delta < 0 ? (
-              <div className="flex items-center gap-1.5 rounded-md bg-red-500/10 px-3 py-1.5 text-red-400">
-                <span className="text-sm font-bold">
-                  {Math.round(selectedResult.delta).toLocaleString()} DPS (
-                  {((selectedResult.delta / baseDps) * 100).toFixed(1)}%)
-                </span>
-                <span className="text-xs opacity-60">downgrade</span>
-              </div>
-            ) : (
-              <div className="flex items-center gap-1.5 rounded-md bg-zinc-500/10 px-3 py-1.5 text-zinc-400">
-                <span className="text-sm font-bold italic">Currently Equipped</span>
+  const rankings = (
+      <CollapsibleSection title="Rankings">
+        {enableWishlistActions ? (
+          <DropSourcePriority
+            results={filteredResults}
+            sourceInstances={sourceInstances}
+            selectedSourceKey={sourceFilter}
+            onSelectSource={setSourceFilter}
+          />
+        ) : null}
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            {enableWishlistActions && (
+              <div className="flex items-center gap-2">
+                <Link
+                  href="/wishlist"
+                  className="rounded border border-border bg-surface-2 px-3 py-1.5 text-xs text-zinc-200 transition-colors hover:border-zinc-500 hover:text-white"
+                >
+                  Open Wishlist
+                </Link>
               </div>
             )}
+            <span className="text-sm text-zinc-300">
+              {pluralize(sourceFilteredResults.length, 'result')}. Select one to see its gear and
+              stats {isDropSim ? 'below' : 'above'}.
+            </span>
+          </div>
+          <div className="ml-auto flex flex-wrap items-center justify-end gap-4">
+            <div className="flex items-center gap-2">
+              <label htmlFor="ranking-slot" className="text-sm text-zinc-300">
+                Slot
+              </label>
+              <select
+                id="ranking-slot"
+                value={slotFilter}
+                onChange={(e) => setSlotFilter(e.target.value)}
+                className="rounded border border-border bg-surface-2 px-2.5 py-1.5 text-[13px] text-zinc-200 focus:border-zinc-500 focus:outline-none"
+              >
+                <option value="all">All Slots</option>
+                {rankingSlotOptions.map((slot) => (
+                  <option key={slot} value={slot}>
+                    {slot.replace(/_/g, ' ')}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="flex items-center gap-2">
+              <span className="text-sm text-zinc-300">Group by</span>
+              <div className="flex gap-1">
+                {(
+                  [
+                    ['rank', 'Rank'],
+                    ['instance', 'Dungeon/Raid'],
+                  ] as const
+                ).map(([mode, label]) => (
+                  <button
+                    key={mode}
+                    onClick={() => setGroupMode(mode)}
+                    aria-pressed={groupMode === mode}
+                    className={`rounded border px-3 py-1.5 text-[14px] font-medium transition-all ${
+                      groupMode === mode
+                        ? 'border-white bg-white text-black'
+                        : 'border-border bg-surface-2 text-gray-400 hover:border-gray-500 hover:text-white'
+                    }`}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+        </div>
+        {enableWishlistActions && wishlistFeedback && (
+          <div className="mb-3 text-xs text-zinc-300">{wishlistFeedback}</div>
+        )}
 
-            {selectedResult.delta !== 0 && (
-              <MeaningfulDifferenceIndicator
-                delta={selectedResult.delta}
-                standardDeviation={dpsError}
-                iterations={iterations}
-              />
-            )}
-
-            {selectedResultName && selectedResultName !== results[0]?.name && (
-              <span className="text-[11px] uppercase tracking-[0.16em] text-zinc-500">
-                Viewing Selection: {selectedResultName}
-              </span>
-            )}
-            {selectedResultName === results[0]?.name && selectedResult.delta > 0 && (
-              <span className="text-[11px] uppercase tracking-[0.16em] text-gold/80">
-                Best Gear Combination
-              </span>
+        {groupMode === 'instance' ? (
+          <div className="space-y-6">
+            {(filteredGroupedResults ??
+              [[hasGroupingData ? 'Unknown' : 'All Results', sourceFilteredResults]]).map(
+              ([instance, group]) => (
+                <div key={instance}>
+                  {instance !== '__ungrouped__' && (
+                    <div className="mb-2 flex items-center gap-2 border-b border-border/50 pb-1.5">
+                      <span className="text-[15px] font-semibold text-zinc-200">{instance}</span>
+                      <span className="font-mono text-[13px] text-zinc-400">
+                        {pluralize(group.length, 'result')}
+                      </span>
+                    </div>
+                  )}
+                  <ResultList
+                    results={group}
+                    maxDps={maxDps}
+                    baseDps={baseDps}
+                    dpsError={dpsError}
+                    equippedGear={equippedGear}
+                    baseAvgIlevel={baseAvgIlevel}
+                    itemInfoMap={itemInfoMap}
+                    enchantInfoMap={enchantInfoMap}
+                    gemInfoMap={gemInfoMap}
+                    selectedResultName={selectedResultName}
+                    onSelectResult={setSelectedResultName}
+                    currencies={currencies}
+                    dropBaselineIlevelByKey={dropBaselineIlevelByKey}
+                    getExactStatsStatus={getExactStatsStatus}
+                    onLoadExactStats={(result) => {
+                      void openOrStartExactStats(result);
+                    }}
+                    onAddResultToWishlist={enableWishlistActions ? toggleResultWishlist : undefined}
+                    isResultWishlisted={enableWishlistActions ? isResultWishlisted : undefined}
+                    sourceInstances={sourceInstances}
+                    baselineTierBySlot={baselineTierBySlot}
+                    showRanks={false}
+                    isBestResult={(result) => result === sourceFilteredResults[0] && result.delta > 0}
+                  />
+                </div>
+              )
             )}
           </div>
+        ) : (
+          <RankedResults
+            results={sourceFilteredResults}
+            maxDps={maxDps}
+            baseDps={baseDps}
+            dpsError={dpsError}
+            equippedGear={equippedGear}
+            baseAvgIlevel={baseAvgIlevel}
+            itemInfoMap={itemInfoMap}
+            enchantInfoMap={enchantInfoMap}
+            gemInfoMap={gemInfoMap}
+            selectedResultName={selectedResultName}
+            onSelectResult={setSelectedResultName}
+            currencies={currencies}
+            dropBaselineIlevelByKey={dropBaselineIlevelByKey}
+            getExactStatsStatus={getExactStatsStatus}
+            onLoadExactStats={(result) => {
+              void openOrStartExactStats(result);
+            }}
+            onAddResultToWishlist={enableWishlistActions ? toggleResultWishlist : undefined}
+            isResultWishlisted={enableWishlistActions ? isResultWishlisted : undefined}
+            sourceInstances={sourceInstances}
+            baselineTierBySlot={baselineTierBySlot}
+          />
         )}
-      </DpsHeroCard>
+      </CollapsibleSection>
+  );
 
+  const gearDetails = (
+    <>
       {hasGearOverview && (
         <div
           className={
@@ -868,7 +967,7 @@ export default function TopGearResults({
               : undefined
           }
         >
-          <CollapsibleSection title="Character Panel">
+          <CollapsibleSection title={gearPanelTitle}>
             <div className="-m-5">
               <GearOverview
                 gear={bestGearSet}
@@ -907,9 +1006,7 @@ export default function TopGearResults({
                 <div className="card overflow-hidden border-border/70 bg-surface/95">
                   <div className="flex items-start justify-between gap-4 border-b border-border/60 px-4 py-4 sm:px-5">
                     <div className="space-y-1">
-                      <h3 className="text-xs font-bold uppercase tracking-[0.18em] text-zinc-400">
-                        Exact Simulated Stats
-                      </h3>
+                      <h3 className="text-[15px] font-semibold text-zinc-100">Exact stats</h3>
                       <p className="max-w-xl text-[12px] leading-5 text-zinc-400">
                         Load an exact follow-up sim for the selected Top Gear row to compare it
                         against the base simulated profile from the main Top Gear run.
@@ -960,152 +1057,66 @@ export default function TopGearResults({
           <SimResultTalentsCard talentString={talentString} />
         </CollapsibleSection>
       )}
+    </>
+  );
 
-      <CollapsibleSection title="Rankings">
-        {enableWishlistActions ? (
-          <DropSourcePriority
-            results={filteredResults}
-            sourceInstances={sourceInstances}
-            selectedSourceKey={sourceFilter}
-            onSelectSource={setSourceFilter}
-          />
-        ) : null}
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            {enableWishlistActions && (
-              <div className="flex items-center gap-2">
-                <Link
-                  href="/wishlist"
-                  className="rounded border border-border bg-surface-2 px-3 py-1.5 text-xs text-zinc-200 transition-colors hover:border-zinc-500 hover:text-white"
-                >
-                  Open Wishlist
-                </Link>
-              </div>
-            )}
-            <span className="text-[11px] font-semibold uppercase tracking-[0.18em] text-zinc-400">
-              {sourceFilteredResults.length} results
-            </span>
-          </div>
-          <div className="ml-auto flex flex-wrap items-center justify-end gap-4">
-            <div className="flex items-center gap-2">
-              <span className="text-[11px] font-semibold uppercase tracking-[0.18em] text-zinc-400">
-                Slot
-              </span>
-              <select
-                value={slotFilter}
-                onChange={(e) => setSlotFilter(e.target.value)}
-                className="rounded border border-border bg-surface-2 px-2.5 py-1.5 text-[13px] text-zinc-200 focus:border-zinc-500 focus:outline-none"
-              >
-                <option value="all">All Slots</option>
-                {rankingSlotOptions.map((slot) => (
-                  <option key={slot} value={slot}>
-                    {slot.replace(/_/g, ' ')}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div className="flex items-center gap-2">
-              <span className="text-[11px] font-semibold uppercase tracking-[0.18em] text-zinc-400">
-                Group by
-              </span>
-              <div className="flex gap-1">
-                {(
-                  [
-                    ['rank', 'Rank'],
-                    ['instance', 'Dungeon/Raid'],
-                  ] as const
-                ).map(([mode, label]) => (
-                  <button
-                    key={mode}
-                    onClick={() => setGroupMode(mode)}
-                    className={`rounded border px-3 py-1.5 text-[14px] font-medium transition-all ${
-                      groupMode === mode
-                        ? 'border-white bg-white text-black'
-                        : 'border-border bg-surface-2 text-gray-400 hover:border-gray-500 hover:text-white'
-                    }`}
-                  >
-                    {label}
-                  </button>
-                ))}
-              </div>
-            </div>
-          </div>
-        </div>
-        {enableWishlistActions && wishlistFeedback && (
-          <div className="mb-3 text-xs text-zinc-300">{wishlistFeedback}</div>
-        )}
-
-        {groupMode === 'instance' ? (
-          <div className="space-y-6">
-            {(filteredGroupedResults ??
-              [[hasGroupingData ? 'Unknown' : 'All Results', sourceFilteredResults]]).map(
-              ([instance, group]) => (
-                <div key={instance}>
-                  {instance !== '__ungrouped__' && (
-                    <div className="mb-2 flex items-center gap-2 border-b border-border/50 pb-1.5">
-                      <span className="text-[15px] font-semibold text-zinc-200">{instance}</span>
-                      <span className="font-mono text-[13px] text-zinc-400">
-                        {group.length} items
-                      </span>
-                    </div>
-                  )}
-                  <ResultList
-                    results={group}
-                    maxDps={maxDps}
-                    baseDps={baseDps}
-                    dpsError={dpsError}
-                    iterations={iterations}
-                    equippedGear={equippedGear}
-                    baseAvgIlevel={baseAvgIlevel}
-                    itemInfoMap={itemInfoMap}
-                    enchantInfoMap={enchantInfoMap}
-                    gemInfoMap={gemInfoMap}
-                    selectedResultName={selectedResultName}
-                    onSelectResult={setSelectedResultName}
-                    currencies={currencies}
-                    dropBaselineIlevelByKey={dropBaselineIlevelByKey}
-                    getExactStatsStatus={getExactStatsStatus}
-                    onLoadExactStats={(result) => {
-                      void openOrStartExactStats(result);
-                    }}
-                    onAddResultToWishlist={enableWishlistActions ? toggleResultWishlist : undefined}
-                    isResultWishlisted={enableWishlistActions ? isResultWishlisted : undefined}
-                    sourceInstances={sourceInstances}
-                    baselineTierBySlot={baselineTierBySlot}
-                    showRanks={false}
-                    isBestResult={(result) => result === sourceFilteredResults[0] && result.delta > 0}
-                  />
-                </div>
-              )
-            )}
-          </div>
-        ) : (
-          <RankedResults
-            results={sourceFilteredResults}
-            maxDps={maxDps}
+  return (
+    <div className="space-y-6">
+      {isDropSim ? (
+        <>
+          <DropVerdictCard
+            playerName={playerName}
+            playerClass={playerClass}
+            profileHref={
+              playerRealm && !lightMode
+                ? characterHref(playerRegion || 'us', playerRealm, playerName)
+                : null
+            }
+            results={results}
             baseDps={baseDps}
             dpsError={dpsError}
+            fightLength={fightLength}
+            desiredTargets={desiredTargets}
             iterations={iterations}
-            equippedGear={equippedGear}
-            baseAvgIlevel={baseAvgIlevel}
-            itemInfoMap={itemInfoMap}
-            enchantInfoMap={enchantInfoMap}
-            gemInfoMap={gemInfoMap}
-            selectedResultName={selectedResultName}
-            onSelectResult={setSelectedResultName}
-            currencies={currencies}
-            dropBaselineIlevelByKey={dropBaselineIlevelByKey}
-            getExactStatsStatus={getExactStatsStatus}
-            onLoadExactStats={(result) => {
-              void openOrStartExactStats(result);
-            }}
-            onAddResultToWishlist={enableWishlistActions ? toggleResultWishlist : undefined}
-            isResultWishlisted={enableWishlistActions ? isResultWishlisted : undefined}
-            sourceInstances={sourceInstances}
-            baselineTierBySlot={baselineTierBySlot}
+            elapsedTime={elapsedTime}
+            stageTimings={stageTimings}
+            itemName={(item) => itemInfoMap[item.item_id]?.name}
           />
-        )}
-      </CollapsibleSection>
+          {rankings}
+          {gearDetails}
+        </>
+      ) : (
+        <>
+          <DpsHeroCard
+            playerName={playerName}
+            playerClass={playerClass}
+            playerRealm={playerRealm}
+            playerRegion={playerRegion}
+            dps={selectedResult?.dps || baseDps}
+            dpsError={selectedMargin ?? undefined}
+            fightLength={fightLength}
+            desiredTargets={desiredTargets}
+            iterations={iterations}
+            targetError={targetError}
+            elapsedTime={elapsedTime}
+            stageTimings={stageTimings}
+            avgIlevel={selectedAvgIlevel}
+            avgIlevelGain={selectedAvgIlevel - baseAvgIlevel}
+          >
+            {selectedResult && (
+              <SelectedResultSummary
+                result={selectedResult}
+                baseDps={baseDps}
+                dpsError={dpsError}
+                isTopResult={viewsTopResult}
+              />
+            )}
+          </DpsHeroCard>
+          {gearDetails}
+          {rankings}
+        </>
+      )}
+
       <ResultInsights
         dps={selectedResult?.dps || baseDps}
         dpsError={dpsError}

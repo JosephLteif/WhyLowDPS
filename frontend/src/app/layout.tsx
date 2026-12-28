@@ -6,7 +6,6 @@ import Sidebar from './components/Sidebar';
 import TopHeader from './components/TopHeader';
 import UpdatePrompt from './components/UpdatePrompt';
 import CloseBehaviorPrompt from './components/CloseBehaviorPrompt';
-import DiscordInvitePrompt from './components/DiscordInvitePrompt';
 import ChangelogPopup from './components/ChangelogPopup';
 import ScrollToTopOnRouteChange from './components/ScrollToTopOnRouteChange';
 import InitialSidebarRoute from './components/InitialSidebarRoute';
@@ -77,7 +76,6 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
                     <PwaUpdatePrompt />
                     <PwaInstallPrompt />
                     <CloseBehaviorPrompt />
-                    <DiscordInvitePrompt />
                     <ChangelogPopup />
                     <SimulationActivity />
                     <DesktopIntegrationListener />

@@ -2,8 +2,9 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { API_URL, fetchJsonCached } from '../lib/api';
+import { pluralize } from '../lib/result-summary';
 import type { ResolvedItem, ResolveGearResponse } from '../lib/types';
-import { enchantAvailabilityItemKey, type ItemQuery, useItemInfo } from '../lib/useItemInfo';
+import { enchantAvailabilityItemKey, type ItemQuery, QUALITY_COLORS, useItemInfo } from '../lib/useItemInfo';
 import {
   applyBoost,
   boostWowheadUrl,
@@ -1106,7 +1107,7 @@ export default function TopGearItemSelector({
           effectiveQuality === 5
             ? '#ff8000'
             : effectiveQuality === 4
-              ? '#a335ee'
+              ? QUALITY_COLORS[4]
               : effectiveQuality === 3
                 ? '#0070dd'
                 : '#1eff00',
@@ -1991,13 +1992,13 @@ export default function TopGearItemSelector({
       return (
         <>
           {displayedIlevel > 0 ? (
-            <span className="rounded border border-zinc-400/40 bg-zinc-500/10 px-2 py-0.5 text-[11px] font-semibold leading-none text-zinc-200/90">
+            <span className="rounded border border-zinc-400/40 bg-zinc-500/10 px-2 py-0.5 text-xs font-semibold leading-none text-zinc-200/90">
               iLvl {displayedIlevel}
             </span>
           ) : null}
           {trackLabel ? (
             <span
-              className={`rounded border px-2 py-0.5 text-[11px] font-semibold leading-none ${upgradeTierTagColor(
+              className={`rounded border px-2 py-0.5 text-xs font-semibold leading-none ${upgradeTierTagColor(
                 trackLabel
               )}`}
             >
@@ -2122,7 +2123,7 @@ export default function TopGearItemSelector({
   );
   const comboBreakdown =
     !comboComputing && !comboLimitReached && comboCount > 0
-      ? `${Math.max(comboCount - 1, 0).toLocaleString()} normal combo(s) | +1 Currently Equipped`
+      ? `${pluralize(Math.max(comboCount - 1, 0), 'combination')} and your equipped gear`
       : null;
   const quickSelect = (
     <TopGearQuickSelect
@@ -2267,8 +2268,8 @@ export default function TopGearItemSelector({
         className="mb-4"
         left={
           <div className="flex items-center gap-4">
-            <h2 className="text-[13px] font-semibold uppercase tracking-[0.18em] text-zinc-300">
-              Select Items
+            <h2 className="text-[15px] font-semibold text-zinc-100">
+              Select items
             </h2>
             <button
               onClick={() => openAddItem()}
@@ -2290,7 +2291,7 @@ export default function TopGearItemSelector({
             >
               Enchant & Gem Rules
               {savedVariantCount > 0 ? (
-                <span className="rounded-full bg-white/10 px-1.5 py-0.5 text-[11px]">
+                <span className="rounded-full bg-white/10 px-1.5 py-0.5 text-xs">
                   {savedVariantCount}
                 </span>
               ) : null}

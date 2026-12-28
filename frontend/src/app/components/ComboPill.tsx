@@ -1,4 +1,5 @@
 import { Loader2 } from 'lucide-react';
+import { pluralize } from '../lib/result-summary';
 
 interface ComboPillProps {
   comboCount: number;
@@ -31,8 +32,8 @@ export default function ComboPill({
   const comboLabel = isComputing
     ? 'Computing…'
     : isOverLimit
-      ? `${comboCount.toLocaleString()} combo(s) (over limit)`
-      : `${comboCount.toLocaleString()} combo(s)`;
+      ? `${pluralize(comboCount, 'combo')} (over limit)`
+      : pluralize(comboCount, 'combo');
 
   const comboColorClass = isComputing
     ? 'bg-gold/10 text-gold border border-gold/20'

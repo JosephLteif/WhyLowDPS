@@ -14,10 +14,10 @@ export interface DpsDistributionPoint {
 export interface DpsDistributionSummary {
   mean: number;
   standardDeviation: number;
-  iterations: number | null;
-  standardError: number | null;
-  confidenceHalfWidth: number | null;
-  confidenceInterval: { low: number; high: number } | null;
+  iterations: number;
+  standardError: number;
+  confidenceHalfWidth: number;
+  confidenceInterval: { low: number; high: number };
   percentiles: DpsPercentiles;
   points: DpsDistributionPoint[];
 }
@@ -37,19 +37,24 @@ function finiteNumber(value: number | undefined): number | null {
   return value != null && Number.isFinite(value) ? value : null;
 }
 
+/**
+ * SimC reports how precise the average is (`mean_std_dev`), not how much single pulls vary. The
+ * spread between pulls is that error multiplied by the square root of the iteration count.
+ */
 export function buildDpsDistributionSummary(
   meanInput: number | undefined,
-  standardDeviationInput: number | undefined,
+  standardErrorInput: number | undefined,
   iterationsInput?: number
 ): DpsDistributionSummary | null {
   const mean = finiteNumber(meanInput);
   if (mean == null || mean < 0) return null;
 
-  const standardDeviation = Math.max(0, finiteNumber(standardDeviationInput) || 0);
   const rawIterations = finiteNumber(iterationsInput);
-  const iterations = rawIterations != null && rawIterations > 1 ? Math.floor(rawIterations) : null;
-  const standardError = iterations != null ? standardDeviation / Math.sqrt(iterations) : null;
-  const confidenceHalfWidth = standardError != null ? Z_95 * standardError : null;
+  if (rawIterations == null || rawIterations < 2) return null;
+  const iterations = Math.floor(rawIterations);
+  const standardError = Math.max(0, finiteNumber(standardErrorInput) || 0);
+  const standardDeviation = standardError * Math.sqrt(iterations);
+  const confidenceHalfWidth = Z_95 * standardError;
 
   const percentiles = {
     p5: mean + NORMAL_QUANTILES.p5 * standardDeviation,
@@ -76,31 +81,27 @@ export function buildDpsDistributionSummary(
     iterations,
     standardError,
     confidenceHalfWidth,
-    confidenceInterval:
-      confidenceHalfWidth != null
-        ? { low: mean - confidenceHalfWidth, high: mean + confidenceHalfWidth }
-        : null,
+    confidenceInterval: { low: mean - confidenceHalfWidth, high: mean + confidenceHalfWidth },
     percentiles,
     points,
   };
 }
 
 /**
- * Returns the 95% threshold for separating two independent means when both
- * values use the same reported run-to-run standard deviation and iteration count.
+ * The smallest difference between two sims that is unlikely to be chance (95%).
+ *
+ * Combinations that drop out in an early stage ran fewer iterations, so their
+ * own error can be much larger than the one of the equipped gear. Without it,
+ * both sides count as equally precise.
  */
 export function calculateMeaningfulDifferenceThreshold(
-  standardDeviationInput: number | undefined,
-  iterationsInput?: number
+  baseErrorInput: number | undefined,
+  otherErrorInput?: number
 ): number | null {
-  const standardDeviation = finiteNumber(standardDeviationInput);
-  const iterations = finiteNumber(iterationsInput);
-  const iterationCount = iterations != null ? Math.floor(iterations) : 0;
-  if (standardDeviation == null || standardDeviation <= 0 || iterationCount < 2) {
-    return null;
-  }
-
-  return (Z_95 * Math.sqrt(2) * standardDeviation) / Math.sqrt(iterationCount);
+  const baseError = finiteNumber(baseErrorInput);
+  if (baseError == null || baseError <= 0) return null;
+  const otherError = finiteNumber(otherErrorInput) || baseError;
+  return Z_95 * Math.hypot(baseError, otherError);
 }
 
 export function classifyDpsDifference(

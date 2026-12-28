@@ -40,7 +40,7 @@ export default function TopGearQuickSelect({
   const mutedButtonClass =
     'border-zinc-600 bg-zinc-900/70 text-zinc-200 hover:border-zinc-500 hover:bg-zinc-800';
 
-  const breakdownPlaceholder = '0 normal combo(s) | +1 Currently Equipped';
+  const breakdownPlaceholder = '0 combinations and your equipped gear';
 
   return (
     <div className="flex flex-col items-end gap-1.5">

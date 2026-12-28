@@ -159,7 +159,7 @@ export default function DpsHeroCard({
 
         <div className="relative flex min-h-[120px] items-center justify-center gap-3 px-3 py-3 sm:px-5">
           <div className="relative text-center">
-            <div className="mb-0.5 flex items-center justify-center gap-2">
+            <h1 className="mb-0.5 flex items-center justify-center gap-2">
               {playerRealm && !lightMode ? (
                 <Link
                   href={characterHref(playerRegion || 'us', playerRealm, playerName)}
@@ -168,14 +168,16 @@ export default function DpsHeroCard({
                   {playerName}
                 </Link>
               ) : (
-                <p className="text-[1.35rem] font-black leading-none tracking-tight text-white sm:text-[1.75rem]">{playerName}</p>
+                <span className="text-[1.35rem] font-black leading-none tracking-tight text-white sm:text-[1.75rem]">
+                  {playerName}
+                </span>
               )}
               {faction && (
-                <span className="rounded-md border border-white/20 bg-black/20 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-zinc-200">
+                <span className="rounded-md border border-white/20 bg-black/20 px-2 py-0.5 text-xs font-bold uppercase tracking-wider text-zinc-200">
                   {faction}
                 </span>
               )}
-            </div>
+            </h1>
             <p className="text-[0.95rem] font-medium leading-tight sm:text-[1rem]" style={{ color: playerClassColor || undefined }}>
               {playerClass}
             </p>
@@ -287,7 +289,7 @@ function MetaStat({
 
   return (
     <div className="group relative min-w-[120px] flex-1 px-2 py-2 text-center sm:min-w-[140px] sm:px-3">
-      <p className="text-[10px] uppercase tracking-[0.14em] text-zinc-300 sm:text-xs">{label}</p>
+      <p className="text-xs uppercase tracking-[0.14em] text-zinc-300 sm:text-xs">{label}</p>
       <p className="mt-0.5 text-[15px] font-medium tabular-nums text-zinc-100 sm:text-base">
         {value}
         {note && (
@@ -296,7 +298,7 @@ function MetaStat({
       </p>
       {tooltipLines.length > 0 && (
         <div className="pointer-events-none absolute bottom-full left-1/2 z-30 mb-2 hidden w-max max-w-[320px] -translate-x-1/2 rounded-lg border border-border bg-surface px-3 py-2 text-left shadow-xl group-hover:block">
-          <p className="mb-1 text-[10px] uppercase tracking-widest text-zinc-500">Stage Times</p>
+          <p className="mb-1 text-xs uppercase tracking-widest text-zinc-500">Stage Times</p>
           <div className="space-y-1">
             {tooltipLines.map((line, idx) => (
               <p key={idx} className="font-mono text-[12px] leading-tight text-zinc-200">

@@ -1485,7 +1485,7 @@ async fn download_raidbots_file(
     remote_path: &str,
     local_path: &str,
 ) -> Result<(), String> {
-    let base_url = "https://www.raidbots.com/static/data/live";
+    let base_url = crate::raidbots_channel::base_url();
     let file_url = format!("{}/{}", base_url, remote_path);
     let dst = data_root.join(local_path);
     if let Some(parent) = dst.parent() {
@@ -2054,7 +2054,7 @@ async fn perform_sync(
     }
 
     // 1. Fetch from Raidbots
-    let base_url = "https://www.raidbots.com/static/data/live";
+    let base_url = crate::raidbots_channel::base_url();
     let metadata_url = format!("{}/metadata.json", base_url);
 
     {

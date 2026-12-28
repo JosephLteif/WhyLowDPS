@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { API_URL, fetchJson, getGameContext, type GameContext } from '../../lib/api';
 import type { SeasonConfigResponse } from '../../lib/types';
+import { getCurrentRaidInstances } from '../../lib/raid-catalog';
 
 export interface ExternalItem {
   item_id: number;
@@ -203,21 +204,9 @@ export function useAddItemState(
         setGameContext(contextData);
 
         if (instData.length > 0 && !selectedInstance) {
-          const activeRaidPool = contextData?.pools?.raids;
-          const activeRaidIds = new Set(
-            instData
-              .find((instance: any) => instance.id === activeRaidPool)
-              ?.encounters?.map((encounter: any) => encounter.id) ?? [],
+          const firstRaid = getCurrentRaidInstances(instData, contextData).find(
+            (raid) => !raid.name.toLowerCase().includes('world boss')
           );
-          const firstRaid = instData.find((i: any) => {
-            const type = String(i.type || '').toLowerCase();
-            const name = String(i.name || '').toLowerCase();
-            return (
-              type === 'raid' &&
-              !name.includes('world boss') &&
-              (activeRaidIds.size === 0 || activeRaidIds.has(i.id))
-            );
-          });
           if (firstRaid) setSelectedInstance(firstRaid.id);
           else setSelectedInstance(instData[0].id);
         }
@@ -311,11 +300,13 @@ export function useAddItemState(
           data = await fetchPoolDrops([gameContext?.pools?.catalyst]);
         } else if (category === 'raid' || category === 'dungeon' || category === 'pvp' || category === 'world_bosses') {
           const poolIds =
-            category === 'raid'
-              ? [gameContext?.pools?.raids]
-              : category === 'dungeon'
-                ? [gameContext?.pools?.mplus, gameContext?.pools?.normal_dungeons]
-                : [];
+            category === 'dungeon'
+              ? [gameContext?.pools?.mplus, gameContext?.pools?.normal_dungeons]
+              : [];
+          // The raid pool lists bosses, not raids, so it cannot be compared with raid IDs.
+          const currentRaidIds = new Set(
+            getCurrentRaidInstances(instances, gameContext).map((raid) => raid.id)
+          );
           const poolInstanceIds = new Set(
             poolIds
               .flatMap((poolId) => instances.find((instance) => instance.id === poolId)?.encounters ?? [])
@@ -326,11 +317,7 @@ export function useAddItemState(
               const type = String(inst.type || '').toLowerCase();
               const name = String(inst.name || '').toLowerCase();
               if (category === 'raid') {
-                return (
-                  type === 'raid' &&
-                  !name.includes('world boss') &&
-                  (poolInstanceIds.size === 0 || poolInstanceIds.has(inst.id))
-                );
+                return !name.includes('world boss') && currentRaidIds.has(inst.id);
               }
               if (category === 'dungeon') {
                 return (

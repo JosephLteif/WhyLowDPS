@@ -15,12 +15,25 @@ import {
   type ChangelogCategory,
 } from '../lib/changelog';
 import { APP_VERSION } from '../lib/version';
+import { SIMC_INPUT_HISTORY_STORAGE_KEY } from './useSimcProfileSelector';
 
 export const CHANGELOG_OPEN_EVENT = 'whylowdps:open-changelog';
 export const CHANGELOG_STATUS_EVENT = 'whylowdps:changelog-status';
 export { CHANGELOG_CONTENT_REVISION } from '../lib/changelog';
 
 export const CHANGELOG_SEEN_KEY = `whylowdps_changelog_seen_${APP_VERSION}_${CHANGELOG_CONTENT_REVISION}`;
+
+const CHANGELOG_SEEN_PREFIX = 'whylowdps_changelog_seen_';
+
+/** Older versions left no changelog key, but a pasted export shows the app was in use. */
+function isExistingUser(): boolean {
+  try {
+    if (window.localStorage.getItem(SIMC_INPUT_HISTORY_STORAGE_KEY)) return true;
+    return Object.keys(window.localStorage).some((key) => key.startsWith(CHANGELOG_SEEN_PREFIX));
+  } catch {
+    return false;
+  }
+}
 
 export function isChangelogUnread(): boolean {
   if (typeof window === 'undefined') return false;
@@ -52,7 +65,14 @@ export default function ChangelogPopup() {
 
   useEffect(() => {
     setVisibleReleases(getChangelogReleasesToShow(CHANGELOG_RELEASES, APP_VERSION));
-    if (isChangelogUnread()) setIsOpen(true);
+    if (!isExistingUser()) {
+      // A new install has nothing to catch up on.
+      try {
+        window.localStorage.setItem(CHANGELOG_SEEN_KEY, '1');
+      } catch {}
+    } else if (isChangelogUnread()) {
+      setIsOpen(true);
+    }
     notifyChangelogStatus();
 
     const open = () => {

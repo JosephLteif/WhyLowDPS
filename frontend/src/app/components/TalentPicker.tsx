@@ -350,7 +350,7 @@ export default function TalentPicker() {
                   {/* Spec label (only when different from base spec) */}
                   {loadoutSpecName && baseSpecId != null && loadoutSpecId !== baseSpecId && (
                     <div
-                      className="absolute left-1.5 top-1.5 z-10 rounded px-1.5 py-px text-[10px] font-bold"
+                      className="absolute left-1.5 top-1.5 z-10 rounded px-1.5 py-px text-xs font-bold"
                       style={{
                         color: classColorForSpec(loadoutSpecName) ?? '#c4b5fd',
                         backgroundColor: `${classColorForSpec(loadoutSpecName) ?? '#8b5cf6'}20`,

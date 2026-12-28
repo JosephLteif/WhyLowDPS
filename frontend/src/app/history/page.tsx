@@ -15,6 +15,7 @@ import {
   setSimPinned,
   updateConfig,
 } from '../lib/api';
+import { pluralize, summarizeOutcome } from '../lib/result-summary';
 import { simResultHref } from '../lib/routes';
 import {
   clearScenarioSiblings,
@@ -297,23 +298,24 @@ function SimRow({
             <span className={`block truncate text-zinc-200 ${compact ? 'text-xs' : 'text-sm'}`}>
               {sim.player_name}
               {sim.pinned && (
-                <span className="border-gold/30 bg-gold/10 text-gold ml-2 inline-flex items-center gap-1 rounded border px-1.5 py-0.5 text-[10px] font-medium">
+                <span className="border-gold/30 bg-gold/10 text-gold ml-2 inline-flex items-center gap-1 rounded border px-1.5 py-0.5 text-xs font-medium">
                   <PinIcon pinned />
                   Pinned
                 </span>
               )}
               {sim.player_class && <span className="ml-1.5 text-zinc-500">{sim.player_class}</span>}
               {sim.sim_type === 'top_gear_exact_stats' && (
-                <span className="ml-2 inline-flex items-center rounded border border-sky-400/30 bg-sky-500/10 px-1.5 py-0.5 text-[10px] font-medium text-sky-300">
+                <span className="ml-2 inline-flex items-center rounded border border-sky-400/30 bg-sky-500/10 px-1.5 py-0.5 text-xs font-medium text-sky-300">
                   Stats Sim
                 </span>
               )}
               {sim.status === 'done' && sim.upgrades != null && sim.downgrades != null && (
-                <span className="ml-2 text-xs text-zinc-400">
-                  &middot;{' '}
-                  {sim.sim_type === 'droptimizer'
-                    ? `${sim.upgrades} items upgrade vs ${sim.downgrades} downgrade`
-                    : `${sim.upgrades} upgrade combinations vs ${sim.downgrades} downgrade combinations`}
+                <span className="ml-3 text-xs text-zinc-300">
+                  {summarizeOutcome({
+                    simType: sim.sim_type,
+                    upgrades: sim.upgrades,
+                    downgrades: sim.downgrades,
+                  })}
                 </span>
               )}
             </span>
@@ -340,9 +342,7 @@ function SimRow({
         <div className="hidden w-20 shrink-0 text-right sm:block">
           <div className="text-[12px] text-zinc-500">{timeAgo(sim.created_at)}</div>
           {sim.size_bytes > 0 && (
-            <div className="text-[10px] text-zinc-600 tabular-nums">
-              {formatSize(sim.size_bytes)}
-            </div>
+            <div className="text-xs text-zinc-600 tabular-nums">{formatSize(sim.size_bytes)}</div>
           )}
         </div>
       </Link>
@@ -370,7 +370,7 @@ function SimRow({
               e.stopPropagation();
               onRerun(sim);
             }}
-            className="inline-flex h-7 items-center justify-center rounded-md border border-sky-400/30 bg-sky-500/10 px-2 text-[11px] font-semibold text-sky-200 transition-colors hover:bg-sky-500/20 focus-visible:ring-2 focus-visible:ring-sky-300/60 focus-visible:outline-none"
+            className="inline-flex h-7 items-center justify-center rounded-md border border-sky-400/30 bg-sky-500/10 px-2 text-xs font-semibold text-sky-200 transition-colors hover:bg-sky-500/20 focus-visible:ring-2 focus-visible:ring-sky-300/60 focus-visible:outline-none"
             title="Rerun this simulation input"
             aria-label="Rerun simulation"
           >
@@ -547,7 +547,7 @@ function BatchGroup({
         <div className="hidden w-20 shrink-0 text-right sm:block">
           <div className="text-[12px] text-zinc-600">{timeAgo(first?.created_at)}</div>
           {batchSize > 0 && (
-            <div className="text-[10px] text-zinc-700 tabular-nums">{formatSize(batchSize)}</div>
+            <div className="text-xs text-zinc-700 tabular-nums">{formatSize(batchSize)}</div>
           )}
         </div>
 
@@ -1137,7 +1137,7 @@ export default function HistoryPage() {
 
             return (
               <div key={group} className="space-y-2">
-                <h3 className="flex items-center px-1 text-[11px] font-bold tracking-wider text-zinc-500 uppercase">
+                <h3 className="flex items-center px-1 text-xs font-bold tracking-wider text-zinc-500 uppercase">
                   <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-2">
                     <input
                       type="checkbox"
@@ -1156,10 +1156,10 @@ export default function HistoryPage() {
                       className="border-border bg-surface-2 text-gold focus:ring-gold h-4 w-4 shrink-0 rounded"
                     />
                     <span className="truncate">{group}</span>
-                    <span className="ml-auto shrink-0 text-[10px] font-normal tracking-normal text-zinc-600 normal-case">
+                    <span className="ml-auto shrink-0 text-xs font-normal tracking-normal text-zinc-600 normal-case">
                       {groupSelectedCount > 0
                         ? `${groupSelectedCount}/${groupIds.length} selected`
-                        : `${groupIds.length} rows`}
+                        : pluralize(groupIds.length, 'sim')}
                     </span>
                   </label>
                 </h3>

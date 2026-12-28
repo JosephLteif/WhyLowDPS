@@ -50,7 +50,9 @@ pub struct CharacterInfo {
 
 impl CharacterInfo {
     pub fn can_dual_wield(&self) -> bool {
-        self.spec.as_deref().is_some_and(class_data::can_dual_wield)
+        self.spec
+            .as_deref()
+            .is_some_and(|spec| class_data::can_dual_wield(self.class_name.as_deref(), spec))
     }
 
     pub fn can_use_offhand(&self) -> bool {
@@ -403,6 +405,8 @@ pub struct ItemSource {
     pub encounter_id: Option<i64>,
     #[serde(rename = "instanceId")]
     pub instance_id: Option<i64>,
+    #[serde(rename = "veryRare", default)]
+    pub very_rare: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
@@ -478,6 +482,7 @@ pub struct BonusOffset {
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 #[serde(default)]
 pub struct BonusUpgrade {
+    pub name: Option<String>,
     #[serde(rename = "fullName")]
     pub full_name: Option<String>,
     #[serde(rename = "itemLevel")]

@@ -1256,7 +1256,7 @@ export default function SimResultClient({ initialJob, shared = false }: SimResul
                 onClick={handleSimAgain}
                 className="inline-flex min-h-11 flex-1 items-center justify-center rounded-xl border border-emerald-400/65 bg-emerald-500/30 px-4 py-2.5 text-[15px] font-semibold text-emerald-50 transition-colors hover:bg-emerald-500/45 hover:text-white sm:flex-none"
               >
-                Sim Again
+                Edit and run
               </button>
               <button
                 type="button"
@@ -1264,7 +1264,7 @@ export default function SimResultClient({ initialJob, shared = false }: SimResul
                 disabled={!job.simc_input || rerunning}
                 className="inline-flex min-h-11 flex-1 items-center justify-center rounded-xl border border-white/15 bg-white/[0.05] px-3 py-2.5 text-sm font-semibold text-zinc-200 transition-colors hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-40 sm:flex-none"
               >
-                {rerunning ? 'Rerunning…' : 'Rerun This Input'}
+                {rerunning ? 'Starting…' : 'Run the same again'}
               </button>
               {!lightMode && (
                 <CharacterLinkButton
@@ -1464,7 +1464,6 @@ export default function SimResultClient({ initialJob, shared = false }: SimResul
             results={topGearResults}
             equippedGear={r.equipped_gear as Record<string, ResultItem>}
             dpsError={r.dps_error as number | undefined}
-            dpsErrorPct={r.dps_error_pct as number | undefined}
             fightLength={r.fight_length as number | undefined}
             desiredTargets={r.desired_targets as number | undefined}
             iterations={r.iterations as number | undefined}
@@ -1493,7 +1492,6 @@ export default function SimResultClient({ initialJob, shared = false }: SimResul
             <StatPlotChart
               statPlots={r.stat_plots as Record<string, Array<{ delta: number; dps: number }>>}
               dpsError={r.dps_error as number | undefined}
-              iterations={r.iterations as number | undefined}
             />
           ) : null}
           {r.stat_weights ? (

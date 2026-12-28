@@ -471,6 +471,7 @@ mod tests {
         profession_item.sources = Some(vec![ItemSource {
             encounter_id: Some(2001),
             instance_id: Some(30),
+            very_rare: false,
         }]);
 
         let mut meta_item = game_item(5301, "Meta Axe", 4, 624, 2, 4, 13);
@@ -606,6 +607,138 @@ mod tests {
         assert!(get_drops_by_type("catalyst", Some("warrior"), None).is_some());
 
         class_snapshot.restore();
+        snapshot.restore();
+    }
+
+    fn mythic_info(drops: &serde_json::Map<String, Value>, item_id: u64) -> Value {
+        drops
+            .values()
+            .filter_map(Value::as_array)
+            .flatten()
+            .find(|item| item["item_id"] == item_id)
+            .map(|item| item["difficulty_info"]["mythic"].clone())
+            .unwrap_or_else(|| panic!("item {item_id} missing"))
+    }
+
+    fn install_raid_level_fixture() {
+        let mut tracks = HashMap::new();
+        for (level, ilvl) in [(1_u64, 318_u64), (2, 321), (3, 324), (4, 328), (6, 334)] {
+            tracks.insert(("Myth".to_string(), level, 6_u64), (ilvl, 12848 + level, 4));
+        }
+        *state::UPGRADE_TRACKS.write().unwrap() = Arc::new(tracks);
+        *state::SEASON_CONFIG.write().unwrap() = json!({
+            "raidDifficultyTracks": {"mythic": "Myth"},
+            "raidDifficulties": [{"key": "mythic", "track": "Myth"}],
+            "aboveTrackDrop": {"ilvl": 344, "bonus_id": 13848, "quality": 4}
+        });
+    }
+
+    #[test]
+    fn raid_drops_use_the_feed_sequence_level_instead_of_boss_position() {
+        let _state_guard = state::TEST_STATE_LOCK
+            .lock()
+            .unwrap_or_else(|err| err.into_inner());
+        let snapshot = GameDataSnapshot::capture();
+        install_raid_level_fixture();
+        *state::INSTANCES.write().unwrap() = vec![
+            json!({"id": 1317, "name": "Lair", "type": "raid", "encounters": [
+                {"id": 2849, "name": "Solo Boss", "itemSequenceLevel": 1}
+            ]}),
+            json!({"id": 50, "name": "Older Raid", "type": "raid", "encounters": [
+                {"id": 51, "name": "First"}, {"id": 52, "name": "Second"}
+            ]}),
+        ];
+        *state::DROPS_BY_ENCOUNTER.write().unwrap() = Arc::new(HashMap::from([
+            (2849, vec![game_item(1, "Lair Helm", 4, 1, 4, 0, 1)]),
+            (52, vec![game_item(2, "Old Helm", 4, 1, 4, 0, 1)]),
+        ]));
+
+        let lair = get_instance_drops(1317, None, None).expect("lair drops");
+        assert_eq!(mythic_info(&lair, 1)["ilvl"], 318);
+        let older = get_instance_drops(50, None, None).expect("older drops");
+        assert_eq!(mythic_info(&older, 2)["ilvl"], 321);
+
+        snapshot.restore();
+    }
+
+    #[test]
+    fn a_dungeon_that_shares_an_id_with_a_raid_boss_keeps_its_dungeon_ranks() {
+        let _state_guard = state::TEST_STATE_LOCK
+            .lock()
+            .unwrap_or_else(|err| err.into_inner());
+        let snapshot = GameDataSnapshot::capture();
+        install_raid_level_fixture();
+        *state::INSTANCES.write().unwrap() = vec![
+            json!({"id": 457, "name": "Blackrock Foundry", "type": "raid", "encounters": [
+                {"id": 1202, "name": "Oregorger"}
+            ]}),
+            json!({"id": 1202, "name": "Ruby Life Pools", "type": "dungeon", "encounters": []}),
+            json!({"id": -1, "name": "Mythic+ Dungeons", "type": "mplus-chest", "encounters": [
+                {"id": 1202, "name": "Ruby Life Pools"}
+            ]}),
+        ];
+        *state::DROPS_BY_ENCOUNTER.write().unwrap() = Arc::new(HashMap::from([(
+            1202,
+            vec![game_item(1, "Dungeon Helm", 4, 1, 4, 0, 1)],
+        )]));
+
+        let drops = get_instance_drops(-1, None, None).expect("pool drops");
+        let item = drops
+            .values()
+            .filter_map(Value::as_array)
+            .flatten()
+            .find(|item| item["item_id"] == 1)
+            .expect("dungeon item");
+        assert_eq!(item["instance_name"], "Ruby Life Pools");
+        assert!(item["dungeon_info"]["normal"].is_object(), "{item}");
+
+        snapshot.restore();
+    }
+
+    #[test]
+    fn final_tier_and_very_rare_mythic_drops_use_the_fixed_above_track_level() {
+        let _state_guard = state::TEST_STATE_LOCK
+            .lock()
+            .unwrap_or_else(|err| err.into_inner());
+        let snapshot = GameDataSnapshot::capture();
+        install_raid_level_fixture();
+        let encounters = json!([
+            {"id": 1, "name": "Early", "itemSequenceLevel": 2},
+            {"id": 2, "name": "Last", "itemSequenceLevel": 4}
+        ]);
+        *state::INSTANCES.write().unwrap() = vec![
+            json!({"id": 10, "name": "Current", "type": "raid", "current_season": true,
+                "encounters": encounters}),
+            json!({"id": 11, "name": "Previous", "type": "raid", "current_season": false,
+                "encounters": [{"id": 3, "name": "Old Last", "itemSequenceLevel": 4}]}),
+        ];
+        let mut very_rare = game_item(102, "Very Rare Cloak", 4, 1, 4, 0, 16);
+        very_rare.sources = Some(vec![serde_json::from_value(
+            json!({"instanceId": 10, "encounterId": 1, "veryRare": true}),
+        )
+        .expect("source")]);
+        *state::DROPS_BY_ENCOUNTER.write().unwrap() = Arc::new(HashMap::from([
+            (1, vec![game_item(101, "Helm", 4, 1, 4, 0, 1), very_rare]),
+            (2, vec![game_item(103, "Ring", 4, 1, 4, 0, 11)]),
+            (3, vec![game_item(104, "Old Ring", 4, 1, 4, 0, 11)]),
+        ]));
+
+        let drops = get_instance_drops(10, None, None).expect("current drops");
+        assert_eq!(mythic_info(&drops, 101)["ilvl"], 321);
+        for item_id in [102, 103] {
+            let info = mythic_info(&drops, item_id);
+            assert_eq!(info["ilvl"], 344, "item {item_id}");
+            assert_eq!(info["bonus_id"], 13848);
+            assert_eq!(info["fixed"], true);
+            assert_eq!(info["replaces"]["track"], "Myth");
+            assert!(
+                info.get("track").is_none(),
+                "fixed drops cannot be upgraded"
+            );
+        }
+        let previous = get_instance_drops(11, None, None).expect("previous drops");
+        assert_eq!(mythic_info(&previous, 104)["ilvl"], 328);
+
         snapshot.restore();
     }
 }

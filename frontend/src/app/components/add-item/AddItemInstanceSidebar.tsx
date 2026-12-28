@@ -406,7 +406,7 @@ export default function AddItemInstanceSidebar({
           }`}
         />
         <span
-          className={`truncate text-xs leading-tight ${isMeta ? 'font-bold' : 'font-semibold'}`}
+          className={`text-[13px] leading-snug ${isMeta ? 'font-bold' : 'font-semibold'}`}
         >
           {displayInstanceName(instance)}
         </span>
@@ -423,7 +423,7 @@ export default function AddItemInstanceSidebar({
         <button
           type="button"
           onClick={() => onSelectExpansion(instance.id, expansionId)}
-          className="max-w-[6.5rem] shrink-0 truncate rounded px-1.5 py-1 text-[9px] font-semibold uppercase tracking-wide text-zinc-600 transition-colors hover:bg-gold/[0.08] hover:text-gold"
+          className="max-w-[7rem] shrink-0 rounded px-1.5 py-1 text-left text-xs font-medium text-zinc-400 transition-colors hover:bg-gold/[0.08] hover:text-gold"
           title={`Show ${expansionNames.get(expansionId) || 'source expansion'}`}
         >
           {expansionNames.get(expansionId) || 'Expansion'}
@@ -439,10 +439,10 @@ export default function AddItemInstanceSidebar({
         <button
           type="button"
           onClick={() => toggleGroup(season.key)}
-          className="flex w-full items-center justify-between rounded-md px-3 py-1.5 pl-5 text-left text-[10px] font-semibold uppercase tracking-wide text-zinc-500 transition-colors hover:bg-white/[0.03] hover:text-zinc-300"
+          className="flex w-full items-center justify-between rounded-md px-3 py-1.5 pl-5 text-left text-xs font-medium text-zinc-400 transition-colors hover:bg-white/[0.03] hover:text-zinc-300"
           aria-expanded={!isCollapsed}
         >
-          <span className="truncate">{season.label}</span>
+          <span>{season.label}</span>
           <span className="ml-2 flex shrink-0 items-center gap-1.5 text-[9px] text-zinc-600">
             {season.instances.length}
             <ChevronDown
@@ -465,12 +465,12 @@ export default function AddItemInstanceSidebar({
         <button
           type="button"
           onClick={() => toggleGroup(group.key)}
-          className={`flex w-full items-center justify-between rounded-md px-2.5 py-2 text-left text-[10px] font-bold uppercase tracking-wider transition-colors hover:bg-white/[0.03] hover:text-zinc-300 ${
+          className={`flex w-full items-center justify-between rounded-md px-2.5 py-2 text-left text-[13px] font-semibold transition-colors hover:bg-white/[0.03] hover:text-zinc-300 ${
             isSelected ? 'bg-gold/[0.08] text-gold' : 'text-zinc-500'
           }`}
           aria-expanded={!isCollapsed}
         >
-          <span className="truncate">{group.label}</span>
+          <span>{group.label}</span>
           <span className="ml-2 flex shrink-0 items-center gap-1.5 text-[9px] text-zinc-600">
             {group.instances.length}
             <ChevronDown
@@ -484,7 +484,7 @@ export default function AddItemInstanceSidebar({
             {group.ungroupedInstances.length > 0 && (
               <div className="space-y-0.5">
                 {group.seasons.length > 0 && (
-                  <div className="px-3 py-1.5 pl-5 text-[10px] font-semibold uppercase tracking-wide text-zinc-600">
+                  <div className="px-3 py-1.5 pl-5 text-xs font-medium text-zinc-400">
                     Other content
                   </div>
                 )}

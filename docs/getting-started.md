@@ -19,15 +19,15 @@ page and verify the release checksum before choosing to continue.
 
 WhyLowDPS can start in either mode:
 
-- **Continue in Light mode** requires no Blizzard credentials. It supports
+- **Continue without Battle.net** requires no Blizzard credentials. It supports
   local simulations, shared game-data catalogs, and simulation results, but
   Battle.net characters, Great Vault data, wishlists, and other account-scoped
   features are unavailable.
 - **Save & Login with Battle.net** enables the account-aware features. It
   requires a personal Battle.net API client as described below.
 
-You can start in Light mode and select **Login with Battle.net** from the app
-header later.
+You can start without Battle.net and select **Login with Battle.net** from the
+app header later.
 
 ## Create Battle.net API credentials
 
@@ -171,5 +171,5 @@ configuration, and confirm that the browser did not reuse an old login tab.
 
 ### Account features are unavailable
 
-Light mode intentionally disables account-scoped features. Select **Login with
+Using the app without Battle.net intentionally disables account-scoped features. Select **Login with
 Battle.net** and complete authorization with a working credential profile.

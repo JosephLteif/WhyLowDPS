@@ -9,12 +9,14 @@ import {
   HelpCircle,
   LogOut,
   Menu,
+  MessageCircle,
   MoreHorizontal,
   Search,
   Sparkles,
   UserRound,
   Users,
 } from 'lucide-react';
+import { DISCORD_INVITE_URL } from '../lib/links';
 import { useAuth } from './AuthContext';
 import LoginModal from './LoginModal';
 import { API_URL, fetchJsonCached } from '../lib/api';
@@ -520,13 +522,14 @@ export default function TopHeader() {
               (lightMode ? (
                 <div className="flex items-center gap-2">
                   <span className="hidden text-[13px] font-medium text-zinc-300 sm:inline">
-                    Light mode
+                    Without Battle.net
                   </span>
                   <button
                     onClick={disableLightMode}
-                    className="rounded-md border border-white/10 bg-white/5 px-3 py-1.5 text-[13px] font-semibold text-zinc-100 transition-colors hover:bg-white/10"
+                    aria-label="Connect Battle.net"
+                    className="rounded-md border border-white/10 bg-white/5 px-3 py-1.5 text-[13px] font-semibold whitespace-nowrap text-zinc-100 transition-colors hover:bg-white/10"
                   >
-                    Full mode
+                    Connect<span className="hidden sm:inline"> Battle.net</span>
                   </button>
                 </div>
               ) : user ? (
@@ -600,6 +603,17 @@ export default function TopHeader() {
                           What&apos;s new
                           {hasUnreadChangelog ? <span className="sr-only"> (unread)</span> : null}
                         </button>
+                        <a
+                          href={DISCORD_INVITE_URL}
+                          target="_blank"
+                          rel="noreferrer"
+                          role="menuitem"
+                          onClick={() => setIsAccountMenuOpen(false)}
+                          className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm text-zinc-200 transition-colors hover:bg-white/[0.07] hover:text-white"
+                        >
+                          <MessageCircle className="h-4 w-4 text-zinc-400" strokeWidth={2} />
+                          Join our Discord
+                        </a>
                         {user.role === 'admin' ? (
                           <Link
                             href="/admin/users"

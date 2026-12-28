@@ -636,8 +636,10 @@ pub fn generate_droptimizer_input(
     }
 
     let (base_lines, equipped_gear, talents, spec) = parser::parse_base_profile(base_profile);
-    let class_id = crate::types::class_data::detect_class(base_profile)
-        .and_then(|c| crate::types::class_data::class_wow_id(&c));
+    let class_name = crate::types::class_data::detect_class(base_profile);
+    let class_id = class_name
+        .as_deref()
+        .and_then(crate::types::class_data::class_wow_id);
     let mut lines = Vec::new();
     let mut combo_metadata = HashMap::new();
 
@@ -668,10 +670,14 @@ pub fn generate_droptimizer_input(
         if let Some(slot) = normalize_sim_slot_label(&item.slot) {
             slots.push(slot.to_string());
         } else {
-            slots = crate::types::class_data::inv_type_to_slots(item.inventory_type as u64, &spec)
-                .into_iter()
-                .map(std::string::ToString::to_string)
-                .collect();
+            slots = crate::types::class_data::inv_type_to_slots(
+                item.inventory_type as u64,
+                class_name.as_deref(),
+                &spec,
+            )
+            .into_iter()
+            .map(std::string::ToString::to_string)
+            .collect();
         }
 
         if has_2h && !(spec == "fury" && item.inventory_type == 17) {

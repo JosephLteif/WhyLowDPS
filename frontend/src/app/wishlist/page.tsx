@@ -587,7 +587,7 @@ export default function WishlistPage() {
               (quality >= 5
                 ? '#ff8000'
                 : quality === 4
-                  ? '#a335ee'
+                  ? QUALITY_COLORS[4]
                   : quality === 3
                     ? '#0070dd'
                     : '#1eff00');

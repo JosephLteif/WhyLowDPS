@@ -943,28 +943,6 @@ export default function TopGearPage() {
         />
       ) : null}
       <div data-tour="top-gear-options" className="card space-y-4 p-4 sm:p-5">
-        <div className="flex justify-end">
-          <button
-            type="button"
-            onClick={() => {
-              setCopyEnchants(
-                getAppDefaultOption('topgear.copyEnchants', { characterKey: characterDefaultsKey })
-              );
-              setGlobalAffixesEnabled(
-                getAppDefaultOption('topgear.globalAffixes', { characterKey: characterDefaultsKey })
-              );
-              setMaxUpgrade(
-                getAppDefaultOption('topgear.maxUpgrade', { characterKey: characterDefaultsKey })
-              );
-              setCatalyst(
-                getAppDefaultOption('topgear.catalyst', { characterKey: characterDefaultsKey })
-              );
-            }}
-            className="rounded-md border border-gold/45 bg-gold/[0.12] px-2.5 py-1 text-[12px] font-semibold text-gold transition-colors hover:bg-gold/[0.2]"
-          >
-            Apply Defaults
-          </button>
-        </div>
         <div className="flex flex-col gap-4 sm:flex-row">
         <ToggleOptionCard
           checked={globalAffixesEnabled}
@@ -1018,6 +996,26 @@ export default function TopGearPage() {
             </div>
           </div>
         )}
+          <button
+            type="button"
+            onClick={() => {
+              setCopyEnchants(
+                getAppDefaultOption('topgear.copyEnchants', { characterKey: characterDefaultsKey })
+              );
+              setGlobalAffixesEnabled(
+                getAppDefaultOption('topgear.globalAffixes', { characterKey: characterDefaultsKey })
+              );
+              setMaxUpgrade(
+                getAppDefaultOption('topgear.maxUpgrade', { characterKey: characterDefaultsKey })
+              );
+              setCatalyst(
+                getAppDefaultOption('topgear.catalyst', { characterKey: characterDefaultsKey })
+              );
+            }}
+            className="shrink-0 self-start rounded-md border border-gold/45 bg-gold/[0.12] px-2.5 py-1 text-[12px] font-semibold text-gold transition-colors hover:bg-gold/[0.2]"
+          >
+            Apply defaults
+          </button>
         </div>
       </div>
 
@@ -1080,6 +1078,8 @@ export default function TopGearPage() {
                 </>
               ) : resolving ? (
                 'Resolving gear...'
+              ) : resolved && !comboComputing && !comboError && comboCount === 0 ? (
+                'Select items to compare'
               ) : hasSimcInput ? (
                 buttonLabel('Find Top Gear')
               ) : (

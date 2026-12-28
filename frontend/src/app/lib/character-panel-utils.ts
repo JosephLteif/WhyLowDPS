@@ -309,8 +309,7 @@ export function getMythicVaultRewardIlvls(
   const tracks = collectUpgradeTrackIlvls(upgradeTracks);
   const direct = new Map<number, number>();
   let mythicZeroIlvl: number | null = null;
-  let vault79Ilvl: number | null = null;
-  let vault10Ilvl: number | null = null;
+  const vault = new Map<number, number>();
 
   for (const rawDifficulty of difficulties) {
     if (!rawDifficulty || typeof rawDifficulty !== 'object' || Array.isArray(rawDifficulty)) {
@@ -329,12 +328,15 @@ export function getMythicVaultRewardIlvls(
       mythicZeroIlvl = ilvl;
       continue;
     }
-    if (key === 'vault+7-9') {
-      vault79Ilvl = ilvl;
-      continue;
-    }
-    if (key === 'vault+10') {
-      vault10Ilvl = ilvl;
+    // Vault rows cover one key level or a range: "vault+0", "vault+7-9".
+    const vaultRange = key.match(/^vault\+(\d+)(?:-(\d+))?$/);
+    if (vaultRange) {
+      const first = Number(vaultRange[1]);
+      const last = Number(vaultRange[2] ?? first);
+      // Mythic 0 runs are tracked as key level 1.
+      for (let keyLevel = first; keyLevel <= last; keyLevel++) {
+        vault.set(Math.max(1, keyLevel), ilvl);
+      }
       continue;
     }
     const keyLevel = key.match(/^mythic\+(\d+)$/)?.[1];
@@ -344,12 +346,7 @@ export function getMythicVaultRewardIlvls(
   const result: Record<number, number> = {};
   if (mythicZeroIlvl) result[1] = mythicZeroIlvl;
   for (const [keyLevel, ilvl] of direct) result[keyLevel] = ilvl;
-  if (vault79Ilvl) {
-    result[7] = vault79Ilvl;
-    result[8] = vault79Ilvl;
-    result[9] = vault79Ilvl;
-  }
-  if (vault10Ilvl) result[10] = vault10Ilvl;
+  for (const [keyLevel, ilvl] of vault) result[keyLevel] = ilvl;
   return result;
 }
 
@@ -1076,13 +1073,13 @@ export function getRaidVaultRewardIlvls(
         difficultyInfo as Record<string, unknown>
       )) {
         if (!rawInfo || typeof rawInfo !== 'object') continue;
-        const ilvl = Number(
-          (rawInfo as Record<string, unknown>).ilvl ??
-            (rawInfo as Record<string, unknown>).item_level ??
-            (rawInfo as Record<string, unknown>).itemLevel ??
-            0
-        );
-        const infoObject = rawInfo as Record<string, unknown>;
+        // Fixed Mythic drops keep the track rank they replace, which is what
+        // vault rewards are based on.
+        const infoObject = ((rawInfo as Record<string, unknown>).replaces ?? rawInfo) as Record<
+          string,
+          unknown
+        >;
+        const ilvl = Number(infoObject.ilvl ?? infoObject.item_level ?? infoObject.itemLevel ?? 0);
         const level = Number(infoObject.level ?? 0);
         const nextTrackIlvl =
           tracks.get(normalizeUpgradeTrackName(infoObject.track))?.get(level + 1) ?? 0;

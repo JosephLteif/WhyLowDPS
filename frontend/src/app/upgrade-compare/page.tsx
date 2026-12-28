@@ -489,12 +489,6 @@ export default function UpgradeComparePage() {
           onDismiss={() => setReturnNotice(null)}
         />
       ) : null}
-      <div>
-        <h2 className="text-lg font-semibold text-zinc-100">Crest Upgrades</h2>
-        <p className="mt-1 text-sm text-zinc-400">
-          Compare owned-item upgrade paths and find the best way to spend your crests.
-        </p>
-      </div>
       {/* Explainer */}
       <div className="rounded-lg border border-border/50 bg-surface-2/50 px-4 py-3">
         <p className="text-[15px] leading-relaxed text-zinc-400">

@@ -314,6 +314,39 @@ describe('character panel normalization', () => {
     expect(progress.slots[1].rewardIlvl).toBeNull();
   });
 
+  it('uses every published vault row, including Mythic 0 and low keys', () => {
+    const row = (key: string, track: string, level: number) => ({ key, track, level });
+    const rewardIlvls = getMythicVaultRewardIlvls(
+      {
+        dungeon_categories: [
+          {
+            key: 'mplus',
+            difficulties: [
+              row('mythic', 'Champion', 1),
+              row('mythic+2', 'Champion', 2),
+              row('mythic+4', 'Champion', 3),
+              row('vault+0', 'Champion', 4),
+              row('vault+2-3', 'Hero', 1),
+              row('vault+4-5', 'Hero', 2),
+              row('vault+10', 'Myth', 1),
+            ],
+          },
+        ],
+      },
+      [
+        { name: 'Champion', level: 1, itemLevel: 292 },
+        { name: 'Champion', level: 2, itemLevel: 295 },
+        { name: 'Champion', level: 3, itemLevel: 298 },
+        { name: 'Champion', level: 4, itemLevel: 302 },
+        { name: 'Hero', level: 1, itemLevel: 305 },
+        { name: 'Hero', level: 2, itemLevel: 308 },
+        { name: 'Myth', level: 1, itemLevel: 318 },
+      ]
+    );
+
+    expect(rewardIlvls).toEqual({ 1: 302, 2: 305, 3: 305, 4: 308, 5: 308, 10: 318 });
+  });
+
   it('derives Mythic+ vault item levels from the active season tracks', () => {
     const rewardIlvls = getMythicVaultRewardIlvls(
       {
@@ -376,6 +409,23 @@ describe('character panel normalization', () => {
     );
 
     expect(rewardIlvls).toMatchObject({ normal: 305, heroic: 318 });
+  });
+
+  it('bases raid vault rewards on the track, not on fixed Mythic drops', () => {
+    const rewardIlvls = getRaidVaultRewardIlvls(
+      {
+        Finger: [
+          {
+            difficulty_info: {
+              mythic: { ilvl: 344, fixed: true, replaces: { ilvl: 328, track: 'Myth', level: 4 } },
+            },
+          },
+        ],
+      },
+      [{ name: 'Myth', level: 5, itemLevel: 331 }]
+    );
+
+    expect(rewardIlvls.mythic).toBe(331);
   });
 
   it('reads highest key and dungeon from Blizzard current-period best runs', () => {

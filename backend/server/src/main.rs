@@ -254,10 +254,11 @@ async fn main() {
                 simc_runtime.simc_path()
             }
             Err(err) => {
-                panic!(
+                eprintln!(
                     "Failed to initialize SimC runtime at {}: {err}",
                     simc_runtime.simc_path().display()
                 );
+                std::process::exit(1);
             }
         },
         (None, None) => unreachable!("managed SimC runtime must exist without a path override"),

@@ -14,7 +14,7 @@ export default function AddItemDifficultyToggle({
   label = 'Difficulty',
 }: AddItemDifficultyToggleProps) {
   return (
-    <div className="flex items-center gap-2.5 sm:shrink-0">
+    <div className="flex min-w-0 items-center gap-2.5">
       <span className="hidden text-[13px] text-zinc-300 xl:block">
         {label}
       </span>

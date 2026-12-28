@@ -300,11 +300,13 @@ export function useAddItemState(
           data = await fetchPoolDrops([gameContext?.pools?.catalyst]);
         } else if (category === 'raid' || category === 'dungeon' || category === 'pvp' || category === 'world_bosses') {
           const poolIds =
-            category === 'raid'
-              ? [gameContext?.pools?.raids]
-              : category === 'dungeon'
-                ? [gameContext?.pools?.mplus, gameContext?.pools?.normal_dungeons]
-                : [];
+            category === 'dungeon'
+              ? [gameContext?.pools?.mplus, gameContext?.pools?.normal_dungeons]
+              : [];
+          // The raid pool lists bosses, not raids, so it cannot be compared with raid IDs.
+          const currentRaidIds = new Set(
+            getCurrentRaidInstances(instances, gameContext).map((raid) => raid.id)
+          );
           const poolInstanceIds = new Set(
             poolIds
               .flatMap((poolId) => instances.find((instance) => instance.id === poolId)?.encounters ?? [])
@@ -315,11 +317,7 @@ export function useAddItemState(
               const type = String(inst.type || '').toLowerCase();
               const name = String(inst.name || '').toLowerCase();
               if (category === 'raid') {
-                return (
-                  type === 'raid' &&
-                  !name.includes('world boss') &&
-                  (poolInstanceIds.size === 0 || poolInstanceIds.has(inst.id))
-                );
+                return !name.includes('world boss') && currentRaidIds.has(inst.id);
               }
               if (category === 'dungeon') {
                 return (

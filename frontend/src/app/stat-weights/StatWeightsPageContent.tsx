@@ -272,12 +272,7 @@ export function StatWeightsPageContent({ forcedMode }: StatWeightsPageContentPro
           onDismiss={() => setReturnNotice(null)}
         />
       ) : null}
-      <div className="space-y-1">
-        <h2 className="text-xl font-bold tracking-tight text-zinc-100">Stat Weights</h2>
-        <p className="text-sm text-zinc-400">
-          Run quick weights, plots, or consumable matrix sims.
-        </p>
-      </div>
+      <p className="text-sm text-zinc-400">Run quick weights, plots, or consumable matrix sims.</p>
 
       <form
         onSubmit={(e) => {

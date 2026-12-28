@@ -718,7 +718,7 @@ export default function AddItemModal({
   const [sharedLevel, setSharedLevel] = useState<number | null>(null);
   useEffect(() => {
     setSharedLevel(null);
-  }, [category]);
+  }, [category, isOpen]);
 
   /** The level in use for an item, and the tier that level gives. */
   const resolveItemTier = (item: ExternalItem) => {
@@ -1175,8 +1175,8 @@ export default function AddItemModal({
             </div>
           </div>
           {/* Search + Difficulty */}
-          <div className="relative flex flex-col items-stretch gap-3 sm:flex-row sm:items-center sm:gap-4">
-            <div className="group relative flex-1">
+          <div className="relative flex flex-col items-stretch gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:gap-4">
+            <div className="group relative flex-1 sm:min-w-64">
               <input
                 type="text"
                 autoFocus
@@ -1207,7 +1207,7 @@ export default function AddItemModal({
               <label className="flex shrink-0 items-center gap-2 text-[13px] text-zinc-300">
                 {category === 'crafted' ? 'Quality for all' : 'Upgrade all to'}
                 <select
-                  value={sharedLevel ?? ''}
+                  value={sharedLevel ? Math.min(sharedLevel, sharedMaxLevel) : ''}
                   onChange={(event) => {
                     setSharedLevel(Number(event.target.value) || null);
                     setItemTiers({});

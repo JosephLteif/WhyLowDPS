@@ -184,17 +184,17 @@ export function getMappedTrackName(
 
 /**
  * The upgrade level to use for one item: its own choice first, then the level shared by the whole
- * list, then the level it drops at. Only an item's own choice may go one past `maxLevel`, which
- * selects the seasonal boost.
+ * list, then the level it drops at. The shared level never lowers an item below its drop level.
+ * Only an item's own choice may go one past `maxLevel`, which selects the seasonal boost.
  */
 export function resolveUpgradeLevel(
-  tier: { level: number; baseLevel?: number; maxLevel: number },
+  tier: { level: number; maxLevel: number },
   itemLevel: number | undefined,
   sharedLevel: number | null
 ): number {
   if (itemLevel) return itemLevel;
   if (sharedLevel == null) return tier.level;
-  return Math.max(tier.baseLevel || 1, Math.min(tier.maxLevel, sharedLevel));
+  return Math.max(tier.level, Math.min(tier.maxLevel, sharedLevel));
 }
 
 /** The single rank of a fixed drop, or null when the drop follows a track. */

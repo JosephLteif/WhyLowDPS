@@ -3,7 +3,8 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { CheckCircle2, Circle, Database, KeyRound, Play, UserRound } from 'lucide-react';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { parseCharacterInfo } from '@/lib/simc-parser';
 import { listCharacterProfiles, listSims } from '../lib/api';
 import { fetchReadiness } from '../lib/readiness';
 import { useAuth } from './AuthContext';
@@ -26,18 +27,23 @@ const EMPTY_STATE: ChecklistState = {
 
 export default function OnboardingChecklist() {
   const { lightMode } = useAuth();
-  const { setSimcInput } = useSimContext();
+  const { simcInput, setSimcInput } = useSimContext();
+  const hasCharacter = useMemo(
+    () => parseCharacterInfo(simcInput || '')?.kind === 'character',
+    [simcInput]
+  );
   const router = useRouter();
   const [state, setState] = useState<ChecklistState>(EMPTY_STATE);
   const [loading, setLoading] = useState(true);
 
   const refresh = useCallback(async () => {
     if (lightMode) {
+      const sims = await listSims().catch(() => []);
       setState({
         dataReady: true,
         credentialsReady: true,
         profileReady: false,
-        simulationReady: false,
+        simulationReady: sims.length > 0,
       });
       setLoading(false);
       return;
@@ -76,7 +82,7 @@ export default function OnboardingChecklist() {
           icon: Database,
         },
         {
-          done: state.profileReady,
+          done: hasCharacter || state.simulationReady,
           label: 'Import a SimC profile',
           href: '/quick-sim',
           icon: UserRound,
@@ -135,7 +141,7 @@ export default function OnboardingChecklist() {
           Refresh status
         </button>
       </div>
-      {!state.simulationReady && (
+      {!state.simulationReady && !hasCharacter && (
         <div className="mt-4 flex flex-wrap gap-2">
           <Link
             href="/top-gear"

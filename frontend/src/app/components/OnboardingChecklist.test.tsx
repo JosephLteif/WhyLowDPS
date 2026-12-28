@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { SAMPLE_CHARACTER_SIMC } from '../lib/sample-character';
 import OnboardingChecklist from './OnboardingChecklist';
 
 const checkCredentialsStatusMock = vi.fn();
@@ -19,8 +20,11 @@ vi.mock('next/link', () => ({
 }));
 
 const setSimcInput = vi.hoisted(() => vi.fn());
+const simState = vi.hoisted(() => ({ simcInput: '' }));
 const push = vi.hoisted(() => vi.fn());
-vi.mock('./SimContext', () => ({ useSimContext: () => ({ setSimcInput }) }));
+vi.mock('./SimContext', () => ({
+  useSimContext: () => ({ simcInput: simState.simcInput, setSimcInput }),
+}));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push }) }));
 
 vi.mock('./AuthContext', () => ({
@@ -40,6 +44,7 @@ vi.mock('../lib/readiness', () => ({
 
 describe('OnboardingChecklist', () => {
   beforeEach(() => {
+    simState.simcInput = '';
     authState.lightMode = false;
     checkCredentialsStatusMock.mockReset();
     checkCredentialsStatusMock.mockResolvedValue({ globally_configured: false });
@@ -90,6 +95,22 @@ describe('OnboardingChecklist', () => {
 
     expect(setSimcInput).toHaveBeenCalledWith(expect.stringContaining('Sample Mage'));
     expect(push).toHaveBeenCalledWith('/top-gear');
+  });
+
+  it('stops offering a sample once a character is loaded', async () => {
+    simState.simcInput = SAMPLE_CHARACTER_SIMC;
+    render(<OnboardingChecklist />);
+    await screen.findByText('Finish setting up WhyLowDPS');
+    expect(screen.queryByRole('button', { name: 'Try a sample character' })).not.toBeInTheDocument();
+  });
+
+  it('goes away after the first sim without Battle.net', async () => {
+    authState.lightMode = true;
+    apiMocks.listSims.mockResolvedValue([{ id: 'sim-1' }]);
+    const { container } = render(<OnboardingChecklist />);
+    await waitFor(() => expect(apiMocks.listSims).toHaveBeenCalled());
+    await waitFor(() => expect(container).toBeEmptyDOMElement());
+    expect(screen.queryByText('Finish setting up WhyLowDPS')).not.toBeInTheDocument();
   });
 
   it('hides unavailable credential setup in Light mode and counts only applicable steps', async () => {

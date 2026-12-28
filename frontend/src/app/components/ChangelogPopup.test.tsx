@@ -22,6 +22,13 @@ describe('ChangelogPopup', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
+  it('opens for someone who used a version without the changelog', async () => {
+    localStorage.clear();
+    localStorage.setItem('whylowdps_simc_input_history', '["mage"]');
+    render(<ChangelogPopup />);
+    expect(await screen.findByRole('dialog')).toBeInTheDocument();
+  });
+
   it('shows the current version changelog once and records dismissal', async () => {
     const user = userEvent.setup();
     const { unmount } = render(<ChangelogPopup />);

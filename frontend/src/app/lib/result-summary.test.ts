@@ -10,19 +10,19 @@ describe('result summaries', () => {
 
   it('says what a finished comparison means', () => {
     expect(summarizeOutcome({ simType: 'top_gear', upgrades: 0, downgrades: 1 })).toBe(
-      'Current gear is best'
+      'Current gear simmed highest'
     );
     expect(summarizeOutcome({ simType: 'top_gear', upgrades: 1, downgrades: 4 })).toBe(
-      '1 of 5 combinations is better'
+      '1 of 5 combinations simmed higher'
     );
     expect(summarizeOutcome({ simType: 'top_gear', upgrades: 2, downgrades: 0 })).toBe(
-      '2 of 2 combinations are better'
+      '2 of 2 combinations simmed higher'
     );
     expect(summarizeOutcome({ simType: 'droptimizer', upgrades: 3, downgrades: 9 })).toBe(
-      '3 of 12 drops are upgrades'
+      '3 of 12 drops simmed higher'
     );
     expect(summarizeOutcome({ simType: 'droptimizer', upgrades: 0, downgrades: 9 })).toBe(
-      'No upgrades in these drops'
+      'No drop simmed higher'
     );
     expect(summarizeOutcome({ simType: 'top_gear', upgrades: 0, downgrades: 0 })).toBe('');
   });

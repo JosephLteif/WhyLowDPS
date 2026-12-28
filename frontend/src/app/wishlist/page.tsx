@@ -655,7 +655,7 @@ export default function WishlistPage() {
       setSimAgainState('top-gear', state);
       router.push('/top-gear');
     } catch {
-      setError('Failed to prepare the drop simulation.');
+      setError("Couldn't prepare the drop sim. Try again.");
     } finally {
       setPreparingTopGear(false);
     }
@@ -754,13 +754,13 @@ export default function WishlistPage() {
   const statusDataReady = activeSimcInput.trim().length >= 10 && !resolvedLoading;
   const counts = statusDataReady
     ? `${toObtainEntries.length} to obtain · ${readyEntries.length} ready to upgrade · ${completeEntries.length} complete`
-    : `${wishlist.length} saved roadmap item${wishlist.length === 1 ? '' : 's'}`;
+    : `${wishlist.length} saved item${wishlist.length === 1 ? '' : 's'}`;
 
   return (
     <div className="mobile-page-bottom space-y-6 pb-28">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div>
-          <h1 className="page-title">Gear roadmap</h1>
+          <h1 className="page-title">Wishlist</h1>
           <p className="text-sm text-zinc-400">{counts}</p>
           <p className="mt-1 text-xs text-zinc-400">
             Follow saved drops and owned upgrades here; use{' '}
@@ -847,8 +847,15 @@ export default function WishlistPage() {
 
       {wishlist.length === 0 ? (
         <div className="card p-8 text-center text-sm text-zinc-400">
-          No roadmap entries yet. Save target drops from Drop Finder or owned upgrades from Crest
-          Upgrades.
+          Your wishlist is empty. Save drops from{' '}
+          <Link href="/drop-finder" className="hover:text-gold text-zinc-200 underline">
+            Drop Finder
+          </Link>{' '}
+          or upgrades from{' '}
+          <Link href="/upgrade-compare" className="hover:text-gold text-zinc-200 underline">
+            Crest Upgrades
+          </Link>
+          .
         </div>
       ) : (
         <div className="space-y-6">

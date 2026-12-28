@@ -353,7 +353,7 @@ export default function SplashScreen({
                   className="flex w-full items-center justify-center gap-3 rounded-xl bg-blue-600 px-4 py-3 text-sm font-bold text-white shadow-lg shadow-blue-500/20 transition-all hover:bg-blue-500 active:scale-95"
                 >
                   <LogIn className="h-5 w-5" strokeWidth={2.25} />
-                  Login with Battle.net
+                  Sign in with Battle.net
                 </button>
                 {!isHostedPrivate && (
                   <button
@@ -499,8 +499,8 @@ export default function SplashScreen({
                     <>
                       <LogIn className="h-5 w-5" strokeWidth={2.25} />
                       {selectedCredentialId
-                        ? 'Login with Battle.net'
-                        : 'Save & Login with Battle.net'}
+                        ? 'Sign in with Battle.net'
+                        : 'Save and sign in with Battle.net'}
                     </>
                   )}
                 </button>
@@ -537,7 +537,7 @@ export default function SplashScreen({
                         {isBlizzardAuthOrApiIssue ? (
                           <>
                             <p>1. Blizzard API may be temporarily unavailable.</p>
-                            <p>2. Wait a few minutes, then click Try Again.</p>
+                            <p>2. Wait a few minutes, then click Try again.</p>
                           </>
                         ) : manualDownloadUrl ? (
                           <>
@@ -565,7 +565,7 @@ export default function SplashScreen({
                               3. Press Open Data Folder next to this message, then put the file
                               there.
                             </p>
-                            <p>4. Click Try Again.</p>
+                            <p>4. Click Try again.</p>
                           </>
                         )}
                       </div>
@@ -574,7 +574,7 @@ export default function SplashScreen({
                           onClick={onRetry}
                           className="rounded-xl border border-white/10 bg-white/5 px-4 py-2.5 text-sm font-semibold text-white transition-all hover:bg-white/10 active:scale-95"
                         >
-                          Try Again
+                          Try again
                         </button>
                         <button
                           onClick={openDataFolder}

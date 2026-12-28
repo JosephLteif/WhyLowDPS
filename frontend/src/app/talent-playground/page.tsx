@@ -285,7 +285,7 @@ export default function TalentPlaygroundPage() {
         const equipped =
           directCandidates[0] || findTalentStringDeep(activeLoadout) || findTalentStringDeep(activeSpec);
         if (!cancelled && equipped) {
-          setStarterBuilds([{ label: 'Currently Equipped', talentString: equipped }]);
+          setStarterBuilds([{ label: 'Current talents', talentString: equipped }]);
           setSelectedStarterTalent(equipped);
         }
       } catch {
@@ -690,7 +690,7 @@ export default function TalentPlaygroundPage() {
         )}
         {simcLoadouts.length > 0 && (
           <div className="mt-2 text-xs text-zinc-400">
-            Detected {simcLoadouts.length} loadout{simcLoadouts.length > 1 ? 's' : ''} in SimC input.
+            Detected {simcLoadouts.length} loadout{simcLoadouts.length > 1 ? 's' : ''} in your SimC export.
           </div>
         )}
         {error && <div className="mt-2 text-sm text-red-400">{error}</div>}

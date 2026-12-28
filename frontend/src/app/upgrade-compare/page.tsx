@@ -310,7 +310,7 @@ export default function UpgradeComparePage() {
         setComboComputing(false);
         setComboCountComputed(false);
         setComboLimitReached(false);
-        setComboError('Failed to calculate combinations. Try again.');
+        setComboError("Couldn't count the combinations. Try again.");
       }
     }, 300);
 
@@ -465,7 +465,7 @@ export default function UpgradeComparePage() {
   if (!hasCharacter) {
     return (
       <p className="py-6 text-center text-sm text-muted">
-        Paste your SimC addon export above to begin.
+        Paste your SimC export above to begin.
       </p>
     );
   }
@@ -670,7 +670,7 @@ export default function UpgradeComparePage() {
               limitReached={comboLimitReached}
               breakdown={
                 !comboComputing && !comboLimitReached && comboCount !== 0
-                  ? `${comboCount.toLocaleString()} normal combos | +1 Currently Equipped`
+                  ? `${comboCount.toLocaleString()} normal combos | +1 current gear`
                   : null
               }
             />

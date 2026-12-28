@@ -104,7 +104,7 @@ export const GUIDED_TOURS: GuidedTourDefinition[] = [
         target: 'onboarding-checklist',
         title: 'Start with the setup checklist',
         description:
-          'New users can follow these steps to prepare game data, connect character data, import a SimC profile, and run a first simulation.',
+          'New users can follow these steps to prepare game data, connect character data, import your character, and run a first simulation.',
         placement: 'top',
       },
       {
@@ -151,7 +151,7 @@ export const GUIDED_TOURS: GuidedTourDefinition[] = [
         target: 'simc-input',
         title: 'Paste your SimC export',
         description:
-          'Paste the full SimulationCraft addon export here. WhyLowDPS reads the profile and keeps it available for your next simulation.',
+          'Paste your full SimC export here. WhyLowDPS reads the profile and keeps it available for your next simulation.',
         placement: 'bottom',
       },
       ...SHARED_SIM_SETUP_STEPS,
@@ -175,7 +175,7 @@ export const GUIDED_TOURS: GuidedTourDefinition[] = [
         target: 'simc-input',
         title: 'Start with your character profile',
         description:
-          'Paste a full SimC addon export above. Top Gear uses it to understand your equipped gear, bags, talents, and current character.',
+          'Paste a full SimC export above. Top Gear uses it to understand your equipped gear, bags, talents, and current character.',
         placement: 'bottom',
         action: {
           type: 'input-target',
@@ -334,9 +334,9 @@ export const GUIDED_TOURS: GuidedTourDefinition[] = [
       {
         id: 'upgrade-plan',
         target: 'upgrade-plan',
-        title: 'Save owned upgrades to your roadmap',
+        title: 'Save owned upgrades to your wishlist',
         description:
-          'Save owned upgrade targets to your shared Wishlist roadmap, then return here whenever you want to simulate crest spending.',
+          'Save owned upgrade targets to your wishlist, then return here whenever you want to simulate crest spending.',
         placement: 'top',
       },
       {

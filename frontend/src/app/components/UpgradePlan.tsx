@@ -248,7 +248,7 @@ export default function UpgradePlan({
               )}
             </div>
             <p className="mt-0.5 text-[11px] text-zinc-500">
-              Save owned upgrade targets to your shared Wishlist roadmap; simulate them here.
+              Save owned upgrade targets to your wishlist, then simulate them here.
             </p>
           </div>
         </div>
@@ -291,9 +291,7 @@ export default function UpgradePlan({
       <div className="space-y-3 px-4 py-3">
         <div className="border-border bg-surface-2/40 flex flex-col gap-2 rounded-md border px-3 py-2.5 sm:flex-row sm:items-center sm:justify-between">
           <div className="min-w-0">
-            <p className="text-muted text-[11px] font-medium tracking-widest uppercase">
-              Gear Roadmap
-            </p>
+            <p className="text-muted text-[11px] font-medium tracking-widest uppercase">Wishlist</p>
             <p className="mt-0.5 text-[13px] text-zinc-300">
               {wishlistCount > 0
                 ? `${wishlistCount} item${wishlistCount === 1 ? '' : 's'} to acquire before upgrading.`
@@ -315,7 +313,7 @@ export default function UpgradePlan({
             href={wishlistHref}
             className="border-border hover:border-gold/40 hover:bg-gold/[0.08] hover:text-gold inline-flex shrink-0 items-center justify-center rounded-md border px-2.5 py-1.5 text-[11px] font-semibold text-zinc-300 transition-colors"
           >
-            Open Wishlist
+            Open wishlist
           </Link>
         </div>
 
@@ -332,8 +330,7 @@ export default function UpgradePlan({
               and add them here to build your prioritized upgrade list.
             </p>
             <p className="mt-1 text-[11px] text-zinc-500">
-              Wishlist is the shared roadmap for drops and upgrades; this page is where you simulate
-              crest spending.
+              Your wishlist holds drops and upgrades. This page simulates spending crests on them.
             </p>
           </div>
         ) : (

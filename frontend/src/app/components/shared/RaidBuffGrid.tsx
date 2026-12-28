@@ -22,7 +22,7 @@ interface RaidBuffGridProps {
 
 const SPELL_ICON_CACHE = new Map<number, string>();
 const SOURCE_TOOLTIPS: Record<string, string> = {
-  override: 'Present in the SimC input the user provided.',
+  override: 'Included in your SimC export.',
   manual: 'Set manually by the user.',
   default: 'Taken from the default settings.',
 };

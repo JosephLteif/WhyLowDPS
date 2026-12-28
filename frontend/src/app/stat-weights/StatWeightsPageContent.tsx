@@ -225,7 +225,7 @@ export function StatWeightsPageContent({ forcedMode }: StatWeightsPageContentPro
 
   const validate = useCallback(() => {
     if (simcInput.trim().length < 10) {
-      return 'SimC input is too short. Paste your full addon export.';
+      return 'This SimC export is too short. In game, type /simc and paste all of the text.';
     }
     if (mode === 'stat_plot') {
       if (plotStats.length === 0) return 'Choose at least one stat to plot.';

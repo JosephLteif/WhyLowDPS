@@ -738,7 +738,12 @@ export default function HistoryPage() {
   };
 
   const handleClear = async () => {
-    if (!confirm('Are you sure you want to clear ALL history?')) return;
+    if (
+      !confirm(
+        "Delete all finished, failed and cancelled sims, including pinned ones? This can't be undone."
+      )
+    )
+      return;
     try {
       await clearHistory();
       await refreshHistory();

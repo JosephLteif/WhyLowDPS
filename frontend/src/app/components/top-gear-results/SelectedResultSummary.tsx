@@ -23,7 +23,7 @@ export default function SelectedResultSummary({
     <div className="mt-1 flex flex-col gap-1 md:items-end">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm tabular-nums">
         {result.delta === 0 ? (
-          <span className="font-semibold text-zinc-200">Currently equipped</span>
+          <span className="font-semibold text-zinc-200">Current gear</span>
         ) : (
           <>
             <span className="font-semibold text-white">
@@ -32,7 +32,7 @@ export default function SelectedResultSummary({
               {baseDps > 0 && ` (${sign}${((result.delta / baseDps) * 100).toFixed(1)}%)`}
             </span>
             {margin != null && (
-              <span className="text-zinc-400" title="Differences smaller than this can be chance.">
+              <span className="text-zinc-400" title="Smaller differences may just be chance.">
                 ± {Math.round(margin).toLocaleString()}
               </span>
             )}

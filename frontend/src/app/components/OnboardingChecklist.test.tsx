@@ -84,7 +84,7 @@ describe('OnboardingChecklist', () => {
       '/settings?tab=data'
     );
     expect(
-      screen.getByRole('link', { name: /connect blizzard for character data/i })
+      screen.getByRole('link', { name: /add blizzard api credentials/i })
     ).toHaveAttribute('href', '/settings?tab=integrations');
   });
 
@@ -122,7 +122,7 @@ describe('OnboardingChecklist', () => {
     );
 
     expect(screen.getByText('1 of 3 steps complete.')).toBeInTheDocument();
-    expect(screen.queryByText('Connect Blizzard for character data')).not.toBeInTheDocument();
+    expect(screen.queryByText('Add Blizzard API credentials')).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: /game data is ready/i })).toHaveAttribute(
       'href',
       '/quick-sim'

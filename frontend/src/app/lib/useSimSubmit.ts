@@ -505,7 +505,7 @@ export function useSimSubmit({
           }
         }
       } catch (err: unknown) {
-        setError(err instanceof Error ? err.message : 'Failed to submit sim');
+        setError(err instanceof Error ? err.message : "Couldn't start the sim. Try again.");
       } finally {
         setSubmitting(false);
       }

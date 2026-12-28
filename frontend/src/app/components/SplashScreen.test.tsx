@@ -51,7 +51,7 @@ describe('SplashScreen credential flow', () => {
 
     await user.type(screen.getByPlaceholderText('Client ID'), 'client-id');
     await user.type(screen.getByPlaceholderText('Client Secret'), 'client-secret');
-    await user.click(screen.getByRole('button', { name: /save & login with battle\.net/i }));
+    await user.click(screen.getByRole('button', { name: /save and sign in with battle\.net/i }));
 
     await waitFor(() => {
       expect(setSystemCredentialsMock).toHaveBeenCalledWith('client-id', 'client-secret');
@@ -98,7 +98,7 @@ describe('SplashScreen credential flow', () => {
     render(<SplashScreen status="unauthenticated" progress="" />);
 
     await waitFor(() => expect(apiMocks.listBlizzardCredentialProfiles).toHaveBeenCalled());
-    await user.click(screen.getByRole('button', { name: /login with battle\.net/i }));
+    await user.click(screen.getByRole('button', { name: /sign in with battle\.net/i }));
 
     expect(loginMock).toHaveBeenCalledWith(undefined, undefined, 'profile-1');
   });

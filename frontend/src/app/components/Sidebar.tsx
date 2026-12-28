@@ -251,7 +251,7 @@ export default function Sidebar() {
         matchPaths: ['/characters', '/wishlist', '/talent-playground'],
         children: [
           { href: '/characters', label: 'Roster', description: 'Your Battle.net characters' },
-          { href: '/wishlist', label: 'Wishlist', description: 'Saved gear roadmap by character' },
+          { href: '/wishlist', label: 'Wishlist', description: 'Saved drops and upgrades' },
           {
             href: '/talent-playground',
             label: 'Talent Playground',

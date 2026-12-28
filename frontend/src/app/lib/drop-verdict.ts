@@ -44,7 +44,7 @@ export function getDropVerdict({
   if (!best) {
     return {
       kind: 'none',
-      title: 'Nothing to compare',
+      title: 'No difference found',
       detail: 'No drop gave a different result from your current gear.',
       delta: 0,
       percent: 0,

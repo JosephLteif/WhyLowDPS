@@ -412,7 +412,7 @@ export default function SimSharedConfig() {
           className={`space-y-3 ${detectedCharacterInfo ? 'border-border/70 border-t pt-4' : ''}`}
         >
         <div className="flex items-center justify-between">
-          <h2 className="section-title">SimC addon export</h2>
+          <h2 className="section-title">SimC export</h2>
           <SimcProfileDropdown
             historyDropdownRef={historyDropdownRef}
             historyDropdownOpen={historyDropdownOpen}
@@ -516,8 +516,8 @@ export default function SimSharedConfig() {
           isOpen={!!deleteProfileId}
           onClose={() => setDeleteProfileId(null)}
           onConfirm={handleDeleteProfile}
-          title="Delete SimC Profile"
-          message={`Are you sure you want to delete the saved SimC profile for ${deleteTargetProfile?.name || 'this character'}? This action cannot be undone.`}
+          title="Delete saved export"
+          message={`Delete the saved SimC export for ${deleteTargetProfile?.name || 'this character'}? This can't be undone.`}
           confirmLabel="Delete"
           cancelLabel="Cancel"
           variant="danger"

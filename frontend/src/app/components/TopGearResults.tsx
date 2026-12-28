@@ -488,7 +488,7 @@ export default function TopGearResults({
           ...prev,
           [profilesetName]: {
             status: 'error',
-            error: error instanceof Error ? error.message : 'Failed to load exact stats.',
+            error: "Couldn't get exact stats. Try again.",
           },
         }));
       }
@@ -556,7 +556,7 @@ export default function TopGearResults({
           ...prev,
           [profilesetName]: {
             status: 'error',
-            error: error instanceof Error ? error.message : 'Failed to start stats sim.',
+            error: "Couldn't start the stats sim. Try again.",
           },
         }));
       }
@@ -627,7 +627,7 @@ export default function TopGearResults({
             [profilesetName]: {
               status: 'error',
               jobId: cachedJobId,
-              error: error instanceof Error ? error.message : 'Failed to load cached stats sim.',
+              error: "Couldn't open the saved stats sim. Try again.",
             },
           }));
         });
@@ -997,9 +997,9 @@ export default function TopGearResults({
                 <SimStatsComparisonCard
                   current={simulatedStats}
                   simulated={selectedExactSimulatedStats}
-                  title="Base and selected stats"
-                  description="Base is the currently equipped simulated profile from the main Top Gear run. Selected is the exact follow-up simulation for the row you chose."
-                  currentLabel="Base"
+                  title="Stats: current gear and selected"
+                  description="Compares your current gear with the row you selected."
+                  currentLabel="Current gear"
                   simulatedLabel="Selected"
                 />
               ) : (
@@ -1008,8 +1008,7 @@ export default function TopGearResults({
                     <div className="space-y-1">
                       <h3 className="section-title">Exact stats</h3>
                       <p className="max-w-xl text-2xs leading-5 text-zinc-400">
-                        Load an exact follow-up sim for the selected Top Gear row to compare it
-                        against the base simulated profile from the main Top Gear run.
+                        Run a short extra sim to compare this setup&apos;s stats with your current gear.
                       </p>
                     </div>
                     {canLoadSelectedExactStats ? (
@@ -1022,29 +1021,20 @@ export default function TopGearResults({
                         className="btn-sm shrink-0 disabled:cursor-wait"
                       >
                         {selectedExactStatsEntry?.status === 'loading'
-                          ? 'Loading exact stats...'
-                          : 'Load exact stats'}
+                          ? 'Simulating…'
+                          : 'Get exact stats'}
                       </button>
                     ) : null}
                   </div>
-                  <div className="space-y-3 px-4 py-5 sm:px-5">
-                    <p className="text-xs text-zinc-300">
-                      {!canLoadSelectedExactStats
-                        ? 'Exact stats are unavailable for this older result. Run Top Gear again to enable row-specific stat snapshots.'
-                        : selectedResultName && selectedResultName !== results[0]?.name
-                          ? `Exact stats for "${selectedResultName}" have not been loaded yet.`
-                          : 'The top result exact stats are being prepared or can be loaded on demand.'}
+                  {!canLoadSelectedExactStats ? (
+                    <p className="px-4 py-4 text-xs text-zinc-300 sm:px-5">
+                      Exact stats aren&apos;t available for this row.
                     </p>
-                    {selectedExactStatsEntry?.status === 'error' ? (
-                      <p className="text-2xs text-red-300">
-                        {selectedExactStatsEntry.error || 'Failed to load exact stats.'}
-                      </p>
-                    ) : null}
-                    <p className="text-2xs text-zinc-400">
-                      Exact stats are loaded only on demand and cached for this sim for future
-                      opens.
+                  ) : selectedExactStatsEntry?.status === 'error' ? (
+                    <p role="alert" className="px-4 py-4 text-xs text-red-300 sm:px-5">
+                      {selectedExactStatsEntry.error || "Couldn't get exact stats. Try again."}
                     </p>
-                  </div>
+                  ) : null}
                 </div>
               )}
             </div>

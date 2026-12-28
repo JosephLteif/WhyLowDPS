@@ -659,7 +659,7 @@ export default function TopHeader() {
                   onClick={handleLoginClick}
                   className="rounded-lg bg-[#0074e0] px-4 py-1.5 text-xs font-semibold text-white shadow-sm transition-colors hover:bg-[#005fb8]"
                 >
-                  Login with Battle.net
+                  Sign in with Battle.net
                 </button>
               ))}
           </div>

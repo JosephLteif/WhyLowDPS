@@ -159,13 +159,13 @@ function CharacterCard({
                     href={`/talent-playground?char=${encodeURIComponent(characterId(char))}`}
                     className="block w-full rounded px-2 py-1.5 text-left text-xs text-zinc-200 hover:bg-white/10"
                   >
-                    Open Talents
+                    Open talents
                   </Link>
                   <Link
                     href={wishlistHrefForCharacter(char)}
                     className="block w-full rounded px-2 py-1.5 text-left text-xs text-zinc-200 hover:bg-white/10"
                   >
-                    Open Wishlist
+                    Open wishlist
                   </Link>
                   <div className="my-1 h-px bg-white/10" />
                   <button

@@ -1135,7 +1135,7 @@ export default function DropFinderPage() {
               typeof estimatedComboBreakdown !== 'number'
                 ? `${estimatedComboBreakdown.gearCombos.toLocaleString()} normal${
                     estimatedComboBreakdown.gearCombos === 1 ? ' combo' : ' combos'
-                  } | +1 Currently Equipped${
+                  } | +1 current gear${
                     estimatedComboBreakdown.autoCatalystCombos > 0
                       ? ` | ${estimatedComboBreakdown.autoCatalystCombos} Auto Catalyst`
                       : ''

@@ -218,7 +218,7 @@ export default function DungeonRoutesPage() {
   };
 
   const handleDelete = async (id: string) => {
-    if (!window.confirm('Are you sure you want to delete this route?')) return;
+    if (!window.confirm("Delete this route? This can't be undone.")) return;
     setDeletingRouteId(id);
     try {
       await deleteSavedRoute(id);
@@ -310,7 +310,7 @@ export default function DungeonRoutesPage() {
           onClick={() => setIsModalOpen(true)}
           className="bg-gold hover:bg-gold/90 hover:shadow-gold/20 rounded-xl px-6 py-3 text-[15px] font-bold text-black transition-all hover:shadow-lg"
         >
-          Add Route
+          Add route
         </button>
       </div>
 
@@ -352,7 +352,7 @@ export default function DungeonRoutesPage() {
 
         <div className="flex flex-col gap-1.5">
           <label className="text-[11px] font-bold tracking-wider text-zinc-500 uppercase">
-            Sort By
+            Sort by
           </label>
           <select
             value={sortBy}
@@ -405,7 +405,7 @@ export default function DungeonRoutesPage() {
                             href="/dungeons"
                             className="text-gold/90 hover:text-gold text-xs font-semibold transition-colors hover:underline"
                           >
-                            Open Dungeon
+                            Open dungeon
                           </Link>
                         );
                       })()}
@@ -416,7 +416,7 @@ export default function DungeonRoutesPage() {
                       onClick={() => setViewingRoute(route)}
                       className="rounded-lg border border-white/10 bg-white/5 px-2 py-1 text-[11px] font-bold text-zinc-400 transition-all hover:border-white/20 hover:text-white"
                     >
-                      View Details
+                      View details
                     </button>
                     {route.level && (
                       <span className="rounded-lg bg-sky-500/10 px-2.5 py-1 text-xs font-black text-sky-400 tabular-nums">
@@ -552,7 +552,7 @@ export default function DungeonRoutesPage() {
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div className="flex flex-col gap-1.5">
                   <label className="text-xs font-bold tracking-wider text-zinc-500 uppercase">
-                    Route Name
+                    Route name
                   </label>
                   <input
                     required
@@ -592,7 +592,7 @@ export default function DungeonRoutesPage() {
               {selectedDungeonId === 'other' && (
                 <div className="flex flex-col gap-1.5">
                   <label className="text-xs font-bold tracking-wider text-zinc-500 uppercase">
-                    Custom Dungeon Name
+                    Custom dungeon name
                   </label>
                   <input
                     required

@@ -748,7 +748,7 @@ export default function TopGearPage() {
           setComboComputing(false);
           setComboCountComputed(false);
           setComboLimitReached(false);
-          setComboError('Failed to calculate combinations. Try selecting fewer items.');
+          setComboError("Couldn't count the combinations. Try selecting fewer items.");
           return;
         }
         const data = await res.json();
@@ -772,7 +772,7 @@ export default function TopGearPage() {
           setComboComputing(false);
           setComboCountComputed(false);
           setComboLimitReached(false);
-          setComboError('Failed to calculate combinations. Try selecting fewer items.');
+          setComboError("Couldn't count the combinations. Try selecting fewer items.");
         }
       }
     };
@@ -1050,7 +1050,7 @@ export default function TopGearPage() {
           <p className="py-6 text-center text-sm text-muted">
             {resolving
               ? 'Resolving gear...'
-              : 'Paste your SimC addon export above to see gear options.'}
+              : 'Paste your SimC export above to see gear options.'}
           </p>
         )}
       </div>

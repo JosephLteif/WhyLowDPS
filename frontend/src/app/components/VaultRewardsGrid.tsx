@@ -18,7 +18,7 @@ export default function VaultRewardsGrid({ items }: { items: VaultRewardItem[] }
   );
 
   if (items.length === 0) {
-    return <p className="text-[11px] italic text-zinc-600">No vault item lines found in the latest saved SimC profile.</p>;
+    return <p className="text-[11px] italic text-zinc-600">Your latest saved SimC export has no vault items.</p>;
   }
 
   return (

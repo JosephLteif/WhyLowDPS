@@ -549,7 +549,7 @@ export default function ResultRow({
               return (
                 <div className="flex min-w-0 flex-wrap items-center gap-2">
                   <span className="text-base font-semibold text-zinc-100">
-                    Currently equipped
+                    Current gear
                   </span>
                   {talentBadge}
                   {consumableBadges.length > 0 ? (

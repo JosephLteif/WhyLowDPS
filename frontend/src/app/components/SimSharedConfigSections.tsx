@@ -265,7 +265,7 @@ export function DungeonInfoBar({
                 }}
                 className="flex shrink-0 items-center gap-1.5 rounded-lg border border-white/10 bg-white/5 px-2 py-1 text-xs font-bold text-zinc-300 transition-all hover:border-white/20 hover:bg-white/10 hover:text-white"
               >
-                View Details
+                View details
               </button>
               {onSave && (
                 <button
@@ -400,7 +400,7 @@ export function FightSetupOptions() {
         }`}
       >
         <div className="space-y-2">
-          <label className="label-text">Fight Style</label>
+          <label className="label-text">Fight style</label>
             <FightStyleSelector
               value={fightStyle}
               onChange={setFightStyle}
@@ -410,7 +410,7 @@ export function FightSetupOptions() {
 
         {showFightLength && (
           <div className="space-y-2">
-            <label className="label-text">Fight Length</label>
+            <label className="label-text">Fight length</label>
             <div className="flex items-center gap-3">
               <input
                 type="range"
@@ -430,7 +430,7 @@ export function FightSetupOptions() {
 
         {showTargetCount && (
           <div className="space-y-2">
-            <label className="label-text">Number of Bosses</label>
+            <label className="label-text">Number of bosses</label>
             <div className="flex items-center gap-3">
               <input
                 type="range"
@@ -897,7 +897,7 @@ export function ConsumablesAndRaidBuffsOptions() {
 
             <div className="space-y-3 rounded-lg border border-border/70 bg-surface-2/70 p-3.5">
               <div>
-                <p className="text-base font-medium text-zinc-100">Raid Buffs</p>
+                <p className="text-base font-medium text-zinc-100">Raid buffs</p>
                 <p className="text-sm text-zinc-300">
                   Control default raid buffs for normal sims.
                 </p>
@@ -1100,7 +1100,7 @@ function ExpertToggle({
             }`}
           />
         </div>
-        <span className="text-base font-medium text-zinc-100">Expert Mode</span>
+        <span className="text-base font-medium text-zinc-100">Expert mode</span>
         {!open && hasContent && (
           <span className="rounded-md bg-gold/10 px-1.5 py-0.5 text-xs font-medium text-gold">
             Modified
@@ -1132,7 +1132,7 @@ function ExpertToggle({
           <textarea
             value={expertValues[activeTab]}
             onChange={(e) => expertSetters[activeTab](e.target.value)}
-            placeholder={`Paste ${activeTabInfo.label.toLowerCase()} SimC input here...`}
+            placeholder={`Paste ${activeTabInfo.label.toLowerCase()} SimC lines here…`}
             className="input-field h-32 resize-y font-mono text-sm leading-relaxed"
           />
           <p className="text-sm text-zinc-200">{activeTabInfo.desc}</p>

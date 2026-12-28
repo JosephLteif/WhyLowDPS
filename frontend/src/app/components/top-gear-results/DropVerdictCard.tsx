@@ -52,7 +52,7 @@ export default function DropVerdictCard({
     details.push([
       'Margin of error',
       `± ${Math.round(margin).toLocaleString()} DPS`,
-      'Differences smaller than this can be chance.',
+      'Smaller differences may just be chance.',
     ]);
   }
   if (showsGain) details.push(['Current gear', `${Math.round(baseDps).toLocaleString()} DPS`]);

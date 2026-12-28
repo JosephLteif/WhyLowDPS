@@ -83,8 +83,8 @@ export default function OnboardingChecklist() {
         },
         {
           done: hasCharacter || state.simulationReady,
-          label: 'Import a SimC profile',
-          href: '/quick-sim',
+          label: 'Import your character',
+          href: '/top-gear',
           icon: UserRound,
         },
         {
@@ -103,14 +103,14 @@ export default function OnboardingChecklist() {
         },
         {
           done: state.credentialsReady,
-          label: 'Connect Blizzard for character data',
+          label: 'Add Blizzard API credentials',
           href: '/settings?tab=integrations',
           icon: KeyRound,
         },
         {
           done: state.profileReady,
-          label: 'Import a SimC character profile',
-          href: '/quick-sim',
+          label: 'Import your character',
+          href: '/top-gear',
           icon: UserRound,
         },
         {
@@ -147,7 +147,7 @@ export default function OnboardingChecklist() {
             href="/top-gear"
             className="rounded-lg bg-gold px-3 py-2 text-sm font-semibold text-black transition-colors hover:bg-gold-light"
           >
-            Paste my character
+            Import my character
           </Link>
           <button
             type="button"

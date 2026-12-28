@@ -139,7 +139,7 @@ export default function RouteDetailsModal({
                       onClick={() => router.push('/dungeons')}
                       className="text-gold hover:text-gold/80 text-xs font-semibold transition-colors hover:underline"
                     >
-                      Open Dungeon
+                      Open dungeon
                     </button>
                   </>
                 ) : null}
@@ -159,7 +159,7 @@ export default function RouteDetailsModal({
         <div className="grid grid-cols-2 gap-px bg-white/5 sm:grid-cols-3 xl:grid-cols-6">
           <div className="bg-zinc-950 p-4 text-center">
             <p className="text-[10px] font-black tracking-widest text-zinc-600 uppercase">
-              Dungeon Timer
+              Dungeon timer
             </p>
             <p className="mt-1 text-xl font-bold text-amber-400">
               {timerSeconds > 0 ? formatTime(timerSeconds) : '-'}
@@ -175,13 +175,13 @@ export default function RouteDetailsModal({
           </div>
           <div className="bg-zinc-950 p-4 text-center">
             <p className="text-[10px] font-black tracking-widest text-zinc-600 uppercase">
-              Total Pulls
+              Total pulls
             </p>
             <p className="mt-1 text-xl font-bold text-white">{info.pullCount}</p>
           </div>
           <div className="bg-zinc-950 p-4 text-center">
             <p className="text-[10px] font-black tracking-widest text-zinc-600 uppercase">
-              Bloodlust Usage
+              Bloodlust usage
             </p>
             <p className="mt-1 text-xl font-bold text-red-400">
               {info.pulls.filter((p) => p.bloodlust).length}x
@@ -314,11 +314,11 @@ export default function RouteDetailsModal({
           <div className="flex items-center gap-4 text-xs font-medium text-zinc-500">
             <div className="flex items-center gap-2">
               <div className="h-3 w-3 rounded-full border border-amber-500/40 bg-amber-500/20" />
-              <span>Boss Encounter</span>
+              <span>Boss encounter</span>
             </div>
             <div className="flex items-center gap-2">
               <div className="h-3 w-3 rounded bg-red-500 shadow-sm" />
-              <span>Bloodlust Target</span>
+              <span>Bloodlust target</span>
             </div>
           </div>
           <div className="flex gap-3">

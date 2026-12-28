@@ -211,13 +211,13 @@ export default function ResultInsights({ dps, dpsError, iterations }: ResultInsi
         className="flex w-full items-center justify-between gap-4 px-5 py-4 text-left transition-colors hover:bg-white/[0.03]"
       >
         <div>
-          <h3 className="section-title">Result insights</h3>
+          <h3 className="section-title">How much DPS varies</h3>
           <p className="text-muted mt-1 text-sm">
-            See the expected run-to-run spread before deciding whether a gain is worth acting on.
+            See how much DPS can change from one simulated fight to the next.
           </p>
         </div>
         <div className="flex shrink-0 items-center gap-3">
-          <span className="text-xs text-sky-300">Normal approximation</span>
+          <span className="text-xs text-sky-300">Estimate</span>
           <ChevronDown
             className={`h-4 w-4 text-zinc-400 transition-transform duration-200 ${open ? 'rotate-180' : ''}`}
             strokeWidth={2}
@@ -239,12 +239,12 @@ export default function ResultInsights({ dps, dpsError, iterations }: ResultInsi
                 />
               ) : (
                 <p className="text-muted py-10 text-center text-sm">
-                  This result reported no measurable run-to-run spread.
+                  This sim did not report how much DPS varies.
                 </p>
               )}
               <p className="text-muted mt-1 text-xs">
-                Shaded range: estimated P5-P95. The distribution is reconstructed from the reported
-                standard deviation; it is not a raw sample histogram.
+                The shaded area holds about 9 in 10 fights. It is estimated from the average and
+                spread, not from individual fights.
               </p>
             </div>
 
@@ -271,15 +271,15 @@ export default function ResultInsights({ dps, dpsError, iterations }: ResultInsi
 
               <div className="border-border/60 border-t pt-4">
                 <p className="text-muted mb-2 text-xs font-medium">
-                  95% confidence interval for the mean
+                  Likely average DPS (95% confidence)
                 </p>
                 <p className="text-lg text-zinc-100 tabular-nums">
                   {formatDps(summary.confidenceInterval.low)} -{' '}
                   {formatDps(summary.confidenceInterval.high)} DPS
                 </p>
                 <p className="text-muted mt-1 text-xs">
-                  Based on {summary.iterations.toLocaleString()} iterations and +/-
-                  {formatDps(summary.standardDeviation)} DPS standard deviation.
+                  Based on {summary.iterations.toLocaleString()} iterations. Single fights usually
+                  land within ±{formatDps(summary.standardDeviation)} DPS of the average.
                 </p>
               </div>
             </div>

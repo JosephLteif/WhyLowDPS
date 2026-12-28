@@ -101,7 +101,7 @@ describe('UpgradePlan', () => {
     render(<UpgradePlan {...props} />);
 
     expect(screen.getByText('1 item to acquire before upgrading.')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Open Wishlist' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'Open wishlist' })).toHaveAttribute(
       'href',
       '/wishlist?owner=us%3Atest-realm%3Atest'
     );

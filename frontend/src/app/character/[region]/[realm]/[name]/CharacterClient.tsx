@@ -527,7 +527,7 @@ export default function CharacterClient() {
           onClick={() => fetchCharacterData(true)}
           className="rounded-lg bg-zinc-800 px-6 py-2 text-sm font-bold text-zinc-200 transition-colors hover:bg-zinc-700"
         >
-          Try Again
+          Try again
         </button>
       </div>
     );
@@ -613,7 +613,7 @@ export default function CharacterClient() {
                 className="ml-2 flex items-center gap-1.5 rounded border border-rose-400/35 bg-rose-500/15 px-3 py-1 text-xs font-bold text-rose-200 backdrop-blur-sm hover:bg-rose-500/25 active:scale-95"
               >
                 <Heart className="h-4 w-4" strokeWidth={2} />
-                Open Wishlist
+                Open wishlist
               </Link>
             ) : null}
             {savedProfiles.length > 0 && (
@@ -742,8 +742,8 @@ export default function CharacterClient() {
         isOpen={deleteModalOpen}
         onClose={() => setDeleteModalOpen(false)}
         onConfirm={handleDeleteProfiles}
-        title="Delete SimC Profiles"
-        message={`Are you sure you want to delete all saved SimC profiles for ${profileName}? This action cannot be undone.`}
+        title="Delete saved exports"
+        message={`Delete all saved SimC exports for ${profileName}? This can't be undone.`}
         confirmLabel="Delete"
         cancelLabel="Cancel"
         variant="danger"

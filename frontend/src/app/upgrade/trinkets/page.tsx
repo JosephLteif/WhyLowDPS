@@ -724,7 +724,7 @@ export default function UpgradeTrinketsPage() {
 
   const validate = useCallback(() => {
     if (simcInput.trim().length < 10)
-      return 'SimC input is too short. Paste your full addon export.';
+      return 'This SimC export is too short. In game, type /simc and paste all of the text.';
     if (selectedSources.length === 0) return 'Pick at least one trinket source.';
     if (simMode === 'lock_trinket1' && equippedTrinket1.itemId <= 0) {
       return 'Could not detect your equipped Trinket 1 from the SimC export.';
@@ -805,7 +805,7 @@ export default function UpgradeTrinketsPage() {
   if (!hasCharacter) {
     return (
       <p className="py-6 text-center text-sm text-muted">
-        Paste your SimC addon export above to use Upgrade Trinkets.
+        Paste your SimC export above to use Upgrade Trinkets.
       </p>
     );
   }

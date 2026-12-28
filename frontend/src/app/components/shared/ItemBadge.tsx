@@ -56,6 +56,8 @@ export default function ItemBadge({
             data-wowhead={wowheadData}
             title={wowheadData ? undefined : title || text}
             className="shrink-0"
+            aria-hidden="true"
+            tabIndex={-1}
             target="_blank"
             rel="noopener noreferrer"
             onClick={(e) => e.preventDefault()}

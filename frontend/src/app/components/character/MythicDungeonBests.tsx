@@ -12,14 +12,14 @@ export default function MythicDungeonBests({
       <h4 className="text-xs font-bold tracking-wider text-zinc-400 uppercase">
         Season dungeon bests
       </h4>
-      <p className="mt-1 mb-3 text-[11px] text-zinc-500">
+      <p className="mt-1 mb-3 text-[11px] text-zinc-400">
         {seasonLoaded
           ? 'Highest completed key per dungeon this season. Fastest run breaks ties.'
           : 'Season records unavailable. Showing available runs.'}
       </p>
       {dungeons.length ? (
         <table className="w-full table-fixed text-left text-xs">
-          <thead className="text-[11px] text-zinc-500">
+          <thead className="text-[11px] text-zinc-400">
             <tr>
               <th scope="col" className="pb-2 font-medium">
                 Dungeon
@@ -76,7 +76,7 @@ export default function MythicDungeonBests({
           </tbody>
         </table>
       ) : (
-        <p className="text-xs text-zinc-500">No dungeon runs available.</p>
+        <p className="text-xs text-zinc-400">No dungeon runs available.</p>
       )}
     </section>
   );

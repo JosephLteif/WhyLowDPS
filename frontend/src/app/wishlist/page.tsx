@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Check, RotateCcw } from 'lucide-react';
 import ErrorAlert from '../components/ErrorAlert';
+import { useAuth } from '../components/AuthContext';
 import { useSimContext } from '../components/SimContext';
 import { API_URL, fetchJson, listCharacterProfiles } from '../lib/api';
 import {
@@ -353,6 +354,7 @@ function buildSourceTagLinks(
 export default function WishlistPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
+  const { lightMode } = useAuth();
   const { simcInput, setSimcInput } = useSimContext();
   const [wishlist, setWishlist] = useState<WishlistItem[]>([]);
   const [owners, setOwners] = useState<WishlistOwnerSummary[]>([]);
@@ -419,6 +421,10 @@ export default function WishlistPage() {
   useEffect(() => setWishlist(loadWishlist(selectedOwnerKey)), [selectedOwnerKey]);
 
   useEffect(() => {
+    if (lightMode) {
+      setBnetCharacters([]);
+      return;
+    }
     let cancelled = false;
     fetchJson<{ characters?: BnetCharacter[] } | BnetCharacter[]>(
       `${API_URL}/api/bnet/user/characters`
@@ -434,7 +440,7 @@ export default function WishlistPage() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [lightMode]);
 
   useEffect(() => {
     let cancelled = false;

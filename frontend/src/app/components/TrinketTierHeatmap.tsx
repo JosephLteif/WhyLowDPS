@@ -482,7 +482,7 @@ export default function TrinketTierHeatmap({
           Baseline DPS: {Math.round(baseDps).toLocaleString()}.
         </p>
         {typeof elapsedSeconds === 'number' && elapsedSeconds > 0 ? (
-          <p className="mt-1 text-xs text-zinc-500">
+          <p className="mt-1 text-xs text-zinc-400">
             Elapsed: {(elapsedSeconds / 60).toFixed(1)} minutes
           </p>
         ) : null}
@@ -547,7 +547,7 @@ export default function TrinketTierHeatmap({
               </label>
               <div className="relative min-w-[min(100%,18rem)]">
                 <Search
-                  className="pointer-events-none absolute top-1/2 left-2.5 h-4 w-4 -translate-y-1/2 text-zinc-500"
+                  className="pointer-events-none absolute top-1/2 left-2.5 h-4 w-4 -translate-y-1/2 text-zinc-400"
                   aria-hidden="true"
                 />
                 <input
@@ -611,7 +611,7 @@ export default function TrinketTierHeatmap({
                             />
                             {item.label}
                           </a>
-                          {idx === 0 ? <span className="text-zinc-500">+</span> : null}
+                          {idx === 0 ? <span className="text-zinc-400">+</span> : null}
                         </span>
                       );
                     })}
@@ -810,13 +810,13 @@ export default function TrinketTierHeatmap({
                 <p className="text-[11px] font-medium tracking-wider text-zinc-400 uppercase">
                   Ranked Pair Results
                 </p>
-                <p className="text-[11px] text-zinc-500">
+                <p className="text-[11px] text-zinc-400">
                   Two trinkets per row, sorted by DPS gain.
                 </p>
               </div>
               <div className="space-y-1.5">
                 {filteredRankedTrinketPairs.length === 0 ? (
-                  <p className="border-border rounded border border-dashed px-3 py-4 text-center text-xs text-zinc-500">
+                  <p className="border-border rounded border border-dashed px-3 py-4 text-center text-xs text-zinc-400">
                     No trinket pairs match &quot;{searchQuery}&quot;.
                   </p>
                 ) : (
@@ -865,7 +865,7 @@ export default function TrinketTierHeatmap({
                             />
                             <span className="truncate">{pair.leftItem.label}</span>
                           </a>
-                          <span className="text-zinc-500">+</span>
+                          <span className="text-zinc-400">+</span>
                           <a
                             href={
                               pair.rightItem.itemId > 0 ? getWowheadUrl(pair.rightItem.itemId) : '#'
@@ -976,7 +976,7 @@ export default function TrinketTierHeatmap({
                 Tier Priority
               </h5>
               {tierSlotPriority.length === 0 ? (
-                <p className="text-xs text-zinc-500">Not enough tier data yet.</p>
+                <p className="text-xs text-zinc-400">Not enough tier data yet.</p>
               ) : (
                 <ol className="space-y-1.5 text-xs text-zinc-200">
                   {tierSlotPriority.map((entry, idx) => (

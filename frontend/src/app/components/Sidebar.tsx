@@ -477,6 +477,7 @@ export default function Sidebar() {
       )}
       <aside
         aria-label="App navigation"
+        inert={isNarrowViewport && !isMobileOpen}
         className={`border-border bg-surface fixed bottom-0 left-0 z-50 flex flex-col justify-between border-r pt-3 pb-4 shadow-2xl transition-all duration-200 ${
           isCollapsed ? 'w-20' : 'w-[min(18rem,calc(100vw-1rem))] xl:w-72'
         } ${isMobileOpen ? 'translate-x-0' : '-translate-x-full xl:translate-x-0'}`}

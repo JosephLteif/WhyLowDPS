@@ -229,7 +229,7 @@ export default function ConsumableMatrixChart({
                       )}
                       <span className="truncate">{displayName}</span>
                       {quality ? <QualityBadge quality={quality} /> : null}
-                      {tier ? <span className="text-[11px] text-zinc-500">{tier}</span> : null}
+                      {tier ? <span className="text-[11px] text-zinc-400">{tier}</span> : null}
                     </a>
                   </div>
                   <span className={row.delta >= 0 ? 'text-emerald-300' : 'text-red-300'}>

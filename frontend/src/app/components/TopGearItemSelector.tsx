@@ -41,6 +41,7 @@ import {
 import { useTopGearLimitWarnings } from './top-gear/useTopGearLimitWarnings';
 import { useTopGearState } from './top-gear/useTopGearState';
 import StickyPageHeader from './StickyPageHeader';
+import { useNotifications } from './shared/NotificationSystem';
 
 interface TopGearItemSelectorProps {
   resolved: ResolveGearResponse;
@@ -302,6 +303,7 @@ export default function TopGearItemSelector({
   const [loadingOtherTierOptions, setLoadingOtherTierOptions] = useState(false);
   const [isVariantStudioOpen, setVariantStudioOpen] = useState(false);
   const [showAllLowLevelByGroup, setShowAllLowLevelByGroup] = useState<Record<string, boolean>>({});
+  const { notify } = useNotifications();
   const [contextMenu, setContextMenu] = useState<{
     item: ResolvedItem;
     x: number;
@@ -545,13 +547,19 @@ export default function TopGearItemSelector({
         }
       };
 
+      // A key press has no pointer position, so open next to the button instead.
+      const fromKeyboard = event.clientX === 0 && event.clientY === 0;
+      const buttonRect = event.currentTarget.getBoundingClientRect();
+      const x = fromKeyboard ? buttonRect.left : event.clientX;
+      const y = fromKeyboard ? buttonRect.bottom : event.clientY;
+
       const openAsync = async () => {
         const canAddGem = globalAffixesEnabled ? false : getGemAvailability(item);
         const canAddEnchant = globalAffixesEnabled ? false : await getEnchantAvailability(item);
         setContextMenu({
           item,
-          x: event.clientX,
-          y: event.clientY,
+          x,
+          y,
           availability: {
             canAddEnchant,
             canAddGem,
@@ -1129,8 +1137,10 @@ export default function TopGearItemSelector({
 
       const nextResolved = { ...resolved, slots: { ...resolved.slots } };
       slots.forEach((s) => {
+        // An empty slot, such as the off hand next to a staff, is missing from the export.
+        nextResolved.slots[s] ??= { equipped: null, alternatives: [] };
         const targetSlot = nextResolved.slots[s];
-        if (targetSlot && !targetSlot.alternatives.find((a) => a.uid === uid)) {
+        if (!targetSlot.alternatives.find((a) => a.uid === uid)) {
           const slotUid = makeUid({
             item_id: item.item_id,
             bonus_ids: bonusIds,
@@ -1172,6 +1182,11 @@ export default function TopGearItemSelector({
       rememberLimitWarningCandidate(lastAddedUid, Boolean(embellishment));
       onItemAdded(slot, newItem.simc_string, 'bags');
       setAddItemOpen(false);
+      notify({
+        title: `Added ${item.name}`,
+        description: 'It is selected for this comparison.',
+        variant: 'success',
+      });
     },
     [
       resolved,
@@ -1181,6 +1196,7 @@ export default function TopGearItemSelector({
       onItemAdded,
       setAddItemOpen,
       rememberLimitWarningCandidate,
+      notify,
     ]
   );
 

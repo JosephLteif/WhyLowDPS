@@ -36,7 +36,7 @@ export default function SimReturnNotice({
           <button
             type="button"
             onClick={onDismiss}
-            className="rounded-md p-1 text-zinc-500 transition-colors hover:bg-white/5 hover:text-zinc-200"
+            className="rounded-md p-1 text-zinc-400 transition-colors hover:bg-white/5 hover:text-zinc-200"
             aria-label="Dismiss notification"
           >
             <X className="h-4 w-4" strokeWidth={2} />

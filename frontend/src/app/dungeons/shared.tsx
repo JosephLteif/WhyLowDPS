@@ -179,7 +179,7 @@ export function DungeonCard({
 
         {dungeon.encounters && dungeon.encounters.length > 0 ? (
           <div className="mt-4">
-            <p className="text-xs font-semibold uppercase tracking-wide text-zinc-500">
+            <p className="text-xs font-semibold uppercase tracking-wide text-zinc-400">
               {encounterCount} encounters
             </p>
             <ul className="mt-4 space-y-2 text-sm text-zinc-200">

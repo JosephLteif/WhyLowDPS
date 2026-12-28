@@ -109,7 +109,7 @@ export default function CharacterOverviewCard({
               <OverviewRow key={detail.label} label={detail.label} value={detail.value} />
             ))
           ) : (
-            <p className="text-[11px] text-zinc-600 italic">
+            <p className="text-[11px] text-zinc-400 italic">
               Additional profile details unavailable.
             </p>
           )}
@@ -162,7 +162,7 @@ export default function CharacterOverviewCard({
             />
           ))}
           {primaryProfessions.length === 0 && secondaryProfessions.length === 0 ? (
-            <p className="text-[11px] text-zinc-600 italic">Profession data unavailable.</p>
+            <p className="text-[11px] text-zinc-400 italic">Profession data unavailable.</p>
           ) : null}
         </div>
       </SectionCard>

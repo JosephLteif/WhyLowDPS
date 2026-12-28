@@ -31,6 +31,8 @@ export type GuidedTourStep = {
   description: string;
   placement?: 'top' | 'right' | 'bottom' | 'left' | 'center';
   action?: GuidedTourStepAction;
+  /** Leave this step out when its target is not on the page. */
+  optional?: boolean;
 };
 
 export type GuidedTourDefinition = {
@@ -86,6 +88,7 @@ export const GUIDED_TOURS: GuidedTourDefinition[] = [
       {
         id: 'navigation',
         target: 'nav-sim',
+        optional: true,
         title: 'Move around from the sidebar',
         description:
           'Use the sidebar to switch between simulations, upgrades, analysis, dungeons, and your saved history. Sections can be expanded and customized.',
@@ -94,6 +97,7 @@ export const GUIDED_TOURS: GuidedTourDefinition[] = [
       {
         id: 'character-search',
         target: 'character-search',
+        optional: true,
         title: 'Search for a player',
         description:
           'Enter a character name, choose the region and realm, then press Go to open that player’s character page. This is separate from App search, which finds pages and actions.',
@@ -102,6 +106,7 @@ export const GUIDED_TOURS: GuidedTourDefinition[] = [
       {
         id: 'getting-started',
         target: 'onboarding-checklist',
+        optional: true,
         title: 'Start with the setup checklist',
         description:
           'New users can follow these steps to prepare game data, connect character data, import your character, and run a first simulation.',
@@ -126,6 +131,7 @@ export const GUIDED_TOURS: GuidedTourDefinition[] = [
       {
         id: 'whats-new',
         target: 'profile-menu',
+        optional: true,
         title: 'Open What’s New from your profile',
         description:
           'Open your profile menu, then choose What’s new to read the latest improvements without leaving the app.',
@@ -616,7 +622,8 @@ export function useGuidedTour(): GuidedTourContextValue {
 
 export function GuidedTourProvider({ children }: { children: ReactNode }) {
   const pathname = usePathname() || '/';
-  const [activeTourId, setActiveTourId] = useState<string | null>(null);
+  const [activeTour, setActiveTour] = useState<GuidedTourDefinition | null>(null);
+  const activeTourId = activeTour?.id ?? null;
   const [currentStep, setCurrentStep] = useState(0);
 
   const currentTour = useMemo(
@@ -624,20 +631,20 @@ export function GuidedTourProvider({ children }: { children: ReactNode }) {
       GUIDED_TOURS.find((tour) => tour.paths.some((path) => pathMatches(pathname, path))) || null,
     [pathname]
   );
-  const activeTour = useMemo(
-    () => GUIDED_TOURS.find((tour) => tour.id === activeTourId) || null,
-    [activeTourId]
-  );
 
   const startTour = useCallback((tourId: string) => {
-    if (!GUIDED_TOURS.some((tour) => tour.id === tourId) || hasBlockingDialog()) return;
+    const tour = GUIDED_TOURS.find((candidate) => candidate.id === tourId);
+    if (!tour || hasBlockingDialog()) return;
     setCurrentStep(0);
-    setActiveTourId(tourId);
+    setActiveTour({
+      ...tour,
+      steps: tour.steps.filter((step) => !step.optional || findTarget(step.target)),
+    });
   }, []);
 
   const finishTour = useCallback((tourId: string) => {
     persistCompletedTours(new Set(readCompletedTours()).add(tourId));
-    setActiveTourId(null);
+    setActiveTour(null);
     setCurrentStep(0);
   }, []);
 
@@ -666,7 +673,7 @@ export function GuidedTourProvider({ children }: { children: ReactNode }) {
     if (!activeTourId) return;
     const tour = GUIDED_TOURS.find((candidate) => candidate.id === activeTourId);
     if (!tour?.paths.some((path) => pathMatches(pathname, path))) {
-      setActiveTourId(null);
+      setActiveTour(null);
       setCurrentStep(0);
     }
   }, [activeTourId, pathname]);

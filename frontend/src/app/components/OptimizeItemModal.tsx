@@ -644,7 +644,7 @@ export default function OptimizeItemModal({
                 <div className="space-y-5">
                   {Array.from({ length: socketCount }, (_, socketIndex) => (
                     <div key={`socket-loading-${socketIndex}`} className="space-y-2.5">
-                      <div className="text-[11px] font-semibold uppercase tracking-[0.18em] text-zinc-500">
+                      <div className="text-[11px] font-semibold uppercase tracking-[0.18em] text-zinc-400">
                         {socketCount > 1 ? `Socket ${socketIndex + 1}` : 'Socket'}
                       </div>
                       <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
@@ -683,7 +683,7 @@ export default function OptimizeItemModal({
                     const selectedGemId = selectedGemIds[socketIndex] || 0;
                     return (
                       <div key={`socket-${socketIndex}`} className="space-y-2.5">
-                        <div className="text-[11px] font-semibold uppercase tracking-[0.18em] text-zinc-500">
+                        <div className="text-[11px] font-semibold uppercase tracking-[0.18em] text-zinc-400">
                           {socketCount > 1 ? `Socket ${socketIndex + 1}` : 'Socket'}
                         </div>
                         <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">

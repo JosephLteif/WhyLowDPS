@@ -20,6 +20,32 @@ function result(delta: number, items: ResultItem[]): TopGearResult {
 }
 
 describe('buildDropSourcePriorities', () => {
+  it('counts only gains beyond the margin of error', () => {
+    const results = [
+      result(2, [item({ item_id: 101 })]),
+      result(500, [item({ item_id: 102, encounter: 'Boss Two' })]),
+    ];
+    const counts = buildDropSourcePriorities(results, [], 10).map((source) => [
+      source.name,
+      source.upgradeCount,
+    ]);
+    expect(counts).toEqual([
+      ['Boss Two', 1],
+      ['Boss One', 0],
+    ]);
+  });
+
+  it('lists trash drops after the bosses', () => {
+    const results = [
+      result(900, [item({ item_id: 101, encounter: 'Trash Drop' })]),
+      result(100, [item({ item_id: 102 })]),
+    ];
+    expect(buildDropSourcePriorities(results).map((source) => source.name)).toEqual([
+      'Boss One',
+      'Trash Drop',
+    ]);
+  });
+
   it('groups raid bosses and dungeons, deduplicates items, and ignores equipped rows', () => {
     const priorities = buildDropSourcePriorities([
       result(500, [item({ item_id: 101, name: 'Raid Helm' })]),

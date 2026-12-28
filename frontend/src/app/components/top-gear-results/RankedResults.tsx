@@ -108,10 +108,10 @@ export function ResultList({
               onLoadExactStats={onLoadExactStats ? () => onLoadExactStats(result) : undefined}
               exactStatsButtonLabel={
                 exact.status === 'loading'
-                  ? 'Starting...'
-                  : exact.status === 'ready' || exact.status === 'error'
-                    ? 'Go to sim'
-                    : 'Start sim'
+                  ? 'Simulating…'
+                  : exact.status === 'ready'
+                    ? 'Open stats sim'
+                    : 'Get exact stats'
               }
               exactStatsButtonDisabled={exact.status === 'loading'}
               onAddToWishlist={

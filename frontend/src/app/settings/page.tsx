@@ -1365,7 +1365,7 @@ export default function SettingsPage() {
             <div className="border-border flex items-center justify-between border-t pt-4">
               <div className="space-y-0.5">
                 <p className="text-sm font-medium text-zinc-300">Max Gear Combos</p>
-                <p className="text-[12px] text-zinc-500">Limits Top Gear simulation runtime.</p>
+                <p className="text-[12px] text-zinc-400">Limits Top Gear simulation runtime.</p>
               </div>
               <input
                 type="number"
@@ -1385,7 +1385,7 @@ export default function SettingsPage() {
               <div className="border-border flex items-center justify-between gap-4 border-t pt-4">
                 <div className="space-y-0.5">
                   <p className="text-sm font-medium text-zinc-300">Parallel simulations</p>
-                  <p className="max-w-xl text-[12px] text-zinc-500">
+                  <p className="max-w-xl text-[12px] text-zinc-400">
                     Run this many simulations at once. Additional simulations stay queued until a
                     slot is available.
                   </p>
@@ -1411,7 +1411,7 @@ export default function SettingsPage() {
             <div className="border-border space-y-3 border-t pt-4">
               <div>
                 <h3 className="text-sm font-medium text-zinc-300">Simulation timeouts</h3>
-                <p className="mt-1 text-[12px] text-zinc-500">
+                <p className="mt-1 text-[12px] text-zinc-400">
                   Total runtime defaults to 2 hours. The no-output timeout stops a run that stops
                   producing progress.
                 </p>
@@ -1434,7 +1434,7 @@ export default function SettingsPage() {
                       }}
                       className="border-border bg-surface-2 focus:border-gold/50 w-24 [appearance:textfield] rounded border px-2 py-1 text-center text-xs text-white tabular-nums focus:outline-none [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
                     />
-                    <span className="text-xs text-zinc-500">hours</span>
+                    <span className="text-xs text-zinc-400">hours</span>
                   </div>
                 </label>
                 <label className="space-y-1.5">
@@ -1454,7 +1454,7 @@ export default function SettingsPage() {
                       }}
                       className="border-border bg-surface-2 focus:border-gold/50 w-24 [appearance:textfield] rounded border px-2 py-1 text-center text-xs text-white tabular-nums focus:outline-none [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
                     />
-                    <span className="text-xs text-zinc-500">minutes</span>
+                    <span className="text-xs text-zinc-400">minutes</span>
                   </div>
                 </label>
               </div>
@@ -1477,7 +1477,7 @@ export default function SettingsPage() {
                 <p className="text-sm font-medium text-zinc-200">
                   Auto paste latest SimC from clipboard
                 </p>
-                <p className="text-[13px] text-zinc-500">
+                <p className="text-[13px] text-zinc-400">
                   Read the latest clipboard entry and automatically paste it into the main input if
                   it looks like a SimC profile.
                 </p>
@@ -1573,7 +1573,7 @@ export default function SettingsPage() {
             <div className="border-border/60 bg-surface-2/60 flex items-center justify-between gap-4 rounded-lg border px-4 py-3">
               <div className="space-y-1">
                 <p className="text-sm font-medium text-zinc-200">Share this app over LAN</p>
-                <p className="text-[13px] text-zinc-500">
+                <p className="text-[13px] text-zinc-400">
                   Keep this off unless the network is trusted. No internet or port-forwarding access
                   is supported.
                 </p>
@@ -1637,7 +1637,7 @@ export default function SettingsPage() {
                             className="h-64 w-64 sm:h-80 sm:w-80"
                           />
                         </div>
-                        <p className="max-w-80 text-center text-[11px] text-zinc-500">
+                        <p className="max-w-80 text-center text-[11px] text-zinc-400">
                           Scan with your phone camera while both devices are on the same Wi-Fi.
                         </p>
                       </div>
@@ -1675,7 +1675,7 @@ export default function SettingsPage() {
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div>
                     <h3 className="text-sm font-semibold text-zinc-200">Paired devices</h3>
-                    <p className="text-xs text-zinc-500">
+                    <p className="text-xs text-zinc-400">
                       Paired sessions survive app restarts. Phones send presence while open and are
                       marked offline when closed or unreachable.
                     </p>
@@ -1691,7 +1691,7 @@ export default function SettingsPage() {
                 </div>
 
                 {lanDevices.length === 0 && !lanDevicesLoading ? (
-                  <p className="border-border/70 rounded-lg border border-dashed px-3 py-4 text-xs text-zinc-500">
+                  <p className="border-border/70 rounded-lg border border-dashed px-3 py-4 text-xs text-zinc-400">
                     No phones or browsers have been paired yet. Create a new phone link above to add
                     one.
                   </p>
@@ -1712,13 +1712,13 @@ export default function SettingsPage() {
                             className={`rounded-full px-2 py-0.5 text-[10px] font-semibold tracking-wide uppercase ${
                               device.active
                                 ? 'bg-emerald-400/10 text-emerald-300'
-                                : 'bg-zinc-700/40 text-zinc-500'
+                                : 'bg-zinc-700/40 text-zinc-400'
                             }`}
                           >
                             {device.active ? 'Connected' : 'Offline'}
                           </span>
                         </div>
-                        <p className="mt-1 text-[11px] text-zinc-500">
+                        <p className="mt-1 text-[11px] text-zinc-400">
                           Paired {formatLanDeviceDate(device.paired_at)} · Last seen{' '}
                           {formatLanDeviceDate(device.last_seen_at)}
                         </p>
@@ -1843,20 +1843,20 @@ export default function SettingsPage() {
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="border-border/60 bg-surface-2/50 rounded-lg border p-4">
-              <p className="text-xs text-zinc-500">Version</p>
+              <p className="text-xs text-zinc-400">Version</p>
               <p className="mt-1 font-semibold text-zinc-100">
                 {readiness?.app.version || APP_VERSION_WITH_PREFIX}
               </p>
-              <p className="mt-1 text-xs text-zinc-500">
+              <p className="mt-1 text-xs text-zinc-400">
                 Revision {readiness?.app.revision || 'unknown'}
               </p>
             </div>
             <div className="border-border/60 bg-surface-2/50 rounded-lg border p-4">
-              <p className="text-xs text-zinc-500">Deployment mode</p>
+              <p className="text-xs text-zinc-400">Deployment mode</p>
               <p className="mt-1 font-semibold text-zinc-100 capitalize">
                 {readiness?.app.mode || 'unknown'}
               </p>
-              <p className="mt-1 text-xs text-zinc-500">
+              <p className="mt-1 text-xs text-zinc-400">
                 Runtime and data remain scoped to this installation or hosted server.
               </p>
             </div>

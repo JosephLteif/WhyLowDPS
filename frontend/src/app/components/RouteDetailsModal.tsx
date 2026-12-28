@@ -128,7 +128,7 @@ export default function RouteDetailsModal({
               >
                 {route.name}
               </h2>
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-medium text-zinc-500 sm:text-sm">
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-medium text-zinc-400 sm:text-sm">
                 <span>{route.dungeon}</span>
                 <span className="h-1 w-1 rounded-full bg-zinc-800" />
                 <span className="text-sky-400">+{route.level} Level</span>
@@ -158,7 +158,7 @@ export default function RouteDetailsModal({
         {/* Summary Stats */}
         <div className="grid grid-cols-2 gap-px bg-white/5 sm:grid-cols-3 xl:grid-cols-6">
           <div className="bg-zinc-950 p-4 text-center">
-            <p className="text-[10px] font-black tracking-widest text-zinc-600 uppercase">
+            <p className="text-[10px] font-black tracking-widest text-zinc-400 uppercase">
               Dungeon timer
             </p>
             <p className="mt-1 text-xl font-bold text-amber-400">
@@ -166,7 +166,7 @@ export default function RouteDetailsModal({
             </p>
           </div>
           <div className="bg-zinc-950 p-4 text-center">
-            <p className="text-[10px] font-black tracking-widest text-zinc-600 uppercase">
+            <p className="text-[10px] font-black tracking-widest text-zinc-400 uppercase">
               Total Route HP
             </p>
             <p className="mt-1 text-xl font-bold text-emerald-400">
@@ -174,13 +174,13 @@ export default function RouteDetailsModal({
             </p>
           </div>
           <div className="bg-zinc-950 p-4 text-center">
-            <p className="text-[10px] font-black tracking-widest text-zinc-600 uppercase">
+            <p className="text-[10px] font-black tracking-widest text-zinc-400 uppercase">
               Total pulls
             </p>
             <p className="mt-1 text-xl font-bold text-white">{info.pullCount}</p>
           </div>
           <div className="bg-zinc-950 p-4 text-center">
-            <p className="text-[10px] font-black tracking-widest text-zinc-600 uppercase">
+            <p className="text-[10px] font-black tracking-widest text-zinc-400 uppercase">
               Bloodlust usage
             </p>
             <p className="mt-1 text-xl font-bold text-red-400">
@@ -188,7 +188,7 @@ export default function RouteDetailsModal({
             </p>
           </div>
           <div className="group relative cursor-help bg-zinc-950 p-4 text-center">
-            <p className="text-[10px] font-black tracking-widest text-zinc-600 uppercase">
+            <p className="text-[10px] font-black tracking-widest text-zinc-400 uppercase">
               Min. Group DPS
             </p>
             <p className="mt-1 text-xl font-bold text-sky-400">
@@ -204,7 +204,7 @@ export default function RouteDetailsModal({
             </div>
           </div>
           <div className="group relative cursor-help bg-zinc-950 p-4 text-center">
-            <p className="text-[10px] font-black tracking-widest text-zinc-600 uppercase">
+            <p className="text-[10px] font-black tracking-widest text-zinc-400 uppercase">
               Min. Per DPS (3)
             </p>
             <p className="mt-1 text-xl font-bold text-amber-400">
@@ -232,7 +232,7 @@ export default function RouteDetailsModal({
                   <div
                     className={`flex w-16 shrink-0 flex-col items-center justify-center border-r p-2 ${hasBoss ? 'border-amber-500/20 bg-amber-500/5' : 'border-white/5 bg-black/20'}`}
                   >
-                    <span className="text-xl font-black text-zinc-600">
+                    <span className="text-xl font-black text-zinc-400">
                       {pull.pull || String(idx + 1).padStart(2, '0')}
                     </span>
                     {pull.bloodlust && (
@@ -264,7 +264,7 @@ export default function RouteDetailsModal({
                             <span className="font-black text-sky-400">{e.count}x</span>
                             <span className="font-medium text-zinc-300">{e.name}</span>
                             {e.health && (
-                              <span className="text-[11px] text-zinc-600">
+                              <span className="text-[11px] text-zinc-400">
                                 ({formatHealth(e.health)})
                               </span>
                             )}
@@ -277,7 +277,7 @@ export default function RouteDetailsModal({
                     <div className="mt-4 flex shrink-0 items-center gap-6 border-t border-white/5 pt-4 sm:mt-0 sm:border-0 sm:pt-0">
                       {pull.delay !== null && (
                         <div className="text-right">
-                          <p className="text-[9px] font-black tracking-widest text-zinc-600 uppercase">
+                          <p className="text-[9px] font-black tracking-widest text-zinc-400 uppercase">
                             Wait/Travel
                           </p>
                           <p className="text-sm font-bold text-zinc-400 tabular-nums">
@@ -286,7 +286,7 @@ export default function RouteDetailsModal({
                         </div>
                       )}
                       <div className="text-right">
-                        <p className="text-[9px] font-black tracking-widest text-zinc-600 uppercase">
+                        <p className="text-[9px] font-black tracking-widest text-zinc-400 uppercase">
                           Pull HP
                         </p>
                         <p className="text-[15px] font-black text-emerald-400 tabular-nums">
@@ -294,7 +294,7 @@ export default function RouteDetailsModal({
                         </p>
                       </div>
                       <div className="text-right">
-                        <p className="text-[9px] font-black tracking-widest text-zinc-600 uppercase">
+                        <p className="text-[9px] font-black tracking-widest text-zinc-400 uppercase">
                           Progress
                         </p>
                         <p className="text-[15px] font-black text-sky-400 tabular-nums">
@@ -311,7 +311,7 @@ export default function RouteDetailsModal({
 
         {/* Footer Actions */}
         <div className="flex items-center justify-between border-t border-white/5 bg-black/40 p-6">
-          <div className="flex items-center gap-4 text-xs font-medium text-zinc-500">
+          <div className="flex items-center gap-4 text-xs font-medium text-zinc-400">
             <div className="flex items-center gap-2">
               <div className="h-3 w-3 rounded-full border border-amber-500/40 bg-amber-500/20" />
               <span>Boss encounter</span>

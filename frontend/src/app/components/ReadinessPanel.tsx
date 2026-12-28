@@ -68,7 +68,7 @@ function CheckRow({ check, compact }: { check: ReadinessCheck; compact?: boolean
       <CheckIcon id={check.id} />
       <div className="min-w-0 flex-1">
         <p className="text-sm font-semibold text-zinc-200">{check.label}</p>
-        <p className="mt-0.5 text-xs leading-relaxed text-zinc-500">{check.message}</p>
+        <p className="mt-0.5 text-xs leading-relaxed text-zinc-400">{check.message}</p>
       </div>
       {!compact && (
         <span
@@ -156,7 +156,7 @@ export default function ReadinessPanel({
           </div>
         )}
         <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-border/60 pt-3">
-          <span className="text-xs text-zinc-500">
+          <span className="text-xs text-zinc-400">
             Last game-data sync: {formatReadinessTimestamp(snapshot?.data.last_sync || null)}
           </span>
           <ActionLink href="/settings?tab=health">Open health details</ActionLink>

@@ -79,7 +79,7 @@ describe('UpgradePlan', () => {
     render(<UpgradePlan {...props} />);
 
     await waitFor(() =>
-      expect(screen.getByText('No acquisition targets saved yet.')).toBeInTheDocument()
+      expect(screen.getByText('No drops saved yet.')).toBeInTheDocument()
     );
     expect(window.localStorage.getItem(props.storageKey)).toBe(
       JSON.stringify([{ uid: 'missing-uid', completed: false }])

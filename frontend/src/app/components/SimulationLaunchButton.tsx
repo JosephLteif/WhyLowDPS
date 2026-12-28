@@ -81,10 +81,10 @@ export default function SimulationLaunchButton({
           className="border-border bg-surface-2 absolute right-0 bottom-full z-50 mb-2 w-[min(18rem,calc(100vw-2rem))] rounded-xl border p-2 shadow-xl"
         >
           <div className="px-2 pt-1 pb-2">
-            <div className="text-xs font-semibold tracking-widest text-zinc-500 uppercase">
+            <div className="text-xs font-semibold tracking-widest text-zinc-400 uppercase">
               Run with performance override
             </div>
-            <p className="mt-1 text-[11px] text-zinc-500">
+            <p className="mt-1 text-[11px] text-zinc-400">
               The main button uses your saved default.
             </p>
           </div>
@@ -111,7 +111,7 @@ export default function SimulationLaunchButton({
                   className="hover:bg-surface-3 w-full rounded-lg px-2 py-2 text-left transition-colors disabled:cursor-wait disabled:opacity-50"
                 >
                   <span className="block text-sm font-medium text-zinc-200">{preset.label}</span>
-                  <span className="mt-0.5 block text-xs text-zinc-500">
+                  <span className="mt-0.5 block text-xs text-zinc-400">
                     {threads === null
                       ? preset.description
                       : `${threads} threads · ${preset.description}`}

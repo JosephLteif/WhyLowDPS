@@ -41,11 +41,11 @@ function ProviderCard<T>({
     >
       <div className="mb-4 flex items-start justify-between gap-3">
         <div>
-          <h3 className="text-xs font-bold tracking-wider text-zinc-500 uppercase">{title}</h3>
-          <p className="mt-1 text-[11px] text-zinc-500">{description}</p>
+          <h3 className="text-xs font-bold tracking-wider text-zinc-400 uppercase">{title}</h3>
+          <p className="mt-1 text-[11px] text-zinc-400">{description}</p>
         </div>
         <div className="flex items-center gap-2">
-          {state.refreshing && <span className="text-[11px] text-zinc-500">Updating…</span>}
+          {state.refreshing && <span className="text-[11px] text-zinc-400">Updating…</span>}
           {onRefresh && (
             <button
               type="button"
@@ -62,7 +62,7 @@ function ProviderCard<T>({
       </div>
 
       {isLoading ? (
-        <p className="text-[11px] text-zinc-500" role="status">
+        <p className="text-[11px] text-zinc-400" role="status">
           Loading {title}…
         </p>
       ) : data ? (
@@ -85,7 +85,7 @@ function ProviderCard<T>({
           )}
         </>
       ) : (
-        <p className="text-[11px] text-zinc-500" role="status">
+        <p className="text-[11px] text-zinc-400" role="status">
           {state.error || statusText}
         </p>
       )}
@@ -144,7 +144,7 @@ export function RaiderIoMythicPlusDetails({ data }: { data: RaiderIoData }) {
                   <p className="truncate font-medium text-zinc-200">{run.dungeon}</p>
                 )}
                 {formatRaiderIoRunDate(run.completed_at) && (
-                  <p className="mt-0.5 text-[10px] text-zinc-500">
+                  <p className="mt-0.5 text-[10px] text-zinc-400">
                     Completed {formatRaiderIoRunDate(run.completed_at)}
                   </p>
                 )}
@@ -165,9 +165,9 @@ export function RaiderIoMythicPlusDetails({ data }: { data: RaiderIoData }) {
           ))}
         </div>
       ) : (
-        <p className="text-[11px] text-zinc-500">No current-season best runs found.</p>
+        <p className="text-[11px] text-zinc-400">No current-season best runs found.</p>
       )}
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[10px] text-zinc-600">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[10px] text-zinc-400">
         <span>
           Data by{' '}
           <a
@@ -235,14 +235,14 @@ export function RaiderIoRaidAttribution({
       <div className="min-w-0">
         <p className="text-[11px] font-semibold text-zinc-300">Supplemental source: Raider.IO</p>
         <p
-          className={`mt-0.5 text-[10px] ${state.error && !state.refreshing ? 'text-amber-300' : 'text-zinc-500'}`}
+          className={`mt-0.5 text-[10px] ${state.error && !state.refreshing ? 'text-amber-300' : 'text-zinc-400'}`}
         >
           {status}
           {lastScanned ? ` · Last scanned ${lastScanned}` : ''}
         </p>
         {data && visibleAchievements.length > 0 && (
           <div className="mt-2 flex flex-wrap items-center gap-1.5">
-            <span className="text-[10px] font-semibold text-zinc-500">Achievements</span>
+            <span className="text-[10px] font-semibold text-zinc-400">Achievements</span>
             {visibleAchievements.flatMap((achievement) => {
               const labels = [];
               const raidName = formatRaiderIoRaidName(achievement.raid);
@@ -381,7 +381,7 @@ export function WarcraftLogsRaidCard({
                 ))}
               </div>
             ) : (
-              <p className="text-[11px] text-zinc-500">No public reports found.</p>
+              <p className="text-[11px] text-zinc-400">No public reports found.</p>
             )}
           </div>
         )}

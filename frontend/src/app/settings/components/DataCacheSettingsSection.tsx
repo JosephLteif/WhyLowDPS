@@ -44,7 +44,7 @@ export default function DataCacheSettingsSection({
         <div className="flex items-center justify-between gap-4 rounded-lg border border-border/60 bg-surface-2/60 px-4 py-3">
           <div className="space-y-1">
             <p className="text-sm font-medium text-zinc-200">Auto refresh interval</p>
-            <p className="text-[13px] text-zinc-500">
+            <p className="text-[13px] text-zinc-400">
               Refresh the game data cache automatically. If a refresh window was missed while the
               app was closed, it runs on next open.
             </p>
@@ -87,7 +87,7 @@ export default function DataCacheSettingsSection({
             View Data State
           </button>
           {cacheSyncing && (
-            <span className="text-xs uppercase tracking-wide text-zinc-500">Sync in progress</span>
+            <span className="text-xs uppercase tracking-wide text-zinc-400">Sync in progress</span>
           )}
         </div>
 
@@ -108,7 +108,7 @@ export default function DataCacheSettingsSection({
               />
             </div>
             {syncProgress.task === 'Files' && (
-              <div className="mt-3 grid grid-cols-2 gap-x-4 gap-y-1 text-[11px] text-zinc-500">
+              <div className="mt-3 grid grid-cols-2 gap-x-4 gap-y-1 text-[11px] text-zinc-400">
                 <span>File size</span>
                 <span className="text-right text-zinc-300">
                   {formatBytesDecimal(syncProgress.totalBytes)}

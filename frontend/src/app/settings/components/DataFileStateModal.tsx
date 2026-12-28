@@ -83,7 +83,7 @@ export default function DataFileStateModal({
         <div className="flex items-center justify-between border-b border-border px-5 py-4">
           <div>
             <h3 className="text-lg font-semibold text-white">Game Data File States</h3>
-            <p className="mt-0.5 text-xs text-zinc-500">
+            <p className="mt-0.5 text-xs text-zinc-400">
               {dataFileStates?.base_path || 'Runtime data directory'}
             </p>
           </div>
@@ -206,7 +206,7 @@ export default function DataFileStateModal({
                       {section}
                     </h4>
                     <div className="h-px flex-1 bg-border/70" />
-                    <span className="text-[11px] text-zinc-500">
+                    <span className="text-[11px] text-zinc-400">
                       {files.filter((file) => file.exists).length}/{files.length} files ·{' '}
                       {formatBytes(
                         files.reduce(
@@ -224,10 +224,10 @@ export default function DataFileStateModal({
                       >
                         <div className="min-w-0">
                           <p className="truncate text-sm font-medium text-zinc-200">{file.label}</p>
-                          <p className="truncate font-mono text-[11px] text-zinc-500">
+                          <p className="truncate font-mono text-[11px] text-zinc-400">
                             {file.relative_path}
                           </p>
-                          <p className="truncate font-mono text-[11px] text-zinc-600">
+                          <p className="truncate font-mono text-[11px] text-zinc-400">
                             {file.resolved_path}
                           </p>
                           <p

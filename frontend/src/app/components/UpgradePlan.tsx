@@ -247,7 +247,7 @@ export default function UpgradePlan({
                 </span>
               )}
             </div>
-            <p className="mt-0.5 text-[11px] text-zinc-500">
+            <p className="mt-0.5 text-[11px] text-zinc-400">
               Save owned upgrade targets to your wishlist, then simulate them here.
             </p>
           </div>
@@ -280,7 +280,7 @@ export default function UpgradePlan({
             <button
               type="button"
               onClick={clearPlan}
-              className="rounded-md px-2 py-1.5 text-[11px] text-zinc-500 transition-colors hover:bg-red-500/10 hover:text-red-300"
+              className="rounded-md px-2 py-1.5 text-[11px] text-zinc-400 transition-colors hover:bg-red-500/10 hover:text-red-300"
             >
               Clear plan
             </button>
@@ -295,9 +295,9 @@ export default function UpgradePlan({
             <p className="mt-0.5 text-[13px] text-zinc-300">
               {wishlistCount > 0
                 ? `${wishlistCount} item${wishlistCount === 1 ? '' : 's'} to acquire before upgrading.`
-                : 'No acquisition targets saved yet.'}
+                : 'No drops saved yet.'}
             </p>
-            <p className="mt-0.5 text-[11px] text-zinc-500">
+            <p className="mt-0.5 text-[11px] text-zinc-400">
               Add targets from{' '}
               <Link
                 href="/drop-finder"
@@ -329,7 +329,7 @@ export default function UpgradePlan({
               </a>{' '}
               and add them here to build your prioritized upgrade list.
             </p>
-            <p className="mt-1 text-[11px] text-zinc-500">
+            <p className="mt-1 text-[11px] text-zinc-400">
               Your wishlist holds drops and upgrades. This page simulates spending crests on them.
             </p>
           </div>
@@ -340,7 +340,7 @@ export default function UpgradePlan({
                 Planned cost
               </span>
               {plannedCosts.length === 0 ? (
-                <span className="text-[11px] text-zinc-500">No cost data</span>
+                <span className="text-[11px] text-zinc-400">No cost data</span>
               ) : (
                 plannedCosts.map(([currencyId, spent]) => {
                   const currency = effectiveCurrencies[currencyId] || currencies[currencyId];
@@ -415,16 +415,16 @@ export default function UpgradePlan({
                       <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
                         <span
                           className={`text-[13px] font-medium ${
-                            entry.roadmap_completed ? 'text-zinc-500 line-through' : 'text-zinc-200'
+                            entry.roadmap_completed ? 'text-zinc-400 line-through' : 'text-zinc-200'
                           }`}
                         >
                           {info?.name || `Item ${candidate.item_id}`}
                         </span>
-                        <span className="text-[11px] text-zinc-500">
+                        <span className="text-[11px] text-zinc-400">
                           {SLOT_LABELS[candidate.slot] || candidate.slot}
                         </span>
                       </div>
-                      <div className="mt-0.5 flex flex-wrap gap-x-2 gap-y-0.5 text-[11px] text-zinc-500">
+                      <div className="mt-0.5 flex flex-wrap gap-x-2 gap-y-0.5 text-[11px] text-zinc-400">
                         <span>
                           {candidate.ilevel} → {candidate.target_ilevel}
                         </span>
@@ -437,7 +437,7 @@ export default function UpgradePlan({
                         onClick={() => moveEntry(candidate.uid, -1)}
                         disabled={index === 0}
                         aria-label="Move upgrade earlier"
-                        className="rounded p-1 text-zinc-500 transition-colors hover:bg-white/5 hover:text-zinc-200 disabled:cursor-not-allowed disabled:text-zinc-700"
+                        className="rounded p-1 text-zinc-400 transition-colors hover:bg-white/5 hover:text-zinc-200 disabled:cursor-not-allowed disabled:text-zinc-700"
                       >
                         <ArrowUp className="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden="true" />
                       </button>
@@ -446,7 +446,7 @@ export default function UpgradePlan({
                         onClick={() => moveEntry(candidate.uid, 1)}
                         disabled={index === planEntries.length - 1}
                         aria-label="Move upgrade later"
-                        className="rounded p-1 text-zinc-500 transition-colors hover:bg-white/5 hover:text-zinc-200 disabled:cursor-not-allowed disabled:text-zinc-700"
+                        className="rounded p-1 text-zinc-400 transition-colors hover:bg-white/5 hover:text-zinc-200 disabled:cursor-not-allowed disabled:text-zinc-700"
                       >
                         <ArrowDown className="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden="true" />
                       </button>
@@ -454,7 +454,7 @@ export default function UpgradePlan({
                         type="button"
                         onClick={() => removeEntry(candidate.uid)}
                         aria-label="Remove upgrade from plan"
-                        className="rounded p-1 text-zinc-600 transition-colors hover:bg-red-500/10 hover:text-red-300"
+                        className="rounded p-1 text-zinc-400 transition-colors hover:bg-red-500/10 hover:text-red-300"
                       >
                         <X className="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden="true" />
                       </button>

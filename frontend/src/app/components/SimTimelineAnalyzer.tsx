@@ -492,19 +492,19 @@ export default function SimTimelineAnalyzer({
     <div className="space-y-4">
       <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
         <div className="rounded-lg border border-border/70 bg-surface-2/70 px-3 py-2">
-          <p className="text-[11px] uppercase tracking-wide text-zinc-500">Actions</p>
+          <p className="text-[11px] uppercase tracking-wide text-zinc-400">Actions</p>
           <p className="mt-1 tabular-nums text-sm text-zinc-100">{aplAnalysis?.total_actions ?? 0}</p>
         </div>
         <div className="rounded-lg border border-border/70 bg-surface-2/70 px-3 py-2">
-          <p className="text-[11px] uppercase tracking-wide text-zinc-500">Unique Actions</p>
+          <p className="text-[11px] uppercase tracking-wide text-zinc-400">Unique Actions</p>
           <p className="mt-1 tabular-nums text-sm text-zinc-100">{aplAnalysis?.unique_actions ?? 0}</p>
         </div>
         <div className="rounded-lg border border-border/70 bg-surface-2/70 px-3 py-2">
-          <p className="text-[11px] uppercase tracking-wide text-zinc-500">Queue Failures</p>
+          <p className="text-[11px] uppercase tracking-wide text-zinc-400">Queue Failures</p>
           <p className="mt-1 tabular-nums text-sm text-zinc-100">{aplAnalysis?.queue_failures ?? 0}</p>
         </div>
         <div className="rounded-lg border border-border/70 bg-surface-2/70 px-3 py-2">
-          <p className="text-[11px] uppercase tracking-wide text-zinc-500">Avg Action Gap</p>
+          <p className="text-[11px] uppercase tracking-wide text-zinc-400">Avg Action Gap</p>
           <p className="mt-1 tabular-nums text-sm text-zinc-100">
             {aplAnalysis?.gcd_spacing?.avg != null
               ? `${aplAnalysis.gcd_spacing.avg.toFixed(3)}s`
@@ -570,7 +570,7 @@ export default function SimTimelineAnalyzer({
             )}
           </MeasuredChartFrame>
         ) : (
-          <p className="text-sm text-zinc-500">No DPS timeline data available in this result.</p>
+          <p className="text-sm text-zinc-400">No DPS timeline data available in this result.</p>
         )}
       </div>
 
@@ -661,7 +661,7 @@ export default function SimTimelineAnalyzer({
             Top APL Actions
           </h4>
           {topActions.length === 0 ? (
-            <p className="text-sm text-zinc-500">No action data available.</p>
+            <p className="text-sm text-zinc-400">No action data available.</p>
           ) : (
             <div className="space-y-1.5">
               {topActions.map((action) => (
@@ -721,7 +721,7 @@ export default function SimTimelineAnalyzer({
                   <span className="w-12 text-right tabular-nums text-xs text-zinc-400">
                     {action.count}
                   </span>
-                  <span className="w-14 text-right tabular-nums text-xs text-zinc-500">
+                  <span className="w-14 text-right tabular-nums text-xs text-zinc-400">
                     {action.share_pct.toFixed(1)}%
                   </span>
                 </div>
@@ -735,7 +735,7 @@ export default function SimTimelineAnalyzer({
             Buff Uptimes
           </h4>
           {buffUptimes.length === 0 ? (
-            <p className="text-sm text-zinc-500">No buff uptime data available.</p>
+            <p className="text-sm text-zinc-400">No buff uptime data available.</p>
           ) : (
             <div className="space-y-2">
               {buffUptimes.slice(0, 14).map((buff, idx) => (
@@ -887,7 +887,7 @@ export default function SimTimelineAnalyzer({
           </div>
         )}
         {events.length === 0 ? (
-          <p className="text-sm text-zinc-500">No action sequence data available.</p>
+          <p className="text-sm text-zinc-400">No action sequence data available.</p>
         ) : sequenceView === 'lanes' ? (
           <div
             ref={laneScrollRef}
@@ -896,7 +896,7 @@ export default function SimTimelineAnalyzer({
           >
             <div style={{ width: `${220 + laneTimelineWidth}px` }}>
               <div className="sticky top-0 z-10 flex border-b border-border/60 bg-[#101013]">
-                <div className="sticky left-0 z-30 w-[220px] shrink-0 border-r border-border/60 bg-[#101013] px-2 py-2 text-[11px] uppercase tracking-wide text-zinc-500">
+                <div className="sticky left-0 z-30 w-[220px] shrink-0 border-r border-border/60 bg-[#101013] px-2 py-2 text-[11px] uppercase tracking-wide text-zinc-400">
                   Ability
                 </div>
                 <div className="relative h-8 shrink-0" style={{ width: `${laneTimelineWidth}px` }}>
@@ -1064,7 +1064,7 @@ export default function SimTimelineAnalyzer({
         ) : (
           <div className="max-h-[26rem] overflow-auto">
             <table className="w-full table-fixed border-collapse text-left text-[13px]">
-              <thead className="sticky top-0 bg-[#101013] text-[11px] uppercase tracking-wide text-zinc-500">
+              <thead className="sticky top-0 bg-[#101013] text-[11px] uppercase tracking-wide text-zinc-400">
                 <tr>
                   <th className="w-20 px-2 py-2 font-medium">Time</th>
                   <th className="px-2 py-2 font-medium">Ability</th>
@@ -1132,7 +1132,7 @@ export default function SimTimelineAnalyzer({
                         </span>
                       </div>
                     </td>
-                    <td className="truncate px-2 py-1.5 text-zinc-500">{event.target || '-'}</td>
+                    <td className="truncate px-2 py-1.5 text-zinc-400">{event.target || '-'}</td>
                     <td className="px-2 py-1.5 text-right">
                       {event.queue_failed ? (
                         <span className="rounded bg-red-500/15 px-1.5 py-0.5 text-[11px] text-red-300">
@@ -1151,7 +1151,7 @@ export default function SimTimelineAnalyzer({
           </div>
         )}
         {timeline.events_truncated && (
-          <p className="mt-2 text-[12px] text-zinc-500">
+          <p className="mt-2 text-[12px] text-zinc-400">
             Timeline payload was capped for response size. Run with fewer iterations if you need the
             full sequence.
           </p>

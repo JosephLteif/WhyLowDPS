@@ -97,11 +97,11 @@ export default function LocalBackupSection() {
           <p className="mt-2 text-sm text-zinc-400">
             Export SQLite history, saved profiles, routes, desktop preferences, and safe UI preferences to a versioned ZIP archive.
           </p>
-          <p className="mt-1 text-xs text-zinc-500">Credentials, tokens, cache files, and SimC binaries are never included.</p>
+          <p className="mt-1 text-xs text-zinc-400">Credentials, tokens, cache files, and SimC binaries are never included.</p>
         </div>
       </div>
       <div className="mt-5 max-w-3xl space-y-3">
-        <label className="block text-xs font-semibold uppercase tracking-wide text-zinc-500" htmlFor="backup-path">
+        <label className="block text-xs font-semibold uppercase tracking-wide text-zinc-400" htmlFor="backup-path">
           Backup path
         </label>
         <input
@@ -131,7 +131,7 @@ export default function LocalBackupSection() {
             {busy === 'import' ? 'Validating...' : 'Restore backup'}
           </button>
         </div>
-        {lastBackupPath && <p className="break-all text-xs text-zinc-500">Created: {lastBackupPath}</p>}
+        {lastBackupPath && <p className="break-all text-xs text-zinc-400">Created: {lastBackupPath}</p>}
         {message && (
           <p className={`text-xs ${message.type === 'success' ? 'text-emerald-300' : 'text-red-300'}`} role="status">
             {message.text}

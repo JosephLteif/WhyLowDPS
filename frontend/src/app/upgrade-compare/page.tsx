@@ -424,10 +424,10 @@ export default function UpgradeComparePage() {
     upgradeMode === 'highest_affordable'
       ? 'Highest affordable'
       : upgradeMode === 'all_affordable'
-        ? 'All Affordable'
+        ? 'All affordable'
         : upgradeMode === 'highest_any'
-          ? 'Highest Regardless'
-          : 'All Regardless';
+          ? 'Highest, any cost'
+          : 'All, any cost';
 
   const toggleGroup = (groupCandidates: PrepareCandidate[]) => {
     const itemUids = groupCandidates.map((c) => c.uid);
@@ -489,6 +489,16 @@ export default function UpgradeComparePage() {
           onDismiss={() => setReturnNotice(null)}
         />
       ) : null}
+      {!loading && !hasCurrencies && (
+        <div
+          role="status"
+          className="rounded-lg border border-amber-500/20 bg-amber-500/5 px-4 py-3 text-sm text-amber-200"
+        >
+          This export has no crests, so there is nothing to spend. Paste a fresh export from the
+          SimulationCraft addon: in game, type /simc and copy all of the text. The sample character
+          has no crests.
+        </div>
+      )}
       {/* Explainer */}
       <div className="rounded-lg border border-border/50 bg-surface-2/50 px-4 py-3">
         <p className="text-base leading-relaxed text-zinc-400">
@@ -514,9 +524,9 @@ export default function UpgradeComparePage() {
         <div className="grid gap-2 md:grid-cols-2">
           {[
             ['highest_affordable', 'Highest affordable', 'Only the highest tier you can afford.'],
-            ['all_affordable', 'All Affordable', 'Every upgrade tier you can afford.'],
-            ['highest_any', 'Highest Regardless', 'Only the highest tier, even if unaffordable.'],
-            ['all_any', 'All Regardless', 'Every tier, even if unaffordable.'],
+            ['all_affordable', 'All affordable', 'Every upgrade tier you can afford.'],
+            ['highest_any', 'Highest, any cost', 'Only the highest tier, even if unaffordable.'],
+            ['all_any', 'All, any cost', 'Every tier, even if unaffordable.'],
           ].map(([key, label, desc]) => (
             <button
               key={key}
@@ -730,7 +740,7 @@ export default function UpgradeComparePage() {
                             { text: SLOT_LABELS[c.slot] || c.slot },
                             {
                               text: isEquipped ? 'Equipped' : 'Not Equipped',
-                              color: isEquipped ? 'text-emerald-300' : 'text-zinc-500',
+                              color: isEquipped ? 'text-emerald-300' : 'text-zinc-400',
                             },
                             { text: `${c.ilevel} -> ${c.target_ilevel}` },
                             {

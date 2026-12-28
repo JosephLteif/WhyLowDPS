@@ -130,7 +130,7 @@ export default function VaultActivityList(props: VaultActivityListProps) {
                   <div
                     key={`placeholder-${index}`}
                     data-vault-activity-item
-                    className="flex min-w-0 items-center gap-1.5 rounded border border-white/5 bg-black/15 px-2 py-1.5 text-[10px] text-zinc-600"
+                    className="flex min-w-0 items-center gap-1.5 rounded border border-white/5 bg-black/15 px-2 py-1.5 text-[10px] text-zinc-400"
                   >
                     <Circle className="h-3 w-3 shrink-0" aria-hidden="true" />
                     <span>Not yet completed</span>
@@ -153,13 +153,13 @@ export default function VaultActivityList(props: VaultActivityListProps) {
                           <div
                             key={boss.key}
                             data-vault-activity-item
-                            className={`flex min-w-0 items-start gap-1.5 text-[10px] ${killedThisWeek ? 'text-emerald-300' : 'text-zinc-500'}`}
+                            className={`flex min-w-0 items-start gap-1.5 text-[10px] ${killedThisWeek ? 'text-emerald-300' : 'text-zinc-400'}`}
                           >
                             {killedThisWeek ? (
                               <Check className="mt-0.5 h-3 w-3 shrink-0" aria-hidden="true" />
                             ) : (
                               <Circle
-                                className="mt-0.5 h-3 w-3 shrink-0 text-zinc-600"
+                                className="mt-0.5 h-3 w-3 shrink-0 text-zinc-400"
                                 aria-hidden="true"
                               />
                             )}
@@ -176,11 +176,11 @@ export default function VaultActivityList(props: VaultActivityListProps) {
               </div>
             )}
             {remainingCount > 0 ? (
-              <p className="pt-1 text-[10px] text-zinc-500">+{remainingCount} more activities</p>
+              <p className="pt-1 text-[10px] text-zinc-400">+{remainingCount} more activities</p>
             ) : null}
           </>
         ) : (
-          <p className="text-[10px] text-zinc-500 italic">
+          <p className="text-[10px] text-zinc-400 italic">
             {isMythic
               ? 'No dungeon runs recorded this week.'
               : 'No raid boss kills recorded this week.'}

@@ -19,6 +19,18 @@ mod patterns {
     pub static HEADER_RE: Lazy<Regex> = Lazy::new(|| Regex::new(r"^###\s+(Combo \d+)").unwrap());
 }
 
+/// Read `current/total` from a SimC output line. The version line is not progress, but holds a
+/// date and build such as `2026-05-07/67314`.
+fn parse_progress(line: &str) -> Option<(usize, usize)> {
+    if line.starts_with("SimulationCraft ") {
+        return None;
+    }
+    let caps = patterns::PROGRESS_RE.captures(line)?;
+    let current = caps[1].parse().ok()?;
+    let total = caps[2].parse().ok()?;
+    (total > 1 && current <= total).then_some((current, total))
+}
+
 // ---- Process Registry (for cancellation) ----
 
 static RUNNING_PROCESSES: Lazy<Mutex<HashMap<String, u32>>> =
@@ -1285,14 +1297,8 @@ async fn run_simc_subprocess(
             maybe_line = rx.recv() => match maybe_line {
             Some((is_err, line)) => {
                 on_l(&line);
-                if let Some(caps) = patterns::PROGRESS_RE.captures(&line) {
-                    if let (Ok(curr), Ok(total)) =
-                        (caps[1].parse::<usize>(), caps[2].parse::<usize>())
-                    {
-                        if total > 1 && curr <= total {
-                            on_p(curr, total);
-                        }
-                    }
+                if let Some((curr, total)) = parse_progress(&line) {
+                    on_p(curr, total);
                 }
                 if is_err {
                     err_collected.push(line);
@@ -1722,6 +1728,19 @@ mod tests {
     use serde_json::json;
     use std::path::{Path, PathBuf};
     use std::sync::{Arc, Mutex};
+
+    #[test]
+    fn progress_ignores_the_simc_version_line() {
+        assert_eq!(
+            parse_progress("SimulationCraft 1205-01 for World of Warcraft 12.0.5.67314 Live (hotfix 2026-05-07/67314, git build midnight 70f055d)"),
+            None
+        );
+        assert_eq!(
+            parse_progress("Generating Combo 3: 3/10 [>...]"),
+            Some((3, 10))
+        );
+        assert_eq!(parse_progress("Generating Baseline: 1/1 [>...]"), None);
+    }
 
     #[test]
     fn job_control_pauses_and_resumes_pending_and_running_jobs() {

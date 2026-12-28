@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { isDesktop } from '../lib/api';
 import { simResultHref } from '../lib/routes';
 import { isSharedResultPath } from '../lib/shared-result';
+import { simulationEndTitle } from '../lib/sim-tracking';
 import { useSimContext } from './SimContext';
 import { useNotifications } from './shared/NotificationSystem';
 
@@ -89,7 +90,7 @@ export default function DesktopIntegrationListener() {
             if (!payload?.id) return;
 
             notify({
-              title: payload.status === 'done' ? 'Simulation finished' : 'Simulation update',
+              title: simulationEndTitle(payload.status),
               description: `${payload.player_name} · ${simTypeLabel(payload.sim_type)}`,
               variant: payload.status === 'done' ? 'success' : 'info',
               durationMs: 6000,

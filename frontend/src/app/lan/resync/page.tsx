@@ -17,7 +17,7 @@ export default function LanResyncPage() {
           </p>
         </div>
         <LanPairingScanner />
-        <p className="text-xs leading-relaxed text-zinc-500">
+        <p className="text-xs leading-relaxed text-zinc-400">
           On the desktop, open Settings → Share over LAN → New pairing link. Keep both devices on
           the same trusted Wi-Fi network.
         </p>

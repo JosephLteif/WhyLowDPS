@@ -84,7 +84,7 @@ export default function UsersAdminPage() {
                 <span className="rounded-md border border-emerald-400/30 bg-emerald-400/10 px-2.5 py-1.5">
                   Current account protected
                 </span>
-                <span className="text-zinc-500">
+                <span className="text-zinc-400">
                   {entry.role === 'admin' ? 'Administrator' : 'Member'}
                 </span>
               </div>

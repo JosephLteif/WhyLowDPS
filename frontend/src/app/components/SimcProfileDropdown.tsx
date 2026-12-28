@@ -92,7 +92,7 @@ export default function SimcProfileDropdown({
               className={`flex-1 border-b-2 px-3 py-2 text-[12px] font-semibold transition-colors ${
                 historyTab === 'saved'
                   ? 'border-gold text-gold'
-                  : 'border-transparent text-zinc-500 hover:text-zinc-300'
+                  : 'border-transparent text-zinc-400 hover:text-zinc-300'
               }`}
             >
               Saved ({bnetProfiles.length})
@@ -103,7 +103,7 @@ export default function SimcProfileDropdown({
               className={`flex-1 border-b-2 px-3 py-2 text-[12px] font-semibold transition-colors ${
                 historyTab === 'history'
                   ? 'border-gold text-gold'
-                  : 'border-transparent text-zinc-500 hover:text-zinc-300'
+                  : 'border-transparent text-zinc-400 hover:text-zinc-300'
               }`}
             >
               History ({simcInputHistory.length})
@@ -112,7 +112,7 @@ export default function SimcProfileDropdown({
           <div className="max-h-[240px] overflow-y-auto">
             {historyTab === 'saved' ? (
               bnetProfiles.length === 0 ? (
-                <div className="px-3 py-4 text-center text-[12px] text-zinc-500">
+                <div className="px-3 py-4 text-center text-[12px] text-zinc-400">
                   No saved character profiles
                 </div>
               ) : (
@@ -171,7 +171,7 @@ export default function SimcProfileDropdown({
                 ))
               )
             ) : simcInputHistory.length === 0 ? (
-              <div className="px-3 py-4 text-center text-[12px] text-zinc-500">No history yet</div>
+              <div className="px-3 py-4 text-center text-[12px] text-zinc-400">No history yet</div>
             ) : (
               simcInputHistory.map((profile, idx) => {
                 const info = parseCharacterInfo(profile);

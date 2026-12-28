@@ -16,7 +16,7 @@ function renderSimcLine(line: string) {
     return <span className="text-amber-300">{line}</span>;
   }
   if (/^\s*#/.test(line)) {
-    return <span className="text-zinc-500">{line}</span>;
+    return <span className="text-zinc-400">{line}</span>;
   }
 
   const kv = line.match(/^(\s*)([A-Za-z0-9_.-]+)(\s*=\s*)(.*)$/);
@@ -34,7 +34,7 @@ function renderSimcLine(line: string) {
     <>
       <span className="text-zinc-300">{indent}</span>
       <span className="text-gold">{key}</span>
-      <span className="text-zinc-500">{sep}</span>
+      <span className="text-zinc-400">{sep}</span>
       <span className={valueClass}>{rawValue}</span>
     </>
   );
@@ -86,7 +86,7 @@ export default function SimcInputEditor({
               </span>
             ))
           ) : (
-            <span className="text-zinc-500 opacity-0">{placeholder}</span>
+            <span className="text-zinc-400 opacity-0">{placeholder}</span>
           )}
         </pre>
         <textarea

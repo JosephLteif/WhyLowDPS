@@ -466,7 +466,7 @@ test('history keeps row actions outside the content column', async ({ page }) =>
 
     const rowLink = page.getByRole('link', { name: /Alice/ }).first();
     const row = rowLink.locator('..');
-    const rerunButton = row.getByRole('button', { name: 'Rerun simulation', exact: true });
+    const rerunButton = row.getByRole('button', { name: /^Run again/ });
     const linkBox = await rowLink.boundingBox();
     const actionBox = await rerunButton.boundingBox();
 
@@ -525,8 +525,8 @@ test('history supports day, range, and modifier selection', async ({ page }) => 
   await dismissOptionalPrompts(page);
 
   const rowCheckboxes = page.getByRole('checkbox', { name: /Select simulation/ });
-  const selectedRows = page.locator('[data-history-row][aria-selected="true"]');
-  await expect(page.getByRole('button', { name: 'Rerun simulation' }).first()).toBeVisible();
+  const selectedRows = page.locator('[data-history-row][data-selected="true"]');
+  await expect(page.getByRole('button', { name: /^Run again/ }).first()).toBeVisible();
 
   await rowCheckboxes.nth(0).check();
   await page.getByRole('link', { name: /Cara/ }).click({ modifiers: ['Shift'] });

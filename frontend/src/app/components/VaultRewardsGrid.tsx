@@ -18,7 +18,7 @@ export default function VaultRewardsGrid({ items }: { items: VaultRewardItem[] }
   );
 
   if (items.length === 0) {
-    return <p className="text-[11px] italic text-zinc-600">Your latest saved SimC export has no vault items.</p>;
+    return <p className="text-[11px] italic text-zinc-400">Your latest saved SimC export has no vault items.</p>;
   }
 
   return (
@@ -37,7 +37,7 @@ export default function VaultRewardsGrid({ items }: { items: VaultRewardItem[] }
                 <div className="h-8 w-8 rounded border border-white/10 bg-black/30" />
               )}
               <div className="min-w-0">
-                <span className="text-[10px] font-bold uppercase tracking-wide text-zinc-500">{item.slot}</span>
+                <span className="text-[10px] font-bold uppercase tracking-wide text-zinc-400">{item.slot}</span>
                 <a
                   href={getWowheadUrl(Number(item.itemId))}
                   target="_blank"

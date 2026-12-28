@@ -546,7 +546,6 @@ export default function DataGuard({ children }: { children: ReactNode }) {
     (normalizedPath === '/settings' ||
       normalizedPath === '/characters' ||
       normalizedPath.startsWith('/character') ||
-      normalizedPath === '/wishlist' ||
       normalizedPath === '/talent-playground');
   const shouldShowMissingFilesPopup = showMissingFilesPopup;
 
@@ -566,8 +565,8 @@ export default function DataGuard({ children }: { children: ReactNode }) {
         <section className="border-border bg-surface w-full max-w-md rounded-lg border p-5 text-center">
           <h1 className="text-lg font-semibold text-zinc-100">This page needs Battle.net</h1>
           <p className="mt-2 text-sm text-zinc-300">
-            You are using the app without Battle.net, so characters, the vault, the wishlist, and
-            settings are off. Simulations still work.
+            You are using the app without Battle.net, so characters, the vault, and settings are
+            off. Simulations still work.
           </p>
           <div className="mt-4 flex flex-wrap justify-center gap-2">
             <button

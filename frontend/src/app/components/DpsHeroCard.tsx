@@ -243,16 +243,11 @@ function MetaStat({
 }
 
 function formatDuration(seconds: number): string {
-  const min = Math.floor(seconds / 60);
-  const sec = String(Math.round(seconds % 60)).padStart(2, '0');
-  return `${min}:${sec}`;
+  const total = Math.round(seconds);
+  return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`;
 }
 
 function formatElapsed(seconds: number): string {
-  if (seconds >= 60) {
-    const min = Math.floor(seconds / 60);
-    const sec = String(Math.round(seconds % 60)).padStart(2, '0');
-    return `${min}:${sec}`;
-  }
+  if (seconds >= 60) return formatDuration(seconds);
   return `${seconds.toFixed(1)}s`;
 }

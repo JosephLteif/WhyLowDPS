@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useSimContext } from '../components/SimContext';
 import { useAuth } from '../components/AuthContext';
@@ -190,6 +190,11 @@ export function useSimSubmit({
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
   const [submissionStatus, setSubmissionStatus] = useState<ScenarioSubmissionStatus | null>(null);
+
+  // An error about the old export must not stay next to a new one.
+  useEffect(() => {
+    setError('');
+  }, [simcInput]);
 
   const autoLinkJobToCharacter = useCallback(
     async (jobId: string) => {

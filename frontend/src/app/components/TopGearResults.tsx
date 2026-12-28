@@ -483,7 +483,7 @@ export default function TopGearResults({
             // ignore storage write issues
           }
         }
-      } catch (error) {
+      } catch {
         setExactStatsCache((prev) => ({
           ...prev,
           [profilesetName]: {
@@ -496,6 +496,7 @@ export default function TopGearResults({
     [generatedInput, exactStatsStorageKey, simOptions, parentSimId, playerName, playerRealm, playerRegion],
   );
 
+  const statsPanelRef = useRef<HTMLDivElement | null>(null);
   const openOrStartExactStats = useCallback(
     async (result: TopGearResult) => {
       const isEquipped = result.items.length === 0 || result.name.startsWith('Currently Equipped');
@@ -505,73 +506,23 @@ export default function TopGearResults({
 
       const cachedJobId =
         cachedExactJobIds[profilesetName] || exactStatsCache[profilesetName]?.jobId;
-      if (cachedJobId) {
+      if (cachedJobId && exactStatsCache[profilesetName]?.status !== 'error') {
         router.push(`/sim/${cachedJobId}`);
         return;
       }
 
-      setExactStatsCache((prev) => ({
-        ...prev,
-        [profilesetName]: {
-          status: 'loading',
-          simulatedStats: prev[profilesetName]?.simulatedStats,
-        },
-      }));
-
-      try {
-        const exactInput = buildExactTopGearSimInput(generatedInput, profilesetName);
-        if (!exactInput) throw new Error('Could not build selected profile.');
-        const created = await fetchJson<{ id: string }>(`${API_URL}/api/sim`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(buildExactStatsRequest(exactInput, simOptions, parentSimId)),
-        });
-        trackSimulations([{ id: created.id, simType: 'top_gear_exact_stats', playerName }]);
-        await linkSimToParentCharacter({
-          jobId: created.id,
-          name: playerName,
-          realm: playerRealm,
-          region: playerRegion,
-        });
-        setExactStatsCache((prev) => ({
-          ...prev,
-          [profilesetName]: {
-            ...(prev[profilesetName] || {}),
-            status: 'loading',
-            jobId: created.id,
-          },
-        }));
-        setCachedExactJobIds((prev) => ({ ...prev, [profilesetName]: created.id }));
-        if (typeof window !== 'undefined') {
-          try {
-            const raw = localStorage.getItem(exactStatsStorageKey);
-            const map = raw ? (JSON.parse(raw) as Record<string, string>) : {};
-            map[profilesetName] = created.id;
-            localStorage.setItem(exactStatsStorageKey, JSON.stringify(map));
-          } catch {}
-        }
-        router.push(`/sim/${created.id}`);
-      } catch (error) {
-        setExactStatsCache((prev) => ({
-          ...prev,
-          [profilesetName]: {
-            status: 'error',
-            error: "Couldn't start the stats sim. Try again.",
-          },
-        }));
-      }
+      // Show the stats next to this result, so the ranking stays on screen.
+      setSelectedResultName(result.name);
+      statsPanelRef.current?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+      await loadExactStats(result);
     },
     [
       cachedExactJobIds,
       exactStatsCache,
       generatedInput,
-      simOptions,
-      parentSimId,
-      playerName,
-      playerRealm,
-      playerRegion,
-      exactStatsStorageKey,
+      loadExactStats,
       router,
+      setSelectedResultName,
     ]
   );
 
@@ -621,7 +572,7 @@ export default function TopGearResults({
             },
           }));
         })
-        .catch((error) => {
+        .catch(() => {
           setExactStatsCache((prev) => ({
             ...prev,
             [profilesetName]: {
@@ -682,7 +633,7 @@ export default function TopGearResults({
         for (const it of changedItems) {
           removeFromWishlist(it.item_id, wishlistOwnerKey, Number(it.ilevel || 0));
         }
-        setWishlistFeedback(`Removed ${changedItems.length} item(s) from wishlist.`);
+        setWishlistFeedback(`Removed ${pluralize(changedItems.length, 'item')} from wishlist.`);
         setWishlistRefreshTick((v) => v + 1);
         return;
       }
@@ -713,8 +664,8 @@ export default function TopGearResults({
 
       const { added, skipped } = addItemsToWishlist(entries, wishlistOwnerKey);
       if (added > 0 && skipped > 0)
-        setWishlistFeedback(`Added ${added} item(s), ${skipped} already saved.`);
-      else if (added > 0) setWishlistFeedback(`Added ${added} item(s) to wishlist.`);
+        setWishlistFeedback(`Added ${pluralize(added, 'item')}, ${skipped} already saved.`);
+      else if (added > 0) setWishlistFeedback(`Added ${pluralize(added, 'item')} to wishlist.`);
       else setWishlistFeedback('All row items are already in wishlist.');
       setWishlistRefreshTick((v) => v + 1);
     },
@@ -816,6 +767,7 @@ export default function TopGearResults({
           <DropSourcePriority
             results={filteredResults}
             sourceInstances={sourceInstances}
+            dpsError={dpsError}
             selectedSourceKey={sourceFilter}
             onSelectSource={setSourceFilter}
           />
@@ -992,7 +944,7 @@ export default function TopGearResults({
           </CollapsibleSection>
 
           {hasStatsPanel ? (
-            <div className="xl:sticky xl:top-6 xl:mt-12">
+            <div ref={statsPanelRef} className="scroll-mt-36 xl:sticky xl:top-6 xl:mt-12">
               {selectedExactSimulatedStats ? (
                 <SimStatsComparisonCard
                   current={simulatedStats}
@@ -1099,6 +1051,7 @@ export default function TopGearResults({
                 baseDps={baseDps}
                 dpsError={dpsError}
                 isTopResult={viewsTopResult}
+                itemName={(item) => itemInfoMap[item.item_id]?.name}
               />
             )}
           </DpsHeroCard>

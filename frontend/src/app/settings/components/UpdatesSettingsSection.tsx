@@ -240,7 +240,7 @@ export default function UpdatesSettingsSection({
                 />
               )}
               {simcRuntimeVersionsLoading && (
-                <span className="text-xs text-zinc-500">Loading versions...</span>
+                <span className="text-xs text-zinc-400">Loading versions...</span>
               )}
               <button
                 onClick={refreshSimcRuntimeInfo}
@@ -444,7 +444,7 @@ function DockerUpdatesCard({
       <div className="space-y-3">
         <div>
           <p className="text-sm font-medium text-zinc-200">Docker image</p>
-          <p className="mt-1 max-w-3xl text-xs leading-relaxed text-zinc-500">
+          <p className="mt-1 max-w-3xl text-xs leading-relaxed text-zinc-400">
             Published image tags and release metadata are shown here. The optional update manager
             below can pull and recreate the app for you.
           </p>
@@ -455,7 +455,7 @@ function DockerUpdatesCard({
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
                 <p className="text-sm font-medium text-zinc-200">Update manager</p>
-                <p className="mt-1 text-xs leading-relaxed text-zinc-500">
+                <p className="mt-1 text-xs leading-relaxed text-zinc-400">
                   {updateManagerAvailable
                     ? 'Watchtower is connected and only monitors this app container.'
                     : dockerUpdateStatus?.configured
@@ -522,7 +522,7 @@ function DockerUpdatesCard({
                     Update now
                   </button>
                   {dockerUpdateStatus.last_triggered_at && (
-                    <span className="text-xs text-zinc-500">
+                    <span className="text-xs text-zinc-400">
                       Last requested {formatDockerUpdateTime(dockerUpdateStatus.last_triggered_at)}
                     </span>
                   )}
@@ -637,7 +637,7 @@ function DockerUpdatesCard({
             read from this container.
           </p>
         )}
-        <p className="text-xs text-zinc-500">
+        <p className="text-xs text-zinc-400">
           Keep <code>.env.docker</code> and the <code>whylowdps-data</code> volume when recreating
           the service.
         </p>
@@ -725,7 +725,7 @@ function SimcVersionDropdown({
               className={`flex-1 border-b-2 px-3 py-2 text-[12px] font-semibold transition-colors ${
                 activeChannel === 'weekly'
                   ? 'border-gold text-gold'
-                  : 'border-transparent text-zinc-500 hover:text-zinc-300'
+                  : 'border-transparent text-zinc-400 hover:text-zinc-300'
               }`}
             >
               Weekly ({weeklyVersions.length})
@@ -736,7 +736,7 @@ function SimcVersionDropdown({
               className={`flex-1 border-b-2 px-3 py-2 text-[12px] font-semibold transition-colors ${
                 activeChannel === 'nightly'
                   ? 'border-gold text-gold'
-                  : 'border-transparent text-zinc-500 hover:text-zinc-300'
+                  : 'border-transparent text-zinc-400 hover:text-zinc-300'
               }`}
             >
               Nightly ({nightlyVersions.length})
@@ -790,7 +790,7 @@ function SimcVersionGroup({
         {latestLabel}
       </button>
       {versions.length === 0 ? (
-        <div className="px-8 py-1.5 text-[12px] italic text-zinc-500">
+        <div className="px-8 py-1.5 text-[12px] italic text-zinc-400">
           No older {title.toLowerCase()} versions found yet.
         </div>
       ) : (

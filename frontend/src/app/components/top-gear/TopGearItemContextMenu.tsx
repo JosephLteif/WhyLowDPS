@@ -139,6 +139,31 @@ export default function TopGearItemContextMenu({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [item, onClose]);
 
+  // Keyboard: start in the menu, and go back to the button that opened it.
+  useEffect(() => {
+    if (!item) return;
+    const opener = document.activeElement as HTMLElement | null;
+    rootRef.current?.querySelector<HTMLButtonElement>('button:not(:disabled)')?.focus();
+    return () => {
+      if (document.activeElement === document.body) opener?.focus();
+    };
+  }, [item]);
+
+  // Opening a submenu redraws the buttons, which drops focus. Move it to the newest panel.
+  useEffect(() => {
+    if (!item || document.activeElement !== document.body) return;
+    const panels = rootRef.current?.querySelectorAll(':scope > div');
+    const panel = panels?.[panels.length - 1];
+    panel?.querySelector<HTMLButtonElement>('button:not(:disabled)')?.focus();
+  }, [
+    item,
+    activeSubmenu,
+    activeNestedSubmenu,
+    activeTierGroup,
+    otherTierOptions.length,
+    upgradeOptions.length,
+  ]);
+
   const menuPos = useMemo(() => {
     const margin = 8;
     const menuWidth = 240;

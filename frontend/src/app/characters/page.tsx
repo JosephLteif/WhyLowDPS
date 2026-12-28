@@ -402,7 +402,7 @@ export default function CharactersPage() {
       <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
         <div className="lg:max-w-[330px]">
           <h1 className="page-title">My characters</h1>
-          <p className="mt-1 text-sm text-zinc-500">
+          <p className="mt-1 text-sm text-zinc-400">
             Favorite the ones you use most and hide inactive alts from your default view.
           </p>
         </div>
@@ -509,10 +509,10 @@ export default function CharactersPage() {
           <section className="space-y-3">
             <div className="flex items-center justify-between">
               <h2 className="text-sm font-bold uppercase tracking-wider text-blue-300">Alliance</h2>
-              <span className="text-xs text-zinc-500">{allianceCharacters.length} characters</span>
+              <span className="text-xs text-zinc-400">{allianceCharacters.length} characters</span>
             </div>
             {allianceCharacters.length === 0 ? (
-              <div className="border-white/8 rounded-lg border bg-white/[0.02] px-4 py-6 text-sm text-zinc-500">
+              <div className="border-white/8 rounded-lg border bg-white/[0.02] px-4 py-6 text-sm text-zinc-400">
                 No Alliance characters in current filters.
               </div>
             ) : (
@@ -537,10 +537,10 @@ export default function CharactersPage() {
           <section className="space-y-3">
             <div className="flex items-center justify-between">
               <h2 className="text-sm font-bold uppercase tracking-wider text-red-300">Horde</h2>
-              <span className="text-xs text-zinc-500">{hordeCharacters.length} characters</span>
+              <span className="text-xs text-zinc-400">{hordeCharacters.length} characters</span>
             </div>
             {hordeCharacters.length === 0 ? (
-              <div className="border-white/8 rounded-lg border bg-white/[0.02] px-4 py-6 text-sm text-zinc-500">
+              <div className="border-white/8 rounded-lg border bg-white/[0.02] px-4 py-6 text-sm text-zinc-400">
                 No Horde characters in current filters.
               </div>
             ) : (

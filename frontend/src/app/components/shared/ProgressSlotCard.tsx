@@ -31,7 +31,7 @@ export default function ProgressSlotCard({
     >
       <div className="flex items-center justify-between">
         <span className="text-[11px] font-semibold text-zinc-200">{slotLabel}</span>
-        <span className={`text-[10px] font-bold ${success ? 'text-emerald-300' : 'text-zinc-500'}`}>
+        <span className={`text-[10px] font-bold ${success ? 'text-emerald-300' : 'text-zinc-400'}`}>
           {statusLabel}
         </span>
       </div>

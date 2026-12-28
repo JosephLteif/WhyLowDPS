@@ -510,7 +510,7 @@ export default function CharacterClient() {
     return (
       <div className="flex h-96 flex-col items-center justify-center gap-4">
         <div className="border-t-gold h-10 w-10 animate-spin rounded-full border-2 border-zinc-800" />
-        <p className="text-sm font-medium text-zinc-500">Loading Character Profile...</p>
+        <p className="text-sm font-medium text-zinc-400">Loading Character Profile...</p>
       </div>
     );
   }
@@ -522,7 +522,7 @@ export default function CharacterClient() {
           <AlertTriangle className="h-8 w-8" strokeWidth={2} />
         </div>
         <h2 className="mb-2 text-xl font-bold text-zinc-200">Character Not Found</h2>
-        <p className="mb-6 text-zinc-500">{error}</p>
+        <p className="mb-6 text-zinc-400">{error}</p>
         <button
           onClick={() => fetchCharacterData(true)}
           className="rounded-lg bg-zinc-800 px-6 py-2 text-sm font-bold text-zinc-200 transition-colors hover:bg-zinc-700"
@@ -695,11 +695,11 @@ export default function CharacterClient() {
           {trackError && (
             <p className="mt-1 text-xs text-red-400">Track Character failed: {trackError}</p>
           )}
-          <p className="mt-1 font-medium text-zinc-500">
+          <p className="mt-1 font-medium text-zinc-400">
             {profileRealmName} - {region.toUpperCase()}
           </p>
           {lastRefreshedAt ? (
-            <p className="mt-1 text-xs text-zinc-500">
+            <p className="mt-1 text-xs text-zinc-400">
               Last refreshed at {new Date(lastRefreshedAt).toLocaleString()}
             </p>
           ) : null}

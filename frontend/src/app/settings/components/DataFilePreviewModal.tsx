@@ -74,11 +74,11 @@ export default function DataFilePreviewModal({
             <h3 className="text-lg font-semibold text-white">
               {dataFilePreview?.label || 'File Content'}
             </h3>
-            <p className="mt-0.5 text-xs text-zinc-500">
+            <p className="mt-0.5 text-xs text-zinc-400">
               {dataFilePreview?.relative_path || 'Loading...'}
             </p>
             {dataFilePreview?.resolved_path && (
-              <p className="mt-0.5 truncate font-mono text-[11px] text-zinc-600">
+              <p className="mt-0.5 truncate font-mono text-[11px] text-zinc-400">
                 {dataFilePreview.resolved_path}
               </p>
             )}

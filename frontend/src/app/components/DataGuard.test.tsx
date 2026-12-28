@@ -164,7 +164,7 @@ describe('DataGuard auth gating', () => {
   });
 
   it('offers to connect Battle.net on pages that need it', async () => {
-    mocks.pathname = '/wishlist';
+    mocks.pathname = '/characters';
     const disableLightMode = vi.fn();
     mocks.useAuth.mockReturnValue({
       user: null,
@@ -184,6 +184,24 @@ describe('DataGuard auth gating', () => {
     expect(screen.getByRole('heading', { name: 'This page needs Battle.net' })).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Connect Battle.net' }));
     expect(disableLightMode).toHaveBeenCalledOnce();
+  });
+
+  it('opens the wishlist without Battle.net, because it is saved on this computer', async () => {
+    mocks.pathname = '/wishlist';
+    mocks.useAuth.mockReturnValue({
+      user: null,
+      loading: false,
+      lanAccessRequired: false,
+      lightMode: true,
+      disableLightMode: vi.fn(),
+      checkCredentialsStatus: vi.fn().mockResolvedValue({ globally_configured: false }),
+    });
+    render(
+      <DataGuard>
+        <div>App content</div>
+      </DataGuard>
+    );
+    expect(await screen.findByText('App content')).toBeInTheDocument();
   });
 
   it('prioritizes LAN pairing over credential entry and Light mode', () => {

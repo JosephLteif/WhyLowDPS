@@ -521,7 +521,10 @@ export default function TopHeader() {
             {!loading &&
               (lightMode ? (
                 <div className="flex items-center gap-2">
-                  <span className="hidden text-xs font-medium text-zinc-300 sm:inline">
+                  <span
+                    className="hidden text-xs font-medium text-zinc-300 sm:inline"
+                    title="Sims work. Your characters, the vault and settings need Battle.net."
+                  >
                     Without Battle.net
                   </span>
                   <button

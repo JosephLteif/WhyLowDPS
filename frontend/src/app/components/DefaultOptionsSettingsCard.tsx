@@ -283,11 +283,11 @@ export default function DefaultOptionsSettingsCard() {
                     );
                   })}
                 </select>
-                {rosterLoading && <span className="text-[12px] text-zinc-500">Loading roster...</span>}
+                {rosterLoading && <span className="text-[12px] text-zinc-400">Loading roster...</span>}
               </div>
             )}
             {scope === 'character' && !canUseCharacterScope && (
-              <p className="mt-2 text-[12px] text-zinc-500">
+              <p className="mt-2 text-[12px] text-zinc-400">
                 Character overrides become available after loading a character profile.
               </p>
             )}
@@ -324,7 +324,7 @@ export default function DefaultOptionsSettingsCard() {
             note={
               scope === 'character' ? (
                 isInherited('topgear.globalAffixes') ? (
-                  <span className="text-zinc-500">Inheriting from global defaults</span>
+                  <span className="text-zinc-400">Inheriting from global defaults</span>
                 ) : (
                   <button
                     type="button"
@@ -357,7 +357,7 @@ export default function DefaultOptionsSettingsCard() {
             note={
               scope === 'character' ? (
                 isInherited('topgear.copyEnchants') ? (
-                  <span className="text-zinc-500">Inheriting from global defaults</span>
+                  <span className="text-zinc-400">Inheriting from global defaults</span>
                 ) : (
                   <button
                     type="button"
@@ -382,7 +382,7 @@ export default function DefaultOptionsSettingsCard() {
             note={
               scope === 'character' ? (
                 isInherited('topgear.maxUpgrade') ? (
-                  <span className="text-zinc-500">Inheriting from global defaults</span>
+                  <span className="text-zinc-400">Inheriting from global defaults</span>
                 ) : (
                   <button
                     type="button"
@@ -407,7 +407,7 @@ export default function DefaultOptionsSettingsCard() {
             note={
               scope === 'character' ? (
                 isInherited('topgear.catalyst') ? (
-                  <span className="text-zinc-500">Inheriting from global defaults</span>
+                  <span className="text-zinc-400">Inheriting from global defaults</span>
                 ) : (
                   <button
                     type="button"
@@ -482,7 +482,7 @@ export default function DefaultOptionsSettingsCard() {
                 note={
                   scope === 'character' ? (
                     isInherited(key) ? (
-                      <span className="text-zinc-500">Inheriting from global defaults</span>
+                      <span className="text-zinc-400">Inheriting from global defaults</span>
                     ) : (
                       <button
                         type="button"

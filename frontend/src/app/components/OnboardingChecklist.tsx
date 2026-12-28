@@ -18,6 +18,10 @@ type ChecklistState = {
   simulationReady: boolean;
 };
 
+/** A failed or cancelled sim does not finish the setup. */
+const hasFinishedSim = (sims: Array<{ status?: string }>) =>
+  sims.some((sim) => sim.status === 'done');
+
 const EMPTY_STATE: ChecklistState = {
   dataReady: false,
   credentialsReady: false,
@@ -43,7 +47,7 @@ export default function OnboardingChecklist() {
         dataReady: true,
         credentialsReady: true,
         profileReady: false,
-        simulationReady: sims.length > 0,
+        simulationReady: hasFinishedSim(sims),
       });
       setLoading(false);
       return;
@@ -62,7 +66,7 @@ export default function OnboardingChecklist() {
         ),
         credentialsReady: Boolean(readiness?.credentials.configured),
         profileReady: profiles.length > 0,
-        simulationReady: sims.length > 0,
+        simulationReady: hasFinishedSim(sims),
       });
     } finally {
       setLoading(false);

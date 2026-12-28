@@ -1,4 +1,5 @@
 import type { Instance } from '../drop-finder/types';
+import { calculateMeaningfulDifferenceThreshold, classifyDpsDifference } from './result-insights';
 import type { ResultItem, TopGearResult } from './types';
 
 export type DropSourceKind = 'raid' | 'dungeon';
@@ -90,9 +91,16 @@ export function filterResultsByDropSource(
   );
 }
 
+/** Trash packs drop loot, but they are not a boss to go for. */
+export function isTrashSource(name: string): boolean {
+  return /^trash\b/i.test(name.trim());
+}
+
+/** Pass the DPS error, so gains inside the margin of error do not count as upgrades. */
 export function buildDropSourcePriorities(
   results: TopGearResult[],
-  sourceInstances: Instance[] = []
+  sourceInstances: Instance[] = [],
+  dpsError?: number
 ): DropSourcePriority[] {
   const groups = new Map<
     string,
@@ -109,6 +117,9 @@ export function buildDropSourcePriorities(
   for (const result of results) {
     const delta = Number(result.delta);
     const resultDelta = Number.isFinite(delta) ? delta : 0;
+    const margin = calculateMeaningfulDifferenceThreshold(dpsError, result.dps_error);
+    const isUpgrade =
+      resultDelta > 0 && classifyDpsDifference(resultDelta, margin) !== 'within-noise';
 
     for (const item of result.items) {
       const key = getDropSourceKey(item, sourceInstances);
@@ -131,7 +142,7 @@ export function buildDropSourcePriorities(
 
       const itemKey = itemKeyFor(item);
       group.itemKeys.add(itemKey);
-      if (resultDelta > 0) group.upgradeItemKeys.add(itemKey);
+      if (isUpgrade) group.upgradeItemKeys.add(itemKey);
       if (resultDelta > group.bestDelta) {
         group.bestDelta = resultDelta;
         group.bestItemName = String(item.name || '').trim();
@@ -150,6 +161,8 @@ export function buildDropSourcePriorities(
       bestItemName: group.bestItemName,
     }))
     .sort((a, b) => {
+      const trashOrder = Number(isTrashSource(a.name)) - Number(isTrashSource(b.name));
+      if (trashOrder !== 0) return trashOrder;
       if (b.upgradeCount !== a.upgradeCount) return b.upgradeCount - a.upgradeCount;
       if (b.itemCount !== a.itemCount) return b.itemCount - a.itemCount;
       if (b.bestDelta !== a.bestDelta) return b.bestDelta - a.bestDelta;

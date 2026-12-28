@@ -124,7 +124,7 @@ export default function RouteSelectorModal({
         </div>
         <div className="grid grid-cols-1 gap-2 border-b border-white/5 bg-white/[0.01] px-4 py-3 md:grid-cols-[1fr_220px_auto] md:items-center">
           <div className="relative">
-            <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-500" strokeWidth={2} />
+            <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-400" strokeWidth={2} />
             <input
               value={searchQuery}
               onChange={(event) => setSearchQuery(event.target.value)}
@@ -154,11 +154,11 @@ export default function RouteSelectorModal({
         </div>
         <div className="flex-1 overflow-y-auto p-4">
           {routes.length === 0 ? (
-            <div className="flex flex-col items-center justify-center py-12 text-zinc-500">
+            <div className="flex flex-col items-center justify-center py-12 text-zinc-400">
               <p>No saved routes yet.</p>
             </div>
           ) : filteredRouteCards.length === 0 ? (
-            <div className="flex flex-col items-center justify-center py-12 text-zinc-500">
+            <div className="flex flex-col items-center justify-center py-12 text-zinc-400">
               <p>No routes match the current filters.</p>
             </div>
           ) : (
@@ -186,25 +186,25 @@ export default function RouteSelectorModal({
                             +{card.route.level || 0}
                           </div>
                         </div>
-                        <div className="mt-0.5 text-[12px] text-zinc-500">{card.route.dungeon}</div>
+                        <div className="mt-0.5 text-[12px] text-zinc-400">{card.route.dungeon}</div>
                       </div>
                     </div>
 
                     <div className="mt-3 grid grid-cols-2 gap-2 text-[11px]">
                       <div className="rounded-md border border-white/5 bg-black/20 px-2 py-1">
-                        <div className="text-zinc-500">Pulls</div>
+                        <div className="text-zinc-400">Pulls</div>
                         <div className="font-semibold text-zinc-200">{card.pulls || '-'}</div>
                       </div>
                       <div className="rounded-md border border-white/5 bg-black/20 px-2 py-1">
-                        <div className="text-zinc-500">Timer</div>
+                        <div className="text-zinc-400">Timer</div>
                         <div className="font-semibold text-zinc-200">{formatTimer(card.timerSeconds)}</div>
                       </div>
                       <div className="rounded-md border border-white/5 bg-black/20 px-2 py-1">
-                        <div className="text-zinc-500">Enemies</div>
+                        <div className="text-zinc-400">Enemies</div>
                         <div className="font-semibold text-zinc-200">{card.enemyCount || '-'}</div>
                       </div>
                       <div className="rounded-md border border-white/5 bg-black/20 px-2 py-1">
-                        <div className="text-zinc-500">Bloodlust</div>
+                        <div className="text-zinc-400">Bloodlust</div>
                         <div className="font-semibold text-zinc-200">{card.lustPulls} pulls</div>
                       </div>
                     </div>
@@ -226,7 +226,7 @@ export default function RouteSelectorModal({
                       )}
                     </div>
 
-                    <div className="mt-2 text-[10px] text-zinc-500">
+                    <div className="mt-2 text-[10px] text-zinc-400">
                       Total HP: <span className="font-semibold text-zinc-300">{formatHealthCompact(card.totalHp)}</span>
                       <span className="mx-1 text-zinc-700">•</span>
                       Updated {card.lastUpdated.toLocaleDateString()}
@@ -237,12 +237,12 @@ export default function RouteSelectorModal({
                       event.stopPropagation();
                       onDelete(card.route.id);
                     }}
-                    className="absolute right-2 top-2 flex h-8 w-8 items-center justify-center rounded-lg text-zinc-600 transition-all hover:bg-red-500/10 hover:text-red-400"
+                    className="absolute right-2 top-2 flex h-8 w-8 items-center justify-center rounded-lg text-zinc-400 transition-all hover:bg-red-500/10 hover:text-red-400"
                     title="Delete saved route"
                   >
                     <Trash2 className="h-4 w-4" strokeWidth={2} />
                   </button>
-                  <div className="absolute bottom-2 right-3 text-[10px] text-zinc-600 transition-colors group-hover:text-zinc-400">
+                  <div className="absolute bottom-2 right-3 text-[10px] text-zinc-400 transition-colors group-hover:text-zinc-400">
                     Click to load route
                   </div>
                 </div>

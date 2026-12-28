@@ -29,7 +29,12 @@ import { useGuidedTour } from './GuidedTour';
 import { pluralize } from '../lib/result-summary';
 import { SAMPLE_CHARACTER_SIMC } from '../lib/sample-character';
 import { simPageTitle } from '../lib/simulation-routes';
-import { normalizeClipboardTextPayload, splitSimcProfiles, validateChecksum } from '../lib/simc-input-utils';
+import {
+  missingGearWarning,
+  normalizeClipboardTextPayload,
+  splitSimcProfiles,
+  validateChecksum,
+} from '../lib/simc-input-utils';
 
 async function withTimeout<T>(promise: Promise<T>, timeoutMs: number): Promise<T> {
   return await Promise.race([
@@ -102,6 +107,10 @@ export default function SimSharedConfig() {
     const info = parseCharacterInfo(simcInput);
     return info?.kind === 'character' ? info : null;
   }, [simcInput]);
+  const gearWarning = useMemo(
+    () => (detectedCharacterInfo ? missingGearWarning(simcInput) : null),
+    [detectedCharacterInfo, simcInput]
+  );
   const detectedDungeonInfo = useMemo(() => {
     const info = parseCharacterInfo(simcFooter);
     return info?.kind === 'dungeon' ? info : null;
@@ -445,6 +454,16 @@ export default function SimSharedConfig() {
         />
         {!detectedCharacterInfo && !simcInput.trim() && (
           <p className="text-sm text-zinc-300">
+            The /simc command comes with the free{' '}
+            <a
+              href="https://www.curseforge.com/wow/addons/simulationcraft"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-gold hover:text-gold-light font-semibold underline underline-offset-2"
+            >
+              Simulationcraft addon
+            </a>
+            , so install that first.{' '}
             No export to hand?{' '}
             <button
               type="button"
@@ -460,12 +479,25 @@ export default function SimSharedConfig() {
           </p>
         )}
         </div>
+        {gearWarning && (
+          <div
+            role="status"
+            className="flex items-center gap-2 rounded-lg border border-amber-500/20 bg-amber-500/5 px-3 py-2"
+          >
+            <AlertTriangle
+              className="h-4 w-4 shrink-0 text-amber-400"
+              strokeWidth={1.5}
+              aria-hidden="true"
+            />
+            <p className="text-sm text-amber-300">{gearWarning}</p>
+          </div>
+        )}
         {checksumStatus === 'invalid' && (
           <div className="flex items-center gap-2 rounded-lg border border-amber-500/20 bg-amber-500/5 px-3 py-2">
             <AlertTriangle className="h-4 w-4 shrink-0 text-amber-400" strokeWidth={1.5} />
             <p className="text-sm text-amber-300">
-              This input appears to have been manually edited. Results may not reflect your actual
-              in-game character.
+              This export was changed after it was copied, so results may not match your character
+              in game.
             </p>
           </div>
         )}

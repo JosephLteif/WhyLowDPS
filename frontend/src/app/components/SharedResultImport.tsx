@@ -113,7 +113,7 @@ export default function SharedResultImport({
           <FileUp className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
           Choose .{SHARED_RESULT_EXTENSION} file
         </button>
-        <p className="mt-3 text-[11px] text-zinc-500">
+        <p className="mt-3 text-[11px] text-zinc-400">
           Files exported from WhyLowDps end in .{SHARED_RESULT_EXTENSION}.
         </p>
         {fileInput}

@@ -96,7 +96,7 @@ export default function IntegrationsSettingsSection({
                     ) : (
                       <p className="truncate text-sm font-semibold text-zinc-100">{profile.name}</p>
                     )}
-                    <p className="truncate text-[12px] text-zinc-500">{profile.client_id}</p>
+                    <p className="truncate text-[12px] text-zinc-400">{profile.client_id}</p>
                     {profile.has_secret === false && (
                       <p className="mt-1 text-[12px] text-amber-200">
                         Secure secret missing. Re-enter the client secret to repair this saved
@@ -172,7 +172,7 @@ export default function IntegrationsSettingsSection({
           <p className="mt-1 text-[13px] text-zinc-400">
             Provide your own Blizzard API credentials to fetch your characters and gear.
           </p>
-          <p className="mt-2 text-[12px] leading-relaxed text-zinc-500">
+          <p className="mt-2 text-[12px] leading-relaxed text-zinc-400">
             <span className="font-semibold text-zinc-300">Setup Instructions:</span>
             <br />
             1. Create a client on the{' '}
@@ -252,7 +252,7 @@ export default function IntegrationsSettingsSection({
                 placeholder="Enter Client Secret"
                 className="w-full rounded-lg border border-border/50 bg-surface-2 px-4 py-2.5 text-white transition-colors focus:border-gold/50 focus:outline-none"
               />
-              <p className="text-[12px] text-zinc-500">
+              <p className="text-[12px] text-zinc-400">
                 {hasSecret && !clientSecret
                   ? 'A secret is already saved and hidden. Type to replace it.'
                   : 'Your secret is hidden in this field.'}

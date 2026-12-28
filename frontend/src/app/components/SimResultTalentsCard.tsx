@@ -28,7 +28,7 @@ export default function SimResultTalentsCard({ talentString }: SimResultTalentsC
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between gap-3 border-b border-white/5 pb-3">
-        <h3 className="text-xs font-bold uppercase tracking-wider text-zinc-500">
+        <h3 className="text-xs font-bold uppercase tracking-wider text-zinc-400">
           {specLabel ? (
             <>
               Specialization: <span className="text-gold">{specLabel}</span>

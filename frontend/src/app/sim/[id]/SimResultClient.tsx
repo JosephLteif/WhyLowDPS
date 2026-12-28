@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import {
   type MouseEvent,
@@ -53,7 +54,7 @@ import {
 import { simResultHref } from '../../lib/routes';
 import { simulationTypeRoute } from '../../lib/simulation-routes';
 import { buildCharacterBackgroundUrl } from '../../lib/profile-format';
-import { trackSimulations } from '../../lib/sim-tracking';
+import { simulationEndTitle, trackSimulations } from '../../lib/sim-tracking';
 import {
   getSimReturnTarget,
   resolveSimAgainNavigation,
@@ -931,7 +932,7 @@ export default function SimResultClient({ initialJob, shared = false }: SimResul
                   : 'Simulation');
 
             notify({
-              title: data.status === 'done' ? 'Simulation finished' : 'Simulation update',
+              title: simulationEndTitle(data.status),
               description: `${playerName} · ${simTypeLabel(data.sim_type)}`,
               variant: data.status === 'done' ? 'success' : 'info',
               durationMs: 6000,
@@ -1179,7 +1180,16 @@ export default function SimResultClient({ initialJob, shared = false }: SimResul
   if (job.status === 'cancelled') {
     return (
       <div className="card border-amber-500/20 bg-amber-500/[0.03] p-6 text-center">
-        <p className="text-sm font-semibold text-amber-400">Simulation Cancelled</p>
+        <h1 className="text-lg font-semibold text-amber-300">This sim was cancelled</h1>
+        {!shared && (
+          <button
+            type="button"
+            onClick={handleSimAgain}
+            className="btn-primary mt-4 min-h-11 px-4 text-sm"
+          >
+            Edit and run
+          </button>
+        )}
       </div>
     );
   }
@@ -1187,9 +1197,23 @@ export default function SimResultClient({ initialJob, shared = false }: SimResul
   if (job.status === 'failed') {
     return (
       <div className="card border-red-500/20 bg-red-500/[0.03] p-6">
-        <p className="mb-2 text-sm font-semibold text-red-400">Simulation Failed</p>
-        <p className="font-mono text-xs leading-relaxed whitespace-pre-wrap text-red-400/60">
-          {job.error || 'Unknown error'}
+        <h1 className="text-lg font-semibold text-red-300">This sim failed</h1>
+        <p className="mt-1 text-sm text-zinc-300">
+          SimulationCraft could not finish it. A cut-off or edited SimC export is a common cause: in
+          game, type /simc, copy all of the text, and paste it again.
+        </p>
+        {!shared && (
+          <button
+            type="button"
+            onClick={handleSimAgain}
+            className="btn-primary mt-4 min-h-11 px-4 text-sm"
+          >
+            Edit and run
+          </button>
+        )}
+        <h2 className="mt-5 text-sm font-semibold text-zinc-200">Error from SimulationCraft</h2>
+        <p className="mt-1 font-mono text-xs leading-relaxed break-words whitespace-pre-wrap text-red-300">
+          {job.error || 'No details were given.'}
         </p>
       </div>
     );
@@ -1589,6 +1613,22 @@ export default function SimResultClient({ initialJob, shared = false }: SimResul
               </div>
             )}
           </DpsHeroCard>
+          {job.sim_type === 'quick' && !shared && (
+            <p className="text-sm text-zinc-300">
+              {job.simc_input && !/^\s*talents\s*=\s*\S/m.test(job.simc_input)
+                ? 'This character has no talents, so its DPS is low. '
+                : ''}
+              Looking for more DPS? Compare your items in{' '}
+              <Link href="/top-gear" className="text-gold font-semibold hover:underline">
+                Top Gear
+              </Link>{' '}
+              or look for new ones in{' '}
+              <Link href="/drop-finder" className="text-gold font-semibold hover:underline">
+                Drop Finder
+              </Link>
+              .
+            </p>
+          )}
           {(hasStatsPanel || hasEquippedGear) && (
             <div
               className={

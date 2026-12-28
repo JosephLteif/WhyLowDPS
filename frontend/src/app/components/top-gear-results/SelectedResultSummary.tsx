@@ -1,12 +1,38 @@
 import { MeaningfulDifferenceIndicator } from '../ResultInsights';
-import { calculateMeaningfulDifferenceThreshold } from '../../lib/result-insights';
-import type { TopGearResult } from '../../lib/types';
+import {
+  calculateMeaningfulDifferenceThreshold,
+  classifyDpsDifference,
+} from '../../lib/result-insights';
+import { pluralize } from '../../lib/result-summary';
+import type { ResultItem, TopGearResult } from '../../lib/types';
 
 interface SelectedResultSummaryProps {
   result: TopGearResult;
   baseDps: number;
   dpsError?: number;
   isTopResult: boolean;
+  /** Looks up a display name for results that only carry an item id. */
+  itemName?: (item: ResultItem) => string | undefined;
+}
+
+const MAX_NAMED_ITEMS = 2;
+
+/** What to do with the best result, in one line. */
+function getAdvice(
+  result: TopGearResult,
+  margin: number | null,
+  itemName: SelectedResultSummaryProps['itemName']
+): string {
+  if (result.delta <= 0) return 'Keep your current gear';
+  if (classifyDpsDifference(result.delta, margin) === 'within-noise') {
+    return 'Your current gear is about as good';
+  }
+  const changed = result.items.filter((item) => !item.is_kept && item.item_id > 0);
+  const names = changed.map((item) => itemName?.(item) || item.name).filter(Boolean);
+  if (names.length === 0) return 'Best gear combination';
+  return names.length <= MAX_NAMED_ITEMS
+    ? `Equip ${names.join(' and ')}`
+    : `Equip these ${pluralize(names.length, 'item')}`;
 }
 
 /** How the selected gear compares with the equipped gear, and how sure the sim is. */
@@ -15,6 +41,7 @@ export default function SelectedResultSummary({
   baseDps,
   dpsError,
   isTopResult,
+  itemName,
 }: SelectedResultSummaryProps) {
   const margin = calculateMeaningfulDifferenceThreshold(dpsError, result.dps_error);
   const sign = result.delta > 0 ? '+' : '';
@@ -46,9 +73,11 @@ export default function SelectedResultSummary({
       </div>
       {!isTopResult ? (
         <span className="text-xs text-zinc-300">Viewing: {result.name}</span>
-      ) : result.delta > 0 ? (
-        <span className="text-gold/90 text-xs">Best gear combination</span>
-      ) : null}
+      ) : (
+        <span className="text-gold text-base font-semibold">
+          {getAdvice(result, margin, itemName)}
+        </span>
+      )}
     </div>
   );
 }

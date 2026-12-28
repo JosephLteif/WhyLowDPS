@@ -23,9 +23,8 @@ import {
   storeScenarioSiblings,
 } from '../lib/scenario-siblings';
 import { useAuth } from '../components/AuthContext';
-import { useSimContext } from '../components/SimContext';
 import { useNotifications } from '../components/shared/NotificationSystem';
-import { simulationTypeRoute } from '../lib/simulation-routes';
+import { trackSimulations } from '../lib/sim-tracking';
 import { decodeHistoryCharacterFilter, encodeHistoryCharacterFilter } from './utils';
 
 interface JobSummary {
@@ -211,6 +210,12 @@ function SimulationComparison({ sims, onClose }: { sims: JobSummary[]; onClose: 
   );
 }
 
+/** Tells sims of the same character apart. */
+function describeSim(sim: JobSummary): string {
+  const type = SIM_TYPE_LABELS[sim.sim_type] || sim.sim_type;
+  return `${sim.player_name || 'the sim'} (${type}, ${timeAgo(sim.created_at)})`;
+}
+
 function SimRow({
   sim,
   compact,
@@ -234,10 +239,10 @@ function SimRow({
 }) {
   return (
     <div
-      className={`group flex min-w-0 items-center transition-colors ${
+      className={`group flex min-w-0 flex-wrap items-center transition-colors sm:flex-nowrap ${
         selected ? 'bg-gold/[0.08] ring-gold/20 ring-1 ring-inset' : 'hover:bg-white/[0.03]'
       }`}
-      aria-selected={selected}
+      data-selected={selected}
       data-history-row
     >
       {selectable && (
@@ -254,7 +259,7 @@ function SimRow({
             }}
             onClick={(e) => e.stopPropagation()}
             className="border-border bg-surface-2 text-gold focus:ring-gold h-4 w-4 rounded"
-            aria-label={`Select simulation ${sim.id}`}
+            aria-label={`Select ${describeSim(sim)}`}
           />
         </div>
       )}
@@ -304,6 +309,9 @@ function SimRow({
                 </span>
               )}
               {sim.player_class && <span className="ml-1.5 text-zinc-400">{sim.player_class}</span>}
+              {sim.status === 'failed' && (
+                <span className="ml-3 hidden text-xs text-red-300 sm:inline">Failed</span>
+              )}
               {sim.sim_type === 'top_gear_exact_stats' && (
                 <span className="ml-2 inline-flex items-center rounded border border-sky-400/30 bg-sky-500/10 px-1.5 py-0.5 text-xs font-medium text-sky-300">
                   Stats Sim
@@ -332,6 +340,13 @@ function SimRow({
                   : 'Pending...'}
             </span>
           )}
+          {/* The type and time columns do not fit on a phone. */}
+          <span className="block truncate text-xs text-zinc-400 sm:hidden">
+            {sim.status === 'failed' || sim.status === 'cancelled'
+              ? `${sim.status === 'failed' ? 'Failed' : 'Cancelled'} · `
+              : ''}
+            {SIM_TYPE_LABELS[sim.sim_type] || sim.sim_type} · {timeAgo(sim.created_at)}
+          </span>
         </div>
         <span className="w-16 shrink-0 text-right text-sm text-zinc-200 tabular-nums sm:w-20">
           {sim.dps ? Math.round(sim.dps).toLocaleString() : '—'}
@@ -346,7 +361,7 @@ function SimRow({
           )}
         </div>
       </Link>
-      <div className="mr-3 ml-2 flex shrink-0 items-center gap-1">
+      <div className="mr-3 ml-2 flex w-full shrink-0 items-center justify-end gap-2 pb-3 sm:w-auto sm:gap-1 sm:pb-0">
         {onTogglePinned && (
           <button
             type="button"
@@ -371,10 +386,10 @@ function SimRow({
               onRerun(sim);
             }}
             className="btn-sm focus-visible:ring-gold/60 h-7 px-2 py-0 focus-visible:ring-2 focus-visible:outline-none"
-            title="Rerun this simulation input"
-            aria-label="Rerun simulation"
+            title="Run the same sim again"
+            aria-label={`Run again: ${describeSim(sim)}`}
           >
-            Rerun
+            Run again
           </button>
         )}
         {onDelete && (
@@ -383,11 +398,11 @@ function SimRow({
             onClick={(e) => {
               e.preventDefault();
               e.stopPropagation();
-              onDelete(sim.id);
+              if (confirm(`Delete ${describeSim(sim)}? This can't be undone.`)) onDelete(sim.id);
             }}
             className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-red-400/30 bg-red-500/10 text-red-300 transition-colors hover:bg-red-500/20 hover:text-red-200 focus-visible:ring-2 focus-visible:ring-red-300/60 focus-visible:outline-none"
-            title="Delete Record"
-            aria-label="Delete simulation"
+            title="Delete"
+            aria-label={`Delete ${describeSim(sim)}`}
           >
             <TrashIcon />
           </button>
@@ -489,7 +504,9 @@ function BatchGroup({
   const [isOpen, setIsOpen] = useState(false);
   const first = entry.sims[0];
   const simType = SIM_TYPE_LABELS[first?.sim_type] || first?.sim_type || 'Sim';
-  const bestDps = Math.max(...entry.sims.map((s) => s.dps ?? 0));
+  // Exact-stats sims sit under the sim they belong to. They are not scenarios.
+  const hasStatsSims = entry.batchId.startsWith('parent-');
+  const bestDps = hasStatsSims ? (first?.dps ?? 0) : Math.max(...entry.sims.map((s) => s.dps ?? 0));
   const batchSize = entry.sims.reduce((acc, s) => acc + s.size_bytes, 0);
   const batchIds = entry.sims.map((s) => s.id);
   const selectedCount = batchIds.filter((id) => selectedIds?.has(id)).length;
@@ -505,7 +522,7 @@ function BatchGroup({
             : 'hover:bg-white/[0.03]'
         }`}
         onClick={() => setIsOpen(!isOpen)}
-        aria-selected={selectedCount > 0}
+        data-selected={selectedCount > 0}
         data-history-row
       >
         <input
@@ -524,7 +541,7 @@ function BatchGroup({
           }}
           onClick={(e) => e.stopPropagation()}
           className="border-border bg-surface-2 text-gold focus:ring-gold h-4 w-4 shrink-0 rounded"
-          aria-label={`Select batch ${entry.batchId}`}
+          aria-label={`Select ${entry.sims.length} sims of ${first?.player_name || 'this character'}`}
         />
         <ChevronIcon open={isOpen} />
 
@@ -533,8 +550,19 @@ function BatchGroup({
         </span>
 
         <div className="min-w-0 flex-1">
-          <span className="text-sm font-medium text-zinc-200">
-            {first?.player_name || 'Character'} &middot; {entry.sims.length} Scenarios
+          {/* The click bubbles up to the row. */}
+          <button
+            type="button"
+            aria-expanded={isOpen}
+            className="text-left text-sm font-medium text-zinc-200"
+          >
+            {first?.player_name || 'Character'}{' '}
+            <span className="text-zinc-400">
+              {hasStatsSims ? 'with exact stats' : `${entry.sims.length} scenarios`}
+            </span>
+          </button>
+          <span className="block truncate text-xs text-zinc-400 sm:hidden">
+            {simType} · {timeAgo(first?.created_at)}
           </span>
         </div>
 
@@ -557,13 +585,13 @@ function BatchGroup({
               type="button"
               onClick={(e) => {
                 e.stopPropagation();
-                if (confirm(`Delete all ${entry.sims.length} scenarios in this batch?`)) {
+                if (confirm(`Delete these ${entry.sims.length} sims? This can't be undone.`)) {
                   entry.sims.forEach((s) => onDelete(s.id));
                 }
               }}
               className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-red-400/30 bg-red-500/10 text-red-300 transition-colors hover:bg-red-500/20 hover:text-red-200 focus-visible:ring-2 focus-visible:ring-red-300/60 focus-visible:outline-none"
-              title="Delete Entire Batch"
-              aria-label="Delete entire batch"
+              title="Delete all sims in this group"
+              aria-label={`Delete all ${entry.sims.length} sims in this group`}
             >
               <TrashIcon />
             </button>
@@ -599,7 +627,6 @@ export default function HistoryPage() {
   const { lightMode } = useAuth();
   const { notify } = useNotifications();
   const router = useRouter();
-  const { setSimcInput } = useSimContext();
   const [sims, setSims] = useState<JobSummary[]>([]);
   const [loading, setLoading] = useState(false);
   const [pinFilter, setPinFilter] = useState<'all' | 'pinned' | 'unpinned'>('all');
@@ -706,26 +733,20 @@ export default function HistoryPage() {
     async (sim: JobSummary) => {
       setRerunError(null);
       try {
-        const response = await fetch(`${API_URL}/api/sim/${encodeURIComponent(sim.id)}/input`, {
-          credentials: 'include',
-        });
-        if (!response.ok) throw new Error(`Unable to load simulation input (${response.status})`);
-        const input = await response.text();
-        if (!input.trim()) throw new Error('Simulation input was empty');
-        setSimcInput(input);
-        try {
-          sessionStorage.setItem('whylowdps_simc_input', input);
-        } catch {
-          // Shared context still carries the input when session storage is unavailable.
-        }
-        router.push(simulationTypeRoute(sim.sim_type));
-      } catch {
-        setRerunError(
-          'This simulation input could not be loaded. The original result is still available.'
+        const response = await fetchJson<{ id?: string }>(
+          `${API_URL}/api/sim/${encodeURIComponent(sim.id)}/rerun`,
+          { method: 'POST' }
         );
+        if (!response?.id) throw new Error('No simulation ID');
+        trackSimulations([
+          { id: response.id, simType: sim.sim_type, playerName: sim.player_name || undefined },
+        ]);
+        router.push(simResultHref(response.id));
+      } catch {
+        setRerunError("Couldn't run this sim again. The original result is still available.");
       }
     },
-    [router, setSimcInput]
+    [router]
   );
 
   const handleTogglePinned = async (id: string, pinned: boolean) => {

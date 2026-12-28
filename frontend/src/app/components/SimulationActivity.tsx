@@ -18,6 +18,7 @@ import { API_URL, fetchJson, getQueue } from '../lib/api';
 import { simResultHref } from '../lib/routes';
 import {
   loadTrackedSimulations,
+  simulationEndTitle,
   saveTrackedSimulationState,
   SIMULATION_TRACKED_EVENT,
   type TrackedSimulation,
@@ -155,7 +156,7 @@ function CompactSimulationRow({
                 </span>
               )}
             </span>
-            <span className="mt-0.5 block truncate text-[11px] text-zinc-500">
+            <span className="mt-0.5 block truncate text-[11px] text-zinc-400">
               {simTypeLabel(simulation.simType)} · {detail}
             </span>
             <span className="mt-2 block h-1 overflow-hidden rounded-full bg-zinc-800">
@@ -170,7 +171,7 @@ function CompactSimulationRow({
             </span>
           </span>
           <ExternalLink
-            className="group-hover:text-gold mt-1 h-3.5 w-3.5 shrink-0 text-zinc-600 transition-colors"
+            className="group-hover:text-gold mt-1 h-3.5 w-3.5 shrink-0 text-zinc-400 transition-colors"
             strokeWidth={2}
           />
         </div>
@@ -179,7 +180,7 @@ function CompactSimulationRow({
         type="button"
         onClick={() => onCancel(simulation.id)}
         disabled={cancelling}
-        className="focus-visible:ring-gold/60 self-start rounded-md p-2 text-zinc-600 transition-colors hover:bg-red-400/10 hover:text-red-300 focus-visible:ring-2 focus-visible:outline-none disabled:opacity-50"
+        className="focus-visible:ring-gold/60 self-start rounded-md p-2 text-zinc-400 transition-colors hover:bg-red-400/10 hover:text-red-300 focus-visible:ring-2 focus-visible:outline-none disabled:opacity-50"
         aria-label={`Cancel ${title} ${simTypeLabel(simulation.simType)}`}
         title="Cancel simulation"
       >
@@ -363,7 +364,7 @@ export default function SimulationActivity() {
         ) {
           const description = `${playerName || 'Simulation'} · ${simTypeLabel(data.sim_type || simulation.simType)}`;
           notify({
-            title: data.status === 'done' ? 'Simulation finished' : 'Simulation update',
+            title: simulationEndTitle(data.status),
             description,
             variant: data.status === 'done' ? 'success' : 'info',
             durationMs: 6000,
@@ -429,7 +430,7 @@ export default function SimulationActivity() {
           <Activity className="text-gold h-4 w-4 shrink-0" strokeWidth={2} />
           <div className="min-w-0">
             <p className="truncate text-xs font-semibold text-zinc-100">Simulation progress</p>
-            <p className="text-[11px] text-zinc-500">
+            <p className="text-[11px] text-zinc-400">
               {activeCount} active · {queuedCount} queued
             </p>
           </div>
@@ -444,7 +445,7 @@ export default function SimulationActivity() {
           <button
             type="button"
             onClick={() => setMinimized(true)}
-            className="focus-visible:ring-gold/60 rounded-md p-1.5 text-zinc-500 transition-colors hover:bg-white/10 hover:text-zinc-200 focus-visible:ring-2 focus-visible:outline-none"
+            className="focus-visible:ring-gold/60 rounded-md p-1.5 text-zinc-400 transition-colors hover:bg-white/10 hover:text-zinc-200 focus-visible:ring-2 focus-visible:outline-none"
             title="Minimize simulation progress"
             aria-label="Minimize simulation progress"
           >

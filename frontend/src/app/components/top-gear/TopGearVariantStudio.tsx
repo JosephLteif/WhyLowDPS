@@ -428,7 +428,7 @@ function SelectableOptionRow({
           onMouseDown={(event) => event.stopPropagation()}
         >
           <div className="truncate">{label}</div>
-          {sublabel ? <div className="truncate text-[11px] font-medium text-zinc-500">{sublabel}</div> : null}
+          {sublabel ? <div className="truncate text-[11px] font-medium text-zinc-400">{sublabel}</div> : null}
         </div>
       </div>
       {equipped ? (
@@ -472,7 +472,7 @@ function SkeletonSectionHeader({ title, subtitle }: { title: string; subtitle: s
     <div className="mb-3 flex items-start justify-between gap-4">
       <div>
         <h3 className="text-base font-semibold text-white">{title}</h3>
-        <p className="mt-1 text-xs text-zinc-500">{subtitle}</p>
+        <p className="mt-1 text-xs text-zinc-400">{subtitle}</p>
       </div>
       <div className="flex items-center gap-2">
         <div className="h-7 w-16 animate-pulse rounded-md border border-border bg-white/5" />
@@ -1378,7 +1378,7 @@ export default function TopGearVariantStudio({
       >
         <div className="flex items-start justify-between border-b border-border bg-surface/80 px-6 py-5">
           <div>
-            <p className="text-[11px] font-bold uppercase tracking-[0.24em] text-zinc-500">
+            <p className="text-[11px] font-bold uppercase tracking-[0.24em] text-zinc-400">
               Enchant & Gem Rules
             </p>
             <h2 className="mt-2 text-xl font-semibold text-white">
@@ -1388,7 +1388,7 @@ export default function TopGearVariantStudio({
           <button
             type="button"
             onClick={commitAndClose}
-            className="flex h-8 w-8 items-center justify-center rounded-lg border border-border bg-surface-2 text-zinc-500 transition-all hover:border-zinc-500 hover:bg-white/5 hover:text-white"
+            className="flex h-8 w-8 items-center justify-center rounded-lg border border-border bg-surface-2 text-zinc-400 transition-all hover:border-zinc-500 hover:bg-white/5 hover:text-white"
           >
             <svg className="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
               <path
@@ -1415,7 +1415,7 @@ export default function TopGearVariantStudio({
                 className="h-10 w-full rounded-lg border border-border bg-surface-2 pl-10 pr-3 text-sm text-white placeholder:text-zinc-500 focus:border-gold/40 focus:outline-none"
               />
               <svg
-                className="absolute left-3 top-3 h-4 w-4 text-zinc-500"
+                className="absolute left-3 top-3 h-4 w-4 text-zinc-400"
                 viewBox="0 0 20 20"
                 fill="currentColor"
               >
@@ -1504,7 +1504,7 @@ export default function TopGearVariantStudio({
                       <div className="grid grid-cols-1 gap-4 xl:grid-cols-5">
                         {gemSkeletonColumns.map((column) => (
                           <div key={`gem-skeleton-${column.key}`} className="space-y-2">
-                            <div className="text-[11px] font-bold uppercase tracking-[0.2em] text-zinc-500">
+                            <div className="text-[11px] font-bold uppercase tracking-[0.2em] text-zinc-400">
                               {column.label}
                             </div>
                             {Array.from({ length: column.rows }, (_, index) => (
@@ -1525,7 +1525,7 @@ export default function TopGearVariantStudio({
                         <div className="grid grid-cols-1 gap-4 xl:grid-cols-5">
                         {gemColumns.map((column) => (
                           <div key={column.key} className="space-y-2">
-                            <div className="text-[11px] font-bold uppercase tracking-[0.2em] text-zinc-500">
+                            <div className="text-[11px] font-bold uppercase tracking-[0.2em] text-zinc-400">
                               {column.label}
                             </div>
                             {column.gems.map((option) => (
@@ -1547,7 +1547,7 @@ export default function TopGearVariantStudio({
                         </div>
                       </div>
                     ) : (
-                      <div className="text-sm text-zinc-500">
+                      <div className="text-sm text-zinc-400">
                         {loadError || 'No gem options are available right now.'}
                       </div>
                     )}
@@ -1625,7 +1625,7 @@ export default function TopGearVariantStudio({
                     ))}
                   </div>
                 ) : groups.length === 0 ? (
-                  <div className="text-sm text-zinc-500">
+                  <div className="text-sm text-zinc-400">
                     {loadError || 'No enchant options are available right now.'}
                   </div>
                 ) : (
@@ -1665,7 +1665,7 @@ export default function TopGearVariantStudio({
                           <div className="mb-3 flex items-start justify-between gap-4">
                             <div>
                               <h3 className="text-base font-semibold text-white">{group.label}</h3>
-                              <p className="mt-1 text-xs text-zinc-500">
+                              <p className="mt-1 text-xs text-zinc-400">
                                 {group.items.length} included {group.key === 'main_hand' ? 'weapon' : 'item'}
                                 {group.items.length === 1 ? '' : 's'}
                               </p>

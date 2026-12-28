@@ -33,8 +33,17 @@ export default function NotificationCenter() {
     const handlePointerDown = (event: PointerEvent) => {
       if (!panelRef.current?.contains(event.target as Node)) setIsOpen(false);
     };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      setIsOpen(false);
+      panelRef.current?.querySelector('button')?.focus();
+    };
     document.addEventListener('pointerdown', handlePointerDown);
-    return () => document.removeEventListener('pointerdown', handlePointerDown);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('pointerdown', handlePointerDown);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
   }, [isOpen]);
 
   const handleNotificationClick = (notification: NotificationHistoryItem) => {
@@ -81,7 +90,7 @@ export default function NotificationCenter() {
           <div className="flex items-center justify-between border-b border-border px-4 py-3">
             <div>
               <p className="text-sm font-semibold text-zinc-100">Notifications</p>
-              <p className="mt-0.5 text-xs text-zinc-500">
+              <p className="mt-0.5 text-xs text-zinc-400">
                 {unreadCount > 0 ? `${unreadCount} unread` : 'All caught up'}
               </p>
             </div>
@@ -90,7 +99,7 @@ export default function NotificationCenter() {
                 <button
                   type="button"
                   onClick={markAllAsRead}
-                  className="rounded-md p-1.5 text-zinc-500 transition-colors hover:bg-white/10 hover:text-zinc-200"
+                  className="rounded-md p-1.5 text-zinc-400 transition-colors hover:bg-white/10 hover:text-zinc-200"
                   title="Mark all as read"
                   aria-label="Mark all notifications as read"
                 >
@@ -101,7 +110,7 @@ export default function NotificationCenter() {
                 <button
                   type="button"
                   onClick={clearHistory}
-                  className="rounded-md p-1.5 text-zinc-500 transition-colors hover:bg-red-500/10 hover:text-red-300"
+                  className="rounded-md p-1.5 text-zinc-400 transition-colors hover:bg-red-500/10 hover:text-red-300"
                   title="Clear history"
                   aria-label="Clear notification history"
                 >
@@ -111,7 +120,7 @@ export default function NotificationCenter() {
               <button
                 type="button"
                 onClick={() => setIsOpen(false)}
-                className="rounded-md p-1.5 text-zinc-500 transition-colors hover:bg-white/10 hover:text-zinc-200"
+                className="rounded-md p-1.5 text-zinc-400 transition-colors hover:bg-white/10 hover:text-zinc-200"
                 aria-label="Close notification history"
               >
                 <X className="h-4 w-4" strokeWidth={2} />
@@ -141,7 +150,7 @@ export default function NotificationCenter() {
                         {notification.description}
                       </span>
                     ) : null}
-                    <span className="mt-1 block text-[11px] text-zinc-600">
+                    <span className="mt-1 block text-[11px] text-zinc-400">
                       {formatNotificationTime(notification.createdAt)}
                     </span>
                   </span>
@@ -150,7 +159,7 @@ export default function NotificationCenter() {
             </div>
           ) : (
             <div className="px-4 py-10 text-center">
-              <Bell className="mx-auto h-5 w-5 text-zinc-600" strokeWidth={1.5} />
+              <Bell className="mx-auto h-5 w-5 text-zinc-400" strokeWidth={1.5} />
               <p className="mt-2 text-sm text-zinc-400">No notifications yet</p>
             </div>
           )}

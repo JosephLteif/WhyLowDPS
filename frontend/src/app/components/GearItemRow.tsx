@@ -335,7 +335,7 @@ export default function GearItemRow({
     return (
       <label
         onContextMenu={onContextMenu}
-        className={`group cursor-pointer ${baseClass} ${
+        className={`group has-[:focus-visible]:outline-gold cursor-pointer has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 ${baseClass} ${
           checked
             ? vault
               ? 'border border-violet-200/70 bg-violet-300/[0.22] ring-2 ring-inset ring-violet-100 shadow-[0_0_0_1px_rgba(167,139,250,0.45)]'

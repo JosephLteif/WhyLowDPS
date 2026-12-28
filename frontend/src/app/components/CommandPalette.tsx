@@ -10,6 +10,8 @@ type PaletteCommand = {
   label: string;
   description: string;
   href?: string;
+  /** Other words a player may type to find this. */
+  keywords?: string;
 };
 
 const commands: PaletteCommand[] = [
@@ -23,36 +25,42 @@ const commands: PaletteCommand[] = [
   {
     id: 'quick-sim',
     label: 'Start Quick Sim',
+    keywords: 'dps simc import export paste character',
     description: 'Run a DPS simulation.',
     href: '/quick-sim',
   },
   {
     id: 'top-gear',
     label: 'Open Top Gear',
+    keywords: 'best gear bis items bags compare',
     description: 'Optimize gear combinations.',
     href: '/top-gear',
   },
   {
     id: 'drop-finder',
     label: 'Open Drop Finder',
+    keywords: 'raid dungeon loot boss vault',
     description: 'Sim possible loot upgrades.',
     href: '/drop-finder',
   },
   {
     id: 'upgrade-compare',
     label: 'Open Crest Upgrades',
+    keywords: 'crest upgrade item level',
     description: 'Sim owned gear upgrades.',
     href: '/upgrade-compare',
   },
   {
     id: 'wishlist',
     label: 'Open Wishlist',
+    keywords: 'saved',
     description: 'Plan drops and owned upgrades.',
     href: '/wishlist',
   },
   {
     id: 'history',
     label: 'Open Simulation History',
+    keywords: 'results past',
     description: 'Review, rerun, pin, or compare results.',
     href: '/history',
   },
@@ -65,6 +73,7 @@ const commands: PaletteCommand[] = [
   {
     id: 'queue',
     label: 'Open Simulation Queue',
+    keywords: 'running progress cancel',
     description: 'Manage pending simulations.',
     href: '/queue',
   },
@@ -78,12 +87,14 @@ const commands: PaletteCommand[] = [
   {
     id: 'routes',
     label: 'Open Saved Routes',
+    keywords: 'mdt mythic plus',
     description: 'Manage dungeon routes.',
     href: '/dungeon-routes',
   },
   {
     id: 'quick-weights',
     label: 'Open Quick Weights',
+    keywords: 'stats pawn',
     description: 'Calculate stat weights.',
     href: '/analysis/quick-weights',
   },
@@ -96,6 +107,7 @@ const commands: PaletteCommand[] = [
   {
     id: 'consumable-matrix',
     label: 'Open Consumable Matrix',
+    keywords: 'flask food potion',
     description: 'Compare consumables.',
     href: '/analysis/consumable-matrix',
   },
@@ -126,18 +138,21 @@ const commands: PaletteCommand[] = [
   {
     id: 'settings-integrations',
     label: 'Settings: Integrations',
+    keywords: 'battle.net bnet login account api',
     description: 'Repair Blizzard credentials and integrations.',
     href: '/settings?tab=integrations',
   },
   {
     id: 'settings-data',
     label: 'Settings: Data',
+    keywords: 'backup',
     description: 'Refresh game data or manage backups.',
     href: '/settings?tab=data',
   },
   {
     id: 'settings-updates',
     label: 'Settings: Updates',
+    keywords: 'version',
     description: 'Check app and SimC runtime updates.',
     href: '/settings?tab=updates',
   },
@@ -156,7 +171,9 @@ export default function CommandPalette() {
   const [selectedIndex, setSelectedIndex] = useState(0);
 
   const filtered = commands.filter((item) =>
-    `${item.label} ${item.description}`.toLowerCase().includes(query.trim().toLowerCase())
+    `${item.label} ${item.description} ${item.keywords ?? ''}`
+      .toLowerCase()
+      .includes(query.trim().toLowerCase())
   );
 
   useEffect(() => {
@@ -268,7 +285,7 @@ export default function CommandPalette() {
         onMouseDown={(event) => event.stopPropagation()}
       >
         <div className="border-border flex items-center gap-3 border-b px-4">
-          <Search className="h-4 w-4 shrink-0 text-zinc-500" />
+          <Search className="h-4 w-4 shrink-0 text-zinc-400" />
           <input
             ref={inputRef}
             value={query}
@@ -280,13 +297,13 @@ export default function CommandPalette() {
             aria-label="Search commands"
             className="min-w-0 flex-1 bg-transparent py-4 text-sm text-zinc-100 outline-none placeholder:text-zinc-500"
           />
-          <kbd className="border-border hidden rounded border px-1.5 py-0.5 text-[10px] text-zinc-500 sm:inline">
+          <kbd className="border-border hidden rounded border px-1.5 py-0.5 text-[10px] text-zinc-400 sm:inline">
             Esc
           </kbd>
           <button
             type="button"
             onClick={() => setOpen(false)}
-            className="rounded p-1 text-zinc-500 hover:bg-white/10 hover:text-white"
+            className="rounded p-1 text-zinc-400 hover:bg-white/10 hover:text-white"
             aria-label="Close command palette"
           >
             <X className="h-4 w-4" />
@@ -301,7 +318,7 @@ export default function CommandPalette() {
           className="max-h-[min(60vh,420px)] overflow-y-auto p-2"
         >
           {filtered.length === 0 ? (
-            <p className="px-3 py-8 text-center text-sm text-zinc-500">
+            <p className="px-3 py-8 text-center text-sm text-zinc-400">
               No commands match that search.
             </p>
           ) : (
@@ -318,11 +335,11 @@ export default function CommandPalette() {
                 className={`flex w-full items-start gap-3 rounded-lg px-3 py-3 text-left transition-colors ${index === selectedIndex ? 'bg-gold/15 text-white' : 'text-zinc-300 hover:bg-white/[0.06]'}`}
               >
                 <Command
-                  className={`mt-0.5 h-4 w-4 shrink-0 ${index === selectedIndex ? 'text-gold' : 'text-zinc-500'}`}
+                  className={`mt-0.5 h-4 w-4 shrink-0 ${index === selectedIndex ? 'text-gold' : 'text-zinc-400'}`}
                 />
                 <span className="min-w-0">
                   <span className="block text-sm font-semibold">{item.label}</span>
-                  <span className="mt-0.5 block truncate text-xs text-zinc-500">
+                  <span className="mt-0.5 block truncate text-xs text-zinc-400">
                     {item.description}
                   </span>
                 </span>
@@ -330,7 +347,7 @@ export default function CommandPalette() {
             ))
           )}
         </div>
-        <div className="border-border flex items-center gap-3 border-t px-4 py-2 text-[11px] text-zinc-500">
+        <div className="border-border flex items-center gap-3 border-t px-4 py-2 text-[11px] text-zinc-400">
           <span>
             <kbd className="border-border rounded border px-1">↑</kbd>
             <kbd className="border-border ml-1 rounded border px-1">↓</kbd> navigate

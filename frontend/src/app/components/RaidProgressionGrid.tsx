@@ -188,7 +188,7 @@ export default function RaidProgressionGrid({
   if (groupedRaidsWithViewBosses.length === 0) {
     return (
       <div className="rounded-md border border-white/5 bg-white/[0.02] p-3">
-        <p className="text-[11px] text-zinc-600 italic">
+        <p className="text-[11px] text-zinc-400 italic">
           No per-boss raid progression available yet.
         </p>
       </div>
@@ -246,7 +246,7 @@ export default function RaidProgressionGrid({
             role="group"
             aria-label="Warcraft Logs parse difficulty filter"
           >
-            <span className="px-1.5 text-[10px] font-bold tracking-wide text-zinc-500 uppercase">
+            <span className="px-1.5 text-[10px] font-bold tracking-wide text-zinc-400 uppercase">
               Parses
             </span>
             <button
@@ -301,7 +301,7 @@ export default function RaidProgressionGrid({
                 {RAID_DIFFICULTY_LABELS[difficulty]}
               </button>
             ))}
-            <span className="basis-full px-1 text-[10px] text-zinc-500">
+            <span className="basis-full px-1 text-[10px] text-zinc-400">
               Needed follows this character&apos;s cleared difficulty for each boss.
             </span>
           </div>
@@ -312,14 +312,14 @@ export default function RaidProgressionGrid({
         <div className={embedded ? 'mb-3' : 'mb-3 rounded-md border border-white/10 bg-black/20 p-3'}>
           <VaultTrack kind="raid" data={vaultTrackerData} />
         </div>
-        <p className="mb-2 text-[11px] font-bold tracking-wider text-zinc-500 uppercase">
+        <p className="mb-2 text-[11px] font-bold tracking-wider text-zinc-400 uppercase">
           Bosses by raid
         </p>
         <div className="mb-2 flex items-center justify-between text-[11px] text-zinc-400">
           <span>{`${bossProgressSummary.fullyCleared}/${bossProgressSummary.totalBosses} fully cleared`}</span>
           <span className="tabular-nums text-zinc-300">{`${bossProgressSummary.totalBosses} total`}</span>
         </div>
-        <div className="mb-2 grid grid-cols-[minmax(240px,1fr)_repeat(4,36px)_60px] items-center gap-2 border-b border-white/10 pb-1 text-[10px] font-bold tracking-wide text-zinc-500 uppercase">
+        <div className="mb-2 grid grid-cols-[minmax(240px,1fr)_repeat(4,36px)_60px] items-center gap-2 border-b border-white/10 pb-1 text-[10px] font-bold tracking-wide text-zinc-400 uppercase">
           <span>Boss</span>
           <span className="text-center">LFR</span>
           <span className="text-center">N</span>

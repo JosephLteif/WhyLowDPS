@@ -116,89 +116,75 @@ export default function SimStatsComparisonCard({
   if (!current && !simulated) return null;
 
   const primaryLabel = simulated?.primary?.label || current?.primary?.label || 'Main Stat';
-  const rowClass =
-    'grid grid-cols-[minmax(0,1.15fr)_minmax(0,0.9fr)_minmax(0,0.9fr)_minmax(0,0.7fr)] gap-x-3 px-4 py-3 text-sm sm:px-5';
+  // With only one side there is nothing to compare, so show one column of values.
+  const comparing = Boolean(current && simulated);
+  const columns = comparing
+    ? 'grid-cols-[minmax(0,1.15fr)_minmax(0,0.9fr)_minmax(0,0.9fr)_minmax(0,0.7fr)]'
+    : 'grid-cols-2';
+  const rows = [
+    {
+      label: primaryLabel,
+      currentValue: formatInteger(current?.primary?.value),
+      simulatedValue: formatInteger(simulated?.primary?.value),
+      delta: <FlatDelta current={current?.primary} simulated={simulated?.primary} />,
+    },
+    {
+      label: 'Stamina',
+      currentValue: formatFlat(current?.stamina),
+      simulatedValue: formatFlat(simulated?.stamina),
+      delta: <FlatDelta current={current?.stamina} simulated={simulated?.stamina} />,
+    },
+    ...(
+      [
+        ['Crit', 'crit'],
+        ['Haste', 'haste'],
+        ['Mastery', 'mastery'],
+        ['Versatility', 'versatility'],
+      ] as const
+    ).map(([label, key]) => ({
+      label,
+      currentValue: formatSecondary(current?.[key]),
+      simulatedValue: formatSecondary(simulated?.[key]),
+      delta: <SecondaryDelta current={current?.[key]} simulated={simulated?.[key]} />,
+    })),
+  ];
 
   return (
     <div className={framed ? 'card overflow-hidden border-border/70 bg-surface/95' : ''}>
       <div className="border-b border-border/60 px-4 py-4 sm:px-5">
         <div className="space-y-1">
           <h3 className="section-title">{title}</h3>
-          {description ? <p className="max-w-xl text-2xs leading-5 text-zinc-400">{description}</p> : null}
+          {description ? (
+            <p className="max-w-xl text-xs leading-5 text-zinc-400">{description}</p>
+          ) : null}
         </div>
       </div>
 
       <div className="divide-y divide-border/50">
-        <div className="grid grid-cols-[minmax(0,1.15fr)_minmax(0,0.9fr)_minmax(0,0.9fr)_minmax(0,0.7fr)] gap-x-3 px-4 py-3 text-2xs font-semibold text-zinc-400 sm:px-5">
+        <div
+          className={`grid ${columns} gap-x-3 px-4 py-3 text-2xs font-semibold text-zinc-400 sm:px-5`}
+        >
           <div>Stat</div>
-          <div className="text-right">
-            {currentLabel}
-          </div>
-          <div className="text-right">
-            {simulatedLabel}
-          </div>
-          <div className="text-right">
-            Delta
-          </div>
+          {current ? <div className="text-right">{currentLabel}</div> : null}
+          {simulated ? <div className="text-right">{simulatedLabel}</div> : null}
+          {comparing ? <div className="text-right">Difference</div> : null}
         </div>
 
-        <div className={`${rowClass} items-center`}>
-          <div className="text-zinc-200">{primaryLabel}</div>
-          <div className="text-right tabular-nums text-zinc-200">
-            {current?.primary ? formatInteger(current.primary.value) : '-'}
+        {rows.map((row) => (
+          <div
+            key={row.label}
+            className={`grid ${columns} items-center gap-x-3 px-4 py-3 text-sm sm:px-5`}
+          >
+            <div className="text-zinc-200">{row.label}</div>
+            {current ? (
+              <div className="text-right tabular-nums text-zinc-200">{row.currentValue}</div>
+            ) : null}
+            {simulated ? (
+              <div className="text-right tabular-nums text-zinc-100">{row.simulatedValue}</div>
+            ) : null}
+            {comparing ? <div className="text-right tabular-nums">{row.delta}</div> : null}
           </div>
-          <div className="text-right tabular-nums text-zinc-100">
-            {simulated?.primary ? formatInteger(simulated.primary.value) : '-'}
-          </div>
-          <div className="text-right tabular-nums">
-            <FlatDelta current={current?.primary} simulated={simulated?.primary} />
-          </div>
-        </div>
-
-        <div className={`${rowClass} items-center`}>
-          <div className="text-zinc-200">Stamina</div>
-          <div className="text-right tabular-nums text-zinc-200">{formatFlat(current?.stamina)}</div>
-          <div className="text-right tabular-nums text-zinc-100">{formatFlat(simulated?.stamina)}</div>
-          <div className="text-right tabular-nums">
-            <FlatDelta current={current?.stamina} simulated={simulated?.stamina} />
-          </div>
-        </div>
-
-        <div className={`${rowClass} items-center`}>
-          <div className="text-zinc-200">Crit</div>
-          <div className="text-right tabular-nums text-zinc-200">{formatSecondary(current?.crit)}</div>
-          <div className="text-right tabular-nums text-zinc-100">{formatSecondary(simulated?.crit)}</div>
-          <div className="text-right tabular-nums">
-            <SecondaryDelta current={current?.crit} simulated={simulated?.crit} />
-          </div>
-        </div>
-
-        <div className={`${rowClass} items-center`}>
-          <div className="text-zinc-200">Haste</div>
-          <div className="text-right tabular-nums text-zinc-200">{formatSecondary(current?.haste)}</div>
-          <div className="text-right tabular-nums text-zinc-100">{formatSecondary(simulated?.haste)}</div>
-          <div className="text-right tabular-nums">
-            <SecondaryDelta current={current?.haste} simulated={simulated?.haste} />
-          </div>
-        </div>
-
-        <div className={`${rowClass} items-center`}>
-          <div className="text-zinc-200">Mastery</div>
-          <div className="text-right tabular-nums text-zinc-200">{formatSecondary(current?.mastery)}</div>
-          <div className="text-right tabular-nums text-zinc-100">{formatSecondary(simulated?.mastery)}</div>
-          <div className="text-right tabular-nums">
-            <SecondaryDelta current={current?.mastery} simulated={simulated?.mastery} />
-          </div>
-        </div>
-
-        <div className={`${rowClass} items-center`}>
-          <div className="text-zinc-200">Versatility</div>
-          <div className="text-right tabular-nums text-zinc-200">{formatSecondary(current?.versatility)}</div>
-          <div className="text-right tabular-nums text-zinc-100">{formatSecondary(simulated?.versatility)}</div>
-          <div className="text-right tabular-nums">
-            <SecondaryDelta current={current?.versatility} simulated={simulated?.versatility} />
-          </div>
-        </div>
+        ))}
       </div>
     </div>
   );

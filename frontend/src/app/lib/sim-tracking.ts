@@ -66,3 +66,11 @@ export function saveTrackedSimulationState(sims: TrackedSimulation[]): void {
   if (typeof window === 'undefined') return;
   saveTrackedSimulations(normalizeSimulations(sims));
 }
+
+/** Notification title for a sim that is no longer running. */
+export function simulationEndTitle(status: string): string {
+  if (status === 'done') return 'Simulation finished';
+  if (status === 'failed') return 'Simulation failed';
+  if (status === 'cancelled') return 'Simulation cancelled';
+  return 'Simulation update';
+}

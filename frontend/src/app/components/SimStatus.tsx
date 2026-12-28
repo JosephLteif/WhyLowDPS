@@ -500,7 +500,7 @@ export default function SimStatus({
             {stagesCompleted?.map((stage, index) => (
               <li key={`${stage}-${index}`} className="flex shrink-0 items-center gap-2">
                 {index > 0 && (
-                  <span className="text-zinc-500" aria-hidden="true">
+                  <span className="text-zinc-400" aria-hidden="true">
                     ›
                   </span>
                 )}
@@ -525,7 +525,7 @@ export default function SimStatus({
                 aria-current={isRunning || isPaused ? 'step' : undefined}
               >
                 {stagesCompleted?.length ? (
-                  <span className="text-zinc-500" aria-hidden="true">
+                  <span className="text-zinc-400" aria-hidden="true">
                     ›
                   </span>
                 ) : null}
@@ -688,7 +688,7 @@ export default function SimStatus({
                 <span className="text-gold font-semibold tabular-nums">
                   {queuePosition ? `Queue position #${queuePosition}` : 'Queue position pending'}
                 </span>
-                <span className="text-zinc-600">·</span>
+                <span className="text-zinc-400">·</span>
                 <Link href="/queue" className="text-gold font-semibold hover:underline">
                   Manage queue
                 </Link>

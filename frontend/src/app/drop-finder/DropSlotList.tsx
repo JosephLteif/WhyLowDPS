@@ -319,7 +319,8 @@ function DropItemCard({
           data-wowhead={wowheadData}
           target="_blank"
           rel="noreferrer"
-          onClick={(e) => e.stopPropagation()}
+          tabIndex={-1}
+          onClick={(e) => e.preventDefault()}
           className="block text-sm font-semibold leading-tight"
           style={{ color: QUALITY_COLORS[resolved.quality] || '#ffffff' }}
         >

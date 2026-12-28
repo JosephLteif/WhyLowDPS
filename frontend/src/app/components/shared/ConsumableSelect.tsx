@@ -174,7 +174,7 @@ export default function ConsumableSelect({
           onClick={() => !disabled && setOpen((v) => !v)}
           className={`border-border bg-surface flex w-full items-center gap-2 rounded-md border px-2.5 py-2 text-left text-sm transition-colors ${
             disabled
-              ? 'cursor-not-allowed text-zinc-500 opacity-70'
+              ? 'cursor-not-allowed text-zinc-400 opacity-70'
               : 'hover:border-border-light cursor-pointer text-zinc-200'
           }`}
         >
@@ -214,13 +214,13 @@ export default function ConsumableSelect({
               }
               aria-label={`View ${optionSelectLabel(selected)} on Wowhead`}
               title={`View ${optionSelectLabel(selected)} on Wowhead`}
-              className="flex shrink-0 items-center rounded text-zinc-500 hover:text-zinc-200"
+              className="flex shrink-0 items-center rounded text-zinc-400 hover:text-zinc-200"
             >
               <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
             </a>
           )}
           <ChevronDown
-            className={`ml-auto h-3.5 w-3.5 shrink-0 text-zinc-500 transition-transform ${open ? 'rotate-180' : ''}`}
+            className={`ml-auto h-3.5 w-3.5 shrink-0 text-zinc-400 transition-transform ${open ? 'rotate-180' : ''}`}
             strokeWidth={2}
           />
         </div>
@@ -292,7 +292,7 @@ export default function ConsumableSelect({
                       }
                       aria-label={`View ${group.label} on Wowhead`}
                       title={`View ${group.label} on Wowhead`}
-                      className="flex shrink-0 items-center rounded text-zinc-500 hover:text-zinc-200"
+                      className="flex shrink-0 items-center rounded text-zinc-400 hover:text-zinc-200"
                     >
                       <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
                     </a>

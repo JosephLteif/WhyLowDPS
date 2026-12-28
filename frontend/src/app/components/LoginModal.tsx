@@ -55,7 +55,7 @@ export default function LoginModal({ isOpen, onClose, onConfirm }: LoginModalPro
       {/* Modal */}
       <div className="animate-in fade-in zoom-in-95 relative w-full max-w-md overflow-hidden rounded-2xl border border-white/10 bg-[#0c0c0e] p-6 shadow-2xl duration-300">
         <div className="mb-6">
-          <h2 className="text-xl font-bold text-white">Blizzard API Credentials Required</h2>
+          <h2 className="text-xl font-bold text-white">Add Blizzard API credentials</h2>
           <p className="mt-2 text-sm text-zinc-400">
             This instance of WhyLowDps is not configured with global Blizzard API keys. Please
             provide your own to continue with login.
@@ -79,7 +79,7 @@ export default function LoginModal({ isOpen, onClose, onConfirm }: LoginModalPro
                     }`}
                   >
                     <span className="block truncate text-sm font-semibold">{profile.name}</span>
-                    <span className="block truncate text-[11px] text-zinc-500">
+                    <span className="block truncate text-[11px] text-zinc-400">
                       {profile.client_id}
                     </span>
                   </button>

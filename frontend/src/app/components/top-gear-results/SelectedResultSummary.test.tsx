@@ -22,14 +22,25 @@ describe('SelectedResultSummary', () => {
     expect(screen.getByText('Best gear combination')).toBeInTheDocument();
   });
 
+  it('names the item to equip', () => {
+    const items = [
+      { item_id: 7, name: 'Faded Breeches', slot: 'legs', is_kept: false },
+      { item_id: 8, name: 'Kept Helm', slot: 'head', is_kept: true },
+    ] as TopGearResult['items'];
+    show({ delta: 2_000, items });
+    expect(screen.getByText('Equip Faded Breeches')).toBeInTheDocument();
+  });
+
   it('is less sure about a result with a larger error of its own', () => {
     show({ delta: 500, dps_error: 300 });
     expect(screen.getByText('Too close to call')).toBeInTheDocument();
+    expect(screen.getByText('Your current gear is about as good')).toBeInTheDocument();
   });
 
   it('says when the equipped gear is selected', () => {
     show({ delta: 0 });
     expect(screen.getByText('Current gear')).toBeInTheDocument();
+    expect(screen.getByText('Keep your current gear')).toBeInTheDocument();
     expect(screen.queryByText('± 277')).not.toBeInTheDocument();
   });
 

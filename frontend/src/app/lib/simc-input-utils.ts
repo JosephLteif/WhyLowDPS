@@ -24,6 +24,44 @@ export function validateChecksum(input: string): 'valid' | 'invalid' | null {
   return 'invalid';
 }
 
+const GEAR_SLOTS = [
+  'head',
+  'neck',
+  'shoulder',
+  'back',
+  'chest',
+  'wrist',
+  'hands',
+  'waist',
+  'legs',
+  'feet',
+  'finger1',
+  'finger2',
+  'trinket1',
+  'trinket2',
+  'main_hand',
+];
+
+/**
+ * Warn about an export with a missing weapon or several empty slots. SimC still runs one, and
+ * gives a believable but far too low DPS.
+ */
+export function missingGearWarning(input: string): string | null {
+  const equipped = new Set<string>();
+  for (const line of input.split(/\r?\n/)) {
+    const slot = line.match(/^\s*([a-z_0-9]+)\s*=.*\bid=\d+/)?.[1];
+    if (slot) equipped.add(slot.replace(/^(shoulder|wrist)s$/, '$1'));
+  }
+  const missing = GEAR_SLOTS.filter((slot) => !equipped.has(slot));
+  if (missing.length > 2) {
+    return `${missing.length} gear slots are empty, so the export may be cut off and DPS will be too low. In game, type /simc and copy all of the text.`;
+  }
+  if (missing.includes('main_hand')) {
+    return 'This export has no weapon, so DPS will be too low. In game, equip one, type /simc and copy all of the text.';
+  }
+  return null;
+}
+
 function looksLikeSimcInput(input: string): boolean {
   const text = input.trim();
   if (text.length < 10) return false;

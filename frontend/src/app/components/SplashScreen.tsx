@@ -366,8 +366,12 @@ export default function SplashScreen({
               </div>
             ) : status === 'unauthenticated_needs_keys' ? (
               <div className="w-full space-y-4 text-center">
-                <p className="mb-2 text-xs font-semibold text-zinc-400">
-                  Blizzard API Credentials Required
+                <h2 className="text-base font-semibold text-zinc-100">
+                  Add Blizzard API credentials
+                </h2>
+                <p className="text-sm text-zinc-300">
+                  You only need these for your characters, the vault and settings. Sims work without
+                  them.
                 </p>
 
                 <div className="space-y-3">

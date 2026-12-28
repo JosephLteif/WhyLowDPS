@@ -3,11 +3,12 @@
 import { useMemo } from 'react';
 import type { TopGearResult } from '../lib/types';
 import type { Instance } from '../drop-finder/types';
-import { buildDropSourcePriorities } from '../lib/drop-source-priority';
+import { buildDropSourcePriorities, isTrashSource } from '../lib/drop-source-priority';
 
 interface DropSourcePriorityProps {
   results: TopGearResult[];
   sourceInstances?: Instance[];
+  dpsError?: number;
   selectedSourceKey?: string | null;
   onSelectSource: (sourceKey: string | null) => void;
 }
@@ -15,14 +16,17 @@ interface DropSourcePriorityProps {
 export default function DropSourcePriority({
   results,
   sourceInstances = [],
+  dpsError,
   selectedSourceKey = null,
   onSelectSource,
 }: DropSourcePriorityProps) {
   const priorities = useMemo(
-    () => buildDropSourcePriorities(results, sourceInstances),
-    [results, sourceInstances]
+    () => buildDropSourcePriorities(results, sourceInstances, dpsError),
+    [results, sourceInstances, dpsError]
   );
   const selectedPriority = priorities.find((priority) => priority.key === selectedSourceKey);
+
+  const hasUpgrades = priorities.some((priority) => priority.upgradeCount > 0);
 
   if (priorities.length === 0) return null;
 
@@ -35,11 +39,12 @@ export default function DropSourcePriority({
       <div className="mb-3 flex flex-wrap items-start justify-between gap-2">
         <div>
           <h3 id="drop-source-priority-title" className="section-title">
-            Activity priority
+            Where to go first
           </h3>
           <p className="mt-1 text-xs leading-5 text-zinc-400">
-            Click a boss or dungeon to show only its matching rankings. Priority favors more likely
-            upgrades, then more unique rewards; DPS gain breaks ties.
+            {hasUpgrades
+              ? 'Bosses and dungeons with the most likely upgrades come first. Select one to see only its drops.'
+              : 'No boss or dungeon stands out: none of these drops is a clear upgrade. Select one to see only its drops.'}
           </p>
         </div>
         <span className="text-xs text-zinc-400">
@@ -65,7 +70,11 @@ export default function DropSourcePriority({
       <div className="grid gap-2 md:grid-cols-2 xl:grid-cols-3">
         {priorities.map((priority, index) => {
           const isSelected = priority.key === selectedSourceKey;
-          const kindLabel = priority.kind === 'raid' ? 'Raid boss' : 'Dungeon';
+          const kindLabel = isTrashSource(priority.name)
+            ? 'Not from a boss'
+            : priority.kind === 'raid'
+              ? 'Raid boss'
+              : 'Dungeon';
           return (
             <button
               key={priority.key}

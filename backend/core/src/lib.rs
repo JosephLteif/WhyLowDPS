@@ -12,6 +12,7 @@ pub mod profileset_generator;
 pub mod raidbots_channel;
 pub mod result_parser;
 pub mod server;
+pub mod simc_input_guard;
 pub mod simc_runner;
 pub mod simc_runtime;
 pub mod storage;

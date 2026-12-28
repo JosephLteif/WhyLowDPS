@@ -1176,6 +1176,8 @@ async fn run_simc_subprocess(
     let output_file = tmp_dir.path().join("output.json");
     let html_file = tmp_dir.path().join("report.html");
 
+    // Every sim passes here, so this covers pasted exports as well as custom text.
+    crate::simc_input_guard::check(simc_input).map_err(AppError::SimcError)?;
     std::fs::write(&input_file, simc_input).map_err(AppError::IoError)?;
     if !simc_path.exists() {
         return Err(AppError::SimcError(format!(

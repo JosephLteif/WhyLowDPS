@@ -47,10 +47,9 @@ pub(super) fn resolve_simc_binary_for_request(simc_path: &Path) -> Result<PathBu
 
 /// Sanitize user-provided custom SimC input by stripping dangerous directives.
 pub(super) fn sanitize_custom_simc(input: &str) -> String {
-    let blocked = regex::Regex::new(r"(?mi)^\s*(output|html|json2?|xml)\s*=").unwrap();
     input
         .lines()
-        .filter(|line| !blocked.is_match(line))
+        .filter(|line| !crate::simc_input_guard::has_blocked_option(line))
         .collect::<Vec<_>>()
         .join("\n")
 }

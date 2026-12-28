@@ -340,29 +340,33 @@ pub fn current_platform() -> &'static str {
     }
 }
 
-/// Moves the validated binary into place. Security and process-monitoring tools
-/// can briefly hold a Windows executable open right after it runs, so sharing
-/// violations are retried until `timeout` elapses.
-async fn promote_simc_binary(
-    staged: &Path,
+/// Runs a file operation on the SimC binary until it succeeds. Security and
+/// process-monitoring tools can briefly hold a Windows executable open right
+/// after it is written or run, and an old SimC may still be finishing, so
+/// "file in use" errors are retried until `timeout` elapses.
+async fn retry_while_in_use<T>(
+    action: &str,
+    source: &Path,
     target: &Path,
     timeout: Duration,
-) -> Result<(), String> {
+    mut operation: impl FnMut() -> io::Result<T>,
+) -> Result<T, String> {
     let started_at = Instant::now();
     loop {
-        let error = match replace_file(staged, target) {
-            Ok(()) => return Ok(()),
+        let error = match operation() {
+            Ok(value) => return Ok(value),
             Err(error) => error,
         };
-        if !is_sharing_violation(&error) {
-            return Err(format!("Failed to promote SimC binary: {error}"));
+        if !is_file_in_use(&error, target) {
+            return Err(format!("Failed to {action} SimC binary: {error}"));
         }
         if started_at.elapsed() >= timeout {
             return Err(format!(
-                "Failed to promote SimC binary: another program kept {} or {} open for more than \
-                 {:.1}s. Close anything using the file (such as another WhyLowDps instance or a \
-                 security scan) and try again: {error}",
-                staged.display(),
+                "Failed to {action} SimC binary: {} or {} could not be changed for more than \
+                 {:.1}s, most likely because it is still in use. Close anything using the file \
+                 (such as a running simulation, another WhyLowDps instance or a security scan) \
+                 and try again: {error}",
+                source.display(),
                 target.display(),
                 timeout.as_secs_f32()
             ));
@@ -371,8 +375,20 @@ async fn promote_simc_binary(
     }
 }
 
+/// Moves the validated binary into place.
+async fn promote_simc_binary(
+    staged: &Path,
+    target: &Path,
+    timeout: Duration,
+) -> Result<(), String> {
+    retry_while_in_use("promote", staged, target, timeout, || {
+        replace_file(staged, target)
+    })
+    .await
+}
+
 #[cfg(windows)]
-fn replace_file(staged: &Path, target: &Path) -> windows::core::Result<()> {
+fn replace_file(staged: &Path, target: &Path) -> io::Result<()> {
     use std::os::windows::ffi::OsStrExt;
     use windows::core::PCWSTR;
     use windows::Win32::Storage::FileSystem::{
@@ -396,6 +412,8 @@ fn replace_file(staged: &Path, target: &Path) -> windows::core::Result<()> {
             MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH,
         )
     }
+    // The low 16 bits of the HRESULT are the Win32 error code.
+    .map_err(|error| io::Error::from_raw_os_error(error.code().0 & 0xFFFF))
 }
 
 #[cfg(not(windows))]
@@ -403,13 +421,19 @@ fn replace_file(staged: &Path, target: &Path) -> io::Result<()> {
     fs::rename(staged, target)
 }
 
+/// Windows reports a held source as a sharing violation, but a held or running
+/// destination as "access denied".
 #[cfg(windows)]
-fn is_sharing_violation(error: &windows::core::Error) -> bool {
-    error.code() == windows::Win32::Foundation::ERROR_SHARING_VIOLATION.to_hresult()
+fn is_file_in_use(error: &io::Error, target: &Path) -> bool {
+    use windows::Win32::Foundation::{ERROR_ACCESS_DENIED, ERROR_SHARING_VIOLATION};
+
+    let code = error.raw_os_error().map(|code| code as u32);
+    code == Some(ERROR_SHARING_VIOLATION.0)
+        || (code == Some(ERROR_ACCESS_DENIED.0) && target.is_file())
 }
 
 #[cfg(not(windows))]
-fn is_sharing_violation(_error: &io::Error) -> bool {
+fn is_file_in_use(_error: &io::Error, _target: &Path) -> bool {
     false
 }
 
@@ -547,7 +571,14 @@ where
     let next_simc = config
         .install_dir
         .join(format!("{}.next", simc_binary_name()));
-    fs::copy(&staged_simc, &next_simc).map_err(|e| format!("Failed to stage SimC binary: {e}"))?;
+    retry_while_in_use(
+        "stage",
+        &staged_simc,
+        &next_simc,
+        PROMOTE_RETRY_TIMEOUT,
+        || fs::copy(&staged_simc, &next_simc),
+    )
+    .await?;
     mark_executable(&next_simc)?;
     validate_simc_binary(&next_simc)
         .map_err(|error| format!("Downloaded SimC binary failed validation: {error}"))?;
@@ -830,10 +861,49 @@ mod tests {
             .await
             .expect_err("a held binary cannot be promoted");
 
-        assert!(error.contains("another program kept"), "{error}");
+        assert!(error.contains("still in use"), "{error}");
         assert!(error.contains(&staged.display().to_string()), "{error}");
-        assert!(error.contains("0x80070020"), "{error}");
+        assert!(error.contains("os error 32"), "{error}");
         assert_eq!(fs::read(&target).expect("target binary"), b"old binary");
+    }
+
+    #[cfg(windows)]
+    #[tokio::test]
+    async fn promotion_waits_for_a_briefly_held_target_binary() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let staged = dir.path().join("simc.next");
+        let target = dir.path().join(simc_binary_name());
+        fs::write(&staged, b"new binary").expect("staged binary");
+        fs::write(&target, b"old binary").expect("old binary");
+
+        let holder = open_without_delete_sharing(&target);
+        let release = std::thread::spawn(move || {
+            std::thread::sleep(Duration::from_millis(500));
+            drop(holder);
+        });
+
+        promote_simc_binary(&staged, &target, PROMOTE_RETRY_TIMEOUT)
+            .await
+            .expect("promote once the old binary is released");
+
+        release.join().expect("release thread");
+        assert_eq!(fs::read(&target).expect("target binary"), b"new binary");
+    }
+
+    #[cfg(windows)]
+    #[tokio::test]
+    async fn promotion_does_not_retry_when_access_is_denied_for_another_reason() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let staged = dir.path().join("simc.next");
+        let target = dir.path().join(simc_binary_name());
+        fs::write(&staged, b"new binary").expect("staged binary");
+        fs::create_dir(&target).expect("folder in the way");
+
+        let error = promote_simc_binary(&staged, &target, PROMOTE_RETRY_TIMEOUT)
+            .await
+            .expect_err("a folder cannot be replaced");
+
+        assert!(!error.contains("still in use"), "{error}");
     }
 
     #[cfg(unix)]

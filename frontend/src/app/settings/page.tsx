@@ -50,6 +50,9 @@ import {
   MIN_SIM_TIMEOUT_SECONDS,
 } from '../lib/sim-timeout';
 
+// The server answers only after the SimC download, check and install are done.
+const SIMC_RUNTIME_UPDATE_TIMEOUT_MS = 5 * 60_000;
+
 type CloseBehaviorPreferenceResponse = {
   minimize_to_tray_on_close?: boolean | null;
 };
@@ -1081,6 +1084,7 @@ export default function SettingsPage() {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ channel: nextChannel }),
+            timeoutMs: SIMC_RUNTIME_UPDATE_TIMEOUT_MS,
           }
         );
         savedChannel = status?.channel === 'nightly' ? 'nightly' : 'weekly';
@@ -1165,6 +1169,7 @@ export default function SettingsPage() {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ channel }),
+          timeoutMs: SIMC_RUNTIME_UPDATE_TIMEOUT_MS,
         });
         setSimcRuntimeInfo({
           channel: status?.channel === 'nightly' ? 'nightly' : 'weekly',

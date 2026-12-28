@@ -472,10 +472,16 @@ pub(super) async fn get_season_config() -> HttpResponse {
         .and_then(|v| serde_json::from_value(v.clone()).ok())
         .unwrap_or_default();
 
+    let source_tracks = cfg
+        .get("sourceTracks")
+        .and_then(|v| serde_json::from_value(v.clone()).ok())
+        .unwrap_or_default();
+
     HttpResponse::Ok().json(SeasonConfigResponse {
         season,
         raid_difficulties,
         dungeon_categories,
+        source_tracks,
     })
 }
 

@@ -3,6 +3,7 @@
 //! The backend generates this dynamically from synced data files at runtime.
 
 use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -72,10 +73,24 @@ pub struct InstanceOverride {
     pub level: u64,
 }
 
+/// One reward rank a loot source can give.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SourceTrackDef {
+    #[serde(flatten)]
+    pub difficulty: DifficultyDef,
+    /// Dungeon loot cannot drop at this rank.
+    #[serde(default)]
+    pub raid_only: bool,
+}
+
 /// API response for GET /api/season-config.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct SeasonConfigResponse {
     pub season: String,
     pub raid_difficulties: Vec<DifficultyDef>,
     pub dungeon_categories: Vec<DungeonCategory>,
+    /// Reward ranks by source kind. Sources without known ranks are left out.
+    #[serde(default)]
+    pub source_tracks: BTreeMap<String, Vec<SourceTrackDef>>,
 }

@@ -7,6 +7,7 @@ import ErrorAlert from '../components/ErrorAlert';
 import SimulationLaunchButton from '../components/SimulationLaunchButton';
 import { useSimContext } from '../components/SimContext';
 import SimReturnNotice from '../components/shared/SimReturnNotice';
+import CustomSelect from '../components/shared/CustomSelect';
 import ToggleOptionCard from '../components/shared/ToggleOptionCard';
 import { API_URL, fetchJson, getGameContext, type GameContext } from '../lib/api';
 import { slotFromInventoryType, slotLabelToSimSlot } from '../lib/gear-utils';
@@ -20,6 +21,8 @@ import {
 import { getAppDefaultOption, getCharacterDefaultsKeyFromSimcInput } from '../lib/default-options';
 import type { DifficultyDef } from '../lib/types';
 import CategorySelector from './CategorySelector';
+import CraftedOptions from './CraftedOptions';
+import { defaultSourceSelection, repairSelection } from './drop-sources';
 import DropSlotList from './DropSlotList';
 import DungeonGrid from './DungeonGrid';
 import UpgradeSimulationModeSelector, {
@@ -27,6 +30,7 @@ import UpgradeSimulationModeSelector, {
   type UpgradeSimulationMode,
 } from './UpgradeSimulationModeSelector';
 import { useDropFinderData } from './useDropFinderData';
+import { readSourceSettings, type SourceSettings, useSourceDrops } from './useSourceDrops';
 import {
   encodeInstanceSelectionIds,
   getDroptimizerCandidateSlots,
@@ -69,6 +73,7 @@ interface DropFinderSimAgainState {
   selectedId?: string;
   autoCatalyze?: boolean;
   copyEnchantsGems?: boolean;
+  sourceSettings?: SourceSettings;
 }
 
 // --- Spinner ---
@@ -172,7 +177,7 @@ export default function DropFinderPage() {
     upgradeTracks,
     selectedId,
     setSelectedId,
-    drops,
+    drops: rawDrops,
     loading,
     dropState,
     dropError,
@@ -181,6 +186,7 @@ export default function DropFinderPage() {
     retryCatalog,
     raids,
     dungeonCats,
+    sources,
     className,
   } = useDropFinderData(simcInput, activeSpecs);
 
@@ -188,7 +194,7 @@ export default function DropFinderPage() {
   const [selected, setSelected] = useState<Set<number>>(new Set());
   const [wishlistIds, setWishlistIds] = useState<Set<number>>(new Set());
   const [difficulty, setDifficulty] = useState('heroic');
-  const [dungeonDiff, setDungeonDiff] = useState('mythic+10');
+  const [savedDungeonDiff, setDungeonDiff] = useState('mythic+10');
   const [upgradeLevel, setUpgradeLevel] = useState(0);
   const [upgradeSimulationMode, setUpgradeSimulationMode] = useState<UpgradeSimulationMode>(
     () =>
@@ -204,6 +210,23 @@ export default function DropFinderPage() {
   );
   const [returnNotice, setReturnNotice] = useState<SimReturnNoticeType | null>(null);
   const [category, setCategory] = useState<Category | ''>('');
+  const browseCats = useMemo(() => [...dungeonCats, ...sources], [dungeonCats, sources]);
+  const activeSource = sources.find((source) => source.kind === category);
+  const {
+    drops,
+    leftOut,
+    settings: sourceSettings,
+    setSettings: setSourceSettings,
+    infoKey: sourceInfoKey,
+    crafted,
+  } = useSourceDrops(
+    activeSource,
+    // While loading, the drops still belong to the previous selection.
+    activeSource && dropState === 'loading' ? null : rawDrops,
+    upgradeTracks,
+    simcInput
+  );
+  const dungeonDiff = activeSource ? sourceInfoKey : savedDungeonDiff;
   const skipNextDetectedSpecSyncRef = useRef(false);
   const skipNextDropsResetRef = useRef(false);
   const previousSimcInputRef = useRef(simcInput);
@@ -278,9 +301,31 @@ export default function DropFinderPage() {
     if (typeof restored.copyEnchantsGems === 'boolean') {
       setCopyEnchantsGems(restored.copyEnchantsGems);
     }
+    setSourceSettings(readSourceSettings(restored.sourceSettings));
     if (typeof restored.category === 'string') setCategory(restored.category);
     if (typeof restored.selectedId === 'string') setSelectedId(restored.selectedId);
-  }, [setSelectedId]);
+  }, [setSelectedId, setSourceSettings]);
+
+  // A saved category or source may belong to a season that is over.
+  useEffect(() => {
+    if (catalogLoading || catalogError || instances.length === 0) return;
+    const repaired = repairSelection(category, selectedId, raids, browseCats, sources);
+    if (!repaired) return;
+    skipNextDropsResetRef.current = false;
+    setSelected(new Set());
+    setCategory(repaired.category);
+    setSelectedId(repaired.selectedId);
+  }, [
+    catalogLoading,
+    catalogError,
+    instances.length,
+    category,
+    selectedId,
+    raids,
+    browseCats,
+    sources,
+    setSelectedId,
+  ]);
 
   useEffect(() => {
     if (skipNextDetectedSpecSyncRef.current) {
@@ -292,19 +337,19 @@ export default function DropFinderPage() {
 
   useEffect(() => {
     if (skipNextDropsResetRef.current) {
-      if (!drops) return;
+      if (!rawDrops) return;
       skipNextDropsResetRef.current = false;
       return;
     }
     setSelected(new Set());
-  }, [drops]);
+  }, [rawDrops]);
 
   useEffect(() => {
     setWishlistIds(new Set(loadDropWishlist(wishlistOwnerKey).map((item) => item.item_id)));
   }, [wishlistOwnerKey]);
 
   const isRaid = category === 'raids';
-  const activeDungeonCat = dungeonCats.find((dc) => dc.cat.key === category);
+  const activeDungeonCat = browseCats.find((dc) => dc.cat.key === category);
   const isDungeon = !!activeDungeonCat;
   const dungeonInstances = useMemo(() => activeDungeonCat?.instances ?? [], [activeDungeonCat]);
   const activeInstances = isRaid ? raids : dungeonInstances;
@@ -503,6 +548,17 @@ export default function DropFinderPage() {
     autoCatalyze,
   ]);
 
+  // Changing a choice can hide items that were selected before.
+  const selectedInView = useMemo(() => {
+    const available = new Set(
+      Object.values(drops ?? {})
+        .flat()
+        .map((item) => item.item_id)
+    );
+    return new Set([...selected].filter((id) => available.has(id)));
+  }, [drops, selected]);
+  const selectedCount = selectedInView.size;
+
   const estimatedComboCount =
     typeof estimatedComboBreakdown === 'number'
       ? estimatedComboBreakdown
@@ -629,8 +685,11 @@ export default function DropFinderPage() {
       return inst?.name ?? '';
     }
     if (isDungeon && selectedId === allKey)
-      return `All ${activeDungeonCat?.cat.label ?? 'Dungeons'}`;
-    if (isDungeon && selectedDungeonIds.size > 1) return `${selectedDungeonIds.size} Dungeons`;
+      return activeSource
+        ? activeSource.cat.label
+        : `All ${activeDungeonCat?.cat.label ?? 'Dungeons'}`;
+    if (isDungeon && selectedDungeonIds.size > 1)
+      return activeSource ? activeSource.cat.label : `${selectedDungeonIds.size} Dungeons`;
     if (isDungeon && selectedDungeonIds.size === 1) {
       const [onlyId] = [...selectedDungeonIds];
       const inst = dungeonInstances.find((item) => String(item.id) === onlyId);
@@ -646,13 +705,14 @@ export default function DropFinderPage() {
     isDungeon,
     allKey,
     activeDungeonCat,
+    activeSource,
     selectedDungeonIds,
     dungeonInstances,
   ]);
 
   // Sim submission
   const buildPayload = useCallback(async () => {
-    if (!drops || selected.size === 0) return null;
+    if (!drops || selectedCount === 0) return null;
     const dropItems: SimDropItem[] = [];
     const seenCandidates = new Set<string>();
     const dedupeKey = (candidate: SimDropItem) => {
@@ -691,7 +751,7 @@ export default function DropFinderPage() {
               ...item,
               ilevel: resolved.ilvl,
               quality: resolved.quality,
-              bonus_ids: resolved.bonus_id ? [resolved.bonus_id] : [],
+              bonus_ids: resolved.bonus_id ? [resolved.bonus_id] : (item.bonus_ids ?? []),
               slot,
             };
 
@@ -743,6 +803,7 @@ export default function DropFinderPage() {
   }, [
     drops,
     selected,
+    selectedCount,
     simcInput,
     difficulty,
     dungeonDiff,
@@ -757,9 +818,9 @@ export default function DropFinderPage() {
 
   const validate = useCallback(() => {
     if (!hasCharacter) return 'Paste a full SimC character export before simulating drops.';
-    if (!drops || selected.size === 0) return 'Select at least one item to sim.';
+    if (!drops || selectedCount === 0) return 'Select at least one item to sim.';
     return null;
-  }, [drops, hasCharacter, selected]);
+  }, [drops, hasCharacter, selectedCount]);
 
   const { submit, submitting, error, buttonLabel } = useSimSubmit({
     endpoint: '/api/droptimizer/sim',
@@ -771,13 +832,14 @@ export default function DropFinderPage() {
         activeSpecs: [...activeSpecs],
         selected: [...selected],
         difficulty,
-        dungeonDiff,
+        dungeonDiff: savedDungeonDiff,
         upgradeLevel,
         upgradeSimulationMode,
         autoCatalyze,
         copyEnchantsGems,
         category,
         selectedId,
+        sourceSettings,
       }),
     },
   });
@@ -791,9 +853,9 @@ export default function DropFinderPage() {
 
   const submitLabel = !hasCharacter
     ? 'Paste SimC export to simulate'
-    : selected.size === 0
+    : selectedCount === 0
       ? 'Select items to simulate'
-      : buttonLabel(`Find Upgrades (${selected.size} items)`);
+      : buttonLabel(`Find Upgrades (${selectedCount} items)`);
 
   return (
     <div className="mobile-page-bottom space-y-6 pb-28">
@@ -828,12 +890,14 @@ export default function DropFinderPage() {
         category={category}
         onChange={(key) => {
           setCategory(key);
-          setSelectedId('');
+          if (key !== category) setUpgradeLevel(0);
+          setSelectedId(defaultSourceSelection(sources.find((source) => source.kind === key)));
         }}
-        dungeonCats={dungeonCats}
+        showRaids={raids.length > 0 || browseCats.length === 0}
+        categories={browseCats}
       />
 
-      {category && hasImages ? (
+      {activeSource?.instances.length === 1 ? null : category && hasImages ? (
         <>
           <DungeonGrid
             value={selectedId}
@@ -869,7 +933,13 @@ export default function DropFinderPage() {
         </>
       ) : category ? (
         <div data-tour="drop-finder-selection" className="card p-5">
-          <label className="label-text">{isRaid ? 'Select Raids' : 'Select Dungeons'}</label>
+          <label className="label-text">
+            {isRaid
+              ? 'Select Raids'
+              : activeSource
+                ? `Select ${activeSource.cat.label} items`
+                : 'Select Dungeons'}
+          </label>
           {isRaid ? (
             <div className="flex flex-wrap gap-1.5">
               <button
@@ -952,7 +1022,7 @@ export default function DropFinderPage() {
       {(isRaid || isDungeon) && selectedId && activeDifficulties.length > 0 && (
         <div data-tour="drop-finder-settings" className="card space-y-4 p-4 sm:p-6">
           <div>
-            <label className="label-text">Difficulty</label>
+            <label className="label-text">{activeSource ? 'Reward' : 'Difficulty'}</label>
             <div className="flex flex-wrap gap-2">
               {activeDifficulties.map((d) => {
                 const isActive = currentDiffKey === d.key;
@@ -969,6 +1039,11 @@ export default function DropFinderPage() {
                     key={d.key}
                     onClick={() => {
                       if (isRaid) setDifficulty(d.key);
+                      else if (activeSource)
+                        setSourceSettings((prev) => ({
+                          ...prev,
+                          choices: { ...prev.choices, [activeSource.kind]: d.key },
+                        }));
                       else setDungeonDiff(d.key);
                       setUpgradeLevel(Math.max(1, d.level || 1));
                     }}
@@ -1006,13 +1081,56 @@ export default function DropFinderPage() {
               })}
             </div>
           </div>
+          {activeSource && upgradeLevelOptions.length > 1 && (
+            <div className="max-w-xs">
+              <p className="label-text">Upgrade level</p>
+              <CustomSelect
+                value={String(upgradeLevel)}
+                options={upgradeLevelOptions.map((option) => ({
+                  value: String(option.key),
+                  label: `${option.label} (${option.sublabel})`,
+                }))}
+                onChange={(value) => setUpgradeLevel(Number(value))}
+              />
+            </div>
+          )}
         </div>
       )}
 
-      {(isRaid || isDungeon) && selectedId && activeDifficulties.length > 0 && (
+      {activeSource?.kind === 'crafted' && selectedId && (
+        <CraftedOptions
+          crafted={crafted}
+          onChange={(patch) => setSourceSettings((prev) => ({ ...prev, ...patch }))}
+        />
+      )}
+
+      {leftOut && leftOut.needsStats > 0 && (
+        <p className="text-sm text-amber-100" role="status">
+          {crafted.pairOptions.length > 0
+            ? `Crafted items left out until you choose their secondary stats: ${leftOut.needsStats}.`
+            : `Crafted items left out because the current data has no stat choices: ${leftOut.needsStats}.`}
+        </p>
+      )}
+      {leftOut && leftOut.unknownStats > 0 && (
+        <p className="text-sm text-zinc-300" role="status">
+          {`Crafted items left out because the current data does not list their stats: ${leftOut.unknownStats}.`}
+        </p>
+      )}
+      {leftOut && !drops && leftOut.noItemLevel > 0 && (
+        <p className="text-sm text-zinc-300" role="status">
+          The current data has no item level for these items.
+        </p>
+      )}
+      {leftOut && leftOut.raidOnly > 0 && (
+        <p className="text-sm text-zinc-300" role="status">
+          Dungeon items are left out because only raid bosses give this reward.
+        </p>
+      )}
+
+      {(isRaid || isDungeon) && selectedId && (activeDifficulties.length > 0 || activeSource) && (
         <div className="card p-5">
           <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
-            <div className="flex-1">
+            <div className={activeSource && !currentTrackInfo ? 'hidden' : 'flex-1'}>
               <div className="flex min-h-[72px] flex-col justify-center">
                 <div className="min-w-0 flex-1">
                   <UpgradeSimulationModeSelector
@@ -1035,14 +1153,16 @@ export default function DropFinderPage() {
                 </div>
               </div>
             </div>
-            <ToggleOptionCard
-              checked={autoCatalyze}
-              onToggle={() => setAutoCatalyze((prev) => !prev)}
-              title="Auto Catalyst"
-              description="Add catalyst-converted alternatives for eligible items."
-              titleClassName="text-base font-medium text-zinc-100 transition-colors group-hover:text-white"
-              descriptionClassName="text-xs text-zinc-300"
-            />
+            {activeSource?.kind !== 'crafted' && (
+              <ToggleOptionCard
+                checked={autoCatalyze}
+                onToggle={() => setAutoCatalyze((prev) => !prev)}
+                title="Auto Catalyst"
+                description="Add catalyst-converted alternatives for eligible items."
+                titleClassName="text-base font-medium text-zinc-100 transition-colors group-hover:text-white"
+                descriptionClassName="text-xs text-zinc-300"
+              />
+            )}
             <ToggleOptionCard
               checked={copyEnchantsGems}
               onToggle={() => setCopyEnchantsGems((prev) => !prev)}
@@ -1113,7 +1233,7 @@ export default function DropFinderPage() {
         <>
           <DropSlotList
             drops={drops}
-            selected={selected}
+            selected={selectedInView}
             onToggle={(id) =>
               setSelected((prev) => {
                 const next = new Set(prev);
@@ -1170,7 +1290,7 @@ export default function DropFinderPage() {
               onSubmit={handleSubmit}
               dataTour="drop-finder-submit"
               submitting={submitting}
-              disabled={selected.size === 0 || !hasCharacter}
+              disabled={selectedCount === 0 || !hasCharacter}
             >
               {submitting ? (
                 <>

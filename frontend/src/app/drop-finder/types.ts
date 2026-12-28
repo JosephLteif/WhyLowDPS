@@ -1,3 +1,5 @@
+import type { EmbellishmentOption } from '../components/add-item/useAddItemState';
+
 export interface Instance {
   id: number;
   name: string;
@@ -21,6 +23,8 @@ export interface TrackInfo {
   track?: string;
   level?: number;
   max_level?: number;
+  /** Drops above the top track, which cannot be upgraded. */
+  fixed?: boolean;
 }
 
 export interface TrackLevel {
@@ -101,11 +105,18 @@ export interface DropItem {
   ilevel: number;
   encounter: string;
   instance_name?: string;
+  instance_id?: number;
   source_type?: string;
   is_catalyst?: boolean;
   can_catalyst?: boolean;
   inventory_type?: number;
   bonus_ids?: number[];
+  simc_string?: string;
+  stats?: Array<{ id: number; alloc?: number }>;
+  crafted_levels?: number[];
+  crafted_base_bonus_ids?: number[];
+  missive_count?: number;
+  embellishment_options?: EmbellishmentOption[];
   difficulty_info?: Record<string, TrackInfo>;
   dungeon_info?: Record<string, TrackInfo>;
   specs?: number[];

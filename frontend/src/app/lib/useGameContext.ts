@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { getGameContext, type GameContext } from './api';
+import type { ItemBoost } from './itemBoosts';
 
 let cachedContext: GameContext | null = null;
 let contextPromise: Promise<GameContext | null> | null = null;
@@ -35,3 +36,8 @@ export function useGameContext(): GameContext | null {
   return context;
 }
 
+const NO_BOOSTS: ItemBoost[] = [];
+
+export function useItemBoosts(): ItemBoost[] {
+  return useGameContext()?.rules?.item_boosts ?? NO_BOOSTS;
+}

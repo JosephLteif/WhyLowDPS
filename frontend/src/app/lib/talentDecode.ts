@@ -148,3 +148,33 @@ export function decodeNodeSelections(
 
   return selections;
 }
+
+/**
+ * Whether an export string has the same node layout as the given tree.
+ *
+ * WoW exports hold one entry per tree node and no node IDs, so a string made
+ * before a talent rework decodes to the wrong talents without any error. A
+ * layout change shows up as a stream that ends early, or as selections left
+ * after the last node. Zero bits at the end are only padding.
+ *
+ * Talents that were swapped inside an unchanged layout cannot be detected.
+ */
+export function isTalentLayoutCompatible(
+  bits: boolean[],
+  offset: number,
+  sortedNodeIds: number[]
+): boolean {
+  let pos = offset;
+  for (let node = 0; node < sortedNodeIds.length; node++) {
+    let flag: number;
+    [flag, pos] = readBits(bits, pos, 1); // selected
+    if (!flag) continue;
+    [flag, pos] = readBits(bits, pos, 1); // purchased
+    if (!flag) continue;
+    [flag, pos] = readBits(bits, pos, 1); // partially ranked
+    if (flag) pos += 6;
+    [flag, pos] = readBits(bits, pos, 1); // choice node
+    if (flag) pos += 2;
+  }
+  return pos <= bits.length && !bits.slice(pos).includes(true);
+}

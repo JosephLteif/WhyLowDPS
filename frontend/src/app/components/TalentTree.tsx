@@ -2,7 +2,12 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { NodeSelection } from '../lib/talentDecode';
-import { decodeHeader, decodeNodes, decodeNodeSelections } from '../lib/talentDecode';
+import {
+  decodeHeader,
+  decodeNodes,
+  decodeNodeSelections,
+  isTalentLayoutCompatible,
+} from '../lib/talentDecode';
 import { encodeTalentString } from '../lib/talentEncode';
 import {
   canDeselectNode,
@@ -109,6 +114,16 @@ export default function TalentTree({
 
     return { orderedIds, maxRanks };
   }, [header, tree]);
+
+  const isOutdatedBuild = useMemo(
+    () =>
+      Boolean(
+        header &&
+          decodeMeta &&
+          !isTalentLayoutCompatible(header.bits, header.offset, decodeMeta.orderedIds)
+      ),
+    [header, decodeMeta]
+  );
 
   // Decode selections from the (stable) talent string.
   // fullNodeOrder covers ALL nodes across all specs of the class.
@@ -416,6 +431,15 @@ export default function TalentTree({
   return (
     <div className={bare ? 'space-y-3' : 'card space-y-3 p-4'}>
       {!bare && <p className="text-xs font-medium uppercase tracking-widest text-muted">Talents</p>}
+      {isOutdatedBuild && (
+        <p
+          role="status"
+          className="rounded-md border border-amber-400/40 bg-amber-500/10 px-3 py-2 text-xs text-amber-200"
+        >
+          This build was made for a different version of the talent tree, so the talents shown here
+          may be wrong. Export it again from the game.
+        </p>
+      )}
       <div className="flex flex-col gap-4 lg:flex-row lg:gap-5">
         <TreeSection
           label={tree.className}

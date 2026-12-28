@@ -125,7 +125,7 @@ fn open_data_dir(app: tauri::AppHandle) -> Result<(), String> {
         .app_data_dir()
         .map_err(|e| format!("Failed to resolve app data dir: {e}"))?;
 
-    let data_dir = app_data_dir.join("data");
+    let data_dir = whylowdps_core::raidbots_channel::desktop_data_dir(&app_data_dir);
 
     std::fs::create_dir_all(&data_dir).map_err(|e| format!("Failed to create data dir: {e}"))?;
 
@@ -1100,7 +1100,7 @@ async fn get_system_info(app: tauri::AppHandle) -> Result<SystemInfo, String> {
         .app_data_dir()
         .unwrap_or_else(|_| PathBuf::from("./"));
 
-    let data_dir = app_data_dir.join("data");
+    let data_dir = whylowdps_core::raidbots_channel::desktop_data_dir(&app_data_dir);
 
     let simc_dir = app_data_dir.join("simc");
 
@@ -1352,7 +1352,7 @@ fn main() {
                 let _ = std::fs::create_dir_all(&app_data_dir);
             }
 
-            let data_dir = app_data_dir.join("data");
+            let data_dir = whylowdps_core::raidbots_channel::desktop_data_dir(&app_data_dir);
 
             if !data_dir.exists() {
                 let _ = std::fs::create_dir_all(&data_dir);

@@ -464,10 +464,12 @@ mod tests {
                 ItemSource {
                     encounter_id: Some(1),
                     instance_id: Some(2002),
+                    very_rare: false,
                 },
                 ItemSource {
                     encounter_id: Some(2),
                     instance_id: Some(3000),
+                    very_rare: false,
                 },
             ]),
         );
@@ -477,6 +479,7 @@ mod tests {
             Some(vec![ItemSource {
                 encounter_id: Some(3),
                 instance_id: Some(4000),
+                very_rare: false,
             }]),
         );
         *state::ITEMS.write().unwrap() = Arc::new(HashMap::from([

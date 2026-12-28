@@ -881,6 +881,44 @@ fn merge_mplus_difficulties(base: Vec<Value>, overrides: Vec<Value>) -> Vec<Valu
     values
 }
 
+/// Highest item level offset above the top track that still counts as this
+/// season's loot. Neighbouring seasons are about 45 item levels apart.
+const ABOVE_TRACK_ILVL_WINDOW: u64 = 15;
+
+/// Find the bonus used for Mythic drops above the top upgrade track.
+///
+/// The feed does not name it, but it is the highest plain epic item level bonus
+/// just above the track cap. Boosts are tagged, tracks carry `upgrade`, and
+/// older or placeholder rows have a non-zero priority.
+fn above_track_drop(top_track: &str) -> Value {
+    let top_ilvl = UPGRADE_TRACKS
+        .read()
+        .unwrap()
+        .iter()
+        .filter(|((name, _, _), _)| name == top_track)
+        .map(|(_, (ilvl, _, _))| *ilvl)
+        .max();
+    let Some(top_ilvl) = top_ilvl else {
+        return Value::Null;
+    };
+    BONUSES
+        .read()
+        .unwrap()
+        .iter()
+        .filter(|(_, bonus)| {
+            bonus.quality == Some(4) && bonus.upgrade.is_none() && bonus.tag.is_none()
+        })
+        .filter_map(|(id, bonus)| {
+            let ilevel = bonus.ilevel.as_ref()?;
+            let amount = ilevel.amount?;
+            let in_window = amount > top_ilvl && amount <= top_ilvl + ABOVE_TRACK_ILVL_WINDOW;
+            (ilevel.priority.unwrap_or(0) == 0 && in_window).then_some((amount, *id))
+        })
+        .max()
+        .map(|(ilvl, bonus_id)| json!({ "ilvl": ilvl, "bonus_id": bonus_id, "quality": 4 }))
+        .unwrap_or(Value::Null)
+}
+
 fn generated_season_config(data_dir: &Path) -> Value {
     let (season_name_from_file, catalyst_currency_from_file, conversion_group_id) =
         read_active_season_metadata(data_dir);
@@ -909,15 +947,19 @@ fn generated_season_config(data_dir: &Path) -> Value {
     let hero_max = track_max_level(&hero_track);
     let myth_max = track_max_level(&myth_track);
 
-    let heroic_level = clamp_level(2, adventurer_max);
+    let heroic_level = clamp_level(4, adventurer_max);
     let mythic_zero_level = clamp_level(1, champion_max);
     let mplus2_level = clamp_level(2, champion_max);
     let mplus4_level = clamp_level(3, champion_max);
     let mplus5_level = clamp_level(4, champion_max);
-    let mplus6_level = clamp_level(5, champion_max);
+    let mplus6_level = clamp_level(1, hero_max);
     let mplus7_level = clamp_level(1, hero_max);
     let mplus8_level = clamp_level(2, hero_max);
     let mplus10_level = clamp_level(3, hero_max);
+    let vault0_level = clamp_level(4, champion_max);
+    let vault2_level = clamp_level(1, hero_max);
+    let vault4_level = clamp_level(2, hero_max);
+    let vault6_level = clamp_level(3, hero_max);
     let vault79_level = clamp_level(4, hero_max);
     let vault10_level = clamp_level(1, myth_max);
     let base_mplus_difficulties = vec![
@@ -927,13 +969,17 @@ fn generated_season_config(data_dir: &Path) -> Value {
         json!({ "key": "mythic+3",  "label": "+3",         "track": champion_track,   "level": mplus2_level, "sortOrder": 4 }),
         json!({ "key": "mythic+4",  "label": "+4",         "track": champion_track,   "level": mplus4_level, "sortOrder": 5 }),
         json!({ "key": "mythic+5",  "label": "+5",         "track": champion_track,   "level": mplus5_level, "sortOrder": 6 }),
-        json!({ "key": "mythic+6",  "label": "+6",         "track": champion_track,   "level": mplus6_level, "sortOrder": 7 }),
+        json!({ "key": "mythic+6",  "label": "+6",         "track": hero_track,       "level": mplus6_level, "sortOrder": 7 }),
         json!({ "key": "mythic+7",  "label": "+7",         "track": hero_track,       "level": mplus7_level, "sortOrder": 8 }),
         json!({ "key": "mythic+8",  "label": "+8",         "track": hero_track,       "level": mplus8_level, "sortOrder": 9 }),
         json!({ "key": "mythic+9",  "label": "+9",         "track": hero_track,       "level": mplus8_level, "sortOrder": 10 }),
         json!({ "key": "mythic+10", "label": "+10",        "track": hero_track,       "level": mplus10_level, "sortOrder": 11 }),
-        json!({ "key": "vault+7-9", "label": "Vault +7-9", "track": hero_track,       "level": vault79_level, "sortOrder": 12 }),
-        json!({ "key": "vault+10",  "label": "Vault +10",  "track": myth_track,       "level": vault10_level, "sortOrder": 13 }),
+        json!({ "key": "vault+0",   "label": "Vault M0",   "track": champion_track,   "level": vault0_level, "sortOrder": 12 }),
+        json!({ "key": "vault+2-3", "label": "Vault +2-3", "track": hero_track,       "level": vault2_level, "sortOrder": 13 }),
+        json!({ "key": "vault+4-5", "label": "Vault +4-5", "track": hero_track,       "level": vault4_level, "sortOrder": 14 }),
+        json!({ "key": "vault+6",   "label": "Vault +6",   "track": hero_track,       "level": vault6_level, "sortOrder": 15 }),
+        json!({ "key": "vault+7-9", "label": "Vault +7-9", "track": hero_track,       "level": vault79_level, "sortOrder": 16 }),
+        json!({ "key": "vault+10",  "label": "Vault +10",  "track": myth_track,       "level": vault10_level, "sortOrder": 17 }),
     ];
     let runtime_overrides = runtime_mplus_difficulty_overrides(&available_tracks);
     let mplus_difficulties = merge_mplus_difficulties(base_mplus_difficulties, runtime_overrides);
@@ -994,6 +1040,7 @@ fn generated_season_config(data_dir: &Path) -> Value {
           ]
         }
       ],
+      "aboveTrackDrop": above_track_drop(&myth_track),
       "encounterOverrides": [],
       "instanceOverrides": [],
       "raidDifficultyTracks": {
@@ -1017,11 +1064,15 @@ pub fn load_season_config(data_dir: &Path) {
     *SEASON_CONFIG.write().unwrap() = generated_season_config(data_dir);
 }
 
+fn read_seasons(data_dir: &Path) -> Vec<Value> {
+    fs::File::open(data_dir.join("seasons.json"))
+        .ok()
+        .and_then(|file| serde_json::from_reader(std::io::BufReader::new(file)).ok())
+        .unwrap_or_default()
+}
+
 fn active_season_value(data_dir: &Path) -> Option<Value> {
-    let path = data_dir.join("seasons.json");
-    let file = fs::File::open(path).ok()?;
-    let seasons: Vec<Value> = serde_json::from_reader(std::io::BufReader::new(file)).ok()?;
-    let mut active = seasons
+    let mut active = read_seasons(data_dir)
         .into_iter()
         .filter(|season| season.get("active").and_then(Value::as_bool) == Some(true));
     let first = active.next()?;
@@ -1040,6 +1091,47 @@ fn active_short_name(season: &Value) -> Option<String> {
         .filter(|value| !value.is_empty())
 }
 
+/// Late-season item boosts (Voidforged, Venomforged, ...) published for a season.
+/// Seasons that have not published any return an empty list.
+fn season_item_boosts(season: &Value, bonuses: &HashMap<u64, BonusData>) -> Vec<Value> {
+    let label = season
+        .get("boostLabel")
+        .and_then(Value::as_str)
+        .unwrap_or_default();
+    season
+        .get("boostUpgrades")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter_map(|boost| {
+            let item_id = boost.get("id").and_then(Value::as_u64)?;
+            let bonus_id = boost.get("bonusId").and_then(Value::as_u64)?;
+            let item_level = boost.get("itemLevel").and_then(Value::as_u64)?;
+            let group = boost.get("upgradeGroup").and_then(Value::as_u64);
+            let top_rank = group.and_then(|group| {
+                bonuses
+                    .values()
+                    .filter_map(|bonus| bonus.upgrade.as_ref())
+                    .filter(|upgrade| upgrade.group == Some(group))
+                    .max_by_key(|upgrade| upgrade.level)
+            });
+            Some(json!({
+                "item_id": item_id,
+                "item_name": boost.get("itemName").and_then(Value::as_str).unwrap_or(label),
+                "item_icon": boost.get("itemIcon").and_then(Value::as_str).unwrap_or_default(),
+                "label": label,
+                "bonus_id": bonus_id,
+                "item_level": item_level,
+                "slots": boost.get("slots").cloned().unwrap_or_else(|| json!([])),
+                "track": top_rank.and_then(|upgrade| upgrade.name.clone()),
+                "base_item_level": top_rank.and_then(|upgrade| upgrade.ilevel),
+                "crafted": boost.get("sparkId").is_some(),
+                "active": season.get("active").and_then(Value::as_bool).unwrap_or(false),
+            }))
+        })
+        .collect()
+}
+
 fn seasonal_pool(instances: &[Value], season: &Value, category: &str) -> Option<i64> {
     let short_name = active_short_name(season);
     let season_name = season
@@ -1054,7 +1146,10 @@ fn seasonal_pool(instances: &[Value], season: &Value, category: &str) -> Option<
             "delves" => kind.starts_with("delve-") || kind == "delve",
             "prey" => kind.starts_with("prey-") || kind == "prey",
             "catalyst" => kind == "catalyst",
-            "pvp" => kind.starts_with("pvp-"),
+            // Conquest is the headline PvP pool; the others stay addressable.
+            "pvp" | "pvp_conquest" => kind == "pvp-conquest",
+            "pvp_honor" => kind == "pvp-honor",
+            "pvp_world" => kind == "pvp-world",
             "raids" => kind == "raid" && id < 0,
             _ => false,
         };
@@ -1132,6 +1227,14 @@ pub fn load_game_context(data_dir: &Path) {
     let season_id = season.get("id").and_then(Value::as_u64);
     let season_name = season.get("name").and_then(Value::as_str).unwrap_or("");
     let short_name = active_short_name(&season);
+    // Past seasons stay listed so older results keep their labels.
+    let item_boosts: Vec<Value> = {
+        let bonuses = BONUSES.read().unwrap();
+        read_seasons(data_dir)
+            .iter()
+            .flat_map(|entry| season_item_boosts(entry, &bonuses))
+            .collect()
+    };
     let instances = state::INSTANCES.read().unwrap().clone();
     let mut pools = serde_json::Map::new();
     if instances
@@ -1146,7 +1249,16 @@ pub fn load_game_context(data_dir: &Path) {
     {
         pools.insert("normal_dungeons".to_string(), json!(-32));
     }
-    for category in ["raids", "delves", "prey", "pvp", "catalyst"] {
+    for category in [
+        "raids",
+        "delves",
+        "prey",
+        "pvp",
+        "pvp_conquest",
+        "pvp_honor",
+        "pvp_world",
+        "catalyst",
+    ] {
         if let Some(id) = seasonal_pool(&instances, &season, category) {
             pools.insert(category.to_string(), json!(id));
         }
@@ -1228,6 +1340,7 @@ pub fn load_game_context(data_dir: &Path) {
         "rules": {
             "catalyst_currency_id": season.get("itemConversionCurrency").and_then(Value::as_u64).unwrap_or(0),
             "item_conversion_id": season.get("itemConversionId").and_then(Value::as_u64),
+            "item_boosts": item_boosts,
             "dps_enchant_slots": season.get("dpsEnchantSlots").cloned().unwrap_or_else(|| json!([])),
             "upgrade_track_fingerprint": state::UPGRADE_TRACKS.read().unwrap().keys().map(|(name, _, max)| format!("{name}:{max}")).collect::<Vec<_>>(),
             "upgrade_rules_available": crate::item_db::season_cfg().get("upgradeRulesAvailable").and_then(Value::as_bool).unwrap_or(false),
@@ -2393,5 +2506,114 @@ mod tests {
         assert_eq!(loaded.get(&101), None);
 
         snapshot.restore();
+    }
+
+    #[test]
+    fn season_config_matches_live_dungeon_and_vault_reward_ranks() {
+        let _lock = crate::item_db::state::TEST_STATE_LOCK.lock().unwrap();
+        let snapshot = StateSnapshot::capture();
+        let dir = tempfile::tempdir().expect("temp dir");
+        install_tracks();
+        *RUNTIME_DATA.write().unwrap() = json!({});
+
+        let config = generated_season_config(dir.path());
+        let tracks = &config["dungeonDifficultyTracks"];
+        for (key, track, level) in [
+            ("heroic", "Adventurer", 4),
+            ("mythic+5", "Champion", 4),
+            ("mythic+6", "Hero", 1),
+            ("mythic+7", "Hero", 1),
+            ("vault+0", "Champion", 4),
+            ("vault+2-3", "Hero", 1),
+            ("vault+4-5", "Hero", 2),
+            ("vault+6", "Hero", 3),
+            ("vault+7-9", "Hero", 4),
+            ("vault+10", "Myth", 1),
+        ] {
+            assert_eq!(tracks[key]["track"], track, "{key} track");
+            assert_eq!(tracks[key]["level"], level, "{key} level");
+        }
+
+        snapshot.restore();
+    }
+
+    #[test]
+    fn season_config_finds_the_highest_untracked_drop_bonus_above_the_top_track() {
+        let _lock = crate::item_db::state::TEST_STATE_LOCK.lock().unwrap();
+        let snapshot = StateSnapshot::capture();
+        let dir = tempfile::tempdir().expect("temp dir");
+        *UPGRADE_TRACKS.write().unwrap() = Arc::new(HashMap::from([(
+            ("Myth".to_string(), 6_u64, 6_u64),
+            (334_u64, 12854_u64, 4_u64),
+        )]));
+        let bonuses: HashMap<u64, BonusData> = serde_json::from_value(json!({
+            "12855": {"quality": 4, "itemLevel": {"amount": 337, "priority": 0}},
+            "12856": {"quality": 4, "itemLevel": {"amount": 341, "priority": 0}, "tag": "Boosted"},
+            "13848": {"quality": 4, "itemLevel": {"amount": 344, "priority": 0}},
+            "12864": {"quality": 2, "itemLevel": {"amount": 346, "priority": 9999}},
+            "12868": {"quality": 4, "itemLevel": {"amount": 346, "priority": 9999},
+                "upgrade": {"group": 626, "level": 4, "max": 8}},
+            "9372": {"quality": 4, "itemLevel": {"amount": 345, "priority": 1}},
+            "9999": {"quality": 4, "itemLevel": {"amount": 678, "priority": 0}}
+        }))
+        .expect("bonuses");
+        *BONUSES.write().unwrap() = Arc::new(bonuses);
+
+        let config = generated_season_config(dir.path());
+        assert_eq!(config["aboveTrackDrop"]["ilvl"], 344);
+        assert_eq!(config["aboveTrackDrop"]["bonus_id"], 13848);
+
+        *BONUSES.write().unwrap() = Arc::new(HashMap::new());
+        assert!(generated_season_config(dir.path())["aboveTrackDrop"].is_null());
+
+        snapshot.restore();
+    }
+
+    #[test]
+    fn pvp_reward_pools_resolve_by_source_for_the_active_season() {
+        let season = json!({"name": "Midnight Season 2", "shortName": "mid2", "active": true});
+        let instances = vec![
+            json!({"id": -84, "type": "pvp-honor", "name": "PVP Season 1 (Honor)"}),
+            json!({"id": -94, "type": "pvp-honor", "name": "PVP Season 2 (Honor)"}),
+            json!({"id": -95, "type": "pvp-conquest", "name": "PVP Season 2 (Conquest)"}),
+            json!({"id": -96, "type": "pvp-world", "name": "PVP Season 2 (Bloody Tokens)"}),
+        ];
+        assert_eq!(seasonal_pool(&instances, &season, "pvp_honor"), Some(-94));
+        assert_eq!(
+            seasonal_pool(&instances, &season, "pvp_conquest"),
+            Some(-95)
+        );
+        assert_eq!(seasonal_pool(&instances, &season, "pvp_world"), Some(-96));
+        assert_eq!(seasonal_pool(&instances, &season, "pvp"), Some(-95));
+    }
+
+    #[test]
+    fn item_boosts_come_from_the_active_season_feed() {
+        let season = json!({
+            "active": true,
+            "boostLabel": "Venomforged",
+            "boostUpgrades": [
+                {"id": 280562, "itemName": "Ascendant Venomstone", "itemIcon": "green",
+                 "slots": ["main_hand", "off_hand", "trinket", "neck"],
+                 "upgradeGroup": 618, "bonusId": 12856, "itemLevel": 341},
+                {"id": 280562, "itemName": "Ascendant Venomstone", "itemIcon": "green",
+                 "slots": ["main_hand"], "sparkId": 274476, "bonusId": 13852, "itemLevel": 337}
+            ]
+        });
+        let bonuses: HashMap<u64, BonusData> = serde_json::from_value(json!({
+            "12853": {"upgrade": {"group": 618, "level": 5, "max": 6, "name": "Myth", "itemLevel": 331}},
+            "12854": {"upgrade": {"group": 618, "level": 6, "max": 6, "name": "Myth", "itemLevel": 334}}
+        }))
+        .expect("bonuses");
+
+        let boosts = season_item_boosts(&season, &bonuses);
+        assert_eq!(boosts.len(), 2);
+        assert_eq!(boosts[0]["track"], "Myth");
+        assert_eq!(boosts[0]["base_item_level"], 334);
+        assert_eq!(boosts[0]["item_level"], 341);
+        assert_eq!(boosts[0]["label"], "Venomforged");
+        assert_eq!(boosts[0]["active"], true);
+        assert_eq!(boosts[1]["crafted"], true);
+        assert!(season_item_boosts(&json!({"name": "Season 3"}), &bonuses).is_empty());
     }
 }

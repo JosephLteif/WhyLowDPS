@@ -247,7 +247,12 @@ pub fn expand_primary_stat(stat_id: u64) -> &'static [u64] {
     }
 }
 
-pub fn can_dual_wield(spec: &str) -> bool {
+/// Whether a spec can dual wield. The class matters because spec names repeat
+/// (for example Frost), so an unknown class falls back to any matching spec.
+pub fn can_dual_wield(class_name: Option<&str>, spec: &str) -> bool {
+    if let Some(profile) = class_name.and_then(|class| spec_weapon_profile(class, spec)) {
+        return profile.can_dual_wield;
+    }
     let want = normalize_spec_name(spec);
     CLASSES
         .read()
@@ -335,7 +340,7 @@ pub fn class_spec_ids(class_name: &str, spec_name: Option<&str>) -> Vec<u64> {
 // ---- Inventory Type → Gear Slots ----
 
 /// Map an item's inventory_type to eligible gear slot names.
-pub fn inv_type_to_slots(inv_type: u64, spec: &str) -> Vec<&'static str> {
+pub fn inv_type_to_slots(inv_type: u64, class_name: Option<&str>, spec: &str) -> Vec<&'static str> {
     match inv_type {
         1 => vec!["head"],
         2 => vec!["neck"],
@@ -349,7 +354,7 @@ pub fn inv_type_to_slots(inv_type: u64, spec: &str) -> Vec<&'static str> {
         11 => vec!["finger1", "finger2"],
         12 => vec!["trinket1", "trinket2"],
         13 => {
-            if can_dual_wield(spec) {
+            if can_dual_wield(class_name, spec) {
                 vec!["main_hand", "off_hand"]
             } else {
                 vec!["main_hand"]
@@ -603,7 +608,8 @@ mod tests {
         let snapshot = ClassDataSnapshot::capture();
         install_fixture_data();
 
-        assert!(can_dual_wield("havoc"));
+        assert!(can_dual_wield(Some("demon_hunter"), "havoc"));
+        assert!(can_dual_wield(None, "havoc"));
         assert_eq!(class_max_armor("dh"), Some(2));
         assert_eq!(
             class_allowed_weapons("demon_hunter"),
@@ -617,10 +623,13 @@ mod tests {
         assert_eq!(class_spec_ids("demon_hunter", None), vec![577, 581]);
         assert_eq!(class_primary_stats("mage"), Some(vec![5]));
         assert_eq!(
-            inv_type_to_slots(13, "havoc"),
+            inv_type_to_slots(13, Some("demon_hunter"), "havoc"),
             vec!["main_hand", "off_hand"]
         );
-        assert_eq!(inv_type_to_slots(13, "arcane"), vec!["main_hand"]);
+        assert_eq!(
+            inv_type_to_slots(13, Some("mage"), "arcane"),
+            vec!["main_hand"]
+        );
         assert_eq!(spec_id_to_name(577), Some("havoc".to_string()));
         assert_eq!(class_wow_id("demon_hunter"), Some(12));
         assert_eq!(spec_id_to_wow_class_id(62), Some(8));
@@ -645,6 +654,40 @@ mod tests {
 
         assert_eq!(class_spec_ids("monk", None), vec![268, 269, 270]);
         assert!(class_spec_ids("monk", Some("windwalker")).is_empty());
+
+        snapshot.restore();
+    }
+
+    #[test]
+    fn dual_wield_distinguishes_classes_that_share_a_spec_name() {
+        let _guard = TEST_CLASS_DATA_LOCK.lock().unwrap();
+        let snapshot = ClassDataSnapshot::capture();
+        let class = |name: &str, dual_wield: bool| ClassDef {
+            name: name.to_string(),
+            aliases: vec![],
+            max_armor: 1,
+            weapons: vec![7],
+            specs: vec![SpecDef {
+                name: "frost".to_string(),
+                id: 1,
+                weapon_subclasses: vec![7],
+                primary_stats: vec![5],
+                can_dual_wield: dual_wield,
+                can_use_shield: false,
+                can_use_offhand: true,
+            }],
+        };
+        *CLASSES.write().unwrap() =
+            Arc::new(vec![class("death_knight", true), class("mage", false)]);
+
+        assert_eq!(
+            inv_type_to_slots(13, Some("mage"), "frost"),
+            vec!["main_hand"]
+        );
+        assert_eq!(
+            inv_type_to_slots(13, Some("death_knight"), "frost"),
+            vec!["main_hand", "off_hand"]
+        );
 
         snapshot.restore();
     }

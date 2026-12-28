@@ -27,7 +27,8 @@ import type { DropItem, Instance } from '../drop-finder/types';
 import { calculateMeaningfulDifferenceThreshold } from '../lib/result-insights';
 import { pluralize } from '../lib/result-summary';
 import { trackSimulations } from '../lib/sim-tracking';
-import { filterResultsByDropSource } from '../lib/drop-source-priority';
+import { filterResultsByDropSource, type DropSourceContext } from '../lib/drop-source-priority';
+import { parseCatalystOrigins, parseDropPool, parseSkippedItemIds } from '../lib/drop-pool';
 import DropSourcePriority from './DropSourcePriority';
 import { buildCharacterBackgroundUrl } from '../lib/profile-format';
 
@@ -50,6 +51,9 @@ interface TopGearResultsProps {
   talentString?: string;
   currencies?: Record<string, { id: number; name: string; icon: string }>;
   enableWishlistActions?: boolean;
+  /** What the sources can give, as saved with a Drop Finder result. */
+  dropPool?: unknown;
+  skippedItems?: unknown;
   baselineLiveStats?: StatSnapshot | null;
   simulatedStats?: StatSnapshot | null;
   generatedInput?: string;
@@ -171,6 +175,8 @@ export default function TopGearResults({
   talentString,
   currencies,
   enableWishlistActions = false,
+  dropPool,
+  skippedItems,
   simulatedStats,
   generatedInput,
   simOptions,
@@ -698,29 +704,56 @@ export default function TopGearResults({
     );
   }, [results, slotFilter]);
 
+  const dropSourceContext = useMemo<DropSourceContext>(
+    () => ({
+      pool: parseDropPool(dropPool),
+      skippedItemIds: parseSkippedItemIds(skippedItems),
+      catalystOrigins: parseCatalystOrigins(generatedInput),
+    }),
+    [dropPool, skippedItems, generatedInput]
+  );
+
   const sourceFilteredResults = useMemo(
     () =>
       sourceFilter
-        ? filterResultsByDropSource(filteredResults, sourceFilter, sourceInstances)
+        ? filterResultsByDropSource(
+            filteredResults,
+            sourceFilter,
+            sourceInstances,
+            dropSourceContext
+          )
         : filteredResults,
-    [filteredResults, sourceFilter, sourceInstances]
+    [filteredResults, sourceFilter, sourceInstances, dropSourceContext]
   );
 
   useEffect(() => {
     if (
       sourceFilter &&
-      filterResultsByDropSource(filteredResults, sourceFilter, sourceInstances).length === 0
+      filterResultsByDropSource(filteredResults, sourceFilter, sourceInstances, dropSourceContext)
+        .length === 0
     ) {
       setSourceFilter(null);
     }
-  }, [filteredResults, sourceFilter, sourceInstances]);
+  }, [filteredResults, sourceFilter, sourceInstances, dropSourceContext]);
+
+  // The sources are rated on all slots, so one may have nothing in the slot that is shown.
+  const selectSource = (key: string | null) => {
+    if (
+      key &&
+      filterResultsByDropSource(filteredResults, key, sourceInstances, dropSourceContext).length ===
+        0
+    ) {
+      setSlotFilter('all');
+    }
+    setSourceFilter(key);
+  };
 
   const filteredGroupedResults = useMemo(() => {
     if (!groupedResults) return null;
     return groupedResults
       .map(([instance, group]) => {
         const sourceGroup = sourceFilter
-          ? filterResultsByDropSource(group, sourceFilter, sourceInstances)
+          ? filterResultsByDropSource(group, sourceFilter, sourceInstances, dropSourceContext)
           : group;
         return [
           instance,
@@ -732,17 +765,18 @@ export default function TopGearResults({
         ] as [string, TopGearResult[]];
       })
       .filter(([, group]) => group.length > 0);
-  }, [groupedResults, slotFilter, sourceFilter, sourceInstances]);
+  }, [groupedResults, slotFilter, sourceFilter, sourceInstances, dropSourceContext]);
 
   const rankings = (
       <CollapsibleSection title="Rankings">
         {enableWishlistActions ? (
           <DropSourcePriority
-            results={filteredResults}
+            results={results}
             sourceInstances={sourceInstances}
             dpsError={dpsError}
+            context={dropSourceContext}
             selectedSourceKey={sourceFilter}
-            onSelectSource={setSourceFilter}
+            onSelectSource={selectSource}
           />
         ) : null}
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">

@@ -466,6 +466,14 @@ fn inject_skipped_items(parsed: &mut Value, simc_input: &str, unknown: &BTreeSet
     }
 }
 
+/// Keep the list of possible drops with the result, so saved and shared results still have it.
+fn inject_drop_pool(parsed: &mut Value, combo_meta: Option<&Value>) {
+    let pool = combo_meta.and_then(|meta| meta.get("drop_pool"));
+    if let (Some(pool), Some(obj)) = (pool, parsed.as_object_mut()) {
+        obj.insert("drop_pool".to_string(), pool.clone());
+    }
+}
+
 fn gear_item_id(item: &str) -> Option<u64> {
     item.split(',')
         .find_map(|part| part.trim().strip_prefix("id="))
@@ -647,6 +655,8 @@ pub(super) fn spawn_staged_sim(
                         obj.insert("currencies".to_string(), currencies.clone());
                     }
                 }
+
+                inject_drop_pool(&mut parsed, combo_meta_val.as_ref());
 
                 if let Some(baseline_live_stats) = job_snap
                     .as_ref()
@@ -844,6 +854,18 @@ mod tests {
                 { "item_id": 2, "equipped": false }
             ])
         );
+    }
+
+    #[test]
+    fn drop_pool_is_copied_into_the_result_only_when_the_job_has_one() {
+        let mut parsed = json!({ "type": "top_gear" });
+        inject_drop_pool(&mut parsed, None);
+        inject_drop_pool(&mut parsed, Some(&json!({ "_combo_count": 1 })));
+        assert!(parsed.get("drop_pool").is_none());
+
+        let pool = json!([{ "item_id": 5 }]);
+        inject_drop_pool(&mut parsed, Some(&json!({ "drop_pool": pool })));
+        assert_eq!(parsed["drop_pool"], pool);
     }
 
     #[test]

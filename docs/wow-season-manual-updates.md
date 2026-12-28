@@ -25,6 +25,9 @@ These are game rules that the feed does not publish. Check them when a season st
 - end-of-dungeon and Great Vault ranks per key level, in `generated_season_config`
   (`backend/core/src/item_db/loader.rs`)
 - Mythic Dungeon Tools dungeon indexes, in `frontend/src/lib/mdt-parser.ts`
+- which source types drop a random item and which let the player choose, in
+  `frontend/src/app/lib/drop-source-kinds.ts`. Only needed for a new kind of source: until then it shows
+  its best item under its own name, without an average gain
 
 ### Try A Season Before It Is Live
 

@@ -775,6 +775,8 @@ pub fn generate_droptimizer_input(
                 json!([{
                     "slot": slot,
                     "item_id": candidate_item.item_id,
+                    // Differs from item_id for tier tokens, which are simmed as the tier piece.
+                    "drop_item_id": item.item_id,
                     "ilevel": candidate_item.ilevel,
                     "name": candidate_item.name,
                     "tag": candidate_item.tag,

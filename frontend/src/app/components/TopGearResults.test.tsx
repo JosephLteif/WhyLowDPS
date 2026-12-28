@@ -4,13 +4,20 @@ import { describe, expect, it, vi } from 'vitest';
 import { fetchJson } from '../lib/api';
 import type { StatSnapshot } from '../lib/stat-snapshot';
 import type { ResultItem, TopGearResult } from '../lib/types';
+import type DropSourcePriority from './DropSourcePriority';
 import TopGearResults from './TopGearResults';
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }) }));
 vi.mock('./AuthContext', () => ({ useAuth: () => ({ lightMode: true }) }));
 vi.mock('../lib/useGameContext', () => ({ useGameContext: () => null, useItemBoosts: () => [] }));
 vi.mock('./GearOverview', () => ({ default: () => <p>gear overview</p> }));
-vi.mock('./DropSourcePriority', () => ({ default: () => null }));
+vi.mock('./DropSourcePriority', () => ({
+  default: ({ results, context, onSelectSource }: ComponentProps<typeof DropSourcePriority>) => (
+    <button type="button" onClick={() => onSelectSource('raid:boss two')}>
+      {`rates ${results.length} results, pool ${context?.pool?.length ?? 'unknown'}`}
+    </button>
+  ),
+}));
 vi.mock('../lib/api', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../lib/api')>()),
   fetchJson: vi.fn().mockResolvedValue([]),
@@ -64,6 +71,31 @@ describe('TopGearResults', () => {
     show(true);
     expect(screen.getAllByText('Clear gain').length).toBeGreaterThan(0);
     expect(screen.getAllByText('Too close to call').length).toBeGreaterThan(0);
+  });
+
+  it('rates sources on all slots and shows one that has nothing in the filtered slot', () => {
+    const from = (id: number, name: string, slot: string, encounter: string) => ({
+      ...ring(id, name),
+      slot,
+      encounter,
+      source_type: 'raid',
+    });
+    show(true, {
+      results: [
+        { ...results[0], items: [from(7, 'Sunfire Ring', 'finger1', 'Boss One')] },
+        { ...results[1], items: [from(8, 'Early Helm', 'head', 'Boss Two')] },
+        results[2],
+      ],
+      dropPool: [{ item_id: 7 }, { item_id: 8 }, 'broken'],
+      skippedItems: 'broken',
+    });
+    const slot = screen.getByRole('combobox', { name: 'Slot' });
+    fireEvent.change(slot, { target: { value: 'finger1' } });
+    expect(screen.queryByText('Early Helm')).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'rates 3 results, pool 2' }));
+    expect(slot).toHaveValue('all');
+    expect(screen.getAllByText('Early Helm').length).toBeGreaterThan(0);
   });
 
   it('follows the selected row in the summary', () => {

@@ -4,9 +4,119 @@ This is the append-only archive for the public GitHub Pages changelog. The app p
 
 Add new work under the `Unreleased` section. Stable bump and `promote-dev` releases promote that section to the selected version and date, synchronize the app data, and update `master` for GitHub Pages. `republish` only rebuilds an existing release tag.
 
-## Unreleased
+## Unreleased — Clearer results and an easier app
 
-No unreleased changes yet.
+### New features
+
+#### Get a plain answer in Drop Finder
+
+Results now start with the answer: the best drop, that your current gear is better, or that it is too close to call.
+
+- Bosses and dungeons with the most likely upgrades come first.
+- Small gains that may just be chance no longer count as upgrades.
+
+#### Choose how your sidebar looks
+
+Pick between Pages in view, Menus and Slim rail in Settings, or with the customize button at the bottom of the sidebar.
+
+- Reorder sections, or hide the ones you don't use.
+- See how many sims are in the queue.
+
+#### See the stats of any result
+
+Top Gear and Drop Finder can show the stats of a result right above its gear, and how far each one moves from your current stats.
+
+#### Try the app with a sample character
+
+You can look around and run a sim without a SimC export. When you're ready for your own, a link next to the export box takes you to the addon.
+
+#### Set upgrade levels for all loot at once
+
+The loot browser has one upgrade level for everything, and you can still change it for a single item.
+
+#### Get a warning when a sim may be wrong
+
+The app now tells you when something would make your DPS misleading.
+
+- SimC doesn't know one of your items and leaves it out.
+- Your export has no weapon, or several items are missing.
+- Your talent build was made for a different version of the talent tree.
+
+#### Import newer Mythic Dungeon Tools routes
+
+Routes from current versions of Mythic Dungeon Tools now work. You can also stop using a route without deleting it.
+
+#### Try an upcoming season early
+
+If you host the app yourself, the new `RAIDBOTS_CHANNEL` setting loads test realm data. It is kept apart from live data.
+
+### Improvements
+
+#### Read results faster
+
+Each result opens with one banner that shows your character, your DPS and what to do next.
+
+- Item names use their quality color. Hover to see the item, or click to open it on Wowhead.
+- Top Gear shows the margin of error next to the difference with your gear.
+- Rankings come before gear and stat details in Drop Finder.
+
+#### A more consistent look
+
+Fonts, colors, buttons, icons and wording now match across the app, and small text is larger.
+
+#### Do more without Battle.net
+
+Settings and the wishlist now work without signing in. Pages that do need Battle.net say so and offer to connect.
+
+#### Set up sims with less scrolling
+
+Fight and consumable settings are now one-line summaries that open when you need them.
+
+#### A calmer first visit
+
+The changelog, guided tours and install prompt no longer open by themselves, and the menu starts closed on narrow windows.
+
+#### Keep seasonal item boosts up to date
+
+Boosts such as Ascendant Voidcore now follow the current season's data, and Top Gear shows the boosted item level.
+
+#### Get help when a sim fails
+
+Failed, cancelled and missing sims now explain what happened and what to do next. "Run again" in your history starts the same sim right away, and deleting a sim asks first.
+
+### Bug fixes
+
+#### Show the right trinkets for Discipline Priests
+
+The Trinkets page treated Discipline as a damage spec. It now counts as a healer.
+
+#### Correct loot and item levels
+
+Several drops were shown with the wrong item level or from the wrong place.
+
+- Raid bosses, Mythic final bosses and very rare Mythic drops.
+- Heroic dungeons, +6 keys, and Great Vault slots for Mythic 0 and keys below +7.
+- Dungeons that share an ID with a raid boss, such as Ruby Life Pools.
+- Trinket heatmaps that used the Hero version of some trinkets.
+
+#### Stop calling tiny differences meaningful
+
+DPS differences inside the margin of error are no longer shown as real gains.
+
+#### Fix adding items by hand
+
+Items added to an empty slot, such as an off-hand next to a staff, are now part of the Top Gear comparison.
+
+- Mages are no longer offered one-handed weapons in the off-hand.
+- The raid list opens on the current raid.
+
+#### Report sims correctly
+
+Failed and cancelled sims are no longer announced as finished, and a sim no longer starts with a wrong step count.
+
+#### Use more of the app with a keyboard
+
+The Top Gear item menu, item checkboxes and history groups now work without a mouse.
 
 ## v6.2.2 — 2026-11-03 — Release notes for v6.2.2
 

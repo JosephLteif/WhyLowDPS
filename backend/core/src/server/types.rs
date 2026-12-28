@@ -247,6 +247,10 @@ pub struct TopGearRequest {
 pub struct DroptimizerRequest {
     pub simc_input: String,
     pub drop_items: Vec<crate::types::ResolvedItem>,
+    /// Everything the chosen sources can give, for the odds in the results. Never needed to sim,
+    /// so any shape is accepted here and checked by the result page.
+    #[serde(default)]
+    pub drop_pool: serde_json::Value,
     #[serde(default = "default_copy_enchants")]
     pub copy_enchants: bool,
     #[serde(flatten)]

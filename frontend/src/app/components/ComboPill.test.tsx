@@ -7,13 +7,13 @@ describe('ComboPill', () => {
     render(<ComboPill comboCount={42} isComputing maxCombinations={500} />);
 
     expect(screen.getByText('Computing…')).toBeInTheDocument();
-    expect(screen.queryByText('42 combo(s)')).not.toBeInTheDocument();
+    expect(screen.queryByText('42 combos')).not.toBeInTheDocument();
   });
 
   it('shows the exact over-limit count', () => {
     render(<ComboPill comboCount={501} limitReached maxCombinations={500} />);
 
-    expect(screen.getByText('501 combo(s) (over limit)')).toBeInTheDocument();
+    expect(screen.getByText('501 combos (over limit)')).toBeInTheDocument();
     expect(screen.getByTitle(/Cannot start a simulation/)).toBeInTheDocument();
   });
 });

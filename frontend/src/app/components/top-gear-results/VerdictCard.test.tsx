@@ -1,0 +1,57 @@
+import type { ReactNode } from 'react';
+import { render, screen } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
+import type { TopGearResult } from '../../lib/types';
+import VerdictCard from './VerdictCard';
+
+vi.mock('next/link', () => ({
+  default: ({ href, children }: { href: string; children: ReactNode }) => (
+    <a href={href}>{children}</a>
+  ),
+}));
+
+const results = [
+  {
+    name: 'Combo 1',
+    dps: 102_000,
+    delta: 2_000,
+    items: [{ slot: 'finger1', item_id: 7, ilevel: 300, is_kept: false }],
+  },
+  { name: 'Currently Equipped', dps: 100_000, delta: 0, items: [] },
+] as unknown as TopGearResult[];
+
+describe('VerdictCard', () => {
+  it('leads with what to do, how much it gains and how sure the sim is', () => {
+    render(
+      <VerdictCard
+        playerName="Tester"
+        playerClass="Frost Mage"
+        results={results}
+        baseDps={100_000}
+        dpsError={100}
+        itemName={(item) => (item.item_id === 7 ? 'Sunfire Ring' : undefined)}
+      />
+    );
+
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Equip Sunfire Ring');
+    expect(screen.getByText('+2,000 DPS')).toBeInTheDocument();
+    expect(screen.getByText('+2.0%')).toBeInTheDocument();
+    expect(screen.getByText('± 277 DPS')).toBeInTheDocument();
+  });
+
+  it('shows the current DPS instead of a gain when nothing beats it', () => {
+    render(
+      <VerdictCard
+        playerName="Tester"
+        playerClass="Frost Mage"
+        results={[results[1], { ...results[0], delta: -500 }]}
+        baseDps={100_000}
+        dpsError={100}
+      />
+    );
+
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Keep your current gear');
+    expect(screen.getByText('100,000 DPS')).toBeInTheDocument();
+    expect(screen.queryByText(/^[+-]500/)).not.toBeInTheDocument();
+  });
+});

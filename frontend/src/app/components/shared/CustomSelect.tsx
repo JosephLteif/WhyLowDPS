@@ -120,7 +120,7 @@ export default function CustomSelect({
         }}
         className={`flex w-full items-center justify-between rounded border border-border bg-surface-2 px-2.5 text-white transition-all hover:border-border-light focus:border-gold outline-none ${
           isHeader
-            ? 'py-2 text-[10px] font-bold uppercase tracking-wider'
+            ? 'py-2 text-[13px] font-medium'
             : 'py-1.5 text-[11px] font-medium'
         }`}
       >

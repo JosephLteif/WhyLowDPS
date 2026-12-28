@@ -9,6 +9,16 @@ type BeforeInstallPromptEvent = Event & {
 };
 
 const installPromptSeenKey = 'whylowdps_pwa_install_prompt_seen';
+const firstVisitKey = 'whylowdps_first_visit_at';
+const installPromptDelayMs = 24 * 60 * 60 * 1000;
+
+/** Installing only makes sense to someone who has come back to the app. */
+function isReturningVisitor() {
+  const firstVisit = Number(window.localStorage.getItem(firstVisitKey));
+  if (firstVisit > 0) return Date.now() - firstVisit >= installPromptDelayMs;
+  window.localStorage.setItem(firstVisitKey, String(Date.now()));
+  return false;
+}
 
 function isStandaloneDisplayMode() {
   return (
@@ -40,7 +50,8 @@ export default function PwaInstallPrompt() {
       isDesktopRuntime() ||
       isStandaloneDisplayMode() ||
       !isSecureInstallContext() ||
-      window.localStorage.getItem(installPromptSeenKey) === '1'
+      window.localStorage.getItem(installPromptSeenKey) === '1' ||
+      !isReturningVisitor()
     ) {
       return;
     }

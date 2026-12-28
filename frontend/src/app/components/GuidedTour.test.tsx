@@ -29,7 +29,7 @@ describe('GuidedTourProvider', () => {
     vi.useRealTimers();
   });
 
-  it('auto-starts the current page tour when its first target is ready', async () => {
+  it('never starts a tour on its own', async () => {
     vi.useFakeTimers();
     vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({
       top: 20,
@@ -50,10 +50,10 @@ describe('GuidedTourProvider', () => {
     );
 
     await act(async () => {
-      vi.advanceTimersByTime(900);
+      vi.advanceTimersByTime(5000);
     });
 
-    expect(screen.getByRole('dialog', { name: /welcome to whylowdps/i })).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
   it('starts the current page tour on demand and remembers dismissal', async () => {

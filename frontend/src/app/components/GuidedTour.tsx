@@ -13,7 +13,6 @@ import {
 } from 'react';
 import { ArrowRight, X } from 'lucide-react';
 import { usePathname } from 'next/navigation';
-import { BROWSER_USER_SCOPE_CHANGED_EVENT } from '../lib/api';
 
 export type GuidedTourStepAction = {
   type: 'click-target' | 'input-target';
@@ -49,7 +48,7 @@ const SHARED_SIM_SETUP_STEPS: GuidedTourStep[] = [
     target: 'fight-setup',
     title: 'Set up the fight',
     description:
-      'Choose a fight style, then adjust fight length, target count, or a dungeon scenario when those options apply to the selected profile.',
+      'Choose Edit to pick a fight style, then adjust fight length, target count, or a dungeon scenario when those options apply to the selected profile.',
     placement: 'top',
   },
   {
@@ -57,7 +56,7 @@ const SHARED_SIM_SETUP_STEPS: GuidedTourStep[] = [
     target: 'consumables-raid-buffs',
     title: 'Choose consumables and raid buffs',
     description:
-      'Set the flask, potion, food, rune, temporary enchant, and raid buff assumptions used by the simulation. Expand this section when it is collapsed.',
+      'Set the flask, potion, food, rune, temporary enchant, and raid buff assumptions used by the simulation. Choose Edit to change them.',
     placement: 'top',
   },
   {
@@ -597,18 +596,6 @@ function findTarget(target?: string): HTMLElement | null {
   );
 }
 
-function findVisibleTarget(target?: string): HTMLElement | null {
-  const element = findTarget(target);
-  if (!element) return null;
-  const rect = element.getBoundingClientRect();
-  return rect.right > 0 &&
-    rect.bottom > 0 &&
-    rect.left < window.innerWidth &&
-    rect.top < window.innerHeight
-    ? element
-    : null;
-}
-
 function hasBlockingDialog(): boolean {
   return typeof document !== 'undefined' && Boolean(document.querySelector('[role="dialog"]'));
 }
@@ -629,16 +616,8 @@ export function useGuidedTour(): GuidedTourContextValue {
 
 export function GuidedTourProvider({ children }: { children: ReactNode }) {
   const pathname = usePathname() || '/';
-  const [completedTours, setCompletedTours] = useState<Set<string>>(() => readCompletedTours());
   const [activeTourId, setActiveTourId] = useState<string | null>(null);
   const [currentStep, setCurrentStep] = useState(0);
-
-  useEffect(() => {
-    const refreshCompletedTours = () => setCompletedTours(readCompletedTours());
-    window.addEventListener(BROWSER_USER_SCOPE_CHANGED_EVENT, refreshCompletedTours);
-    return () =>
-      window.removeEventListener(BROWSER_USER_SCOPE_CHANGED_EVENT, refreshCompletedTours);
-  }, []);
 
   const currentTour = useMemo(
     () =>
@@ -657,12 +636,7 @@ export function GuidedTourProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const finishTour = useCallback((tourId: string) => {
-    setCompletedTours((previous) => {
-      const next = new Set(previous);
-      next.add(tourId);
-      persistCompletedTours(next);
-      return next;
-    });
+    persistCompletedTours(new Set(readCompletedTours()).add(tourId));
     setActiveTourId(null);
     setCurrentStep(0);
   }, []);
@@ -696,23 +670,6 @@ export function GuidedTourProvider({ children }: { children: ReactNode }) {
       setCurrentStep(0);
     }
   }, [activeTourId, pathname]);
-
-  useEffect(() => {
-    if (!currentTour || activeTourId || completedTours.has(currentTour.id)) return;
-    const firstStep = currentTour.steps[0];
-    let attempts = 0;
-    let timer = 0;
-    const tryStart = () => {
-      if (!hasBlockingDialog() && findVisibleTarget(firstStep.target)) {
-        startTour(currentTour.id);
-        return;
-      }
-      attempts += 1;
-      if (attempts < 120) timer = window.setTimeout(tryStart, 250);
-    };
-    timer = window.setTimeout(tryStart, 900);
-    return () => window.clearTimeout(timer);
-  }, [activeTourId, completedTours, currentTour, startTour]);
 
   const contextValue = useMemo(
     () => ({

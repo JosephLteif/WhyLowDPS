@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { simulationTypeRoute } from './simulation-routes';
+import { simPageTitle, simulationTypeRoute } from './simulation-routes';
 
 describe('simulationTypeRoute', () => {
   it('maps each simulation family to an existing launch surface', () => {
@@ -14,5 +14,15 @@ describe('simulationTypeRoute', () => {
   it('keeps unknown and external-buff results recoverable', () => {
     expect(simulationTypeRoute('external_buff_matrix')).toBe('/stat-weights');
     expect(simulationTypeRoute('future_simulation')).toBe('/quick-sim');
+  });
+});
+
+describe('simPageTitle', () => {
+  it('names every page that shows the shared setup', () => {
+    expect(simPageTitle('/top-gear')).toBe('Top Gear');
+    expect(simPageTitle('/upgrade/trinkets')).toBe('Trinkets');
+    expect(simPageTitle('/upgrade-compare')).toBe('Crest Upgrades');
+    expect(simPageTitle('/analysis/stat-plot')).toBe('Stat Plot');
+    expect(simPageTitle('/analysis/something-new')).toBe('Simulation');
   });
 });

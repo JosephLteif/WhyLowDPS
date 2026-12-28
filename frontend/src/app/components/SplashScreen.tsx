@@ -360,7 +360,7 @@ export default function SplashScreen({
                     onClick={enableLightMode}
                     className="mt-3 flex w-full items-center justify-center rounded-xl border border-white/10 bg-white/5 px-4 py-3 text-sm font-bold text-zinc-100 transition-all hover:bg-white/10 active:scale-95"
                   >
-                    Continue in Light mode
+                    Continue without Battle.net
                   </button>
                 )}
               </div>
@@ -514,7 +514,7 @@ export default function SplashScreen({
                     onClick={enableLightMode}
                     className="flex w-full items-center justify-center rounded-xl border border-white/10 bg-white/5 px-4 py-3 text-sm font-bold text-zinc-100 transition-all hover:bg-white/10 active:scale-95"
                   >
-                    Continue in Light mode
+                    Continue without Battle.net
                   </button>
                 )}
               </div>

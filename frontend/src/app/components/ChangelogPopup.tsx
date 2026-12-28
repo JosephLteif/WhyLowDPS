@@ -22,6 +22,16 @@ export { CHANGELOG_CONTENT_REVISION } from '../lib/changelog';
 
 export const CHANGELOG_SEEN_KEY = `whylowdps_changelog_seen_${APP_VERSION}_${CHANGELOG_CONTENT_REVISION}`;
 
+const CHANGELOG_SEEN_PREFIX = 'whylowdps_changelog_seen_';
+
+function hasSeenAnyChangelog(): boolean {
+  try {
+    return Object.keys(window.localStorage).some((key) => key.startsWith(CHANGELOG_SEEN_PREFIX));
+  } catch {
+    return false;
+  }
+}
+
 export function isChangelogUnread(): boolean {
   if (typeof window === 'undefined') return false;
   try {
@@ -52,7 +62,14 @@ export default function ChangelogPopup() {
 
   useEffect(() => {
     setVisibleReleases(getChangelogReleasesToShow(CHANGELOG_RELEASES, APP_VERSION));
-    if (isChangelogUnread()) setIsOpen(true);
+    if (!hasSeenAnyChangelog()) {
+      // A new install has nothing to catch up on.
+      try {
+        window.localStorage.setItem(CHANGELOG_SEEN_KEY, '1');
+      } catch {}
+    } else if (isChangelogUnread()) {
+      setIsOpen(true);
+    }
     notifyChangelogStatus();
 
     const open = () => {

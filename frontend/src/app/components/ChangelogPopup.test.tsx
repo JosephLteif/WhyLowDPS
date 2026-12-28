@@ -10,6 +10,16 @@ const seenKey = `whylowdps_changelog_seen_${APP_VERSION}_${CHANGELOG_CONTENT_REV
 describe('ChangelogPopup', () => {
   beforeEach(() => {
     localStorage.clear();
+    // Someone who has used an earlier version.
+    localStorage.setItem('whylowdps_changelog_seen_0.0.1_1', '1');
+  });
+
+  it('stays closed for someone who has never used the app', async () => {
+    localStorage.clear();
+    render(<ChangelogPopup />);
+
+    await waitFor(() => expect(localStorage.getItem(seenKey)).toBe('1'));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
   it('shows the current version changelog once and records dismissal', async () => {

@@ -32,7 +32,7 @@ export default function DataGuard({ children }: { children: ReactNode }) {
   const [dataStatus, setDataStatus] = useState<any>({ status: 'syncing', progress: '' });
   const [syncError, setSyncError] = useState<string | null>(null);
   const [isReady, setIsReady] = useState(false);
-  const { user, loading, lanAccessRequired, lightMode, checkCredentialsStatus } = useAuth();
+  const { user, loading, lanAccessRequired, lightMode, disableLightMode, checkCredentialsStatus } = useAuth();
   const [isGloballyConfigured, setIsGloballyConfigured] = useState<boolean | null>(null);
   const [isChecking, setIsChecking] = useState(true);
   const [missingRequiredFiles, setMissingRequiredFiles] = useState<string[]>([]);
@@ -564,16 +564,26 @@ export default function DataGuard({ children }: { children: ReactNode }) {
     content = (
       <main className="flex min-h-[calc(100vh-var(--app-header-height))] items-center justify-center px-4 py-12">
         <section className="border-border bg-surface w-full max-w-md rounded-lg border p-5 text-center">
-          <p className="text-sm font-semibold text-zinc-100">Unavailable in Light mode</p>
-          <p className="mt-2 text-sm text-zinc-400">
-            Battle.net character, vault, wishlist, and settings features are disabled.
+          <h1 className="text-lg font-semibold text-zinc-100">This page needs Battle.net</h1>
+          <p className="mt-2 text-sm text-zinc-300">
+            You are using the app without Battle.net, so characters, the vault, the wishlist, and
+            settings are off. Simulations still work.
           </p>
-          <a
-            href="/quick-sim"
-            className="border-gold/30 bg-gold/15 text-gold hover:bg-gold/25 mt-4 inline-flex rounded-md border px-3 py-2 text-sm font-semibold transition-colors"
-          >
-            Open Quick Sim
-          </a>
+          <div className="mt-4 flex flex-wrap justify-center gap-2">
+            <button
+              type="button"
+              onClick={disableLightMode}
+              className="bg-gold hover:bg-gold-light rounded-md px-3 py-2 text-sm font-semibold text-black transition-colors"
+            >
+              Connect Battle.net
+            </button>
+            <a
+              href="/top-gear"
+              className="border-border bg-surface-2 rounded-md border px-3 py-2 text-sm font-semibold text-zinc-100 transition-colors hover:border-zinc-500"
+            >
+              Open Top Gear
+            </a>
+          </div>
         </section>
       </main>
     );

@@ -15,6 +15,7 @@ import {
   type GemDisplay,
   getFixedDropTier,
   getMappedTrackName,
+  resolveUpgradeLevel,
   isPvpCraftedItem,
   normalizeSlotFilter,
   type RawGem,
@@ -29,6 +30,7 @@ import {
 import { useAddItemDerivedState } from './add-item/useAddItemDerivedState';
 import AddItemDifficultyToggle from './add-item/AddItemDifficultyToggle';
 import AddItemInstanceSidebar from './add-item/AddItemInstanceSidebar';
+import { pluralize } from '../lib/result-summary';
 import CustomSelect from './shared/CustomSelect';
 import WowIcon from './shared/WowIcon';
 import { useDismissOnOutside } from '../lib/useDismissOnOutside';
@@ -270,13 +272,13 @@ function isDungeonType(type: string): boolean {
 
 /** Categories in the Loot Browser — order matters for the tab row. */
 const LOOT_CATEGORIES = [
-  { key: 'raid', label: 'RAID' },
-  { key: 'dungeon', label: 'DUNGEON' },
-  { key: 'tier', label: 'TIER' },
-  { key: 'crafted', label: 'CRAFTED' },
-  { key: 'delves', label: 'DELVES/PREY' },
-  { key: 'pvp', label: 'PVP' },
-  { key: 'world_bosses', label: 'WORLD BOSSES' },
+  { key: 'raid', label: 'Raid' },
+  { key: 'dungeon', label: 'Dungeon' },
+  { key: 'tier', label: 'Tier' },
+  { key: 'crafted', label: 'Crafted' },
+  { key: 'delves', label: 'Delves and Prey' },
+  { key: 'pvp', label: 'PvP' },
+  { key: 'world_bosses', label: 'World bosses' },
 ] as const;
 
 type LootCategory = (typeof LOOT_CATEGORIES)[number]['key'];
@@ -712,7 +714,27 @@ export default function AddItemModal({
   const isSearchingAcrossCategory = globalSearch.trim().length > 0;
   const isDropListLoading = loading || (isSearchingAcrossCategory && isGlobalLoading);
 
-  // Reset per-item ilvl slider selections when top filters change.
+  // One level for the whole list; a single item can still choose its own.
+  const [sharedLevel, setSharedLevel] = useState<number | null>(null);
+  useEffect(() => {
+    setSharedLevel(null);
+  }, [category]);
+
+  /** The level in use for an item, and the tier that level gives. */
+  const resolveItemTier = (item: ExternalItem) => {
+    const tierAt = (levels: Record<number, number>) =>
+      getEffectiveTier(item, effectiveDifficulty, levels, upgradeTracks, category);
+    const dropTier = tierAt({});
+    if (!dropTier) return { tier: null, level: 0 };
+    const level = resolveUpgradeLevel(
+      dropTier,
+      itemTiers[item.item_id],
+      usesCurrentSeasonUpgradeValues(item) ? sharedLevel : null
+    );
+    return { tier: tierAt({ [item.item_id]: level }), level };
+  };
+
+  // Reset per-item level selections when top filters change.
   useEffect(() => {
     setItemTiers({});
     setItemMissives({});
@@ -822,15 +844,9 @@ export default function AddItemModal({
 
   const handleAdd = (item: ExternalItem) => {
     const canSelectIlvl = usesCurrentSeasonUpgradeValues(item);
-    const resolvedTier = getEffectiveTier(
-      item,
-      effectiveDifficulty,
-      itemTiers,
-      upgradeTracks,
-      category
-    );
+    const { tier: resolvedTier, level: resolvedLevel } = resolveItemTier(item);
     const effectiveTier = canSelectIlvl ? resolvedTier : null;
-    const selectedRawLevel = itemTiers[item.item_id] || effectiveTier?.level || 1;
+    const selectedRawLevel = resolvedLevel || 1;
     // The step after the last upgrade rank selects the seasonal boost.
     const eligibleBoost = findBoostForTrack(
       item.inventory_type,
@@ -919,7 +935,7 @@ export default function AddItemModal({
     // Fixed-track categories: resolve from getEffectiveTier directly
     const fixedTracks = getFixedTracksForCategory(category, item);
     if (fixedTracks) {
-      const tier = getEffectiveTier(item, effectiveDifficulty, itemTiers, upgradeTracks, category);
+      const tier = resolvedTier;
       if (tier) {
         onAdd(item, 'normal', {
           bonus_ids: withEmbellishment(withCraftingBonuses(tier.bonus_id ? [tier.bonus_id] : [])),
@@ -1054,6 +1070,15 @@ export default function AddItemModal({
 
   if (!isOpen) return null;
 
+  const sharedMaxLevel = Math.max(
+    0,
+    ...orderedFilteredDropEntries.flatMap(([, items]) =>
+      items
+        .filter(usesCurrentSeasonUpgradeValues)
+        .map((item) => resolveItemTier(item).tier?.maxLevel ?? 0)
+    )
+  );
+
   return (
     <div className="fixed inset-x-0 top-[var(--app-header-height)] bottom-0 z-[100] flex items-center justify-center p-0 sm:p-4">
       <div className="absolute inset-0 bg-black/75 backdrop-blur-md" onClick={onClose} />
@@ -1069,13 +1094,16 @@ export default function AddItemModal({
             <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-center sm:gap-6">
               {/* Title */}
               <div>
-                <h2 className="text-lg font-bold tracking-tight text-white">Loot Browser</h2>
+                <h2 className="text-lg font-semibold tracking-tight whitespace-nowrap text-white">
+                  Loot Browser
+                </h2>
               </div>
               {/* Category Switcher */}
-              <div className="border-border bg-surface-2 flex max-w-full overflow-x-auto rounded-lg border p-0.5">
+              <div className="border-border bg-surface-2 flex flex-wrap rounded-lg border p-0.5">
                 {LOOT_CATEGORIES.map((cat) => (
                   <button
                     key={cat.key}
+                    aria-pressed={category === cat.key}
                     onClick={() => {
                       setCategory(cat.key);
                       setGlobalSearch('');
@@ -1090,7 +1118,7 @@ export default function AddItemModal({
                           : instances.find((i) => instanceMatchesCategory(i, cat.key));
                       if (first) setSelectedInstance(first.id);
                     }}
-                    className={`rounded-md px-3 py-1.5 text-[11px] font-bold tracking-wide transition-all ${category === cat.key ? 'bg-gold text-black shadow-sm' : 'text-zinc-300 hover:text-white'}`}
+                    className={`rounded-md px-3 py-1.5 text-[13px] font-semibold transition-colors ${category === cat.key ? 'bg-gold text-black shadow-sm' : 'text-zinc-300 hover:text-white'}`}
                   >
                     {cat.label}
                   </button>
@@ -1101,13 +1129,14 @@ export default function AddItemModal({
                 <div className="flex items-center gap-3">
                   <div className="border-border bg-surface-2 flex rounded-lg border p-0.5">
                     {[
-                      { id: 'slot', label: 'Slot' },
-                      { id: 'boss', label: category === 'crafted' ? 'Profession' : 'Boss' },
+                      { id: 'slot', label: 'By slot' },
+                      { id: 'boss', label: category === 'crafted' ? 'By profession' : 'By boss' },
                     ].map((mode: any) => (
                       <button
                         key={mode.id}
+                        aria-pressed={groupBy === mode.id}
                         onClick={() => setGroupBy(mode.id)}
-                        className={`rounded-md px-3 py-1.5 text-[10px] font-bold tracking-wider uppercase transition-all ${
+                        className={`rounded-md px-3 py-1.5 text-[13px] font-semibold transition-colors ${
                           groupBy === mode.id
                             ? 'bg-gold border-transparent text-black shadow-sm'
                             : 'border-transparent text-zinc-300 hover:bg-white/5 hover:text-white'
@@ -1174,6 +1203,26 @@ export default function AddItemModal({
                 label={category === 'delves' || category === 'tier' ? 'Track' : 'Difficulty'}
               />
             )}
+            {sharedMaxLevel > 1 && (
+              <label className="flex shrink-0 items-center gap-2 text-[13px] text-zinc-300">
+                {category === 'crafted' ? 'Quality for all' : 'Upgrade all to'}
+                <select
+                  value={sharedLevel ?? ''}
+                  onChange={(event) => {
+                    setSharedLevel(Number(event.target.value) || null);
+                    setItemTiers({});
+                  }}
+                  className="border-border bg-surface-2 h-9 rounded-md border px-2 text-[13px] font-medium text-zinc-100"
+                >
+                  <option value="">{category === 'crafted' ? 'Lowest' : 'As it drops'}</option>
+                  {Array.from({ length: sharedMaxLevel }, (_, index) => index + 1).map((level) => (
+                    <option key={level} value={level}>
+                      {level === sharedMaxLevel ? `Level ${level} (highest)` : `Level ${level}`}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
           </div>
         </div>
 
@@ -1188,7 +1237,7 @@ export default function AddItemModal({
             currentSeasonName={seasonConfig?.season}
             isDungeonBrowser={category === 'dungeon'}
           />
-          <div className="bg-bg flex-1 scrollbar-thin scrollbar-thumb-white/10 overflow-y-auto p-6">
+          <div className="bg-bg flex-1 scrollbar-thin scrollbar-thumb-white/10 overflow-y-auto p-4 sm:p-5">
             {isDropListLoading ? (
               <div className="flex h-full items-center justify-center">
                 <div className="border-border border-t-gold h-12 w-12 animate-spin rounded-full border-[3px]" />
@@ -1209,34 +1258,23 @@ export default function AddItemModal({
                 {orderedFilteredDropEntries.map(([slot, items]) => (
                   <section
                     key={slot}
-                    className="grid grid-cols-1 gap-4 border-t border-white/35 py-7 first:border-t-0 lg:grid-cols-[5.75rem_minmax(0,1fr)] xl:grid-cols-[6.5rem_minmax(0,1fr)]"
+                    className="border-border grid gap-2 border-t py-3 first:border-t-0 first:pt-0 lg:grid-cols-[7.5rem_minmax(0,1fr)] lg:gap-4"
                   >
-                    <div className="flex items-center lg:justify-center">
-                      <div className="min-w-20 lg:text-center">
-                        <div className="text-gold/85 text-xs leading-tight font-black tracking-[0.16em] break-words whitespace-normal uppercase sm:text-sm xl:text-[0.95rem]">
-                          {slot}
-                        </div>
-                        <div className="mt-2 text-[10px] font-bold tracking-[0.18em] text-white uppercase">
-                          {items.length} item{items.length === 1 ? '' : 's'}
-                        </div>
-                      </div>
-                    </div>
-                    <div className="grid grid-cols-1 gap-3 md:grid-cols-2 2xl:grid-cols-3">
+                    <h3 className="flex items-baseline gap-2 text-[15px] font-semibold text-zinc-100 lg:flex-col lg:gap-0 lg:pt-2">
+                      {slot}
+                      <span className="text-[13px] font-normal text-zinc-400">
+                        {pluralize(items.length, 'item')}
+                      </span>
+                    </h3>
+                    <div className="grid min-w-0 grid-cols-1 gap-2 2xl:grid-cols-2">
                       {items.map((item, index) => {
                         const canSelectIlvl = usesCurrentSeasonUpgradeValues(item);
-                        const tier = canSelectIlvl
-                          ? getEffectiveTier(
-                              item,
-                              effectiveDifficulty,
-                              itemTiers,
-                              upgradeTracks,
-                              category
-                            )
-                          : null;
+                        const resolved = resolveItemTier(item);
+                        const tier = canSelectIlvl ? resolved.tier : null;
                         const eligibleBoost = tier
                           ? findBoostForTrack(item.inventory_type, tier.track, itemBoosts)
                           : null;
-                        const rawSliderLevel = tier ? itemTiers[item.item_id] || tier.level : 0;
+                        const rawSliderLevel = tier ? resolved.level : 0;
                         const appliedBoost =
                           tier && eligibleBoost && rawSliderLevel === tier.maxLevel + 1
                             ? eligibleBoost
@@ -1302,10 +1340,10 @@ export default function AddItemModal({
                         return (
                           <div
                             key={`${item.item_id}-${item.encounter}-${item.instance_name}-${item.inventory_type}-${index}`}
-                            className="group card hover:border-gold hover:shadow-card-hover cursor-pointer p-2.5 transition-all"
+                            className="group border-border bg-surface hover:border-gold/60 cursor-pointer rounded-lg border px-3 py-2 transition-colors"
                             onClick={(event) => handleCardClick(item, event)}
                           >
-                            <div className="flex items-center gap-3">
+                            <div className="flex flex-wrap items-center gap-x-3 gap-y-2 sm:flex-nowrap">
                               <a
                                 href={`https://www.wowhead.com/item=${item.item_id}`}
                                 data-wowhead={`item=${item.item_id}&${whData}`}
@@ -1319,22 +1357,61 @@ export default function AddItemModal({
                                 />
                               </a>
                               <div className="min-w-0 flex-1">
-                                <div className="flex items-center justify-between gap-2">
-                                  <span
-                                    className="group-hover:text-gold truncate text-xs font-bold transition-colors"
-                                    style={{ color: QUALITY_COLORS[displayQuality] || '#f4f4f5' }}
-                                  >
-                                    {item.name}
-                                  </span>
-                                  <span
-                                    className={`shrink-0 rounded-md border px-1.5 py-0.5 font-mono text-[11px] font-black ${badgeClass}`}
-                                  >
-                                    {currentIlvl}
-                                  </span>
+                                <div
+                                  className="text-sm leading-snug font-semibold"
+                                  style={{ color: QUALITY_COLORS[displayQuality] || '#f4f4f5' }}
+                                >
+                                  {item.name}
                                 </div>
-                                <div className="truncate text-[12px] font-medium text-zinc-300">
+                                <div className="text-[13px] leading-snug text-zinc-300">
                                   {item.encounter}
                                 </div>
+                              </div>
+                              <div className="flex w-full items-center justify-end gap-2 sm:w-auto sm:shrink-0">
+                                {tier && tier.maxLevel > 1 ? (
+                                  <select
+                                    aria-label={`Upgrade level for ${item.name}`}
+                                    value={resolved.level}
+                                    onChange={(event) => {
+                                      const level = Number(event.target.value);
+                                      setItemTiers((prev) => ({ ...prev, [item.item_id]: level }));
+                                    }}
+                                    className="border-border bg-surface-2 h-8 max-w-40 rounded-md border px-1.5 text-[13px] text-zinc-100"
+                                  >
+                                    {Array.from(
+                                      { length: tier.maxLevel - (tier.baseLevel || 1) + 1 },
+                                      (_, index) => (tier.baseLevel || 1) + index
+                                    ).map((level) => (
+                                      <option key={level} value={level}>
+                                        {tier.track === 'Crafted' ? 'Quality' : tier.track} {level}/
+                                        {tier.maxLevel}
+                                      </option>
+                                    ))}
+                                    {eligibleBoost && (
+                                      <option value={tier.maxLevel + 1}>
+                                        {eligibleBoost.item_name}
+                                      </option>
+                                    )}
+                                  </select>
+                                ) : tier ? (
+                                  <span className="text-[13px] text-zinc-400">
+                                    Can&apos;t be upgraded
+                                  </span>
+                                ) : null}
+                                <span
+                                  className={`rounded-md border px-1.5 py-0.5 text-[13px] font-semibold tabular-nums ${badgeClass}`}
+                                  title={`Item level ${currentIlvl}`}
+                                >
+                                  {currentIlvl}
+                                </span>
+                                <button
+                                  type="button"
+                                  onClick={() => handleAdd(item)}
+                                  aria-label={`Add ${item.name}`}
+                                  className="border-gold/45 bg-gold/[0.12] text-gold hover:bg-gold/25 h-8 rounded-md border px-2.5 text-[13px] font-semibold transition-colors"
+                                >
+                                  Add
+                                </button>
                               </div>
                             </div>
                             {category === 'crafted' && (
@@ -1344,7 +1421,7 @@ export default function AddItemModal({
                                 onClick={(e) => e.stopPropagation()}
                               >
                                 <div className="flex items-center justify-between gap-2">
-                                  <span className="text-[10px] font-bold tracking-wider text-zinc-400 uppercase">
+                                  <span className="text-[13px] font-medium text-zinc-300">
                                     Embellishment
                                   </span>
                                 </div>
@@ -1392,7 +1469,7 @@ export default function AddItemModal({
                                 onClick={(e) => e.stopPropagation()}
                               >
                                 <div className="flex items-center justify-between gap-2">
-                                  <span className="text-[10px] font-bold tracking-wider text-zinc-400 uppercase">
+                                  <span className="text-[13px] font-medium text-zinc-300">
                                     Gem
                                   </span>
                                 </div>
@@ -1430,7 +1507,7 @@ export default function AddItemModal({
                                 onClick={(e) => e.stopPropagation()}
                               >
                                 <div className="flex items-center justify-between gap-2">
-                                  <span className="text-[10px] font-bold tracking-wider text-zinc-400 uppercase">
+                                  <span className="text-[13px] font-medium text-zinc-300">
                                     Stats
                                   </span>
                                 </div>
@@ -1448,74 +1525,6 @@ export default function AddItemModal({
                                     }}
                                   />
                                 </div>
-                              </div>
-                            )}
-                            {canSelectIlvl && tier && tier.maxLevel > 1 && (
-                              <div className="mt-2 space-y-1">
-                                {(() => {
-                                  const sliderMin = tier.baseLevel || 1;
-                                  const sliderMax = eligibleBoost
-                                    ? tier.maxLevel + 1
-                                    : tier.maxLevel;
-                                  const rawSliderValue = itemTiers[item.item_id] || tier.level;
-                                  const sliderValue = Math.max(
-                                    sliderMin,
-                                    Math.min(sliderMax, rawSliderValue)
-                                  );
-                                  const displayIlvl = appliedBoost?.item_level ?? tier.ilvl;
-                                  const trackText =
-                                    tier.track === 'Crafted'
-                                      ? `Quality ${tier.level}/${tier.maxLevel}`
-                                      : appliedBoost
-                                        ? `${tier.track} ${tier.maxLevel}/${tier.maxLevel} + ${appliedBoost.item_name}`
-                                        : `${tier.track} ${sliderValue}/${tier.maxLevel}`;
-                                  return (
-                                    <>
-                                      <div className="flex items-center justify-between text-[11px] font-semibold text-white">
-                                        <span>{trackText}</span>
-                                        <span className="font-mono">{displayIlvl} ilvl</span>
-                                      </div>
-                                      <input
-                                        type="range"
-                                        min={sliderMin}
-                                        max={sliderMax}
-                                        step={1}
-                                        value={sliderValue}
-                                        onChange={(e) => {
-                                          const nextLevel = Number(e.target.value);
-                                          const boundedLevel = Math.max(
-                                            sliderMin,
-                                            Math.min(sliderMax, nextLevel)
-                                          );
-                                          setItemTiers((prev) => ({
-                                            ...prev,
-                                            [item.item_id]: boundedLevel,
-                                          }));
-                                        }}
-                                        onMouseDown={(e) => e.stopPropagation()}
-                                        onClick={(e) => e.stopPropagation()}
-                                        className="w-full"
-                                      />
-                                      <div className="flex items-center justify-between px-1 pt-0.5">
-                                        {Array.from(
-                                          { length: Math.max(0, sliderMax - sliderMin + 1) },
-                                          (_, index) => {
-                                            const level = sliderMin + index;
-                                            const active = level <= sliderValue;
-                                            return (
-                                              <span
-                                                key={`${item.item_id}-tier-dot-${level}`}
-                                                className={`h-1.5 w-1.5 rounded-full ${
-                                                  active ? 'bg-gold/90' : 'bg-zinc-600/70'
-                                                }`}
-                                              />
-                                            );
-                                          }
-                                        )}
-                                      </div>
-                                    </>
-                                  );
-                                })()}
                               </div>
                             )}
                           </div>

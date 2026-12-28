@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import OnboardingChecklist from './OnboardingChecklist';
 
@@ -17,6 +17,11 @@ vi.mock('next/link', () => ({
     <a href={href}>{children}</a>
   ),
 }));
+
+const setSimcInput = vi.hoisted(() => vi.fn());
+const push = vi.hoisted(() => vi.fn());
+vi.mock('./SimContext', () => ({ useSimContext: () => ({ setSimcInput }) }));
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push }) }));
 
 vi.mock('./AuthContext', () => ({
   useAuth: () => ({ lightMode: authState.lightMode, checkCredentialsStatus: checkCredentialsStatusMock }),
@@ -76,6 +81,15 @@ describe('OnboardingChecklist', () => {
     expect(
       screen.getByRole('link', { name: /connect blizzard for character data/i })
     ).toHaveAttribute('href', '/settings?tab=integrations');
+  });
+
+  it('starts a first sim with a sample character', async () => {
+    render(<OnboardingChecklist />);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Try a sample character' }));
+
+    expect(setSimcInput).toHaveBeenCalledWith(expect.stringContaining('Sample Mage'));
+    expect(push).toHaveBeenCalledWith('/top-gear');
   });
 
   it('hides unavailable credential setup in Light mode and counts only applicable steps', async () => {

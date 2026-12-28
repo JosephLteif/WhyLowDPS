@@ -148,10 +148,10 @@ pub fn enrich(item: &RawParsedItem, slot: &str) -> ResolvedItem {
 }
 
 /// Determine eligible slots for an item using the item DB's inventory_type.
-pub fn eligible_slots(item: &RawParsedItem, spec: &str) -> Vec<String> {
+pub fn eligible_slots(item: &RawParsedItem, class_name: Option<&str>, spec: &str) -> Vec<String> {
     if let Some(inv_type) = item_db::get_inventory_type(item.item_id) {
         if inv_type > 0 {
-            return class_data::inv_type_to_slots(inv_type as u64, spec)
+            return class_data::inv_type_to_slots(inv_type as u64, class_name, spec)
                 .into_iter()
                 .map(|s| s.to_string())
                 .collect();
@@ -257,7 +257,7 @@ mod tests {
     #[test]
     fn eligible_slots_falls_back_to_raw_slot_and_pairing_when_db_missing() {
         let item = raw_item(999_999_999, "finger1");
-        let slots = eligible_slots(&item, "arcane");
+        let slots = eligible_slots(&item, Some("mage"), "arcane");
         assert_eq!(slots, vec!["finger1".to_string(), "finger2".to_string()]);
     }
 }

@@ -220,7 +220,7 @@ fn resolve_gear_impl(
         if item.item_id == 0 {
             continue;
         }
-        let item_eligible = eligible_slots(item, spec);
+        let item_eligible = eligible_slots(item, character.class_name.as_deref(), spec);
         if item_eligible.is_empty() {
             continue;
         }

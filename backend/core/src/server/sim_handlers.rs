@@ -529,14 +529,17 @@ mod tests {
         let rotation_item = source_item(Some(vec![crate::types::ItemSource {
             encounter_id: None,
             instance_id: Some(100),
+            very_rare: false,
         }]));
         let synthetic_pool_item = source_item(Some(vec![crate::types::ItemSource {
             encounter_id: None,
             instance_id: Some(-1),
+            very_rare: false,
         }]));
         let non_rotation_item = source_item(Some(vec![crate::types::ItemSource {
             encounter_id: None,
             instance_id: Some(999),
+            very_rare: false,
         }]));
         let source_less_item = source_item(None);
 

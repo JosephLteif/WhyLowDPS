@@ -2,47 +2,81 @@ import * as pako from 'pako';
 import { PullInfo, SimcClipboardInfo } from './simc-parser';
 
 /**
- * MDT dungeonIndex mapping.
+ * Dungeon names by MDT's own `dungeonIndex`, checked against the addon.
+ * Unknown indexes get a neutral label, which is safer than a wrong name.
  */
 const MDT_DUNGEON_MAP: Record<number, string> = {
-  1: 'The Necrotic Wake',
-  2: 'Plaguefall',
-  3: 'Mists of Tirna Scithe',
-  4: 'Halls of Atonement',
-  5: 'Theater of Pain',
-  6: 'De Other Side',
-  7: 'Spires of Ascension',
-  8: 'Sanguine Depths',
-  27: 'Tazavesh: Streets of Wonder',
-  28: 'Tazavesh: So\'leah\'s Gambit',
-  15: 'Freehold',
-  16: 'Waycrest Manor',
-  17: 'Tol Dagor',
-  18: 'The Motherlode!!',
-  19: 'Shrine of the Storm',
-  20: 'Siege of Boralus',
-  21: 'Temple of Sethraliss',
+  1: 'Black Rook Hold',
+  2: 'Cathedral of Eternal Night',
+  3: 'Court of Stars',
+  4: 'Darkheart Thicket',
+  5: 'Eye of Azshara',
+  6: 'Halls of Valor',
+  7: 'Maw of Souls',
+  8: "Neltharion's Lair",
+  9: 'Return to Karazhan: Lower',
+  10: 'Return to Karazhan: Upper',
+  11: 'Seat of the Triumvirate',
+  12: 'The Arcway',
+  13: 'Vault of the Wardens',
+  15: "Atal'Dazar",
+  16: 'Freehold',
+  17: "Kings' Rest",
+  18: 'Shrine of the Storm',
+  19: 'Siege of Boralus',
+  20: 'Temple of Sethraliss',
+  21: 'The MOTHERLODE!!',
   22: 'The Underrot',
-  23: 'Kings\' Rest',
-  24: 'Atal\'Dazar',
+  23: 'Tol Dagor',
   25: 'Operation: Mechagon - Junkyard',
   26: 'Operation: Mechagon - Workshop',
-  29: 'Algeth\'ar Academy',
-  30: 'Brackenhide Hollow',
-  31: 'Halls of Infusion',
-  32: 'Neltharus',
-  33: 'The Azure Vault',
-  34: 'The Nokhud Offensive',
-  35: 'Uldaman: Legacy of Tyr',
-  37: 'Ara-Kara, City of Echoes',
-  38: 'City of Threads',
-  39: 'The Dawnbreaker',
-  40: 'The Stonevault',
-  41: 'Mists of Tirna Scithe (TWW)',
-  42: 'The Necrotic Wake (TWW)',
-  43: 'Siege of Boralus (TWW)',
-  44: 'Grim Batol',
+  29: 'De Other Side',
+  30: 'Halls of Atonement',
+  31: 'Mists of Tirna Scithe',
+  32: 'Plaguefall',
+  33: 'Sanguine Depths',
+  34: 'Spires of Ascension',
+  35: 'The Necrotic Wake',
+  36: 'Theater of Pain',
+  37: 'Tazavesh: Streets of Wonder',
+  38: "Tazavesh: So'leah's Gambit",
+  40: 'Grimrail Depot',
+  41: 'Iron Docks',
+  42: 'Ruby Life Pools',
+  43: 'The Nokhud Offensive',
+  44: 'The Azure Vault',
+  45: "Algeth'ar Academy",
+  46: 'Shadowmoon Burial Grounds',
+  47: 'Temple of the Jade Serpent',
+  48: 'Brackenhide Hollow',
+  49: 'Halls of Infusion',
+  50: 'Neltharus',
+  51: 'Uldaman: Legacy of Tyr',
+  77: 'The Vortex Pinnacle',
+  100: "Dawn of the Infinite: Galakrond's Fall",
+  101: "Dawn of the Infinite: Murozond's Rise",
+  102: 'Waycrest Manor',
+  104: 'The Everbloom',
+  105: 'Throne of the Tides',
+  110: 'The Stonevault',
+  111: 'The Dawnbreaker',
+  112: 'Grim Batol',
+  113: 'Ara-Kara, City of Echoes',
+  114: 'City of Threads',
+  150: 'Pit of Saron',
+  151: 'Skyreach',
+  152: 'Windrunner Spire',
+  153: "Magisters' Terrace",
+  154: 'Maisara Caverns',
+  155: 'Nexus-Point Xenas',
+  160: 'Murder Row',
+  161: 'Den of Nalorakk',
+  162: 'The Blinding Vale',
+  163: 'Voidscar Arena',
+  164: 'Altar of Fangs',
 };
+
+const MDT_V2_PREFIX = '!~MDT2~';
 
 const MDT_CHARSET = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789()';
 
@@ -141,63 +175,140 @@ class AceSerializer {
   }
 }
 
+/**
+ * Lua tables with keys 1..n are exported as arrays. Turn them back into
+ * 1-based objects so both forms read the same.
+ */
+function luaTable(value: any): Record<string, any> {
+  if (Array.isArray(value)) {
+    return Object.fromEntries(value.map((entry, index) => [String(index + 1), entry]));
+  }
+  return value && typeof value === 'object' ? value : {};
+}
+
+/** Decoder for the CBOR subset that MDT v2 exports contain. */
+function decodeCbor(bytes: Uint8Array): any {
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const text = new TextDecoder();
+  let pos = 0;
+
+  const take = (length: number): number => {
+    const start = pos;
+    if (length > bytes.length - start) throw new Error('Truncated MDT data');
+    pos += length;
+    return start;
+  };
+  const readLength = (info: number): number => {
+    if (info < 24) return info;
+    if (info === 24) return view.getUint8(take(1));
+    if (info === 25) return view.getUint16(take(2));
+    if (info === 26) return view.getUint32(take(4));
+    if (info === 27) return Number(view.getBigUint64(take(8)));
+    throw new Error('Unsupported MDT data');
+  };
+
+  const read = (depth: number): any => {
+    if (depth > 64) throw new Error('MDT data is nested too deeply');
+    const head = view.getUint8(take(1));
+    const major = head >> 5;
+    const info = head & 31;
+    if (major === 7) {
+      if (info === 20) return false;
+      if (info === 21) return true;
+      if (info === 22 || info === 23) return null;
+      if (info === 26) return view.getFloat32(take(4));
+      if (info === 27) return view.getFloat64(take(8));
+      throw new Error('Unsupported MDT data');
+    }
+
+    const length = readLength(info);
+    if (major === 0) return length;
+    if (major === 1) return -1 - length;
+    if (major === 2 || major === 3) {
+      const start = take(length);
+      return text.decode(bytes.subarray(start, start + length));
+    }
+    if (major === 4) {
+      const list: any[] = [];
+      for (let i = 0; i < length; i++) list.push(read(depth + 1));
+      return list;
+    }
+    if (major === 5) {
+      const entries: [string, any][] = [];
+      for (let i = 0; i < length; i++) {
+        const key = String(read(depth + 1));
+        entries.push([key, read(depth + 1)]);
+      }
+      return Object.fromEntries(entries);
+    }
+    return read(depth + 1); // tag: keep only the tagged value
+  };
+
+  return read(0);
+}
+
+function decodeMdtV2(input: string): any {
+  const binary = atob(input.slice(MDT_V2_PREFIX.length).trim());
+  const inflated = pako.inflateRaw(Uint8Array.from(binary, (char) => char.charCodeAt(0)));
+  if (!inflated?.length) throw new Error('Empty MDT data');
+  return decodeCbor(inflated);
+}
+
+function decodeMdtV1(input: string): any {
+  let dataPart = input;
+  if (dataPart.startsWith('!')) {
+    const parts = dataPart.split('!');
+    dataPart = parts.length >= 3 ? parts[2] : parts[1];
+  }
+
+  const decoded = decodeMdtBase64(dataPart);
+  let decompressedBytes: Uint8Array;
+  try {
+    decompressedBytes = pako.inflate(decoded);
+  } catch {
+    decompressedBytes = pako.inflateRaw(decoded);
+  }
+  return new AceSerializer(new TextDecoder().decode(decompressedBytes)).deserialize();
+}
+
 export function isMdtString(input: string): boolean {
   const trimmed = input.trim();
+  if (trimmed.startsWith(MDT_V2_PREFIX)) return true;
   return trimmed.startsWith('!') && (trimmed.includes('(', 5) || trimmed.includes(')', 5));
 }
 
 export function parseMdtString(input: string): SimcClipboardInfo | null {
   try {
-    let dataPart = input.trim();
+    const trimmed = input.trim();
+    let data = trimmed.startsWith(MDT_V2_PREFIX) ? decodeMdtV2(trimmed) : decodeMdtV1(trimmed);
 
-    if (dataPart.startsWith('!')) {
-      const parts = dataPart.split('!');
-      dataPart = parts.length >= 3 ? parts[2] : parts[1];
-    }
-
-    const decoded = decodeMdtBase64(dataPart);
-    let decompressedBytes: Uint8Array;
-    try {
-      decompressedBytes = pako.inflate(decoded);
-    } catch {
-      decompressedBytes = pako.inflateRaw(decoded);
-    }
-
-    const decompressed = new TextDecoder().decode(decompressedBytes);
-    const serializer = new AceSerializer(decompressed);
-    let data = serializer.deserialize();
-
-    if (!data) return null;
+    if (!data || typeof data !== 'object') return null;
 
     if (!data.pulls && !data.pulle && data.value && typeof data.value === 'object') {
       data = { ...data, ...data.value };
     }
 
-    const dungeonIndex = data.dungeonIndex || 0;
+    const dungeonIndex = Number(data.currentDungeonIdx || data.dungeonIndex || 0);
     const dungeonName = MDT_DUNGEON_MAP[dungeonIndex] || `MDT Dungeon ${dungeonIndex}`;
     const level = data.difficulty ? String(data.difficulty) : null;
     const pulls: PullInfo[] = [];
 
-    // Table indices in Lua are 1-based strings when parsed into JS objects by my AceSerializer
-    const rawPulls = data.pulls || data.pulle || {};
+    const rawPulls = luaTable(data.pulls || data.pulle);
 
     // Sort keys to ensure pulls are in order
     const pullKeys = Object.keys(rawPulls).sort((a, b) => parseInt(a, 10) - parseInt(b, 10));
 
     pullKeys.forEach((key) => {
-      const pullData = rawPulls[key];
-      if (!pullData || typeof pullData !== 'object') return;
+      const pullData = luaTable(rawPulls[key]);
 
       const enemies: { name: string; count: number }[] = [];
 
       Object.entries(pullData).forEach(([eKey, val]) => {
         const enemyIdx = parseInt(eKey, 10);
-        // MDT enemy keys are numeric. Values are counts.
-        if (!isNaN(enemyIdx) && typeof val === 'number') {
-          enemies.push({
-            name: `MDT Enemy ${enemyIdx}`,
-            count: val,
-          });
+        // MDT enemy keys are numeric. Values list the pulled clones of that enemy.
+        const count = typeof val === 'number' ? val : Object.keys(luaTable(val)).length;
+        if (!isNaN(enemyIdx) && count > 0) {
+          enemies.push({ name: `MDT Enemy ${enemyIdx}`, count });
         }
       });
 

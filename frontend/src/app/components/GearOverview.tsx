@@ -26,7 +26,9 @@ import {
   normalizeUpgradeLabel,
 } from '../lib/upgrade-preview';
 import GearItemRow from './GearItemRow';
-import { ASCENDANT_VOIDCORE_BADGE_CLASS, EMBELLISHMENT_BADGE_CLASS } from './shared/itemBadgeClasses';
+import { boostDelta, boostWowheadUrl, findAppliedBoost } from '../lib/itemBoosts';
+import { useItemBoosts } from '../lib/useGameContext';
+import { EMBELLISHMENT_BADGE_CLASS, ITEM_BOOST_BADGE_CLASS } from './shared/itemBadgeClasses';
 
 export interface GearItem {
   slot: string;
@@ -567,6 +569,7 @@ export function GearSlotRow({
   sourceInstances?: Instance[];
 }) {
   const router = useRouter();
+  const itemBoosts = useItemBoosts();
   if (!item || item.item_id <= 0) {
     return (
       <div className="rounded-lg">
@@ -593,6 +596,7 @@ export function GearSlotRow({
   const qc = info ? QUALITY_COLORS[info.quality] || '#fff' : '#fff';
   const name = info?.name || item.name || `Item ${item.item_id}`;
   const icon = info?.icon || 'inv_misc_questionmark';
+  const boost = findAppliedBoost(item, itemBoosts);
   const upgradeLabel = normalizeUpgradeLabel(item.upgrade || info?.upgrade);
   const equippedInfo = equippedItem?.item_id ? itemInfoMap[equippedItem.item_id] : undefined;
   const equippedUpgradeLabel = normalizeUpgradeLabel(
@@ -605,7 +609,7 @@ export function GearSlotRow({
         itemIlevel: Number(item.ilevel || 0),
         equippedIlevel: Number(equippedItem?.ilevel || 0),
         upgradeLevels: Number(item.upgrade_levels || 0),
-        sourceType: item.source_type,
+        boostIlevelDelta: boostDelta(boost),
       })
     : '';
   const whData =
@@ -775,23 +779,15 @@ export function GearSlotRow({
       color: 'text-cyan-200 border-cyan-300/40 bg-cyan-500/10',
     });
   }
-  const hasAscendantVoidcore =
-    /(?:^|\s)mod:268552(?:\s|$)/i.test(String(item.source_type || '')) ||
-    String(item.source_type || '')
-      .toLowerCase()
-      .includes('ascendant_voidcore') ||
-    String(item.name || '')
-      .toLowerCase()
-      .includes('ascendant');
-  if (hasAscendantVoidcore) {
+  if (boost) {
     details.push({
-      text: 'Ascendant Voidcore',
+      text: boost.item_name,
       kind: 'iconText' as const,
       badgeVariant: 'mod',
-      icon: 'inv_1205_voidforge_sovereignvoidcores_cosmicvoid',
-      href: 'https://www.wowhead.com/item=268552/ascendant-voidcore',
-      wowheadData: 'item=268552',
-      color: ASCENDANT_VOIDCORE_BADGE_CLASS,
+      icon: boost.item_icon,
+      href: boostWowheadUrl(boost),
+      wowheadData: `item=${boost.item_id}`,
+      color: ITEM_BOOST_BADGE_CLASS,
     });
   }
 

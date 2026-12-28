@@ -14,6 +14,7 @@ services:
       DATABASE_URL: /data/whylowdps-multi-user.db
       SIMC_RUNTIME_DIR: /data/simc-runtime
       SIMC_CHANNEL: ${SIMC_CHANNEL:-weekly}
+      RAIDBOTS_CHANNEL: ${RAIDBOTS_CHANNEL:-live}
       WHYLOWDPS_DEPLOYMENT: hosted-private
       WHYLOWDPS_DOCKER_UPDATE_URL: http://watchtower:8080
       WHYLOWDPS_DOCKER_UPDATE_TOKEN: ${WHYLOWDPS_DOCKER_UPDATE_TOKEN:-}

@@ -8,6 +8,9 @@ import { getItemExtraEffects, useItemExtraEffects } from '../../lib/itemExtraEff
 import ItemBadge from '../shared/ItemBadge';
 import type { Instance } from '../../drop-finder/types';
 import { buildSourceTagLinks } from '../../lib/source-navigation';
+import { boostWowheadUrl, findAppliedBoost } from '../../lib/itemBoosts';
+import { useItemBoosts } from '../../lib/useGameContext';
+import { ITEM_BOOST_BADGE_CLASS } from '../shared/itemBadgeClasses';
 
 interface ItemTagProps {
   item: ResultItem;
@@ -42,13 +45,7 @@ export default function ItemTag({
   sourceInstances = [],
 }: ItemTagProps) {
   const router = useRouter();
-  const sourceTypeRaw = String(item.source_type || '').toLowerCase();
-  const hasAscendantVoidcore =
-    sourceTypeRaw.includes('mod:268552') ||
-    sourceTypeRaw.includes('ascendant_voidcore') ||
-    String(item.tag || '')
-      .toLowerCase()
-      .includes('ascendant');
+  const boost = findAppliedBoost(item, useItemBoosts());
 
   const qc = info ? QUALITY_COLORS[info.quality] || '#fff' : '#fff';
   const name = info?.name || item.name || `Item ${item.item_id}`;
@@ -210,14 +207,14 @@ export default function ItemTag({
           />
         )}
 
-        {hasAscendantVoidcore && (
+        {boost && (
           <ItemBadge
-            text="Ascendant Voidcore"
+            text={boost.item_name}
             variant="mod"
-            icon="inv_1205_voidforge_sovereignvoidcores_cosmicvoid"
-            href="https://www.wowhead.com/item=268552/ascendant-voidcore"
-            wowheadData="item=268552"
-            className="bg-amber-500/18 border-amber-400/50 text-amber-200"
+            icon={boost.item_icon}
+            href={boostWowheadUrl(boost)}
+            wowheadData={`item=${boost.item_id}`}
+            className={ITEM_BOOST_BADGE_CLASS}
             iconSize={14}
           />
         )}

@@ -232,10 +232,7 @@ export default function SplashScreen({
       lowerStatus.includes('service unavailable') ||
       lowerStatus.includes('timed out') ||
       lowerStatus.includes('timeout'));
-  const needsMetadataFallback = primaryFailedFile.toLowerCase() === 'metadata.json';
-  const manualDownloadUrl = needsMetadataFallback
-    ? 'https://www.raidbots.com/static/data/live/metadata.json'
-    : primaryFailedUrl;
+  const manualDownloadUrl = primaryFailedUrl;
   const progressPercent =
     progressData.total > 0 ? Math.round((progressData.current / progressData.total) * 100) : 0;
   const fileProgressPercent =

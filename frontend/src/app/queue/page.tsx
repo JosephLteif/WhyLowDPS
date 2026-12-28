@@ -10,7 +10,6 @@ import {
   ExternalLink,
   GripVertical,
   Layers3,
-  ListOrdered,
   Play,
   RefreshCw,
   ShieldCheck,
@@ -136,7 +135,7 @@ function QueueRow({
             <span className="truncate font-semibold text-zinc-100">{title}</span>
             {job.realm && <span className="text-xs text-zinc-400">· {job.realm}</span>}
             {job.owner && (
-              <span className="rounded border border-sky-400/20 bg-sky-400/10 px-1.5 py-0.5 text-[10px] text-sky-200">
+              <span className="text-2xs rounded border border-sky-400/20 bg-sky-400/10 px-1.5 py-0.5 text-sky-200">
                 {job.owner}
               </span>
             )}
@@ -151,7 +150,7 @@ function QueueRow({
               {formatAge(job.created_at)}
             </span>
             {batchJobs > 1 && (
-              <span className="inline-flex items-center gap-1 rounded border border-violet-400/20 bg-violet-400/10 px-1.5 py-0.5 text-[10px] text-violet-200">
+              <span className="text-2xs inline-flex items-center gap-1 rounded border border-violet-400/20 bg-violet-400/10 px-1.5 py-0.5 text-violet-200">
                 <Layers3 className="h-3 w-3" strokeWidth={2} />
                 Batch · {batchJobs} jobs
               </span>
@@ -165,7 +164,7 @@ function QueueRow({
               />
             </div>
           )}
-          {detail && <p className="mt-1 truncate text-[11px] text-zinc-400">{detail}</p>}
+          {detail && <p className="text-2xs mt-1 truncate text-zinc-400">{detail}</p>}
         </div>
         <div className="flex shrink-0 items-center gap-1">
           {pending && canManage && (
@@ -370,13 +369,10 @@ export default function QueuePage() {
   }
 
   return (
-    <main className="mx-auto max-w-5xl space-y-6 p-4 text-zinc-100 sm:p-6">
+    <main className="space-y-6 text-zinc-100">
       <header className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div>
-          <div className="flex items-center gap-2">
-            <ListOrdered className="text-gold h-6 w-6" strokeWidth={2} />
-            <h1 className="page-title">Simulation queue</h1>
-          </div>
+          <h1 className="page-title">Simulation queue</h1>
           <p className="mt-1 max-w-2xl text-sm text-zinc-400">
             Arrange pending simulations before they claim an available SimC slot. Running jobs keep
             their current state and cannot be reordered.
@@ -438,7 +434,7 @@ export default function QueuePage() {
         </div>
       )}
 
-      <section className="rounded-2xl border border-white/10 bg-zinc-950/40 p-4 sm:p-5">
+      <section className="rounded-xl border border-white/10 bg-zinc-950/40 p-4 sm:p-5">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="text-lg font-semibold">Queued</h2>
@@ -495,7 +491,7 @@ export default function QueuePage() {
         )}
       </section>
 
-      <section className="rounded-2xl border border-white/10 bg-zinc-950/40 p-4 sm:p-5">
+      <section className="rounded-xl border border-white/10 bg-zinc-950/40 p-4 sm:p-5">
         <div className="mb-4">
           <h2 className="text-lg font-semibold">Running</h2>
           <p className="text-xs text-zinc-400">{running.length} currently using a SimC slot</p>
@@ -525,7 +521,7 @@ export default function QueuePage() {
       </section>
 
       {paused.length > 0 && (
-        <section className="rounded-2xl border border-white/10 bg-zinc-950/40 p-4 sm:p-5">
+        <section className="rounded-xl border border-white/10 bg-zinc-950/40 p-4 sm:p-5">
           <div className="mb-4">
             <h2 className="text-lg font-semibold">Paused</h2>
             <p className="text-xs text-zinc-400">

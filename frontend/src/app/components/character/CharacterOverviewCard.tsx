@@ -43,7 +43,7 @@ function formatNumber(value: number | null): string {
 
 function OverviewRow({ label, value }: { label: string; value: string }) {
   return (
-    <div className="flex justify-between gap-4 text-[13px]">
+    <div className="flex justify-between gap-4 text-xs">
       <span className="text-zinc-400">{label}</span>
       <span className="text-right font-bold text-zinc-200 tabular-nums">{value}</span>
     </div>
@@ -109,9 +109,7 @@ export default function CharacterOverviewCard({
               <OverviewRow key={detail.label} label={detail.label} value={detail.value} />
             ))
           ) : (
-            <p className="text-[11px] text-zinc-400 italic">
-              Additional profile details unavailable.
-            </p>
+            <p className="text-2xs text-zinc-400 italic">Additional profile details unavailable.</p>
           )}
           <div className="my-3 h-px bg-white/5" />
           <OverviewRow label="Equipped item level" value={formatNumber(equippedItemLevel)} />
@@ -162,7 +160,7 @@ export default function CharacterOverviewCard({
             />
           ))}
           {primaryProfessions.length === 0 && secondaryProfessions.length === 0 ? (
-            <p className="text-[11px] text-zinc-400 italic">Profession data unavailable.</p>
+            <p className="text-2xs text-zinc-400 italic">Profession data unavailable.</p>
           ) : null}
         </div>
       </SectionCard>

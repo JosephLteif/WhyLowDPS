@@ -909,11 +909,11 @@ export default function UpdatePrompt() {
               <p className="text-xs text-zinc-300">
                 Downloading update{progressPercent != null ? `... ${progressPercent}%` : '...'}
               </p>
-              <p className="text-[11px] text-zinc-400">
+              <p className="text-2xs text-zinc-400">
                 Speed: {formatTransferSpeed(progress.speedBytesPerSec)} | ETA:{' '}
                 {formatEta(progress.etaSeconds)}
               </p>
-              <p className="text-[11px] text-zinc-400">
+              <p className="text-2xs text-zinc-400">
                 {formatBytesDecimal(progress.downloadedBytes)} /{' '}
                 {formatBytesDecimal(progress.totalBytes)}
               </p>
@@ -1010,10 +1010,10 @@ export default function UpdatePrompt() {
           <p className="mt-1 text-xs text-zinc-400">
             {progressPercent != null ? `${progressPercent}% complete` : 'Running in background...'}
           </p>
-          <p className="mt-1 text-[11px] text-zinc-400">
+          <p className="mt-1 text-2xs text-zinc-400">
             {formatTransferSpeed(progress.speedBytesPerSec)} | ETA {formatEta(progress.etaSeconds)}
           </p>
-          <p className="mt-1 text-[11px] text-zinc-400">
+          <p className="mt-1 text-2xs text-zinc-400">
             {formatBytesDecimal(progress.downloadedBytes)} /{' '}
             {formatBytesDecimal(progress.totalBytes)}
           </p>
@@ -1116,15 +1116,15 @@ export default function UpdatePrompt() {
                   ? 'Checking runtime...'
                   : `Downloading runtime${simcProgressPercent != null ? `... ${simcProgressPercent}%` : '...'}`}
               </p>
-              <p className="text-[11px] text-zinc-400">
+              <p className="text-2xs text-zinc-400">
                 Speed: {formatTransferSpeed(simcProgress.speedBytesPerSec)} | ETA:{' '}
                 {formatEta(simcProgress.etaSeconds)}
               </p>
-              <p className="text-[11px] text-zinc-400">
+              <p className="text-2xs text-zinc-400">
                 Duration: {formatElapsedCompact(simcProgress.elapsedSeconds)}
               </p>
               {simcProgress.downloadedBytes > 0 || simcProgress.totalBytes ? (
-                <p className="text-[11px] text-zinc-400">
+                <p className="text-2xs text-zinc-400">
                   {formatBytesDecimal(simcProgress.downloadedBytes)} /{' '}
                   {formatBytesDecimal(simcProgress.totalBytes)}
                 </p>
@@ -1183,16 +1183,16 @@ export default function UpdatePrompt() {
               : cacheDetails || 'Running in background...'}
           </p>
           {cacheProgress.details && (
-            <p className="mt-1 truncate text-[11px] text-zinc-400">{cacheProgress.details}</p>
+            <p className="mt-1 truncate text-2xs text-zinc-400">{cacheProgress.details}</p>
           )}
           {cacheProgress.totalBytes > 0 && (
             <>
-              <p className="mt-1 text-[11px] text-zinc-400">
+              <p className="mt-1 text-2xs text-zinc-400">
                 {formatBytesDecimal(cacheProgress.downloadedBytes)} /{' '}
                 {formatBytesDecimal(cacheProgress.totalBytes)}
                 {cacheFileProgressPercent != null ? ` (${cacheFileProgressPercent}%)` : ''}
               </p>
-              <p className="mt-1 text-[11px] text-zinc-400">
+              <p className="mt-1 text-2xs text-zinc-400">
                 {formatTransferSpeed(cacheProgress.speedBytesPerSec)} |{' '}
                 {formatElapsedCompact(cacheProgress.elapsedSeconds)}
               </p>

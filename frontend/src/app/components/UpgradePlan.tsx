@@ -242,12 +242,12 @@ export default function UpgradePlan({
                 Saved upgrade targets
               </h2>
               {planEntries.length > 0 && (
-                <span className="rounded-full bg-white/10 px-2 py-0.5 text-[10px] font-medium text-zinc-300">
+                <span className="text-2xs rounded-full bg-white/10 px-2 py-0.5 font-medium text-zinc-300">
                   {completedCount}/{planEntries.length} complete
                 </span>
               )}
             </div>
-            <p className="mt-0.5 text-[11px] text-zinc-400">
+            <p className="text-2xs mt-0.5 text-zinc-400">
               Save owned upgrade targets to your wishlist, then simulate them here.
             </p>
           </div>
@@ -257,7 +257,7 @@ export default function UpgradePlan({
             type="button"
             onClick={addSelected}
             disabled={addableSelectedCount === 0}
-            className="border-gold/40 bg-gold/[0.08] text-gold hover:bg-gold/[0.14] disabled:border-border inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1.5 text-[11px] font-semibold transition-colors disabled:cursor-not-allowed disabled:bg-transparent disabled:text-zinc-600"
+            className="border-gold/40 bg-gold/[0.08] text-gold hover:bg-gold/[0.14] disabled:border-border text-2xs inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1.5 font-semibold transition-colors disabled:cursor-not-allowed disabled:bg-transparent disabled:text-zinc-600"
             title={
               selectedCandidates.length === 0
                 ? 'Select upgrade candidates below first'
@@ -271,7 +271,7 @@ export default function UpgradePlan({
             <button
               type="button"
               onClick={clearCompleted}
-              className="rounded-md px-2 py-1.5 text-[11px] text-zinc-400 transition-colors hover:bg-white/5 hover:text-zinc-200"
+              className="text-2xs rounded-md px-2 py-1.5 text-zinc-400 transition-colors hover:bg-white/5 hover:text-zinc-200"
             >
               Clear completed
             </button>
@@ -280,7 +280,7 @@ export default function UpgradePlan({
             <button
               type="button"
               onClick={clearPlan}
-              className="rounded-md px-2 py-1.5 text-[11px] text-zinc-400 transition-colors hover:bg-red-500/10 hover:text-red-300"
+              className="text-2xs rounded-md px-2 py-1.5 text-zinc-400 transition-colors hover:bg-red-500/10 hover:text-red-300"
             >
               Clear plan
             </button>
@@ -291,13 +291,13 @@ export default function UpgradePlan({
       <div className="space-y-3 px-4 py-3">
         <div className="border-border bg-surface-2/40 flex flex-col gap-2 rounded-md border px-3 py-2.5 sm:flex-row sm:items-center sm:justify-between">
           <div className="min-w-0">
-            <p className="text-muted text-[11px] font-medium tracking-widest uppercase">Wishlist</p>
-            <p className="mt-0.5 text-[13px] text-zinc-300">
+            <p className="text-muted text-2xs font-medium">Wishlist</p>
+            <p className="mt-0.5 text-xs text-zinc-300">
               {wishlistCount > 0
                 ? `${wishlistCount} item${wishlistCount === 1 ? '' : 's'} to acquire before upgrading.`
                 : 'No drops saved yet.'}
             </p>
-            <p className="mt-0.5 text-[11px] text-zinc-400">
+            <p className="text-2xs mt-0.5 text-zinc-400">
               Add targets from{' '}
               <Link
                 href="/drop-finder"
@@ -311,7 +311,7 @@ export default function UpgradePlan({
           </div>
           <Link
             href={wishlistHref}
-            className="border-border hover:border-gold/40 hover:bg-gold/[0.08] hover:text-gold inline-flex shrink-0 items-center justify-center rounded-md border px-2.5 py-1.5 text-[11px] font-semibold text-zinc-300 transition-colors"
+            className="border-border hover:border-gold/40 hover:bg-gold/[0.08] hover:text-gold text-2xs inline-flex shrink-0 items-center justify-center rounded-md border px-2.5 py-1.5 font-semibold text-zinc-300 transition-colors"
           >
             Open wishlist
           </Link>
@@ -319,7 +319,7 @@ export default function UpgradePlan({
 
         {planEntries.length === 0 ? (
           <div className="border-border bg-surface-2/40 rounded-md border border-dashed px-3 py-3">
-            <p className="text-[13px] text-zinc-300">
+            <p className="text-xs text-zinc-300">
               Select items you already own{' '}
               <a
                 href="#upgradeable-items"
@@ -329,18 +329,16 @@ export default function UpgradePlan({
               </a>{' '}
               and add them here to build your prioritized upgrade list.
             </p>
-            <p className="mt-1 text-[11px] text-zinc-400">
+            <p className="text-2xs mt-1 text-zinc-400">
               Your wishlist holds drops and upgrades. This page simulates spending crests on them.
             </p>
           </div>
         ) : (
           <>
             <div className="flex flex-wrap items-center gap-2">
-              <span className="text-muted text-[11px] font-medium tracking-widest uppercase">
-                Planned cost
-              </span>
+              <span className="text-muted text-2xs font-medium">Planned cost</span>
               {plannedCosts.length === 0 ? (
-                <span className="text-[11px] text-zinc-400">No cost data</span>
+                <span className="text-2xs text-zinc-400">No cost data</span>
               ) : (
                 plannedCosts.map(([currencyId, spent]) => {
                   const currency = effectiveCurrencies[currencyId] || currencies[currencyId];
@@ -349,7 +347,7 @@ export default function UpgradePlan({
                   return (
                     <span
                       key={currencyId}
-                      className={`inline-flex items-center gap-1 rounded-md border px-2 py-1 text-[11px] ${
+                      className={`text-2xs inline-flex items-center gap-1 rounded-md border px-2 py-1 ${
                         overBudget
                           ? 'border-red-400/40 bg-red-500/10 text-red-200'
                           : 'border-border bg-surface-2 text-zinc-300'
@@ -414,17 +412,17 @@ export default function UpgradePlan({
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
                         <span
-                          className={`text-[13px] font-medium ${
+                          className={`text-xs font-medium ${
                             entry.roadmap_completed ? 'text-zinc-400 line-through' : 'text-zinc-200'
                           }`}
                         >
                           {info?.name || `Item ${candidate.item_id}`}
                         </span>
-                        <span className="text-[11px] text-zinc-400">
+                        <span className="text-2xs text-zinc-400">
                           {SLOT_LABELS[candidate.slot] || candidate.slot}
                         </span>
                       </div>
-                      <div className="mt-0.5 flex flex-wrap gap-x-2 gap-y-0.5 text-[11px] text-zinc-400">
+                      <div className="text-2xs mt-0.5 flex flex-wrap gap-x-2 gap-y-0.5 text-zinc-400">
                         <span>
                           {candidate.ilevel} → {candidate.target_ilevel}
                         </span>

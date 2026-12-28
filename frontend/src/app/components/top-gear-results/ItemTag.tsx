@@ -91,12 +91,12 @@ export default function ItemTag({
 
   return (
     <div
-      className={`grid w-full min-w-0 max-w-full grid-cols-[32px_minmax(0,1fr)] gap-x-3 gap-y-1 px-0.5 py-1 ${kept ? 'opacity-40' : ''}`}
+      className={`grid w-full min-w-0 max-w-full grid-cols-[40px_minmax(0,1fr)] gap-x-3 gap-y-1 px-0.5 py-1 ${kept ? 'opacity-40' : ''}`}
     >
       <a
         href={item.item_id > 0 ? getWowheadUrl(item.item_id) : undefined}
         data-wowhead={whData}
-        className="col-start-1 row-start-1 mt-0.5 h-8 w-8 shrink-0 overflow-hidden rounded ring-1 ring-white/5"
+        className="col-start-1 row-start-1 mt-0.5 h-10 w-10 shrink-0 overflow-hidden rounded-md ring-1 ring-white/10"
         target="_blank"
         rel="noopener noreferrer"
         onClick={(e) => e.preventDefault()}
@@ -104,8 +104,8 @@ export default function ItemTag({
         <WowIcon
           icon={icon}
           alt=""
-          width={32}
-          height={32}
+          width={40}
+          height={40}
           className="h-full w-full"
           loading="lazy"
         />

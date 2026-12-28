@@ -416,7 +416,7 @@ export default function TrinketTierHeatmap({
         }}
         title={saved ? 'Remove trinket pair from wishlist' : 'Add trinket pair to wishlist'}
         aria-label={saved ? 'Remove trinket pair from wishlist' : 'Add trinket pair to wishlist'}
-        className={`inline-flex items-center justify-center gap-1.5 rounded border px-2 py-1 text-[11px] font-medium transition-colors ${
+        className={`text-2xs inline-flex items-center justify-center gap-1.5 rounded border px-2 py-1 font-medium transition-colors ${
           saved
             ? 'border-rose-400/40 bg-rose-500/10 text-rose-300 hover:bg-rose-500/20'
             : 'border-zinc-500/40 bg-zinc-500/10 text-zinc-300 hover:bg-zinc-500/20'
@@ -505,7 +505,6 @@ export default function TrinketTierHeatmap({
               aria-label="Include old-season and Turbulent trinkets"
               checked={includeLegacyTrinkets}
               onChange={(event) => setIncludeLegacyTrinkets(event.target.checked)}
-              className="accent-gold h-5 w-5 shrink-0"
             />
           </label>
           {trinketResults.length === 0 ? (
@@ -521,9 +520,7 @@ export default function TrinketTierHeatmap({
         <div className="card p-5">
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
             <div className="min-w-0">
-              <h4 className="text-muted text-xs font-medium tracking-widest uppercase">
-                Trinket Pair Matrix
-              </h4>
+              <h4 className="text-muted text-xs font-medium">Trinket Pair Matrix</h4>
               <p className="mt-1 text-xs text-zinc-400">
                 Simulated pairs: {simulatedTrinketPairs.toLocaleString()} /{' '}
                 {totalTrinketPairs.toLocaleString()}
@@ -556,7 +553,7 @@ export default function TrinketTierHeatmap({
                   value={trinketSearch}
                   onChange={(event) => setTrinketSearch(event.target.value)}
                   placeholder="Search trinkets or combinations..."
-                  className="border-border bg-surface-2 w-full rounded border py-1.5 pr-3 pl-8 text-xs text-zinc-100 placeholder:text-zinc-500 focus:border-zinc-500 focus:outline-none"
+                  className="field-sm w-full pl-8"
                 />
               </div>
               <Link
@@ -577,9 +574,7 @@ export default function TrinketTierHeatmap({
             <div className="border-border bg-surface-2 mb-4 rounded-md border p-3">
               {baselineTrinkets.length === 2 && (
                 <div className="mb-3 rounded-lg border border-sky-400/35 bg-sky-400/[0.08] px-3 py-2.5 shadow-[0_0_0_1px_rgba(56,189,248,0.10)_inset]">
-                  <p className="mb-1 text-[11px] font-semibold tracking-wider text-sky-200 uppercase">
-                    Base Trinket Pair
-                  </p>
+                  <p className="text-2xs mb-1 font-semibold text-sky-200">Base Trinket Pair</p>
                   <div className="flex flex-wrap items-center gap-2 text-xs text-zinc-100">
                     {baselineTrinkets.map((item, idx) => {
                       const info = topPairItemInfo[item.itemId];
@@ -618,9 +613,7 @@ export default function TrinketTierHeatmap({
                   </div>
                 </div>
               )}
-              <h5 className="mb-2 text-[11px] font-medium tracking-wider text-zinc-400 uppercase">
-                Top Upgrade Pairs
-              </h5>
+              <h5 className="text-2xs mb-2 font-medium text-zinc-400">Top Upgrade Pairs</h5>
               <div className="grid gap-2 md:grid-cols-2">
                 {[topPairsColA, topPairsColB].map((column, colIdx) => (
                   <div key={`top-col-${colIdx}`} className="space-y-2">
@@ -711,9 +704,7 @@ export default function TrinketTierHeatmap({
             <div className="border-border bg-surface-2 mt-3 rounded-md border p-3">
               <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-300/35 bg-amber-300/[0.10] px-3 py-2 shadow-[0_0_0_1px_rgba(252,211,77,0.10)_inset]">
                 <div className="min-w-0">
-                  <p className="text-[11px] font-semibold tracking-wider text-amber-200 uppercase">
-                    Active Anchor
-                  </p>
+                  <p className="text-2xs font-semibold text-amber-200">Active Anchor</p>
                   <a
                     href={anchorItem.itemId > 0 ? getWowheadUrl(anchorItem.itemId) : '#'}
                     target="_blank"
@@ -738,7 +729,7 @@ export default function TrinketTierHeatmap({
                     <span className="truncate">{anchorItem.label}</span>
                   </a>
                 </div>
-                <p className="text-[11px] text-amber-100/85">
+                <p className="text-2xs text-amber-100/85">
                   Compact view enabled for sparse anchor-style sims.
                 </p>
               </div>
@@ -807,12 +798,8 @@ export default function TrinketTierHeatmap({
           {!showAnchoredCompactView && (
             <div className="border-border bg-surface-2 mt-3 rounded-md border p-3">
               <div className="mb-2 flex items-center justify-between gap-2">
-                <p className="text-[11px] font-medium tracking-wider text-zinc-400 uppercase">
-                  Ranked Pair Results
-                </p>
-                <p className="text-[11px] text-zinc-400">
-                  Two trinkets per row, sorted by DPS gain.
-                </p>
+                <p className="text-2xs font-medium text-zinc-400">Ranked Pair Results</p>
+                <p className="text-2xs text-zinc-400">Two trinkets per row, sorted by DPS gain.</p>
               </div>
               <div className="space-y-1.5">
                 {filteredRankedTrinketPairs.length === 0 ? (
@@ -920,9 +907,7 @@ export default function TrinketTierHeatmap({
 
       {tierResults.length > 0 && (
         <div className="card p-5">
-          <h4 className="text-muted mb-3 text-xs font-medium tracking-widest uppercase">
-            Tier Slot Impact Matrix
-          </h4>
+          <h4 className="text-muted mb-3 text-xs font-medium">Tier Slot Impact Matrix</h4>
           <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_260px]">
             <div className="overflow-auto">
               <table className="min-w-[560px] border-collapse text-xs">

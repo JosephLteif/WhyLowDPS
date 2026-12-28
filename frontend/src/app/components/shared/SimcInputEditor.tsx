@@ -59,7 +59,7 @@ export default function SimcInputEditor({
   const lines = value.split('\n');
 
   // Keep text metrics aligned between pre and textarea so colorized text matches cursor positions.
-  const typographyClasses = 'font-mono text-[13px] leading-[1.6] whitespace-pre px-4 py-3';
+  const typographyClasses = 'font-mono text-xs leading-[1.6] whitespace-pre px-4 py-3';
 
   return (
     <div className="space-y-2">

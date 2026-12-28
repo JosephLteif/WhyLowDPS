@@ -40,7 +40,7 @@ export default function UsersAdminPage() {
   };
 
   return (
-    <main className="mx-auto max-w-4xl space-y-6 p-6 text-zinc-100">
+    <main className="space-y-6 text-zinc-100">
       <div>
         <h1 className="page-title">Users</h1>
         <p className="mt-1 text-sm text-zinc-400">
@@ -98,7 +98,7 @@ export default function UsersAdminPage() {
                     });
                     await refresh();
                   }}
-                  className="rounded-md border border-white/10 bg-zinc-950 px-2 py-1.5 text-sm"
+                  className="field-sm"
                 >
                   <option value="member">Member</option>
                   <option value="admin">Admin</option>

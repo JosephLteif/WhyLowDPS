@@ -1,3 +1,4 @@
+import { ChevronRight } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ResolvedItem } from '../../lib/types';
 import { getIconUrl } from '../../lib/useItemInfo';
@@ -306,7 +307,7 @@ export default function TopGearItemContextMenu({
           }`}
         >
           <span>{label}</span>
-          <span className={isActive || hoveredActionKey === actionKey ? 'text-zinc-400' : 'text-zinc-400'}>{'>'}</span>
+          <ChevronRight className="h-3.5 w-3.5 shrink-0 text-zinc-400" strokeWidth={2} />
         </button>
       );
     })()
@@ -556,7 +557,7 @@ export default function TopGearItemContextMenu({
                   }`}
                 >
                   <span className="truncate">{groupName}</span>
-                  <span className="text-zinc-400">{'>'}</span>
+                  <ChevronRight className="h-3.5 w-3.5 shrink-0 text-zinc-400" strokeWidth={2} />
                 </button>
               ))}
             </div>
@@ -668,7 +669,7 @@ export default function TopGearItemContextMenu({
             }`}
           >
             <span>Set Origin</span>
-            <span className="text-zinc-400">{'>'}</span>
+            <ChevronRight className="h-3.5 w-3.5 shrink-0 text-zinc-400" strokeWidth={2} />
           </button>
           <Action
             actionKey="wishlist"

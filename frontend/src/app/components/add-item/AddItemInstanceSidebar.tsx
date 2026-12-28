@@ -506,7 +506,7 @@ export default function AddItemInstanceSidebar({
         <select
           value={instances.some((instance) => instance.id === selectedInstance) ? selectedInstance : ''}
           onChange={(event) => onSelect(Number(event.target.value))}
-          className="input-field h-10"
+          className="field-sm"
           aria-label="Loot source"
           disabled={instances.length === 0}
         >

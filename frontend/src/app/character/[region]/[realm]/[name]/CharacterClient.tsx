@@ -582,7 +582,7 @@ export default function CharacterClient() {
         <div>
           <div className="flex items-center gap-3">
             <h1 className="page-title">{profileName}</h1>
-            <span className="rounded-full bg-zinc-800 px-3 py-1 text-xs font-bold tracking-wider text-zinc-400 uppercase">
+            <span className="rounded-full bg-zinc-800 px-3 py-1 text-xs font-bold text-zinc-400">
               {[
                 profileLevel !== null ? `Lv ${profileLevel}` : null,
                 profileRaceName,
@@ -592,12 +592,12 @@ export default function CharacterClient() {
                 .join(' ') || 'Profile details unavailable'}
             </span>
             <div className="bg-gold/10 ring-gold/20 flex items-center gap-2 rounded-lg px-3 py-1 ring-1">
-              <span className="text-gold/70 text-[10px] font-bold tracking-widest uppercase">
-                ILVL
+              <span className="text-gold/70 text-2xs font-bold">
+                iLvl
               </span>
               <span className="text-gold text-sm font-black">{equippedItemLevel ?? '—'}</span>
               {averageItemLevel !== null && averageItemLevel !== equippedItemLevel && (
-                <span className="text-gold/40 text-[11px] font-bold">({averageItemLevel})</span>
+                <span className="text-gold/40 text-2xs font-bold">({averageItemLevel})</span>
               )}
             </div>
             <button
@@ -688,7 +688,7 @@ export default function CharacterClient() {
                 title={trackSaving ? 'Track Character (Saving...)' : 'Track Character'}
                 description="Add this character to your tracked characters on the dashboard."
                 titleClassName="text-xs font-bold text-zinc-200"
-                descriptionClassName="text-[11px] text-zinc-400"
+                descriptionClassName="text-2xs text-zinc-400"
               />
             </div>
           </div>

@@ -211,7 +211,7 @@ export default function TalentPicker() {
                 setSelectedTalent(allLoadouts[idx].talentString);
                 if (viewMode === 'edit') setViewMode('view');
               }}
-              className="input-field !w-auto !border-transparent !bg-surface-2 !px-2.5 !py-1 !text-xs"
+              className="field-sm !w-auto"
             >
               {allLoadouts.map((l, i) => (
                 <option key={`${l.name}-${i}`} value={i}>

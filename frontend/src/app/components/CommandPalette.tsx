@@ -297,7 +297,7 @@ export default function CommandPalette() {
             aria-label="Search commands"
             className="min-w-0 flex-1 bg-transparent py-4 text-sm text-zinc-100 outline-none placeholder:text-zinc-500"
           />
-          <kbd className="border-border hidden rounded border px-1.5 py-0.5 text-[10px] text-zinc-400 sm:inline">
+          <kbd className="border-border text-2xs hidden rounded border px-1.5 py-0.5 font-sans text-zinc-400 sm:inline">
             Esc
           </kbd>
           <button
@@ -347,16 +347,16 @@ export default function CommandPalette() {
             ))
           )}
         </div>
-        <div className="border-border flex items-center gap-3 border-t px-4 py-2 text-[11px] text-zinc-400">
+        <div className="border-border text-2xs flex items-center gap-3 border-t px-4 py-2 text-zinc-400">
           <span>
-            <kbd className="border-border rounded border px-1">↑</kbd>
-            <kbd className="border-border ml-1 rounded border px-1">↓</kbd> navigate
+            <kbd className="border-border rounded border px-1 font-sans">↑</kbd>
+            <kbd className="border-border ml-1 rounded border px-1 font-sans">↓</kbd> navigate
           </span>
           <span>
-            <kbd className="border-border rounded border px-1">Enter</kbd> open
+            <kbd className="border-border rounded border px-1 font-sans">Enter</kbd> open
           </span>
           <span className="ml-auto">
-            <kbd className="border-border rounded border px-1">Ctrl K</kbd> toggle
+            <kbd className="border-border rounded border px-1 font-sans">Ctrl K</kbd> toggle
           </span>
         </div>
       </section>

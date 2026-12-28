@@ -18,7 +18,7 @@ export default function VaultRewardsGrid({ items }: { items: VaultRewardItem[] }
   );
 
   if (items.length === 0) {
-    return <p className="text-[11px] italic text-zinc-400">Your latest saved SimC export has no vault items.</p>;
+    return <p className="text-2xs italic text-zinc-400">Your latest saved SimC export has no vault items.</p>;
   }
 
   return (
@@ -37,7 +37,7 @@ export default function VaultRewardsGrid({ items }: { items: VaultRewardItem[] }
                 <div className="h-8 w-8 rounded border border-white/10 bg-black/30" />
               )}
               <div className="min-w-0">
-                <span className="text-[10px] font-bold uppercase tracking-wide text-zinc-400">{item.slot}</span>
+                <span className="text-2xs font-bold text-zinc-400 capitalize">{item.slot}</span>
                 <a
                   href={getWowheadUrl(Number(item.itemId))}
                   target="_blank"
@@ -49,7 +49,7 @@ export default function VaultRewardsGrid({ items }: { items: VaultRewardItem[] }
                     );
                     return extra ? `&${extra}` : '';
                   })()}`}
-                  className="block truncate text-[12px] font-semibold hover:underline"
+                  className="block truncate text-2xs font-semibold hover:underline"
                   style={{
                     color: QUALITY_COLORS[itemInfo[Number(item.itemId)]?.quality ?? 1] || '#ffffff',
                   }}
@@ -58,13 +58,13 @@ export default function VaultRewardsGrid({ items }: { items: VaultRewardItem[] }
                 </a>
               </div>
             </div>
-            <span className="rounded border border-gold/20 bg-gold/10 px-1.5 py-0.5 text-[10px] font-bold text-gold">
+            <span className="rounded border border-gold/20 bg-gold/10 px-1.5 py-0.5 text-2xs font-bold text-gold">
               ilvl {itemInfo[Number(item.itemId)]?.ilevel || item.ilevel}
             </span>
           </div>
           <div className="mt-1 flex items-center justify-between gap-2">
-            <p className="font-mono text-[11px] text-zinc-400">Item ID: {item.itemId}</p>
-            <span className="rounded border border-white/10 bg-black/30 px-1.5 py-0.5 text-[10px] font-semibold text-zinc-300">
+            <p className="font-mono text-2xs text-zinc-400">Item ID: {item.itemId}</p>
+            <span className="rounded border border-white/10 bg-black/30 px-1.5 py-0.5 text-2xs font-semibold text-zinc-300">
               Tier: {itemInfo[Number(item.itemId)]?.upgrade || '-'}
             </span>
           </div>

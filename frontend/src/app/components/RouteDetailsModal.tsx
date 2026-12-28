@@ -83,7 +83,7 @@ export default function RouteDetailsModal({
           aria-modal="true"
           aria-label="Route details error"
           tabIndex={-1}
-          className="w-full max-w-lg rounded-3xl border border-white/10 bg-zinc-950 p-8 text-center shadow-2xl"
+          className="w-full max-w-lg rounded-xl border border-white/10 bg-zinc-950 p-8 text-center shadow-2xl"
         >
           <p className="text-zinc-400">Failed to parse route data.</p>
           <button
@@ -113,12 +113,12 @@ export default function RouteDetailsModal({
         aria-modal="true"
         aria-labelledby="route-details-title"
         tabIndex={-1}
-        className="mobile-modal-shell flex h-[100dvh] w-full max-w-5xl flex-col overflow-hidden rounded-3xl border border-white/10 bg-zinc-950 shadow-2xl sm:h-[90vh]"
+        className="mobile-modal-shell flex h-[100dvh] w-full max-w-5xl flex-col overflow-hidden rounded-xl border border-white/10 bg-zinc-950 shadow-2xl sm:h-[90vh]"
       >
         {/* Header */}
         <div className="flex items-center justify-between gap-3 border-b border-white/5 bg-white/[0.02] p-4 sm:p-6">
           <div className="flex min-w-0 items-center gap-3 sm:gap-4">
-            <div className="bg-gold/10 text-gold flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl shadow-inner sm:h-12 sm:w-12">
+            <div className="bg-gold/10 text-gold flex h-10 w-10 shrink-0 items-center justify-center rounded-xl shadow-inner sm:h-12 sm:w-12">
               <Map className="h-6 w-6" strokeWidth={2} />
             </div>
             <div>
@@ -158,43 +158,33 @@ export default function RouteDetailsModal({
         {/* Summary Stats */}
         <div className="grid grid-cols-2 gap-px bg-white/5 sm:grid-cols-3 xl:grid-cols-6">
           <div className="bg-zinc-950 p-4 text-center">
-            <p className="text-[10px] font-black tracking-widest text-zinc-400 uppercase">
-              Dungeon timer
-            </p>
+            <p className="text-2xs font-black text-zinc-400">Dungeon timer</p>
             <p className="mt-1 text-xl font-bold text-amber-400">
               {timerSeconds > 0 ? formatTime(timerSeconds) : '-'}
             </p>
           </div>
           <div className="bg-zinc-950 p-4 text-center">
-            <p className="text-[10px] font-black tracking-widest text-zinc-400 uppercase">
-              Total Route HP
-            </p>
+            <p className="text-2xs font-black text-zinc-400">Total Route HP</p>
             <p className="mt-1 text-xl font-bold text-emerald-400">
               {formatHealth(totalDungeonHealth)}
             </p>
           </div>
           <div className="bg-zinc-950 p-4 text-center">
-            <p className="text-[10px] font-black tracking-widest text-zinc-400 uppercase">
-              Total pulls
-            </p>
+            <p className="text-2xs font-black text-zinc-400">Total pulls</p>
             <p className="mt-1 text-xl font-bold text-white">{info.pullCount}</p>
           </div>
           <div className="bg-zinc-950 p-4 text-center">
-            <p className="text-[10px] font-black tracking-widest text-zinc-400 uppercase">
-              Bloodlust usage
-            </p>
+            <p className="text-2xs font-black text-zinc-400">Bloodlust usage</p>
             <p className="mt-1 text-xl font-bold text-red-400">
               {info.pulls.filter((p) => p.bloodlust).length}x
             </p>
           </div>
           <div className="group relative cursor-help bg-zinc-950 p-4 text-center">
-            <p className="text-[10px] font-black tracking-widest text-zinc-400 uppercase">
-              Min. Group DPS
-            </p>
+            <p className="text-2xs font-black text-zinc-400">Min. Group DPS</p>
             <p className="mt-1 text-xl font-bold text-sky-400">
               {minGroupDps > 0 ? Math.round(minGroupDps).toLocaleString() : '-'}
             </p>
-            <div className="pointer-events-none absolute bottom-full left-1/2 z-[110] mb-2 w-48 -translate-x-1/2 rounded-lg bg-zinc-800 p-2 text-left text-[11px] font-medium text-zinc-200 opacity-0 shadow-xl transition-opacity group-hover:opacity-100">
+            <div className="text-2xs pointer-events-none absolute bottom-full left-1/2 z-[110] mb-2 w-48 -translate-x-1/2 rounded-lg bg-zinc-800 p-2 text-left font-medium text-zinc-200 opacity-0 shadow-xl transition-opacity group-hover:opacity-100">
               Calculated as:
               <br />
               <span className="text-emerald-400">
@@ -204,13 +194,11 @@ export default function RouteDetailsModal({
             </div>
           </div>
           <div className="group relative cursor-help bg-zinc-950 p-4 text-center">
-            <p className="text-[10px] font-black tracking-widest text-zinc-400 uppercase">
-              Min. Per DPS (3)
-            </p>
+            <p className="text-2xs font-black text-zinc-400">Min. Per DPS (3)</p>
             <p className="mt-1 text-xl font-bold text-amber-400">
               {minPerDps > 0 ? Math.round(minPerDps).toLocaleString() : '-'}
             </p>
-            <div className="pointer-events-none absolute bottom-full left-1/2 z-[110] mb-2 w-56 -translate-x-1/2 rounded-lg bg-zinc-800 p-2 text-left text-[11px] font-medium text-zinc-200 opacity-0 shadow-xl transition-opacity group-hover:opacity-100">
+            <div className="text-2xs pointer-events-none absolute bottom-full left-1/2 z-[110] mb-2 w-56 -translate-x-1/2 rounded-lg bg-zinc-800 p-2 text-left font-medium text-zinc-200 opacity-0 shadow-xl transition-opacity group-hover:opacity-100">
               Assumes 3 DPS players contribute <span className="text-gold">90%</span> of the
               required group damage ({Math.round(minGroupDps * 0.9).toLocaleString()} DPS total),
               while Tank/Healer provide the remaining 10%.
@@ -226,7 +214,7 @@ export default function RouteDetailsModal({
               return (
                 <div
                   key={idx}
-                  className={`group relative flex overflow-hidden rounded-2xl border transition-all hover:shadow-xl ${hasBoss ? 'border-amber-500/30 bg-amber-500/[0.02]' : 'border-white/5 bg-white/[0.01]'}`}
+                  className={`group relative flex overflow-hidden rounded-xl border transition-all hover:shadow-xl ${hasBoss ? 'border-amber-500/30 bg-amber-500/[0.02]' : 'border-white/5 bg-white/[0.01]'}`}
                 >
                   {/* Left Rail (PNum + Lust) */}
                   <div
@@ -236,7 +224,7 @@ export default function RouteDetailsModal({
                       {pull.pull || String(idx + 1).padStart(2, '0')}
                     </span>
                     {pull.bloodlust && (
-                      <div className="mt-2 rounded bg-red-500 px-1.5 py-0.5 text-[9px] font-black text-white shadow-lg shadow-red-500/20">
+                      <div className="text-2xs mt-2 rounded bg-red-500 px-1.5 py-0.5 font-black text-white shadow-lg shadow-red-500/20">
                         LUST
                       </div>
                     )}
@@ -247,12 +235,12 @@ export default function RouteDetailsModal({
                     <div className="flex-1">
                       <div className="flex items-center gap-2">
                         <h4
-                          className={`text-[15px] font-bold ${hasBoss ? 'text-amber-400' : 'text-white'}`}
+                          className={`text-base font-bold ${hasBoss ? 'text-amber-400' : 'text-white'}`}
                         >
                           {pull.name || `Pull ${pull.pull || idx + 1}`}
                         </h4>
                         {hasBoss && (
-                          <span className="rounded-full bg-amber-500/20 px-2 py-0.5 text-[9px] font-black text-amber-500">
+                          <span className="text-2xs rounded-full bg-amber-500/20 px-2 py-0.5 font-black text-amber-500">
                             BOSS
                           </span>
                         )}
@@ -260,11 +248,11 @@ export default function RouteDetailsModal({
 
                       <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1">
                         {pull.enemies.map((e, eIdx) => (
-                          <div key={eIdx} className="flex items-center gap-1.5 text-[13px]">
+                          <div key={eIdx} className="flex items-center gap-1.5 text-xs">
                             <span className="font-black text-sky-400">{e.count}x</span>
                             <span className="font-medium text-zinc-300">{e.name}</span>
                             {e.health && (
-                              <span className="text-[11px] text-zinc-400">
+                              <span className="text-2xs text-zinc-400">
                                 ({formatHealth(e.health)})
                               </span>
                             )}
@@ -277,27 +265,21 @@ export default function RouteDetailsModal({
                     <div className="mt-4 flex shrink-0 items-center gap-6 border-t border-white/5 pt-4 sm:mt-0 sm:border-0 sm:pt-0">
                       {pull.delay !== null && (
                         <div className="text-right">
-                          <p className="text-[9px] font-black tracking-widest text-zinc-400 uppercase">
-                            Wait/Travel
-                          </p>
+                          <p className="text-2xs font-black text-zinc-400">Wait/Travel</p>
                           <p className="text-sm font-bold text-zinc-400 tabular-nums">
                             {pull.delay}s
                           </p>
                         </div>
                       )}
                       <div className="text-right">
-                        <p className="text-[9px] font-black tracking-widest text-zinc-400 uppercase">
-                          Pull HP
-                        </p>
-                        <p className="text-[15px] font-black text-emerald-400 tabular-nums">
+                        <p className="text-2xs font-black text-zinc-400">Pull HP</p>
+                        <p className="text-base font-black text-emerald-400 tabular-nums">
                           {formatHealth(pull.totalHealth || 0)}
                         </p>
                       </div>
                       <div className="text-right">
-                        <p className="text-[9px] font-black tracking-widest text-zinc-400 uppercase">
-                          Progress
-                        </p>
-                        <p className="text-[15px] font-black text-sky-400 tabular-nums">
+                        <p className="text-2xs font-black text-zinc-400">Progress</p>
+                        <p className="text-base font-black text-sky-400 tabular-nums">
                           {pull.progress ? `${pull.progress}%` : '-'}
                         </p>
                       </div>

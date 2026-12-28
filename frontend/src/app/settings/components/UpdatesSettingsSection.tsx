@@ -150,7 +150,7 @@ export default function UpdatesSettingsSection({
                 aria-label="App update channel"
                 value={selectedAppChannel}
                 onChange={(event) => setSelectedAppChannel(event.target.value as UpdateChannel)}
-                className="w-full rounded border border-gold/35 bg-surface-2 px-3 py-2 text-sm font-semibold text-zinc-100 sm:w-auto sm:min-w-[150px]"
+                className="input-field w-full sm:w-auto sm:min-w-[150px]"
               >
                 <option value="stable">Stable</option>
                 <option value="dev">Dev (pre-release)</option>
@@ -159,7 +159,7 @@ export default function UpdatesSettingsSection({
               <select
                 value={selectedAppVersion}
                 onChange={(e) => setSelectedAppVersion(e.target.value)}
-                className="w-full rounded border border-border bg-surface px-3 py-2 text-sm text-zinc-100 sm:w-auto sm:min-w-[180px]"
+                className="input-field w-full sm:w-auto sm:min-w-[180px]"
               >
                 {appReleases.length === 0 ? (
                   <option value="">No releases loaded</option>
@@ -223,7 +223,7 @@ export default function UpdatesSettingsSection({
                   onChange={(event) =>
                     setSelectedSimcChannel(event.target.value as 'weekly' | 'nightly')
                   }
-                  className="w-full rounded border border-gold/35 bg-surface-2 px-3 py-2 text-sm font-semibold text-zinc-100 sm:w-auto sm:min-w-[180px]"
+                  className="input-field w-full sm:w-auto sm:min-w-[180px]"
                 >
                   <option value="weekly">Weekly</option>
                   <option value="nightly">Nightly</option>
@@ -488,7 +488,7 @@ function DockerUpdatesCard({
                         )
                       }
                       disabled={updateManagerBusy}
-                      className="mt-1 block w-full rounded border border-border bg-surface px-3 py-2 text-sm text-zinc-100 disabled:opacity-50"
+                      className="input-field mt-1 block w-full"
                     >
                       <option value="manual">Manual — update on demand</option>
                       <option value="automatic">Automatic — update on a schedule</option>
@@ -503,7 +503,7 @@ function DockerUpdatesCard({
                         void saveUpdatePolicy(selectedMode, Number(event.target.value))
                       }
                       disabled={updateManagerBusy || selectedMode !== 'automatic'}
-                      className="mt-1 block w-full rounded border border-border bg-surface px-3 py-2 text-sm text-zinc-100 disabled:opacity-50"
+                      className="input-field mt-1 block w-full"
                     >
                       <option value={60}>Every hour</option>
                       <option value={360}>Every 6 hours</option>
@@ -547,7 +547,7 @@ function DockerUpdatesCard({
               <select
                 value={selectedRelease?.tag || ''}
                 onChange={(event) => setSelectedTag(event.target.value)}
-                className="mt-1 block w-full rounded border border-border bg-surface px-3 py-2 text-sm text-zinc-100"
+                className="input-field mt-1 block w-full"
               >
                 {imageOptions.map((release) => (
                   <option key={release.tag} value={release.tag}>
@@ -722,7 +722,7 @@ function SimcVersionDropdown({
             <button
               type="button"
               onClick={() => setActiveChannel('weekly')}
-              className={`flex-1 border-b-2 px-3 py-2 text-[12px] font-semibold transition-colors ${
+              className={`flex-1 border-b-2 px-3 py-2 text-2xs font-semibold transition-colors ${
                 activeChannel === 'weekly'
                   ? 'border-gold text-gold'
                   : 'border-transparent text-zinc-400 hover:text-zinc-300'
@@ -733,7 +733,7 @@ function SimcVersionDropdown({
             <button
               type="button"
               onClick={() => setActiveChannel('nightly')}
-              className={`flex-1 border-b-2 px-3 py-2 text-[12px] font-semibold transition-colors ${
+              className={`flex-1 border-b-2 px-3 py-2 text-2xs font-semibold transition-colors ${
                 activeChannel === 'nightly'
                   ? 'border-gold text-gold'
                   : 'border-transparent text-zinc-400 hover:text-zinc-300'
@@ -783,14 +783,14 @@ function SimcVersionGroup({
         role="option"
         aria-selected={latestSelected}
         onClick={onSelectLatest}
-        className={`w-full px-8 py-1.5 text-left text-[13px] font-semibold transition-colors ${
+        className={`w-full px-8 py-1.5 text-left text-xs font-semibold transition-colors ${
           latestSelected ? 'bg-white/15 text-white' : 'text-zinc-100 hover:bg-white/10'
         }`}
       >
         {latestLabel}
       </button>
       {versions.length === 0 ? (
-        <div className="px-8 py-1.5 text-[12px] italic text-zinc-400">
+        <div className="px-8 py-1.5 text-2xs italic text-zinc-400">
           No older {title.toLowerCase()} versions found yet.
         </div>
       ) : (
@@ -801,7 +801,7 @@ function SimcVersionGroup({
             role="option"
             aria-selected={selectedVersion === version.version}
             onClick={() => onSelectVersion(version.version)}
-            className={`w-full px-8 py-1.5 text-left text-[13px] font-semibold transition-colors ${
+            className={`w-full px-8 py-1.5 text-left text-xs font-semibold transition-colors ${
               selectedVersion === version.version
                 ? 'bg-white/15 text-white'
                 : 'text-zinc-100 hover:bg-white/10'

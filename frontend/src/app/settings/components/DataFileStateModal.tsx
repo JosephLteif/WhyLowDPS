@@ -136,7 +136,7 @@ export default function DataFileStateModal({
                     type="button"
                     aria-pressed={availabilityFilter === filter}
                     onClick={() => setAvailabilityFilter(filter)}
-                    className={`rounded px-2 py-1 text-[11px] font-semibold ${
+                    className={`rounded px-2 py-1 text-2xs font-semibold ${
                       availabilityFilter === filter
                         ? 'bg-gold/15 text-gold'
                         : 'text-zinc-400 hover:bg-white/5 hover:text-zinc-200'
@@ -157,7 +157,7 @@ export default function DataFileStateModal({
                     type="button"
                     aria-pressed={requirementFilter === filter}
                     onClick={() => setRequirementFilter(filter)}
-                    className={`rounded px-2 py-1 text-[11px] font-semibold ${
+                    className={`rounded px-2 py-1 text-2xs font-semibold ${
                       requirementFilter === filter
                         ? 'bg-gold/15 text-gold'
                         : 'text-zinc-400 hover:bg-white/5 hover:text-zinc-200'
@@ -172,7 +172,7 @@ export default function DataFileStateModal({
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Search files..."
-                className="min-w-[220px] flex-1 rounded-md border border-zinc-700 bg-black/40 px-3 py-1.5 text-xs text-zinc-100 placeholder:text-zinc-500"
+                className="field-sm min-w-[220px] flex-1"
               />
             </div>
           </div>
@@ -202,11 +202,11 @@ export default function DataFileStateModal({
               {Object.entries(filteredGroupedDataFiles).map(([section, files]) => (
                 <div key={section} className="space-y-2">
                   <div className="flex items-center gap-3">
-                    <h4 className="text-sm font-semibold uppercase tracking-[0.18em] text-zinc-400">
+                    <h4 className="text-sm font-semibold text-zinc-400">
                       {section}
                     </h4>
                     <div className="h-px flex-1 bg-border/70" />
-                    <span className="text-[11px] text-zinc-400">
+                    <span className="text-2xs text-zinc-400">
                       {files.filter((file) => file.exists).length}/{files.length} files ·{' '}
                       {formatBytes(
                         files.reduce(
@@ -224,14 +224,14 @@ export default function DataFileStateModal({
                       >
                         <div className="min-w-0">
                           <p className="truncate text-sm font-medium text-zinc-200">{file.label}</p>
-                          <p className="truncate font-mono text-[11px] text-zinc-400">
+                          <p className="truncate font-mono text-2xs text-zinc-400">
                             {file.relative_path}
                           </p>
-                          <p className="truncate font-mono text-[11px] text-zinc-400">
+                          <p className="truncate font-mono text-2xs text-zinc-400">
                             {file.resolved_path}
                           </p>
                           <p
-                            className={`mt-1 w-fit rounded px-1.5 py-0.5 text-[10px] font-semibold ${
+                            className={`mt-1 w-fit rounded px-1.5 py-0.5 text-2xs font-semibold ${
                               file.required
                                 ? 'bg-amber-500/10 text-amber-300'
                                 : 'bg-zinc-700/40 text-zinc-400'
@@ -241,7 +241,7 @@ export default function DataFileStateModal({
                           </p>
                         </div>
                         <span
-                          className={`rounded-md px-2 py-1 text-[11px] font-semibold ${
+                          className={`rounded-md px-2 py-1 text-2xs font-semibold ${
                             file.exists
                               ? 'border border-emerald-500/30 bg-emerald-500/10 text-emerald-300'
                               : file.required
@@ -260,7 +260,7 @@ export default function DataFileStateModal({
                             disabled={
                               !file.downloadable || dataStateLoading || dataActionBusyKey !== null
                             }
-                            className="rounded-md border border-gold/30 bg-gold/10 px-2 py-1 text-[11px] font-semibold text-gold hover:bg-gold/20 disabled:cursor-not-allowed disabled:opacity-50"
+                            className="rounded-md border border-gold/30 bg-gold/10 px-2 py-1 text-2xs font-semibold text-gold hover:bg-gold/20 disabled:cursor-not-allowed disabled:opacity-50"
                           >
                             {dataActionBusyKey === file.key
                               ? 'Working...'
@@ -271,7 +271,7 @@ export default function DataFileStateModal({
                           <button
                             onClick={() => void showFileContent(file.key)}
                             disabled={!file.exists || dataFilePreviewLoading}
-                            className="rounded-md border border-white/10 bg-white/5 px-2 py-1 text-[11px] text-zinc-200 hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-50"
+                            className="rounded-md border border-white/10 bg-white/5 px-2 py-1 text-2xs text-zinc-200 hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-50"
                           >
                             Show Content
                           </button>

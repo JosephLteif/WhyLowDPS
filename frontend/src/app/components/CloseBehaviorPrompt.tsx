@@ -111,7 +111,6 @@ export default function CloseBehaviorPrompt() {
             type="checkbox"
             checked={rememberChoice}
             onChange={(e) => setRememberChoice(e.target.checked)}
-            className="h-4 w-4 rounded border-zinc-600 bg-zinc-900 text-gold focus:ring-gold/60"
           />
           Do not show again
         </label>

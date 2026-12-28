@@ -28,7 +28,7 @@ export default function AddItemSearchOverlay({
     >
       <div className="scrollbar-thin scrollbar-thumb-white/10 max-h-[400px] overflow-y-auto">
         {isGlobalLoading ? (
-          <div className="animate-pulse p-4 text-center text-[10px] text-slate-500">
+          <div className="animate-pulse p-4 text-center text-2xs text-zinc-400">
             Syncing Global Loot...
           </div>
         ) : results.length === 0 ? (
@@ -48,25 +48,25 @@ export default function AddItemSearchOverlay({
                   <div className="truncate text-xs font-bold text-white transition-colors group-hover:text-blue-400">
                     {item.name}
                   </div>
-                  <div className="truncate text-[10px] text-slate-500">
+                  <div className="truncate text-2xs text-zinc-400">
                     {item.encounter} • {item.instance_name}
                   </div>
                 </div>
-                <div className="text-[10px] font-black uppercase tracking-tighter text-slate-700">
+                <div className="text-2xs font-black tracking-tighter text-zinc-700">
                   {SLOT_LABELS[item.inventory_type]}
                 </div>
               </button>
             ))}
 
             {results.length > 10 && (
-              <div className="border-b border-white/5 bg-black/40 p-2 text-center text-[10px] italic text-slate-600">
+              <div className="border-b border-white/5 bg-black/40 p-2 text-center text-2xs italic text-zinc-400">
                 +{results.length - 10} more results...
               </div>
             )}
 
             <button
               onClick={onShowAll}
-              className="w-full bg-blue-600/10 p-3 text-xs font-black uppercase tracking-widest text-blue-400 transition-all hover:bg-blue-600/20"
+              className="w-full bg-blue-600/10 p-3 text-xs font-black text-blue-400 transition-all hover:bg-blue-600/20"
             >
               Show All Results ({results.length})
             </button>

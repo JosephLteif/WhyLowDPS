@@ -865,7 +865,7 @@ export default function UpgradeTrinketsPage() {
               value={selectedTier}
               onChange={(e) => setSelectedTier(e.target.value)}
               disabled={tierOptions.length === 0}
-              className="w-full rounded-lg border border-zinc-700 bg-zinc-900 px-3 py-2.5 text-sm text-zinc-100 focus:border-gold focus:outline-none disabled:cursor-not-allowed disabled:opacity-60"
+              className="input-field w-full"
             >
               {tierOptions.length > 0 ? (
                 tierOptions.map((tier) => (
@@ -884,7 +884,7 @@ export default function UpgradeTrinketsPage() {
             <select
               value={targetIlevel}
               onChange={(e) => setTargetIlevel(Number(e.target.value) || targetIlevel)}
-              className="w-full rounded-lg border border-zinc-700 bg-zinc-900 px-3 py-2.5 text-sm text-zinc-100 focus:border-gold focus:outline-none"
+              className="input-field w-full"
             >
               {(targetIlevelOptions.length > 0
                 ? targetIlevelOptions
@@ -915,7 +915,6 @@ export default function UpgradeTrinketsPage() {
                 name="trinket-sim-mode"
                 checked={simMode === 'matrix'}
                 onChange={() => setSimMode('matrix')}
-                className="h-5 w-5 accent-gold"
               />
             </label>
             <label className="flex min-h-12 items-center justify-between gap-2 rounded-md border border-zinc-700 bg-zinc-900/70 px-3 py-2.5">
@@ -928,7 +927,6 @@ export default function UpgradeTrinketsPage() {
                 name="trinket-sim-mode"
                 checked={simMode === 'lock_trinket1'}
                 onChange={() => setSimMode('lock_trinket1')}
-                className="h-5 w-5 accent-gold"
               />
             </label>
             <label className="flex min-h-12 items-center justify-between gap-2 rounded-md border border-zinc-700 bg-zinc-900/70 px-3 py-2.5">
@@ -941,7 +939,6 @@ export default function UpgradeTrinketsPage() {
                 name="trinket-sim-mode"
                 checked={simMode === 'lock_trinket2'}
                 onChange={() => setSimMode('lock_trinket2')}
-                className="h-5 w-5 accent-gold"
               />
             </label>
           </div>
@@ -966,7 +963,6 @@ export default function UpgradeTrinketsPage() {
                   type="checkbox"
                   checked={Boolean(value)}
                   onChange={(e) => (setter as (v: boolean) => void)(e.target.checked)}
-                  className="h-5 w-5 accent-gold"
                 />
               </label>
             ))}
@@ -992,7 +988,6 @@ export default function UpgradeTrinketsPage() {
                   name="trinket-role-pool"
                   checked={rolePool === (value as TrinketRolePool)}
                   onChange={() => setRolePool(value as TrinketRolePool)}
-                  className="h-5 w-5 accent-gold"
                 />
               </label>
             ))}
@@ -1010,7 +1005,6 @@ export default function UpgradeTrinketsPage() {
             type="checkbox"
             checked={includeLegacyTrinkets}
             onChange={(e) => setIncludeLegacyTrinkets(e.target.checked)}
-            className="h-5 w-5 shrink-0 accent-gold"
           />
         </label>
 
@@ -1020,7 +1014,6 @@ export default function UpgradeTrinketsPage() {
             type="checkbox"
             checked={ignoreSpecRestrictions}
             onChange={(e) => setIgnoreSpecRestrictions(e.target.checked)}
-            className="h-5 w-5 accent-gold"
           />
         </label>
       </div>

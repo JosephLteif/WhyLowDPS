@@ -30,12 +30,12 @@ export default function ProgressSlotCard({
       } ${className}`.trim()}
     >
       <div className="flex items-center justify-between">
-        <span className="text-[11px] font-semibold text-zinc-200">{slotLabel}</span>
-        <span className={`text-[10px] font-bold ${success ? 'text-emerald-300' : 'text-zinc-400'}`}>
+        <span className="text-2xs font-semibold text-zinc-200">{slotLabel}</span>
+        <span className={`text-2xs font-bold ${success ? 'text-emerald-300' : 'text-zinc-400'}`}>
           {statusLabel}
         </span>
       </div>
-      <p className="mt-1 text-[11px] text-zinc-400">{description}</p>
+      <p className="text-2xs mt-1 text-zinc-400">{description}</p>
       {typeof progress === 'number' ? (
         <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-white/10">
           <div
@@ -45,7 +45,7 @@ export default function ProgressSlotCard({
         </div>
       ) : null}
       {footerLeft || footerRight ? (
-        <div className="mt-1 flex items-center justify-between text-[10px] text-zinc-400">
+        <div className="text-2xs mt-1 flex items-center justify-between text-zinc-400">
           <span>{footerLeft}</span>
           <span>{footerRight}</span>
         </div>

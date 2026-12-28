@@ -492,19 +492,19 @@ export default function SimTimelineAnalyzer({
     <div className="space-y-4">
       <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
         <div className="rounded-lg border border-border/70 bg-surface-2/70 px-3 py-2">
-          <p className="text-[11px] uppercase tracking-wide text-zinc-400">Actions</p>
+          <p className="text-2xs text-zinc-400">Actions</p>
           <p className="mt-1 tabular-nums text-sm text-zinc-100">{aplAnalysis?.total_actions ?? 0}</p>
         </div>
         <div className="rounded-lg border border-border/70 bg-surface-2/70 px-3 py-2">
-          <p className="text-[11px] uppercase tracking-wide text-zinc-400">Unique Actions</p>
+          <p className="text-2xs text-zinc-400">Unique Actions</p>
           <p className="mt-1 tabular-nums text-sm text-zinc-100">{aplAnalysis?.unique_actions ?? 0}</p>
         </div>
         <div className="rounded-lg border border-border/70 bg-surface-2/70 px-3 py-2">
-          <p className="text-[11px] uppercase tracking-wide text-zinc-400">Queue Failures</p>
+          <p className="text-2xs text-zinc-400">Queue Failures</p>
           <p className="mt-1 tabular-nums text-sm text-zinc-100">{aplAnalysis?.queue_failures ?? 0}</p>
         </div>
         <div className="rounded-lg border border-border/70 bg-surface-2/70 px-3 py-2">
-          <p className="text-[11px] uppercase tracking-wide text-zinc-400">Avg Action Gap</p>
+          <p className="text-2xs text-zinc-400">Avg Action Gap</p>
           <p className="mt-1 tabular-nums text-sm text-zinc-100">
             {aplAnalysis?.gcd_spacing?.avg != null
               ? `${aplAnalysis.gcd_spacing.avg.toFixed(3)}s`
@@ -514,7 +514,7 @@ export default function SimTimelineAnalyzer({
       </div>
 
       <div className="rounded-lg border border-border/70 bg-surface-2/70 p-4">
-        <h4 className="mb-3 text-xs font-medium uppercase tracking-widest text-muted">
+        <h4 className="mb-3 text-xs font-medium text-muted">
           DPS Timeline
         </h4>
         {dpsSeries.length > 0 ? (
@@ -576,7 +576,7 @@ export default function SimTimelineAnalyzer({
 
       {resourceKeys.length > 0 && (
         <div className="rounded-lg border border-border/70 bg-surface-2/70 p-4">
-          <h4 className="mb-3 text-xs font-medium uppercase tracking-widest text-muted">
+          <h4 className="mb-3 text-xs font-medium text-muted">
             Resource Timelines
           </h4>
           <div className="space-y-4">
@@ -595,7 +595,7 @@ export default function SimTimelineAnalyzer({
                   : undefined;
               return (
                 <div key={resourceKey}>
-                  <p className="mb-1.5 text-[12px] font-medium text-zinc-300">
+                  <p className="mb-1.5 text-2xs font-medium text-zinc-300">
                     {formatResource(resourceKey)}
                   </p>
                   <MeasuredChartFrame className="h-40 min-h-[160px] min-w-0" minHeight={160}>
@@ -657,7 +657,7 @@ export default function SimTimelineAnalyzer({
 
       <div className="grid gap-4 lg:grid-cols-2">
         <div className="rounded-lg border border-border/70 bg-surface-2/70 p-4">
-          <h4 className="mb-3 text-xs font-medium uppercase tracking-widest text-muted">
+          <h4 className="mb-3 text-xs font-medium text-muted">
             Top APL Actions
           </h4>
           {topActions.length === 0 ? (
@@ -731,7 +731,7 @@ export default function SimTimelineAnalyzer({
         </div>
 
         <div className="rounded-lg border border-border/70 bg-surface-2/70 p-4">
-          <h4 className="mb-3 text-xs font-medium uppercase tracking-widest text-muted">
+          <h4 className="mb-3 text-xs font-medium text-muted">
             Buff Uptimes
           </h4>
           {buffUptimes.length === 0 ? (
@@ -776,11 +776,11 @@ export default function SimTimelineAnalyzer({
 
       <div className="rounded-lg border border-border/70 bg-surface-2/70 p-4">
         <div className="mb-3 flex items-center justify-between gap-2">
-          <h4 className="text-xs font-medium uppercase tracking-widest text-muted">
+          <h4 className="text-xs font-medium text-muted">
             Action Sequence
           </h4>
           <div className="flex items-center gap-2">
-            <div className="inline-flex rounded-md border border-border bg-surface p-0.5 text-[12px]">
+            <div className="inline-flex rounded-md border border-border bg-surface p-0.5 text-2xs">
               <button
                 type="button"
                 onClick={() => setSequenceView('lanes')}
@@ -805,7 +805,7 @@ export default function SimTimelineAnalyzer({
               </button>
             </div>
             {sequenceView === 'lanes' && (
-              <div className="inline-flex rounded-md border border-border bg-surface p-0.5 text-[12px]">
+              <div className="inline-flex rounded-md border border-border bg-surface p-0.5 text-2xs">
                 {[1, 2, 4].map((z) => (
                   <button
                     key={z}
@@ -825,7 +825,7 @@ export default function SimTimelineAnalyzer({
             <button
               type="button"
               onClick={() => setShowAbilityFilters((v) => !v)}
-              className={`rounded-md border px-2 py-1 text-[12px] transition-colors ${
+              className={`rounded-md border px-2 py-1 text-2xs transition-colors ${
                 showAbilityFilters
                   ? 'border-gold/40 bg-gold/10 text-gold'
                   : 'border-border text-zinc-300 hover:border-zinc-500 hover:text-zinc-100'
@@ -837,7 +837,7 @@ export default function SimTimelineAnalyzer({
               <button
                 type="button"
                 onClick={() => setShowAllEvents((v) => !v)}
-                className="rounded-md border border-border px-2 py-1 text-[12px] text-zinc-300 transition-colors hover:border-zinc-500 hover:text-zinc-100"
+                className="rounded-md border border-border px-2 py-1 text-2xs text-zinc-300 transition-colors hover:border-zinc-500 hover:text-zinc-100"
               >
                 {showAllEvents ? 'Show Less' : `Show All (${events.length})`}
               </button>
@@ -847,12 +847,12 @@ export default function SimTimelineAnalyzer({
         {showAbilityFilters && (
           <div className="mb-3 space-y-2 rounded-md border border-border/60 bg-surface/60 p-2.5">
             <div className="flex items-center justify-between gap-2">
-              <p className="text-[11px] uppercase tracking-wide text-zinc-400">Hide abilities</p>
+              <p className="text-2xs text-zinc-400">Hide abilities</p>
               {hiddenAbilities.size > 0 && (
                 <button
                   type="button"
                   onClick={() => setHiddenAbilities(new Set())}
-                  className="text-[11px] text-zinc-300 hover:text-white"
+                  className="text-2xs text-zinc-300 hover:text-white"
                 >
                   Reset
                 </button>
@@ -873,7 +873,7 @@ export default function SimTimelineAnalyzer({
                         return next;
                       })
                     }
-                    className={`rounded border px-2 py-1 text-[11px] ${
+                    className={`rounded border px-2 py-1 text-2xs ${
                       hidden
                         ? 'border-red-400/40 bg-red-500/10 text-red-300'
                         : 'border-border bg-surface-2 text-zinc-300 hover:border-zinc-500 hover:text-zinc-100'
@@ -896,7 +896,7 @@ export default function SimTimelineAnalyzer({
           >
             <div style={{ width: `${220 + laneTimelineWidth}px` }}>
               <div className="sticky top-0 z-10 flex border-b border-border/60 bg-[#101013]">
-                <div className="sticky left-0 z-30 w-[220px] shrink-0 border-r border-border/60 bg-[#101013] px-2 py-2 text-[11px] uppercase tracking-wide text-zinc-400">
+                <div className="sticky left-0 z-30 w-[220px] shrink-0 border-r border-border/60 bg-[#101013] px-2 py-2 text-2xs text-zinc-400">
                   Ability
                 </div>
                 <div className="relative h-8 shrink-0" style={{ width: `${laneTimelineWidth}px` }}>
@@ -905,7 +905,7 @@ export default function SimTimelineAnalyzer({
                     return (
                       <div key={tick} className="absolute inset-y-0" style={{ left: `${pct}%` }}>
                         <div className="h-full border-l border-white/15" />
-                        <span className="absolute -top-0.5 left-1 text-[11px] text-zinc-400">
+                        <span className="absolute -top-0.5 left-1 text-2xs text-zinc-400">
                           {Math.max(0, Math.round(tick))}s
                         </span>
                       </div>
@@ -1063,8 +1063,8 @@ export default function SimTimelineAnalyzer({
           </div>
         ) : (
           <div className="max-h-[26rem] overflow-auto">
-            <table className="w-full table-fixed border-collapse text-left text-[13px]">
-              <thead className="sticky top-0 bg-[#101013] text-[11px] uppercase tracking-wide text-zinc-400">
+            <table className="w-full table-fixed border-collapse text-left text-xs">
+              <thead className="sticky top-0 bg-[#101013] text-2xs text-zinc-400">
                 <tr>
                   <th className="w-20 px-2 py-2 font-medium">Time</th>
                   <th className="px-2 py-2 font-medium">Ability</th>
@@ -1135,11 +1135,11 @@ export default function SimTimelineAnalyzer({
                     <td className="truncate px-2 py-1.5 text-zinc-400">{event.target || '-'}</td>
                     <td className="px-2 py-1.5 text-right">
                       {event.queue_failed ? (
-                        <span className="rounded bg-red-500/15 px-1.5 py-0.5 text-[11px] text-red-300">
+                        <span className="rounded bg-red-500/15 px-1.5 py-0.5 text-2xs text-red-300">
                           Queue Fail
                         </span>
                       ) : (
-                        <span className="bg-emerald-500/12 rounded px-1.5 py-0.5 text-[11px] text-emerald-300">
+                        <span className="bg-emerald-500/12 rounded px-1.5 py-0.5 text-2xs text-emerald-300">
                           Cast
                         </span>
                       )}
@@ -1151,7 +1151,7 @@ export default function SimTimelineAnalyzer({
           </div>
         )}
         {timeline.events_truncated && (
-          <p className="mt-2 text-[12px] text-zinc-400">
+          <p className="mt-2 text-2xs text-zinc-400">
             Timeline payload was capped for response size. Run with fewer iterations if you need the
             full sequence.
           </p>

@@ -21,7 +21,7 @@ export default function ConsumablePicker(props: Props) {
   if (props.mode === 'single') {
     return (
       <div className="space-y-2 rounded-md border border-border/70 bg-surface p-2.5">
-        <p className="text-[13px] font-semibold uppercase tracking-wider text-zinc-300">{props.title}</p>
+        <p className="text-xs font-semibold text-zinc-300">{props.title}</p>
         <ConsumableSelect
           label={props.label}
           value={props.singleValue}

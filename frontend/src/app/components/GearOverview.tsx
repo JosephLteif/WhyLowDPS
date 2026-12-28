@@ -580,7 +580,7 @@ export function GearSlotRow({
           showCheckbox={false}
           dimmed
           reverse={reverse}
-          iconSize={38}
+          iconSize={44}
         />
       </div>
     );
@@ -867,7 +867,7 @@ export function GearSlotRow({
         vault={item.origin === 'vault'}
         href={item.item_id > 0 ? getWowheadUrl(item.item_id) : undefined}
         wowheadData={whData}
-        iconSize={38}
+        iconSize={44}
       />
     </div>
   );

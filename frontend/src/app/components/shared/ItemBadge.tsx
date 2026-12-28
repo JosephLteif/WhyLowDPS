@@ -91,7 +91,7 @@ export default function ItemBadge({
   );
 
   const baseClass =
-    'inline-flex min-w-0 max-w-full items-start gap-1 rounded-md border px-1.5 py-0.5 text-[12px] leading-snug';
+    'inline-flex min-w-0 max-w-full items-start gap-1 rounded-md border px-1.5 py-0.5 text-2xs leading-snug';
   const resolvedClass = `${baseClass} ${defaults.text} ${defaults.bg} ${defaults.border} ${textClassName} ${backgroundClassName} ${borderClassName} ${className}`.trim();
 
   return (

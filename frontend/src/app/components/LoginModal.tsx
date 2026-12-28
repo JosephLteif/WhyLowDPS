@@ -53,7 +53,7 @@ export default function LoginModal({ isOpen, onClose, onConfirm }: LoginModalPro
       />
 
       {/* Modal */}
-      <div className="animate-in fade-in zoom-in-95 relative w-full max-w-md overflow-hidden rounded-2xl border border-white/10 bg-[#0c0c0e] p-6 shadow-2xl duration-300">
+      <div className="animate-in fade-in zoom-in-95 relative w-full max-w-md overflow-hidden rounded-xl border border-white/10 bg-[#0c0c0e] p-6 shadow-2xl duration-300">
         <div className="mb-6">
           <h2 className="text-xl font-bold text-white">Add Blizzard API credentials</h2>
           <p className="mt-2 text-sm text-zinc-400">
@@ -65,7 +65,7 @@ export default function LoginModal({ isOpen, onClose, onConfirm }: LoginModalPro
         <form onSubmit={handleSubmit} className="space-y-4">
           {credentialProfiles.length > 0 && (
             <div className="space-y-2">
-              <label className="text-[13px] font-medium text-zinc-300">Saved Credentials</label>
+              <label className="text-xs font-medium text-zinc-300">Saved Credentials</label>
               <div className="space-y-2">
                 {credentialProfiles.map((profile) => (
                   <button
@@ -79,7 +79,7 @@ export default function LoginModal({ isOpen, onClose, onConfirm }: LoginModalPro
                     }`}
                   >
                     <span className="block truncate text-sm font-semibold">{profile.name}</span>
-                    <span className="block truncate text-[11px] text-zinc-400">
+                    <span className="block truncate text-2xs text-zinc-400">
                       {profile.client_id}
                     </span>
                   </button>
@@ -102,7 +102,7 @@ export default function LoginModal({ isOpen, onClose, onConfirm }: LoginModalPro
           {!selectedCredentialId && (
             <>
               <div className="space-y-2">
-                <label className="text-[13px] font-medium text-zinc-300">Client ID</label>
+                <label className="text-xs font-medium text-zinc-300">Client ID</label>
                 <input
                   type="text"
                   required
@@ -114,7 +114,7 @@ export default function LoginModal({ isOpen, onClose, onConfirm }: LoginModalPro
               </div>
 
               <div className="space-y-2">
-                <label className="text-[13px] font-medium text-zinc-300">Client Secret</label>
+                <label className="text-xs font-medium text-zinc-300">Client Secret</label>
                 <input
                   type="password"
                   required
@@ -127,7 +127,7 @@ export default function LoginModal({ isOpen, onClose, onConfirm }: LoginModalPro
             </>
           )}
 
-          <div className="rounded-lg border border-gold/10 bg-gold/5 p-3 text-[12px] leading-relaxed text-gold/80">
+          <div className="rounded-lg border border-gold/10 bg-gold/5 p-3 text-2xs leading-relaxed text-gold/80">
             You can create these on the{' '}
             <a
               href="https://develop.battle.net/access/clients"
@@ -151,7 +151,7 @@ export default function LoginModal({ isOpen, onClose, onConfirm }: LoginModalPro
             <button
               type="submit"
               disabled={!selectedCredentialId && (!clientId || !clientSecret)}
-              className="flex-[2] rounded-lg bg-[#0074e0] px-4 py-2.5 text-sm font-semibold text-white shadow-lg shadow-blue-500/10 transition-all hover:bg-[#005fb8] disabled:cursor-not-allowed disabled:opacity-50"
+              className="btn-battlenet flex-[2] px-4 py-2.5 text-sm"
             >
               Link & Proceed to Login
             </button>

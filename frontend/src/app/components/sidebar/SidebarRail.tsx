@@ -129,7 +129,7 @@ export default function SidebarRail({
           className="absolute left-full ml-1.5 w-56 rounded-lg border border-white/10 bg-[#18181b] p-2 shadow-xl"
           style={{ top: open.top }}
         >
-          <h2 id="sidebar-rail-panel" className="px-3 py-1.5 text-[13px] font-medium text-zinc-400">
+          <h2 id="sidebar-rail-panel" className="px-3 py-1.5 text-xs font-medium text-zinc-400">
             {openSection.label}
           </h2>
           <ul

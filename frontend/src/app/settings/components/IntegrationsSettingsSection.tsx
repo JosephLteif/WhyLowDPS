@@ -96,9 +96,9 @@ export default function IntegrationsSettingsSection({
                     ) : (
                       <p className="truncate text-sm font-semibold text-zinc-100">{profile.name}</p>
                     )}
-                    <p className="truncate text-[12px] text-zinc-400">{profile.client_id}</p>
+                    <p className="truncate text-2xs text-zinc-400">{profile.client_id}</p>
                     {profile.has_secret === false && (
-                      <p className="mt-1 text-[12px] text-amber-200">
+                      <p className="mt-1 text-2xs text-amber-200">
                         Secure secret missing. Re-enter the client secret to repair this saved
                         credential.
                       </p>
@@ -119,7 +119,7 @@ export default function IntegrationsSettingsSection({
                             );
                           }}
                           disabled={!editingCredentialName.trim()}
-                          className="rounded border border-emerald-500/30 bg-emerald-500/10 px-3 py-1.5 text-[12px] font-semibold text-emerald-200 hover:bg-emerald-500/20 disabled:opacity-50"
+                          className="rounded border border-emerald-500/30 bg-emerald-500/10 px-3 py-1.5 text-2xs font-semibold text-emerald-200 hover:bg-emerald-500/20 disabled:opacity-50"
                         >
                           Save
                         </button>
@@ -129,7 +129,7 @@ export default function IntegrationsSettingsSection({
                             setEditingCredentialId('');
                             setEditingCredentialName('');
                           }}
-                          className="rounded border border-white/10 bg-white/5 px-3 py-1.5 text-[12px] font-semibold text-zinc-200 hover:bg-white/10"
+                          className="rounded border border-white/10 bg-white/5 px-3 py-1.5 text-2xs font-semibold text-zinc-200 hover:bg-white/10"
                         >
                           Cancel
                         </button>
@@ -141,7 +141,7 @@ export default function IntegrationsSettingsSection({
                           setEditingCredentialId(profile.id);
                           setEditingCredentialName(profile.name);
                         }}
-                        className="rounded border border-white/10 bg-white/5 px-3 py-1.5 text-[12px] font-semibold text-zinc-200 hover:bg-white/10"
+                        className="rounded border border-white/10 bg-white/5 px-3 py-1.5 text-2xs font-semibold text-zinc-200 hover:bg-white/10"
                       >
                         Rename
                       </button>
@@ -149,7 +149,7 @@ export default function IntegrationsSettingsSection({
                     <button
                       type="button"
                       onClick={() => void deleteSavedCredential(profile.id)}
-                      className="rounded border border-red-500/30 bg-red-500/10 px-3 py-1.5 text-[12px] font-semibold text-red-200 hover:bg-red-500/20"
+                      className="rounded border border-red-500/30 bg-red-500/10 px-3 py-1.5 text-2xs font-semibold text-red-200 hover:bg-red-500/20"
                     >
                       Remove
                     </button>
@@ -161,7 +161,7 @@ export default function IntegrationsSettingsSection({
         )}
 
         {hasBrokenSavedCredentials && (
-          <div className="rounded-lg border border-amber-500/20 bg-amber-500/10 px-4 py-3 text-[13px] text-amber-100">
+          <div className="rounded-lg border border-amber-500/20 bg-amber-500/10 px-4 py-3 text-xs text-amber-100">
             Some saved Blizzard credentials are incomplete on this device. Enter the client secret
             again and save to repair them.
           </div>
@@ -169,10 +169,10 @@ export default function IntegrationsSettingsSection({
 
         <div className="rounded-lg border border-border/70 bg-surface px-4 py-3">
           <p className="text-sm font-semibold text-zinc-200">Blizzard API (BYOK)</p>
-          <p className="mt-1 text-[13px] text-zinc-400">
+          <p className="mt-1 text-xs text-zinc-400">
             Provide your own Blizzard API credentials to fetch your characters and gear.
           </p>
-          <p className="mt-2 text-[12px] leading-relaxed text-zinc-400">
+          <p className="mt-2 text-2xs leading-relaxed text-zinc-400">
             <span className="font-semibold text-zinc-300">Setup Instructions:</span>
             <br />
             1. Create a client on the{' '}
@@ -219,7 +219,7 @@ export default function IntegrationsSettingsSection({
                 value={credentialName}
                 onChange={(e) => setCredentialName(e.target.value)}
                 placeholder="Main Blizzard app"
-                className="w-full rounded-lg border border-border/50 bg-surface-2 px-4 py-2.5 text-white transition-colors focus:border-gold/50 focus:outline-none"
+                className="input-field"
               />
             </div>
 
@@ -230,7 +230,7 @@ export default function IntegrationsSettingsSection({
                 value={clientId}
                 onChange={(e) => setClientId(e.target.value)}
                 placeholder="Enter Client ID"
-                className="w-full rounded-lg border border-border/50 bg-surface-2 px-4 py-2.5 text-white transition-colors focus:border-gold/50 focus:outline-none"
+                className="input-field"
               />
             </div>
 
@@ -250,9 +250,9 @@ export default function IntegrationsSettingsSection({
                   setClientSecret(e.target.value);
                 }}
                 placeholder="Enter Client Secret"
-                className="w-full rounded-lg border border-border/50 bg-surface-2 px-4 py-2.5 text-white transition-colors focus:border-gold/50 focus:outline-none"
+                className="input-field"
               />
-              <p className="text-[12px] text-zinc-400">
+              <p className="text-2xs text-zinc-400">
                 {hasSecret && !clientSecret
                   ? 'A secret is already saved and hidden. Type to replace it.'
                   : 'Your secret is hidden in this field.'}

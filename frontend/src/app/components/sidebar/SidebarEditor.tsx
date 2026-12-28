@@ -108,7 +108,7 @@ export default function SidebarEditor({
                 <GripVertical className="h-4 w-4" />
               </button>
               <section.icon
-                className={`h-5 w-5 shrink-0 ${isHidden ? 'text-zinc-600' : 'text-zinc-400'}`}
+                className={`h-5 w-5 shrink-0 ${isHidden ? 'text-zinc-400' : 'text-zinc-400'}`}
                 strokeWidth={1.75}
               />
               <span

@@ -20,9 +20,9 @@ page and verify the release checksum before choosing to continue.
 WhyLowDPS can start in either mode:
 
 - **Continue without Battle.net** requires no Blizzard credentials. It supports
-  local simulations, shared game-data catalogs, and simulation results, but
-  Battle.net characters, Great Vault data, wishlists, and other account-scoped
-  features are unavailable.
+  local simulations, shared game-data catalogs, simulation results, wishlists,
+  and settings kept on this device. Battle.net characters, Great Vault data,
+  integrations, and other account-scoped features are unavailable.
 - **Save & Login with Battle.net** enables the account-aware features. It
   requires a personal Battle.net API client as described below.
 

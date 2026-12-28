@@ -491,7 +491,7 @@ test('history aligns filter controls on mobile', async ({ page }) => {
 
   const characterFilter = page.getByLabel('Character', { exact: true });
   const pinFilter = page.getByLabel('Pinned', { exact: true });
-  const keepLast = page.getByLabel('Keep last:', { exact: true });
+  const keepLast = page.getByLabel('Keep last', { exact: true });
   const search = page.getByLabel('Search history', { exact: true });
   await expect(page.getByRole('link', { name: /Alice/ })).toBeVisible();
   const [characterBox, pinBox, keepBox, searchBox] = await Promise.all([

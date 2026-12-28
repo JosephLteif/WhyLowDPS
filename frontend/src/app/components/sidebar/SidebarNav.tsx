@@ -39,7 +39,7 @@ export function PageLink({
       aria-current={active ? 'page' : undefined}
       draggable={false}
       onClick={onNavigate}
-      className={`group flex min-h-11 items-center gap-3 rounded-lg px-3 text-[15px] font-medium transition-colors xl:min-h-[38px] ${
+      className={`group flex min-h-11 items-center gap-3 rounded-lg px-3 text-base font-medium transition-colors xl:min-h-[38px] ${
         active ? 'bg-gold/15 text-gold' : 'text-zinc-200 hover:bg-white/5 hover:text-white'
       }`}
     >
@@ -141,7 +141,7 @@ export default function SidebarNav({
               data-tour={navTourTarget(section.label)}
               className={index > 0 ? 'mt-3' : ''}
             >
-              <h2 id={listId} className="px-3 py-1 text-[13px] font-medium text-zinc-400">
+              <h2 id={listId} className="px-3 py-1 text-xs font-medium text-zinc-400">
                 {section.label}
               </h2>
               <ul aria-labelledby={listId} className="flex flex-col gap-0.5">
@@ -164,7 +164,7 @@ export default function SidebarNav({
               aria-expanded={isOpen}
               aria-controls={isOpen ? listId : undefined}
               onClick={() => choose(section.label, !isOpen)}
-              className={`group flex min-h-11 w-full items-center gap-3 rounded-lg px-3 text-left text-[15px] font-medium transition-colors hover:bg-white/5 xl:min-h-[38px] ${
+              className={`group flex min-h-11 w-full items-center gap-3 rounded-lg px-3 text-left text-base font-medium transition-colors hover:bg-white/5 xl:min-h-[38px] ${
                 holdsCurrent && !isOpen ? 'bg-gold/15 text-gold' : 'text-zinc-200 hover:text-white'
               }`}
             >

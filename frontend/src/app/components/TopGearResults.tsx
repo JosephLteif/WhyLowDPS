@@ -771,7 +771,7 @@ export default function TopGearResults({
                 id="ranking-slot"
                 value={slotFilter}
                 onChange={(e) => setSlotFilter(e.target.value)}
-                className="rounded-lg border border-border bg-surface-2 px-2.5 py-1.5 text-xs text-zinc-200 focus:border-zinc-500 focus:outline-none"
+                className="field-sm"
               >
                 <option value="all">All slots</option>
                 {rankingSlotOptions.map((slot) => (

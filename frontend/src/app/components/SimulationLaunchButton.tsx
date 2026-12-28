@@ -81,12 +81,8 @@ export default function SimulationLaunchButton({
           className="border-border bg-surface-2 absolute right-0 bottom-full z-50 mb-2 w-[min(18rem,calc(100vw-2rem))] rounded-xl border p-2 shadow-xl"
         >
           <div className="px-2 pt-1 pb-2">
-            <div className="text-xs font-semibold tracking-widest text-zinc-400 uppercase">
-              Run with performance override
-            </div>
-            <p className="mt-1 text-[11px] text-zinc-400">
-              The main button uses your saved default.
-            </p>
+            <div className="text-xs font-semibold text-zinc-400">Run with performance override</div>
+            <p className="text-2xs mt-1 text-zinc-400">The main button uses your saved default.</p>
           </div>
           {loading ? (
             <div className="px-2 py-3 text-sm text-zinc-400">Loading CPU options…</div>

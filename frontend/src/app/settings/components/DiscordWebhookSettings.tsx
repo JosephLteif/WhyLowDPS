@@ -169,13 +169,13 @@ export default function DiscordWebhookSettings() {
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h3 className="text-sm font-semibold text-zinc-200">Discord webhook notifications</h3>
-          <p className="mt-1 max-w-2xl text-[13px] text-zinc-400">
+          <p className="mt-1 max-w-2xl text-xs text-zinc-400">
             Get a Discord message when one of your simulations finishes. The webhook URL is stored
             securely and never shown after it is saved.
           </p>
         </div>
         <span
-          className={`rounded-full border px-2 py-1 text-[11px] font-semibold ${
+          className={`rounded-full border px-2 py-1 text-2xs font-semibold ${
             enabled
               ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-200'
               : 'border-border/70 bg-surface-2 text-zinc-400'
@@ -203,7 +203,7 @@ export default function DiscordWebhookSettings() {
             disabled={loading || saving || testing}
             className="w-full rounded-lg border border-border/50 bg-surface-2 px-4 py-2.5 font-mono text-sm text-white transition-colors focus:border-gold/50 focus:outline-none disabled:opacity-60"
           />
-          <p className="text-[12px] leading-relaxed text-zinc-400">
+          <p className="text-2xs leading-relaxed text-zinc-400">
             Create a webhook in Discord under Server Settings → Integrations → Webhooks. Leave the
             field blank to keep the saved URL.
           </p>
@@ -212,7 +212,7 @@ export default function DiscordWebhookSettings() {
         <div className="flex flex-wrap items-center justify-between gap-4 border-t border-border/60 pt-4">
           <div>
             <p className="text-sm font-medium text-zinc-200">Notify me when sims finish</p>
-            <p className="mt-1 text-[12px] text-zinc-400">
+            <p className="mt-1 text-2xs text-zinc-400">
               Notifications are sent after a successful result is saved.
             </p>
           </div>
@@ -227,7 +227,7 @@ export default function DiscordWebhookSettings() {
           >
             <span
               className={`absolute top-0.5 h-5 w-5 rounded-full transition-all ${
-                enabled ? 'left-[22px] bg-black' : 'left-0.5 bg-gray-500'
+                enabled ? 'left-[22px] bg-black' : 'left-0.5 bg-zinc-500'
               }`}
             />
           </button>
@@ -236,7 +236,7 @@ export default function DiscordWebhookSettings() {
         <div className="border-t border-border/60 pt-4">
           <div>
             <p className="text-sm font-medium text-zinc-200">Notification types</p>
-            <p className="mt-1 text-[12px] text-zinc-400">
+            <p className="mt-1 text-2xs text-zinc-400">
               Choose which finished simulation categories should send a Discord message.
             </p>
           </div>
@@ -250,7 +250,7 @@ export default function DiscordWebhookSettings() {
                 >
                   <div>
                     <p className="text-sm text-zinc-200">{label}</p>
-                    <p className="text-[11px] text-zinc-400">{description}</p>
+                    <p className="text-2xs text-zinc-400">{description}</p>
                   </div>
                   <button
                     type="button"
@@ -266,7 +266,7 @@ export default function DiscordWebhookSettings() {
                   >
                     <span
                       className={`absolute top-0.5 h-5 w-5 rounded-full transition-all ${
-                        typeEnabled ? 'left-[22px] bg-black' : 'left-0.5 bg-gray-500'
+                        typeEnabled ? 'left-[22px] bg-black' : 'left-0.5 bg-zinc-500'
                       }`}
                     />
                   </button>

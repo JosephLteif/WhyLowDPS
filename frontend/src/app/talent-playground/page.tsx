@@ -516,19 +516,15 @@ export default function TalentPlaygroundPage() {
 
   return (
     <div className="space-y-4">
-      <div className="card p-5">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h1 className="page-title">Talent playground</h1>
-            <p className="mt-1 text-sm text-zinc-400">
-              Build talents per character, import new trees, and export final strings.
-            </p>
-          </div>
-        </div>
+      <div>
+        <h1 className="page-title">Talent playground</h1>
+        <p className="mt-1 text-sm text-zinc-400">
+          Build talents per character, import new trees, and export final strings.
+        </p>
       </div>
 
       <div className="card p-5">
-        <h2 className="text-xs font-bold uppercase tracking-wider text-zinc-400">Target Character</h2>
+        <h2 className="section-title">Target Character</h2>
         <div className={`mt-3 grid gap-2 ${selectedCharacterKey ? 'lg:grid-cols-1' : 'lg:grid-cols-2'}`}>
           <select
             value={selectedCharacterKey}
@@ -566,7 +562,7 @@ export default function TalentPlaygroundPage() {
       </div>
 
       <div className="card p-5">
-        <h2 className="text-xs font-bold uppercase tracking-wider text-zinc-400">Import or Start Blank</h2>
+        <h2 className="section-title">Import or Start Blank</h2>
         <div className="mt-3 inline-flex items-center gap-1 rounded-md border border-white/10 bg-white/[0.03] p-1">
           {selectedCharacterKey && (
             <button
@@ -698,7 +694,7 @@ export default function TalentPlaygroundPage() {
 
       <div className="grid gap-4 xl:grid-cols-[320px_1fr]">
         <div className="card p-4">
-          <div className="mb-2 text-xs font-bold uppercase tracking-wider text-zinc-400">Saved Builds</div>
+          <h2 className="section-title mb-2">Saved builds</h2>
           {savedBuilds.length === 0 ? (
             <div className="text-sm text-zinc-400">No builds saved for this scope yet.</div>
           ) : (
@@ -776,7 +772,7 @@ export default function TalentPlaygroundPage() {
         <div className="card overflow-hidden">
           <div className="border-b border-white/5 bg-white/[0.01] p-5">
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <h3 className="text-xs font-bold uppercase tracking-wider text-zinc-400">
+              <h3 className="section-title">
                 {activeBuild ? (
                   <>
                     Editing: <span className="text-gold">{activeBuild.name}</span>

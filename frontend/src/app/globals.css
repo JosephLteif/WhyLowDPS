@@ -29,11 +29,19 @@
   .btn-primary {
     @apply relative rounded-lg bg-gold px-5 py-2.5 font-semibold text-black shadow-sm transition-all duration-150 hover:bg-gold-light hover:shadow-md active:scale-[0.98] disabled:pointer-events-none disabled:bg-zinc-800 disabled:text-zinc-300 disabled:shadow-none;
   }
+  /* Buttons whose main job is signing in to Battle.net, in Blizzard's blue. */
+  .btn-battlenet {
+    @apply inline-flex items-center justify-center gap-2 rounded-lg bg-[#0074e0] font-semibold text-white transition-colors hover:bg-[#0067c7] active:scale-[0.98] disabled:pointer-events-none disabled:opacity-50;
+  }
   .btn-outline {
     @apply rounded-lg border border-border bg-transparent px-5 py-2.5 text-gray-300 transition-all duration-150 hover:border-zinc-500 hover:bg-white/[0.03] hover:text-white active:scale-[0.98] disabled:pointer-events-none disabled:opacity-40;
   }
   .input-field {
-    @apply w-full rounded-lg border border-border bg-surface-2 px-3.5 py-2.5 text-base text-zinc-100 placeholder-zinc-400 shadow-sm transition-all duration-150 focus:border-gold/40 focus:outline-none focus:ring-1 focus:ring-gold/10;
+    @apply w-full rounded-lg border border-border bg-surface-2 px-3.5 py-2.5 text-base text-zinc-100 placeholder-zinc-400 shadow-sm transition-all duration-150 hover:border-zinc-500 focus:border-gold/50 focus:outline-none focus:ring-1 focus:ring-gold/20;
+  }
+  /* Compact field for toolbars, filters and the header. */
+  .field-sm {
+    @apply h-10 min-w-0 rounded-lg border border-border bg-surface-2 px-2.5 text-xs text-zinc-100 placeholder-zinc-400 transition-colors hover:border-zinc-500 focus:border-gold/50 focus:ring-1 focus:ring-gold/20 focus:outline-none disabled:opacity-60 sm:h-8;
   }
   .label-text {
     @apply mb-1.5 block text-xs font-semibold text-zinc-300;
@@ -41,6 +49,10 @@
 
   .btn-sm {
     @apply inline-flex items-center justify-center gap-1.5 rounded-lg border border-border bg-surface-2 px-3 py-1.5 text-xs font-semibold text-zinc-100 transition-colors hover:border-zinc-500 disabled:cursor-not-allowed disabled:opacity-60;
+  }
+  /* Every button in the top bar. */
+  .header-btn {
+    @apply inline-flex h-10 min-w-10 shrink-0 items-center justify-center gap-2 rounded-lg border border-border bg-surface-2 text-xs font-semibold text-zinc-200 transition-colors hover:border-zinc-500 hover:text-white sm:h-8 sm:min-w-8;
   }
   .page-title {
     @apply text-2xl font-semibold tracking-tight text-white;
@@ -148,14 +160,52 @@
   background: #3f3f46;
 }
 
-/* Select dropdown arrow */
-select.input-field {
-  @apply bg-no-repeat pr-8;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2371717a' stroke-width='2'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
-  background-position: right 10px center;
-  -webkit-appearance: none;
-  -moz-appearance: none;
-  appearance: none;
+/* Dropdowns: one arrow everywhere, instead of the browser's own */
+select:not([multiple], [size]) {
+  @apply cursor-pointer appearance-none truncate bg-no-repeat;
+  padding-right: 1.875rem;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%23a1a1aa' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-position: right 0.625rem center;
+}
+select:disabled {
+  cursor: not-allowed;
+}
+select option {
+  @apply bg-surface-2 text-zinc-100;
+}
+
+/* Checkboxes and radio buttons */
+@layer base {
+  input[type='checkbox'],
+  input[type='radio'] {
+    @apply inline-grid h-[1.125rem] w-[1.125rem] shrink-0 cursor-pointer appearance-none rounded-[5px] border border-zinc-500 bg-surface-2 bg-center bg-no-repeat transition-colors duration-150 hover:border-zinc-300 focus-visible:ring-2 focus-visible:ring-gold/60 focus-visible:ring-offset-2 focus-visible:ring-offset-bg focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50;
+  }
+  input[type='radio'] {
+    @apply rounded-full;
+  }
+  input[type='checkbox']:checked,
+  input[type='checkbox']:indeterminate,
+  input[type='radio']:checked {
+    @apply border-gold bg-gold hover:border-gold-light hover:bg-gold-light;
+  }
+  input[type='checkbox']:checked {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%2309090b' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E");
+  }
+  input[type='checkbox']:indeterminate {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%2309090b' stroke-width='3.5' stroke-linecap='round'%3E%3Cpath d='M5 12h14'/%3E%3C/svg%3E");
+  }
+  input[type='radio']:checked {
+    background-image: radial-gradient(circle, #09090b 0 3px, transparent 3.5px);
+  }
+}
+
+@media (forced-colors: active) {
+  input[type='checkbox'],
+  input[type='radio'],
+  select:not([multiple], [size]) {
+    appearance: auto;
+    background-image: none;
+  }
 }
 
 /* Range slider - track */

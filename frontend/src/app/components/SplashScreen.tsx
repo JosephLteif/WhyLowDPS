@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { LogIn, X } from 'lucide-react';
+import { X } from 'lucide-react';
 import {
   API_URL,
   type BlizzardCredentialProfile,
@@ -16,6 +16,7 @@ import { formatBytesDecimal, formatElapsedCompact, formatTransferSpeed } from '.
 import DesktopWindowTitleBar from './DesktopWindowTitleBar';
 import LanPairingScanner from './LanPairingScanner';
 import { readinessDataMessage } from '../lib/readiness';
+import BattleNetIcon from './shared/BattleNetIcon';
 
 interface SplashScreenProps {
   status: string;
@@ -338,7 +339,7 @@ export default function SplashScreen({
                   <select
                     value={selectedCredentialId}
                     onChange={(event) => setSelectedCredentialId(event.target.value)}
-                    className="focus:border-gold/50 mb-3 w-full rounded-xl border border-white/10 bg-zinc-900 px-4 py-3 text-sm text-zinc-100 focus:outline-none"
+                    className="input-field mb-3 w-full"
                     aria-label="Blizzard application credentials"
                   >
                     {usableCredentialProfiles.map((profile) => (
@@ -350,9 +351,9 @@ export default function SplashScreen({
                 )}
                 <button
                   onClick={() => login(undefined, undefined, selectedCredentialId || undefined)}
-                  className="flex w-full items-center justify-center gap-3 rounded-xl bg-blue-600 px-4 py-3 text-sm font-bold text-white shadow-lg shadow-blue-500/20 transition-all hover:bg-blue-500 active:scale-95"
+                  className="btn-battlenet w-full px-4 py-3 text-sm"
                 >
-                  <LogIn className="h-5 w-5" strokeWidth={2.25} />
+                  <BattleNetIcon className="h-5 w-5" />
                   Sign in with Battle.net
                 </button>
                 {!isHostedPrivate && (
@@ -370,8 +371,7 @@ export default function SplashScreen({
                   Add Blizzard API credentials
                 </h2>
                 <p className="text-sm text-zinc-300">
-                  You only need these for your characters, the vault and settings. Sims work without
-                  them.
+                  You only need these for your characters and the vault. Sims work without them.
                 </p>
 
                 <div className="space-y-3">
@@ -451,7 +451,6 @@ export default function SplashScreen({
                           type="checkbox"
                           checked={saveNewCredentials}
                           onChange={(e) => setSaveNewCredentials(e.target.checked)}
-                          className="h-4 w-4 rounded border-white/20 bg-white/5"
                         />
                         Save these credentials securely on this{' '}
                         {isHostedPrivate ? 'instance' : 'device'}
@@ -492,16 +491,16 @@ export default function SplashScreen({
                 <button
                   onClick={handleSaveAndLogin}
                   disabled={(!selectedCredentialId && (!clientId || !clientSecret)) || isSaving}
-                  className="bg-gold shadow-gold/20 hover:bg-gold-light flex w-full items-center justify-center gap-3 rounded-xl px-4 py-4 text-sm font-bold text-black shadow-lg transition-all active:scale-95 disabled:opacity-50 disabled:grayscale"
+                  className="btn-battlenet w-full px-4 py-3 text-sm"
                 >
                   {isSaving ? (
                     <div className="flex items-center gap-2">
-                      <div className="h-4 w-4 animate-spin rounded-full border-2 border-black/20 border-t-black" />
+                      <div className="h-4 w-4 animate-spin rounded-full border-2 border-white/30 border-t-white" />
                       <span>Processing...</span>
                     </div>
                   ) : (
                     <>
-                      <LogIn className="h-5 w-5" strokeWidth={2.25} />
+                      <BattleNetIcon className="h-5 w-5" />
                       {selectedCredentialId
                         ? 'Sign in with Battle.net'
                         : 'Save and sign in with Battle.net'}

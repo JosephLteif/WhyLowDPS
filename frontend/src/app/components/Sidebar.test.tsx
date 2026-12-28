@@ -110,10 +110,10 @@ describe('Sidebar', () => {
     expect(localStorage.getItem('whylowdps_sidebar_order')).toBeNull();
   });
 
-  it('counts unfinished sims on Queue and hides account pages without Battle.net', () => {
+  it('counts unfinished sims on Queue and hides account pages, but keeps Settings, without Battle.net', () => {
     mocks.auth = { user: null, lightMode: true };
     render(<Sidebar />);
-    expect(screen.queryByRole('link', { name: 'Settings' })).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Settings' })).toBeInTheDocument();
     expect(screen.queryByText('My Characters')).not.toBeInTheDocument();
     act(() => setQueueCount(2));
     expect(screen.getByRole('link', { name: /Queue.*2 sims in the queue/ })).toBeInTheDocument();

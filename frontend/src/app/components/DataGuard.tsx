@@ -14,6 +14,7 @@ import { useAuth } from './AuthContext';
 import { usePathname, useRouter } from 'next/navigation';
 import { invoke } from '@tauri-apps/api/core';
 import { readinessDataMessage } from '../lib/readiness';
+import BattleNetIcon from './shared/BattleNetIcon';
 
 const AUTO_RETRY_DELAYS_MS = [2000, 5000, 10000] as const;
 
@@ -543,8 +544,7 @@ export default function DataGuard({ children }: { children: ReactNode }) {
 
   const lightModeBlockedRoute =
     lightMode &&
-    (normalizedPath === '/settings' ||
-      normalizedPath === '/characters' ||
+    (normalizedPath === '/characters' ||
       normalizedPath.startsWith('/character') ||
       normalizedPath === '/talent-playground');
   const shouldShowMissingFilesPopup = showMissingFilesPopup;
@@ -565,15 +565,16 @@ export default function DataGuard({ children }: { children: ReactNode }) {
         <section className="border-border bg-surface w-full max-w-md rounded-lg border p-5 text-center">
           <h1 className="text-lg font-semibold text-zinc-100">This page needs Battle.net</h1>
           <p className="mt-2 text-sm text-zinc-300">
-            You are using the app without Battle.net, so characters, the vault, and settings are
-            off. Simulations still work.
+            You are using the app without Battle.net, so characters and the vault are off. Simulations
+            and settings still work.
           </p>
           <div className="mt-4 flex flex-wrap justify-center gap-2">
             <button
               type="button"
               onClick={disableLightMode}
-              className="bg-gold hover:bg-gold-light rounded-lg px-3 py-2 text-sm font-semibold text-black transition-colors"
+              className="btn-battlenet px-3 py-2 text-sm"
             >
+              <BattleNetIcon />
               Connect Battle.net
             </button>
             <a

@@ -113,7 +113,7 @@ export default function SharedResultImport({
           <FileUp className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
           Choose .{SHARED_RESULT_EXTENSION} file
         </button>
-        <p className="mt-3 text-[11px] text-zinc-400">
+        <p className="text-2xs mt-3 text-zinc-400">
           Files exported from WhyLowDps end in .{SHARED_RESULT_EXTENSION}.
         </p>
         {fileInput}
@@ -155,7 +155,7 @@ export default function SharedResultImport({
         onClick={openPicker}
         aria-label={label}
         title={`${label} (.${SHARED_RESULT_EXTENSION})`}
-        className="inline-flex h-8 items-center gap-2 rounded-md border border-white/10 bg-white/[0.04] px-2.5 text-[13px] font-semibold text-zinc-200 transition-colors hover:bg-white/[0.1] hover:text-white"
+        className="inline-flex h-8 items-center gap-2 rounded-md border border-white/10 bg-white/[0.04] px-2.5 text-xs font-semibold text-zinc-200 transition-colors hover:bg-white/[0.1] hover:text-white"
       >
         <FileUp className="h-3.5 w-3.5" strokeWidth={2} />
         <span className="hidden md:inline">{label}</span>

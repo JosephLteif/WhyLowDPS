@@ -1207,7 +1207,7 @@ export default function AddItemModal({
                     setSharedLevel(Number(event.target.value) || null);
                     setItemTiers({});
                   }}
-                  className="border-border bg-surface-2 h-9 rounded-lg border px-2 text-xs font-medium text-zinc-100"
+                  className="field-sm"
                 >
                   <option value="">{category === 'crafted' ? 'Lowest' : 'As it drops'}</option>
                   {Array.from({ length: sharedMaxLevel }, (_, index) => index + 1).map((level) => (
@@ -1382,7 +1382,7 @@ export default function AddItemModal({
                                       const level = Number(event.target.value);
                                       setItemTiers((prev) => ({ ...prev, [item.item_id]: level }));
                                     }}
-                                    className="border-border bg-surface-2 h-8 max-w-40 rounded-lg border px-1.5 text-xs text-zinc-100"
+                                    className="field-sm max-w-40"
                                   >
                                     {Array.from(
                                       { length: tier.maxLevel - (tier.baseLevel || 1) + 1 },

@@ -238,7 +238,7 @@ export default function DefaultOptionsSettingsCard() {
               <button
                 type="button"
                 onClick={() => setScope('global')}
-                className={`rounded-md border px-2.5 py-1 text-[12px] font-semibold transition-colors ${
+                className={`rounded-md border px-2.5 py-1 text-2xs font-semibold transition-colors ${
                   scope === 'global'
                     ? 'border-gold/45 bg-gold/[0.12] text-gold'
                     : 'border-zinc-600 bg-zinc-900/70 text-zinc-200 hover:border-zinc-500 hover:bg-zinc-800'
@@ -250,7 +250,7 @@ export default function DefaultOptionsSettingsCard() {
                 type="button"
                 disabled={!canUseCharacterScope}
                 onClick={() => setScope('character')}
-                className={`rounded-md border px-2.5 py-1 text-[12px] font-semibold transition-colors ${
+                className={`rounded-md border px-2.5 py-1 text-2xs font-semibold transition-colors ${
                   scope === 'character'
                     ? 'border-gold/45 bg-gold/[0.12] text-gold'
                     : 'border-zinc-600 bg-zinc-900/70 text-zinc-200 hover:border-zinc-500 hover:bg-zinc-800'
@@ -261,7 +261,7 @@ export default function DefaultOptionsSettingsCard() {
             </div>
             {scope === 'character' && (
               <div className="mt-2 flex items-center gap-2">
-                <span className="text-[12px] text-zinc-400">Character:</span>
+                <span className="text-2xs text-zinc-400">Character:</span>
                 <select
                   value={selectedCharacterKey || ''}
                   onChange={(e) => {
@@ -269,7 +269,7 @@ export default function DefaultOptionsSettingsCard() {
                     setSelectedCharacterKey(next);
                     if (next) setLastActiveCharacterDefaultsKey(next);
                   }}
-                  className="rounded-md border border-border/50 bg-surface-2 px-2.5 py-1 text-[12px] text-zinc-200 focus:border-gold/50 focus:outline-none"
+                  className="field-sm"
                 >
                   {!canUseCharacterScope && <option value="">Select character...</option>}
                   {roster.map((char) => {
@@ -283,32 +283,32 @@ export default function DefaultOptionsSettingsCard() {
                     );
                   })}
                 </select>
-                {rosterLoading && <span className="text-[12px] text-zinc-400">Loading roster...</span>}
+                {rosterLoading && <span className="text-2xs text-zinc-400">Loading roster...</span>}
               </div>
             )}
             {scope === 'character' && !canUseCharacterScope && (
-              <p className="mt-2 text-[12px] text-zinc-400">
+              <p className="mt-2 text-2xs text-zinc-400">
                 Character overrides become available after loading a character profile.
               </p>
             )}
           </div>
           <div className="flex items-center gap-2">
             {savedNotice && (
-              <span className="rounded-md border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 text-[12px] font-semibold text-emerald-300">
+              <span className="rounded-md border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 text-2xs font-semibold text-emerald-300">
                 Defaults Saved
               </span>
             )}
             <button
               type="button"
               onClick={resetDefaults}
-              className="rounded-md border border-zinc-600 bg-zinc-900/70 px-2.5 py-1 text-[12px] font-semibold text-zinc-200 transition-colors hover:border-zinc-500 hover:bg-zinc-800"
+              className="rounded-md border border-zinc-600 bg-zinc-900/70 px-2.5 py-1 text-2xs font-semibold text-zinc-200 transition-colors hover:border-zinc-500 hover:bg-zinc-800"
             >
               {scope === 'character' ? 'Clear Character Overrides' : 'Reset Global Defaults'}
             </button>
             <button
               type="button"
               onClick={resetEverything}
-              className="rounded-md border border-red-700/40 bg-red-950/25 px-2.5 py-1 text-[12px] font-semibold text-red-300 transition-colors hover:bg-red-900/30"
+              className="rounded-md border border-red-700/40 bg-red-950/25 px-2.5 py-1 text-2xs font-semibold text-red-300 transition-colors hover:bg-red-900/30"
             >
               Reset All
             </button>
@@ -333,7 +333,7 @@ export default function DefaultOptionsSettingsCard() {
                       e.stopPropagation();
                       clearCharacterOverride('topgear.globalAffixes');
                     }}
-                    className="text-[12px] font-semibold text-gold hover:text-gold/80"
+                    className="text-2xs font-semibold text-gold hover:text-gold/80"
                   >
                     Use Global
                   </button>
@@ -366,7 +366,7 @@ export default function DefaultOptionsSettingsCard() {
                       e.stopPropagation();
                       clearCharacterOverride('topgear.copyEnchants');
                     }}
-                    className="text-[12px] font-semibold text-gold hover:text-gold/80"
+                    className="text-2xs font-semibold text-gold hover:text-gold/80"
                   >
                     Use Global
                   </button>
@@ -391,7 +391,7 @@ export default function DefaultOptionsSettingsCard() {
                       e.stopPropagation();
                       clearCharacterOverride('topgear.maxUpgrade');
                     }}
-                    className="text-[12px] font-semibold text-gold hover:text-gold/80"
+                    className="text-2xs font-semibold text-gold hover:text-gold/80"
                   >
                     Use Global
                   </button>
@@ -416,7 +416,7 @@ export default function DefaultOptionsSettingsCard() {
                       e.stopPropagation();
                       clearCharacterOverride('topgear.catalyst');
                     }}
-                    className="text-[12px] font-semibold text-gold hover:text-gold/80"
+                    className="text-2xs font-semibold text-gold hover:text-gold/80"
                   >
                     Use Global
                   </button>
@@ -428,7 +428,7 @@ export default function DefaultOptionsSettingsCard() {
 
         <div className="card space-y-4 p-5">
           <div>
-            <p className="text-[15px] font-medium text-zinc-100">Drop Finder</p>
+            <p className="text-base font-medium text-zinc-100">Drop Finder</p>
             <p className="text-[14px] text-zinc-300">Configure default behavior for Drop Finder options.</p>
           </div>
 
@@ -442,7 +442,7 @@ export default function DefaultOptionsSettingsCard() {
                   <button
                     type="button"
                     onClick={() => clearCharacterOverride('dropfinder.upgradeMode')}
-                    className="text-[11px] font-semibold text-gold hover:text-gold/80"
+                    className="text-2xs font-semibold text-gold hover:text-gold/80"
                   >
                     Use Global
                   </button>
@@ -491,7 +491,7 @@ export default function DefaultOptionsSettingsCard() {
                           e.stopPropagation();
                           clearCharacterOverride(key);
                         }}
-                        className="text-[12px] font-semibold text-gold hover:text-gold/80"
+                        className="text-2xs font-semibold text-gold hover:text-gold/80"
                       >
                         Use Global
                       </button>
@@ -505,7 +505,7 @@ export default function DefaultOptionsSettingsCard() {
 
         <div className="card space-y-4 p-5">
           <div>
-            <p className="text-[15px] font-medium text-zinc-100">Fight Setup</p>
+            <p className="text-base font-medium text-zinc-100">Fight Setup</p>
             <p className="text-[14px] text-zinc-300">Configure fight style defaults.</p>
           </div>
 
@@ -525,7 +525,7 @@ export default function DefaultOptionsSettingsCard() {
                   <button
                     type="button"
                     onClick={() => clearCharacterOverride('fight.fightStyle')}
-                    className="text-[11px] font-semibold text-gold hover:text-gold/80"
+                    className="text-2xs font-semibold text-gold hover:text-gold/80"
                   >
                     Use Global
                   </button>
@@ -547,7 +547,7 @@ export default function DefaultOptionsSettingsCard() {
                     <button
                       type="button"
                       onClick={() => clearCharacterOverride('fight.fightLength')}
-                      className="text-[11px] font-semibold text-gold hover:text-gold/80"
+                      className="text-2xs font-semibold text-gold hover:text-gold/80"
                     >
                       Use Global
                     </button>
@@ -581,7 +581,7 @@ export default function DefaultOptionsSettingsCard() {
                     <button
                       type="button"
                       onClick={() => clearCharacterOverride('fight.targetCount')}
-                      className="text-[11px] font-semibold text-gold hover:text-gold/80"
+                      className="text-2xs font-semibold text-gold hover:text-gold/80"
                     >
                       Use Global
                     </button>
@@ -607,12 +607,12 @@ export default function DefaultOptionsSettingsCard() {
 
         <div className="card space-y-5 p-5">
           <div>
-            <p className="text-[15px] font-medium text-zinc-100">Consumables</p>
+            <p className="text-base font-medium text-zinc-100">Consumables</p>
             <p className="text-[14px] text-zinc-300">Default consumables for new simulations.</p>
           </div>
           <div className="grid gap-3 lg:grid-cols-2">
             <div className="space-y-2 rounded-md border border-border/70 bg-surface p-2.5">
-              <p className="text-[13px] font-semibold uppercase tracking-wider text-zinc-300">Flask</p>
+              <p className="text-xs font-semibold text-zinc-300">Flask</p>
               <ConsumableSelect
                 label={optionTitle('consumable.flask', 'Active Flask')}
                 value={defaults['consumable.flask']}
@@ -624,14 +624,14 @@ export default function DefaultOptionsSettingsCard() {
                 <button
                   type="button"
                   onClick={() => clearCharacterOverride('consumable.flask')}
-                  className="text-[11px] font-semibold text-gold hover:text-gold/80"
+                  className="text-2xs font-semibold text-gold hover:text-gold/80"
                 >
                   Use Global
                 </button>
               )}
             </div>
             <div className="space-y-2 rounded-md border border-border/70 bg-surface p-2.5">
-              <p className="text-[13px] font-semibold uppercase tracking-wider text-zinc-300">Potion</p>
+              <p className="text-xs font-semibold text-zinc-300">Potion</p>
               <ConsumableSelect
                 label={optionTitle('consumable.potion', 'Active Potion')}
                 value={defaults['consumable.potion']}
@@ -643,14 +643,14 @@ export default function DefaultOptionsSettingsCard() {
                 <button
                   type="button"
                   onClick={() => clearCharacterOverride('consumable.potion')}
-                  className="text-[11px] font-semibold text-gold hover:text-gold/80"
+                  className="text-2xs font-semibold text-gold hover:text-gold/80"
                 >
                   Use Global
                 </button>
               )}
             </div>
             <div className="space-y-2 rounded-md border border-border/70 bg-surface p-2.5">
-              <p className="text-[13px] font-semibold uppercase tracking-wider text-zinc-300">Augmentation Rune</p>
+              <p className="text-xs font-semibold text-zinc-300">Augmentation Rune</p>
               <ConsumableSelect
                 label={optionTitle('consumable.augmentation', 'Active Augmentation Rune')}
                 value={defaults['consumable.augmentation']}
@@ -662,14 +662,14 @@ export default function DefaultOptionsSettingsCard() {
                 <button
                   type="button"
                   onClick={() => clearCharacterOverride('consumable.augmentation')}
-                  className="text-[11px] font-semibold text-gold hover:text-gold/80"
+                  className="text-2xs font-semibold text-gold hover:text-gold/80"
                 >
                   Use Global
                 </button>
               )}
             </div>
             <div className="space-y-2 rounded-md border border-border/70 bg-surface p-2.5">
-              <p className="text-[13px] font-semibold uppercase tracking-wider text-zinc-300">Temporary Enchant</p>
+              <p className="text-xs font-semibold text-zinc-300">Temporary Enchant</p>
               <ConsumableSelect
                 label={optionTitle('consumable.temporaryEnchant', 'Main Hand Temporary Enchant')}
                 value={defaults['consumable.temporaryEnchant']}
@@ -681,14 +681,14 @@ export default function DefaultOptionsSettingsCard() {
                 <button
                   type="button"
                   onClick={() => clearCharacterOverride('consumable.temporaryEnchant')}
-                  className="text-[11px] font-semibold text-gold hover:text-gold/80"
+                  className="text-2xs font-semibold text-gold hover:text-gold/80"
                 >
                   Use Global
                 </button>
               )}
             </div>
             <div className="space-y-2 rounded-md border border-border/70 bg-surface p-2.5">
-              <p className="text-[13px] font-semibold uppercase tracking-wider text-zinc-300">Food</p>
+              <p className="text-xs font-semibold text-zinc-300">Food</p>
               <ConsumableSelect
                 label={optionTitle('consumable.food', 'Active Food Buff')}
                 value={defaults['consumable.food']}
@@ -700,7 +700,7 @@ export default function DefaultOptionsSettingsCard() {
                 <button
                   type="button"
                   onClick={() => clearCharacterOverride('consumable.food')}
-                  className="text-[11px] font-semibold text-gold hover:text-gold/80"
+                  className="text-2xs font-semibold text-gold hover:text-gold/80"
                 >
                   Use Global
                 </button>
@@ -711,7 +711,7 @@ export default function DefaultOptionsSettingsCard() {
 
         <div className="card space-y-3 p-5">
           <div>
-            <p className="text-[15px] font-medium text-zinc-100">Raid Buffs</p>
+            <p className="text-base font-medium text-zinc-100">Raid Buffs</p>
             <p className="text-[14px] text-zinc-300">Default raid buffs for normal sims.</p>
           </div>
           <RaidBuffGrid

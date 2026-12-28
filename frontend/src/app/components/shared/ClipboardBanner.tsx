@@ -14,7 +14,7 @@ export default function ClipboardBanner({ message, onDismiss }: ClipboardBannerP
         </div>
         <div className="min-w-0 flex-1">
           <p className="font-medium text-emerald-100">Clipboard pasted</p>
-          <p className="mt-1 text-[13px] leading-5 text-zinc-300">{message}</p>
+          <p className="mt-1 text-xs leading-5 text-zinc-300">{message}</p>
         </div>
         <button
           type="button"

@@ -365,7 +365,7 @@ export function StatWeightsPageContent({ forcedMode }: StatWeightsPageContentPro
                 step={50}
                 value={plotRange}
                 onChange={(e) => setPlotRange(Number(e.target.value) || 1000)}
-                className="w-full rounded-lg border border-border bg-surface px-2.5 py-2 text-sm text-zinc-200 focus:border-gold focus:outline-none"
+                className="input-field"
               />
             </label>
             <label className="space-y-1.5 text-xs text-zinc-400">
@@ -376,7 +376,7 @@ export function StatWeightsPageContent({ forcedMode }: StatWeightsPageContentPro
                 step={10}
                 value={plotStep}
                 onChange={(e) => setPlotStep(Number(e.target.value) || 100)}
-                className="w-full rounded-lg border border-border bg-surface px-2.5 py-2 text-sm text-zinc-200 focus:border-gold focus:outline-none"
+                className="input-field"
               />
             </label>
             <label className="space-y-1.5 text-xs text-zinc-400">
@@ -387,7 +387,7 @@ export function StatWeightsPageContent({ forcedMode }: StatWeightsPageContentPro
                 step={100}
                 value={plotIterations}
                 onChange={(e) => setPlotIterations(Number(e.target.value) || 2000)}
-                className="w-full rounded-lg border border-border bg-surface px-2.5 py-2 text-sm text-zinc-200 focus:border-gold focus:outline-none"
+                className="input-field"
               />
             </label>
             <div className="text-xs text-zinc-400 md:col-span-2">

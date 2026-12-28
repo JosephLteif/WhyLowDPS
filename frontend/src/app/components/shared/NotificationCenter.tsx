@@ -67,7 +67,7 @@ export default function NotificationCenter() {
       <button
         type="button"
         onClick={() => setIsOpen((open) => !open)}
-        className="relative inline-flex h-10 w-10 items-center justify-center rounded-md border border-white/10 bg-white/[0.04] text-zinc-300 transition-colors hover:bg-white/[0.1] hover:text-white sm:h-8 sm:w-8"
+        className="header-btn relative"
         title="Notifications"
         aria-label={unreadCount > 0 ? `Notifications, ${unreadCount} unread` : 'Notifications'}
         aria-expanded={isOpen}
@@ -75,7 +75,7 @@ export default function NotificationCenter() {
       >
         <Bell className="h-4 w-4" strokeWidth={2} />
         {unreadCount > 0 ? (
-          <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-gold px-1 text-[10px] font-bold leading-none text-black">
+          <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-gold px-1 text-2xs font-bold leading-none text-black">
             {unreadCount > 99 ? '99+' : unreadCount}
           </span>
         ) : null}
@@ -150,7 +150,7 @@ export default function NotificationCenter() {
                         {notification.description}
                       </span>
                     ) : null}
-                    <span className="mt-1 block text-[11px] text-zinc-400">
+                    <span className="mt-1 block text-2xs text-zinc-400">
                       {formatNotificationTime(notification.createdAt)}
                     </span>
                   </span>

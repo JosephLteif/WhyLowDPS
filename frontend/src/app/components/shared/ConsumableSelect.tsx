@@ -165,7 +165,7 @@ export default function ConsumableSelect({
   }, [options, qualityMaxByFamily, itemIcons]);
 
   return (
-    <div className="space-y-1.5 text-[13px] text-zinc-300">
+    <div className="space-y-1.5 text-xs text-zinc-300">
       <span className="block">{label}</span>
       <div ref={rootRef} className="relative">
         <div

@@ -165,7 +165,7 @@ export function DungeonCard({
             {displayedUpgrades.map((upgrade) => (
               <span
                 key={`${dungeon.id}-${upgrade.upgrade_level}`}
-                className="rounded bg-gold/10 px-2 py-0.5 text-[11px] text-gold"
+                className="rounded bg-gold/10 px-2 py-0.5 text-2xs text-gold"
               >
                 Score +{upgrade.upgrade_level} ({formatMs(upgrade.qualifying_duration)})
               </span>
@@ -179,7 +179,7 @@ export function DungeonCard({
 
         {dungeon.encounters && dungeon.encounters.length > 0 ? (
           <div className="mt-4">
-            <p className="text-xs font-semibold uppercase tracking-wide text-zinc-400">
+            <p className="text-xs font-semibold text-zinc-400">
               {encounterCount} encounters
             </p>
             <ul className="mt-4 space-y-2 text-sm text-zinc-200">

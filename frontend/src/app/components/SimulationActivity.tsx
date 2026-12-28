@@ -131,17 +131,17 @@ function CompactSimulationRow({
             <span className="flex items-center justify-between gap-2">
               <span className="truncate text-xs font-semibold text-zinc-100">{title}</span>
               {isQueued ? (
-                <span className="text-gold border-gold/20 bg-gold/[0.08] inline-flex shrink-0 items-center gap-1 rounded-full border px-1.5 py-0.5 text-[10px] font-semibold">
+                <span className="text-gold border-gold/20 bg-gold/[0.08] text-2xs inline-flex shrink-0 items-center gap-1 rounded-full border px-1.5 py-0.5 font-semibold">
                   <Clock3 className="h-3 w-3" strokeWidth={2} />
                   Queued
                 </span>
               ) : (
-                <span className="text-gold shrink-0 text-[11px] tabular-nums">
+                <span className="text-gold text-2xs shrink-0 tabular-nums">
                   {Math.round(progress)}%
                 </span>
               )}
             </span>
-            <span className="mt-0.5 block truncate text-[11px] text-zinc-400">
+            <span className="text-2xs mt-0.5 block truncate text-zinc-400">
               {simTypeLabel(simulation.simType)} · {detail}
             </span>
             <span className="mt-2 block h-1 overflow-hidden rounded-full bg-zinc-800">
@@ -416,7 +416,7 @@ export default function SimulationActivity() {
           <Activity className="text-gold h-4 w-4 shrink-0" strokeWidth={2} />
           <div className="min-w-0">
             <p className="truncate text-xs font-semibold text-zinc-100">Simulation progress</p>
-            <p className="text-[11px] text-zinc-400">
+            <p className="text-2xs text-zinc-400">
               {activeCount} active · {queuedCount} queued
             </p>
           </div>
@@ -424,7 +424,7 @@ export default function SimulationActivity() {
         <div className="flex items-center gap-1">
           <Link
             href="/queue"
-            className="text-gold hover:bg-gold/10 rounded-md px-2 py-1 text-[11px] font-semibold"
+            className="text-gold hover:bg-gold/10 text-2xs rounded-md px-2 py-1 font-semibold"
           >
             Manage queue
           </Link>

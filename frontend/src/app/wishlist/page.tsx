@@ -789,7 +789,7 @@ export default function WishlistPage() {
             id="roadmap-character"
             value={selectedOwnerKey}
             onChange={(event) => setSelectedOwnerKey(event.target.value)}
-            className="border-border bg-surface-2 rounded-lg border px-2 py-1.5 text-xs text-zinc-100"
+            className="field-sm"
           >
             {selectorOwners.map((owner) => (
               <option key={owner.key} value={owner.key}>

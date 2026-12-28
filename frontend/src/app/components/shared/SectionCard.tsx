@@ -21,8 +21,8 @@ export default function SectionCard({
       : `rounded border border-white/10 bg-black/20 p-3 ${className}`.trim();
   const headingClassName =
     variant === 'card'
-      ? `mb-4 text-xs font-bold tracking-wider text-zinc-400 uppercase ${titleClassName}`.trim()
-      : `mb-2 text-[11px] font-bold uppercase tracking-wide text-zinc-400 ${titleClassName}`.trim();
+      ? `mb-4 text-xs font-bold text-zinc-400 ${titleClassName}`.trim()
+      : `mb-2 text-2xs font-bold text-zinc-400 ${titleClassName}`.trim();
 
   return (
     <div className={containerClassName}>

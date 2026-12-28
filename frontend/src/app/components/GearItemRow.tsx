@@ -103,10 +103,10 @@ export default function GearItemRow({
   limitWarning,
   dimmed = false,
   reverse = false,
-  iconSize = 32,
+  iconSize = 40,
 }: GearItemRowProps) {
   const hasLeadingControl = showCheckbox && (selectable || equipped);
-  const detailsIndentClass = hasLeadingControl ? 'pl-[1.875rem]' : 'pl-0';
+  const detailsIndentClass = hasLeadingControl ? 'pl-7' : 'pl-0';
   const mainIconUrl = getIconUrl(icon);
   const textAlignClass = reverse ? 'text-right' : '';
   const detailParts = reverse ? [...(details || [])].reverse() : details || [];
@@ -119,18 +119,18 @@ export default function GearItemRow({
           <input type="checkbox" checked={checked} onChange={onToggle} className="peer sr-only" />
           {showCheckbox && (
             <div
-              className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-[3px] border transition-all ${
-                checked ? 'border-gold bg-gold' : 'border-zinc-600 group-hover:border-zinc-500'
+              className={`mt-0.5 flex h-[1.125rem] w-[1.125rem] shrink-0 items-center justify-center rounded-[5px] border transition-colors peer-focus-visible:ring-2 peer-focus-visible:ring-gold/60 ${
+                checked ? 'border-gold bg-gold' : 'border-zinc-500 bg-surface-2 group-hover:border-zinc-300'
               }`}
             >
               {checked && (
-                <Check className="h-3 w-3 text-black" strokeWidth={2} />
+                <Check className="h-3 w-3 text-bg" strokeWidth={3.5} />
               )}
             </div>
           )}
         </>
       ) : equipped && showCheckbox ? (
-        <div className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-[3px] bg-white/10">
+        <div className="mt-0.5 flex h-[1.125rem] w-[1.125rem] shrink-0 items-center justify-center rounded-[5px] bg-white/10">
           <Check className="h-3 w-3 text-white/40" strokeWidth={2} />
         </div>
       ) : null}
@@ -140,12 +140,12 @@ export default function GearItemRow({
         <a
           href={href}
           data-wowhead={wowheadData}
-          className={`mt-0.5 shrink-0 overflow-hidden rounded ${
+          className={`mt-0.5 shrink-0 overflow-hidden rounded-md ${
             vault
               ? 'ring-2 ring-violet-400/70'
               : catalyst
                 ? 'ring-2 ring-purple-400/70'
-                : 'ring-1 ring-white/5'
+                : 'ring-1 ring-white/10'
           }`}
           style={{ width: iconSize, height: iconSize }}
           target="_blank"
@@ -170,12 +170,12 @@ export default function GearItemRow({
         </a>
       ) : (
         <div
-          className={`mt-0.5 shrink-0 overflow-hidden rounded ${
+          className={`mt-0.5 shrink-0 overflow-hidden rounded-md ${
             vault
               ? 'ring-2 ring-violet-400/70'
               : catalyst
                 ? 'ring-2 ring-purple-400/70'
-                : 'ring-1 ring-white/5'
+                : 'ring-1 ring-white/10'
           }`}
           style={{ width: iconSize, height: iconSize }}
         >

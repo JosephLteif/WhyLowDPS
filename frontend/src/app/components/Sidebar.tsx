@@ -291,7 +291,7 @@ export default function Sidebar() {
         </nav>
 
         <div className={`border-border border-t pt-2 ${isRail ? 'mx-1.5' : 'mx-3'}`}>
-          {hasAccount &&
+          {(hasAccount || lightMode) &&
             (isRail ? (
               <SidebarRailLink
                 page={SETTINGS_PAGE}

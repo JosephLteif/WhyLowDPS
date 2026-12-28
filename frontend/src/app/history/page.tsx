@@ -246,7 +246,6 @@ function SimRow({
               });
             }}
             onClick={(e) => e.stopPropagation()}
-            className="border-border bg-surface-2 text-gold focus:ring-gold h-4 w-4 rounded"
             aria-label={`Select ${describeSim(sim)}`}
           />
         </div>
@@ -282,7 +281,7 @@ function SimRow({
           className={`h-1.5 w-1.5 shrink-0 rounded-full ${STATUS_COLORS[sim.status] || STATUS_COLORS.pending}`}
         />
         {!compact && (
-          <span className="bg-gold/[0.08] text-gold text-2xs hidden w-[80px] shrink-0 rounded-md px-2 py-0.5 text-center font-medium lg:inline-block">
+          <span className="bg-gold/[0.08] text-gold text-2xs hidden w-32 shrink-0 rounded-md px-2 py-0.5 text-center font-medium lg:inline-block">
             {SIM_TYPE_LABELS[sim.sim_type] || sim.sim_type}
           </span>
         )}
@@ -528,12 +527,11 @@ function BatchGroup({
             });
           }}
           onClick={(e) => e.stopPropagation()}
-          className="border-border bg-surface-2 text-gold focus:ring-gold h-4 w-4 shrink-0 rounded"
           aria-label={`Select ${entry.sims.length} sims of ${first?.player_name || 'this character'}`}
         />
         <ChevronIcon open={isOpen} />
 
-        <span className="bg-gold/[0.08] text-gold text-2xs hidden w-[80px] shrink-0 rounded-md px-2 py-0.5 text-center font-medium lg:inline-block">
+        <span className="bg-gold/[0.08] text-gold text-2xs hidden w-32 shrink-0 rounded-md px-2 py-0.5 text-center font-medium lg:inline-block">
           {simType}
         </span>
 
@@ -1003,7 +1001,7 @@ export default function HistoryPage() {
             </label>
             <select
               id="history-character-filter"
-              className="border-border bg-surface-2 focus:border-gold w-full min-w-0 rounded-lg border px-2 py-1.5 text-xs text-zinc-200 focus:outline-none xl:w-48"
+              className="field-sm w-full min-w-0 xl:w-48"
               value={character ? encodeHistoryCharacterFilter(character) : 'all'}
               onChange={(e) => {
                 setCharacter(decodeHistoryCharacterFilter(e.target.value));
@@ -1026,7 +1024,7 @@ export default function HistoryPage() {
             </label>
             <select
               id="history-pin-filter"
-              className="border-border bg-surface-2 focus:border-gold w-full min-w-0 rounded-lg border px-2 py-1.5 text-xs text-zinc-200 focus:outline-none xl:w-28"
+              className="field-sm w-full min-w-0 xl:w-28"
               value={pinFilter}
               onChange={(e) => {
                 const val = e.target.value as 'all' | 'pinned' | 'unpinned';
@@ -1048,7 +1046,7 @@ export default function HistoryPage() {
             </label>
             <select
               id="history-sim-type-filter"
-              className="border-border bg-surface-2 focus:border-gold w-full min-w-0 rounded-lg border px-2 py-1.5 text-xs text-zinc-200 focus:outline-none xl:w-40"
+              className="field-sm w-full min-w-0 xl:w-40"
               value={simTypeFilter}
               onChange={(e) => setSimTypeFilter(e.target.value)}
             >
@@ -1065,7 +1063,7 @@ export default function HistoryPage() {
               htmlFor="history-max-jobs"
               className="text-right text-xs whitespace-nowrap text-zinc-400"
             >
-              Keep last:
+              Keep last
             </label>
             <input
               id="history-max-jobs"
@@ -1073,7 +1071,7 @@ export default function HistoryPage() {
               value={maxJobs}
               onChange={(e) => setMaxJobs(parseInt(e.target.value) || 0)}
               onBlur={(e) => handleMaxJobsChange(e.target.value)}
-              className="border-border bg-surface-2 focus:border-gold w-16 rounded-lg border px-1.5 py-1 text-xs text-zinc-300 focus:outline-none"
+              className="field-sm w-16"
             />
           </div>
           <div className="relative min-w-0">
@@ -1083,16 +1081,16 @@ export default function HistoryPage() {
             <input
               aria-label="Search history"
               type="text"
-              placeholder="Search history..."
+              placeholder="Search history"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="border-border bg-surface-2 focus:border-gold w-full rounded-md border py-1.5 pr-3 pl-8 text-xs text-zinc-200 placeholder:text-zinc-500 focus:outline-none xl:w-48"
+              className="field-sm w-full pl-8 xl:w-48"
             />
           </div>
           {sims.length > 0 && (
             <button
               onClick={handleClear}
-              className="w-full rounded-lg bg-red-500/10 px-3 py-1.5 text-xs font-medium text-red-400 transition-colors hover:bg-red-500/20 xl:ml-auto xl:w-auto"
+              className="h-10 w-full rounded-lg bg-red-500/10 px-3 text-xs font-semibold text-red-300 transition-colors hover:bg-red-500/20 sm:h-8 xl:ml-auto xl:w-auto"
             >
               Clear all
             </button>
@@ -1138,7 +1136,6 @@ export default function HistoryPage() {
                   el.indeterminate = !allVisibleSelected && someVisibleSelected;
                 }}
                 onChange={(e) => handleToggleSelectAllVisible(e.target.checked)}
-                className="border-border bg-surface-2 text-gold focus:ring-gold h-4 w-4 rounded"
               />
               Select all visible
             </label>
@@ -1167,7 +1164,6 @@ export default function HistoryPage() {
                         });
                       }}
                       aria-label={`Select all simulations from ${group}`}
-                      className="border-border bg-surface-2 text-gold focus:ring-gold h-4 w-4 shrink-0 rounded"
                     />
                     <span className="truncate">{group}</span>
                     <span className="ml-auto shrink-0 text-xs font-normal tracking-normal text-zinc-400 normal-case">

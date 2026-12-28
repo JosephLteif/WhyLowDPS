@@ -101,7 +101,7 @@ export default function LocalBackupSection() {
         </div>
       </div>
       <div className="mt-5 max-w-3xl space-y-3">
-        <label className="block text-xs font-semibold uppercase tracking-wide text-zinc-400" htmlFor="backup-path">
+        <label className="block text-xs font-semibold text-zinc-400" htmlFor="backup-path">
           Backup path
         </label>
         <input

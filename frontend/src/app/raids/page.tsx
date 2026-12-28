@@ -219,7 +219,7 @@ export default function RaidsPage() {
           <select
             value={effectiveExpansionId ?? ''}
             onChange={(event) => setSelectedExpansionId(Number(event.currentTarget.value) || null)}
-            className="w-full rounded-lg border border-white/15 bg-zinc-900 px-3 py-2 text-sm font-medium tracking-normal text-zinc-100 normal-case sm:w-auto sm:min-w-56"
+            className="input-field w-full sm:w-auto sm:min-w-56"
           >
             {expansionIds.length === 0 ? <option value="">No expansions available</option> : null}
             {expansionIds.map((id) => (

@@ -49,7 +49,7 @@ export default function UpgradeSimulationModeSelector({
         <button
           type="button"
           onClick={() => setOpen(!open)}
-          className="input-field flex w-full items-center justify-between text-[15px] font-medium"
+          className="input-field flex w-full items-center justify-between text-base font-medium"
         >
           <span>{activeLabel}</span>
           <ChevronDown
@@ -73,9 +73,9 @@ export default function UpgradeSimulationModeSelector({
                     : 'text-zinc-200 hover:bg-white/[0.04] hover:text-white'
                 }`}
               >
-                <span className="text-[15px]">{mode.label}</span>
+                <span className="text-base">{mode.label}</span>
                 <span
-                  className={`mt-0.5 text-[13px] ${
+                  className={`mt-0.5 text-xs ${
                     mode.value === value ? 'text-gold/90' : 'text-zinc-300'
                   }`}
                 >
@@ -86,7 +86,7 @@ export default function UpgradeSimulationModeSelector({
           </div>
         )}
       </div>
-      {showDescription && activeDescription && <p className="text-[13px] text-zinc-300">{activeDescription}</p>}
+      {showDescription && activeDescription && <p className="text-xs text-zinc-300">{activeDescription}</p>}
     </div>
   );
 }

@@ -4,6 +4,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
 use super::types::SimOptions;
+use crate::expansion_traits;
 use crate::log_buffer::LogBuffer;
 use crate::models::{Job, JobStatus};
 use crate::result_parser;
@@ -604,12 +605,13 @@ pub(super) fn spawn_staged_sim(
         let jid_logs = job_id.clone();
         let unknown_items = Arc::new(Mutex::new(BTreeSet::new()));
         let unknown_items_seen = unknown_items.clone();
+        let prepared = expansion_traits::guard::prepare(&simc_input, &expansion_traits::current());
         match simc_runner::run_simc_staged(
             &simc,
             &job_id,
-            &simc_input,
+            &prepared.input,
             &options,
-            combo_count,
+            prepared.remaining_combos(combo_count),
             move |pct, stage, detail| {
                 store_progress.update_progress(&jid_progress, pct, stage, detail);
             },
@@ -664,6 +666,12 @@ pub(super) fn spawn_staged_sim(
 
                 inject_realm(&mut parsed, &simc_input);
                 inject_skipped_items(&mut parsed, &simc_input, &unknown_items.lock().unwrap());
+                expansion_traits::guard::annotate_result(
+                    &mut parsed,
+                    combo_meta_val.as_ref(),
+                    prepared.notice,
+                    output.without_expansion_traits,
+                );
                 let result_str = serde_json::to_string(&parsed).unwrap_or_default();
                 let raw_str = serde_json::to_string(&output.json).ok();
                 store.set_result(&job_id, result_str, raw_str);
@@ -713,10 +721,11 @@ pub(super) fn spawn_direct_sim(
         let unknown_items = Arc::new(Mutex::new(BTreeSet::new()));
         let unknown_items_seen = unknown_items.clone();
 
+        let prepared = expansion_traits::guard::prepare(&simc_input, &expansion_traits::current());
         match simc_runner::run_simc(
             &simc,
             &job_id,
-            &simc_input,
+            &prepared.input,
             &options,
             move |current, total| {
                 let pct = 20 + ((current as f64 / total as f64) * 80.0) as u8;
@@ -756,6 +765,12 @@ pub(super) fn spawn_direct_sim(
                 }
                 inject_realm(&mut parsed, &simc_input);
                 inject_skipped_items(&mut parsed, &simc_input, &unknown_items.lock().unwrap());
+                expansion_traits::guard::annotate_result(
+                    &mut parsed,
+                    None,
+                    prepared.notice,
+                    output.without_expansion_traits,
+                );
                 let result_str = serde_json::to_string(&parsed).unwrap_or_default();
                 let raw_str = serde_json::to_string(&output.json).ok();
                 store.set_result(&job_id, result_str, raw_str);

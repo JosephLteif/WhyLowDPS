@@ -19,12 +19,15 @@ These follow the synced Raidbots data and need no edits for a new season:
 - raid loot ranks (`itemSequenceLevel`) and fixed Mythic drops above the top track
 - seasonal item boosts (`boostUpgrades` in `seasons.json`)
 - the season shown first on the Raids and Dungeons pages
+- the Omnium Folio: its choices, and hiding it everywhere once the feed stops listing it
 
 These are game rules that the feed does not publish. Check them when a season starts:
 
 - end-of-dungeon and Great Vault ranks per key level, in `generated_season_config`
   (`backend/core/src/item_db/loader.rs`)
 - Mythic Dungeon Tools dungeon indexes, in `frontend/src/lib/mdt-parser.ts`
+- only if a new trait system replaces the Omnium Folio: its feed file, SimC option and fallback name, in
+  `backend/core/src/expansion_traits/mod.rs`. Nothing needs to change when the current one is just removed
 
 ### Try A Season Before It Is Live
 

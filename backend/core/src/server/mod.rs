@@ -201,6 +201,7 @@ fn public_light_mode_request(req: &ServiceRequest) -> bool {
                 | "/api/item-info/batch"
                 | "/api/max-upgrade-ilevels"
                 | "/api/top-gear/combo-count"
+                | "/api/top-gear/expansion-traits"
                 | "/api/top-gear/sim"
                 | "/api/upgrade-compare/combo-count"
                 | "/api/upgrade-compare/prepare"
@@ -1287,6 +1288,10 @@ pub async fn start_with_storage_bind_options_and_simc_runtime(
                 .route(
                     "/api/top-gear/combo-count",
                     web::post().to(sim_handlers::get_top_gear_combo_count),
+                )
+                .route(
+                    "/api/top-gear/expansion-traits",
+                    web::post().to(sim_handlers::get_expansion_trait_choices),
                 )
                 .route(
                     "/api/droptimizer/sim",

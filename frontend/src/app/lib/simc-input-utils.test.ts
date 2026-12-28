@@ -4,10 +4,18 @@ import {
   normalizeClipboardTextPayload,
   splitSimcProfiles,
   validateChecksum,
+  hasTalents,
 } from './simc-input-utils';
 import { SAMPLE_CHARACTER_SIMC } from './sample-character';
 
 describe('simc input utilities', () => {
+  it('finds talents in one string or split by tree', () => {
+    expect(hasTalents('mage="A"\ntalents=CAEA')).toBe(true);
+    expect(hasTalents('mage="A"\nclass_talents=1:1\nspec_talents=2:1')).toBe(true);
+    expect(hasTalents('mage="A"\ntalents=\nspec=frost')).toBe(false);
+    expect(hasTalents('mage="A"\n# talents=CAEA')).toBe(false);
+  });
+
   it('warns about a cut-off export but not a full one', () => {
     expect(missingGearWarning(SAMPLE_CHARACTER_SIMC)).toBeNull();
     const cutOff = SAMPLE_CHARACTER_SIMC.split('\n').slice(0, 11).join('\n');

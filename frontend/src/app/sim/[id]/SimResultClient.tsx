@@ -55,6 +55,7 @@ import { simResultHref } from '../../lib/routes';
 import { simulationTypeRoute } from '../../lib/simulation-routes';
 import { buildCharacterBackgroundUrl } from '../../lib/profile-format';
 import SkippedItemsWarning from '../../components/SkippedItemsWarning';
+import { hasTalents } from '../../lib/simc-input-utils';
 import { simulationEndTitle, trackSimulations, simTypeLabel } from '../../lib/sim-tracking';
 import {
   getSimReturnTarget,
@@ -1604,7 +1605,7 @@ export default function SimResultClient({ initialJob, shared = false }: SimResul
           </DpsHeroCard>
           {job.sim_type === 'quick' && !shared && (
             <p className="text-sm text-zinc-300">
-              {job.simc_input && !/^\s*talents\s*=\s*\S/m.test(job.simc_input)
+              {job.simc_input && !hasTalents(job.simc_input)
                 ? 'This character has no talents, so its DPS is low. '
                 : ''}
               Looking for more DPS? Compare your items in{' '}

@@ -6,6 +6,10 @@ The format is based on Keep a Changelog and this project uses semantic versionin
 
 ## [Unreleased]
 
+No unreleased changes yet.
+
+## [6.3.1] - 2026-12-29
+
 ### Added
 
 - Added leaving equipped items out of Top Gear. Untick one and no combination uses it. It is still used when

@@ -31,11 +31,7 @@ import {
 import { characterHref } from '../lib/routes';
 import { useDismissOnOutside } from '../lib/useDismissOnOutside';
 import DesktopWindowTitleBar from './DesktopWindowTitleBar';
-import {
-  CHANGELOG_OPEN_EVENT,
-  CHANGELOG_STATUS_EVENT,
-  isChangelogUnread,
-} from './ChangelogPopup';
+import { CHANGELOG_OPEN_EVENT, CHANGELOG_STATUS_EVENT, isChangelogUnread } from './ChangelogPopup';
 import { COMMAND_PALETTE_OPEN_EVENT } from './CommandPalette';
 import NotificationCenter from './shared/NotificationCenter';
 import { useGuidedTour } from './GuidedTour';
@@ -126,7 +122,7 @@ function RecentCharacterSearchDropdown({
 
   return (
     <div className="border-border bg-surface-2 absolute top-full right-0 left-0 z-50 mt-2 overflow-hidden rounded-lg border shadow-2xl">
-      <div className="border-border border-b px-3 py-2 text-2xs font-semibold text-zinc-400">
+      <div className="border-border text-2xs border-b px-3 py-2 font-semibold text-zinc-400">
         Recent characters
       </div>
       <div className="p-1">
@@ -141,7 +137,7 @@ function RecentCharacterSearchDropdown({
             <span className="min-w-0 truncate text-xs font-medium text-zinc-200">
               {search.name}
             </span>
-            <span className="ml-3 shrink-0 text-2xs text-zinc-400">
+            <span className="text-2xs ml-3 shrink-0 text-zinc-400">
               {search.realmName || search.realm} · {search.region.toUpperCase()}
             </span>
           </button>
@@ -181,6 +177,11 @@ export default function TopHeader() {
   const pickRealm = (region: string, realm: string) => {
     setPickedRegion(region);
     setPickedRealm({ region, realm });
+  };
+  const typeCharacterName = (name: string) => {
+    setCharacterName(name);
+    // Keep the realm on screen, so a default that loads later cannot change the search.
+    if (name && characterRealm) pickRealm(characterRegion, characterRealm);
   };
   const [recentCharacterSearches, setRecentCharacterSearches] = useState<RecentCharacterSearch[]>(
     []
@@ -264,7 +265,8 @@ export default function TopHeader() {
       try {
         const res = await fetchJsonCached<{ character?: CharacterHome | null }>(
           `${API_URL}/api/bnet/user/last-played`,
-          { ttl: 600000 }
+          // Asks Blizzard about every character, so it takes longer than most requests.
+          { ttl: 600000, init: { timeoutMs: 30000 } }
         );
         if (!cancelled) setLastPlayedCharacter(res?.character ?? null);
       } catch {}
@@ -418,7 +420,7 @@ export default function TopHeader() {
               <input
                 type="text"
                 value={characterName}
-                onChange={(e) => setCharacterName(e.target.value)}
+                onChange={(e) => typeCharacterName(e.target.value)}
                 onFocus={() => setIsRecentSearchOpen(true)}
                 placeholder="Character"
                 className="field-sm flex-1"
@@ -451,10 +453,7 @@ export default function TopHeader() {
                   ))
                 )}
               </select>
-              <button
-                type="submit"
-                className="header-btn px-3"
-              >
+              <button type="submit" className="header-btn px-3">
                 Go
               </button>
               {isRecentSearchOpen && (
@@ -483,7 +482,7 @@ export default function TopHeader() {
               >
                 <Search className="h-3.5 w-3.5" strokeWidth={2} />
                 <span className="hidden md:inline">App search</span>
-                <kbd className="hidden font-sans text-2xs font-medium text-zinc-400 xl:inline">
+                <kbd className="text-2xs hidden font-sans font-medium text-zinc-400 xl:inline">
                   Ctrl K
                 </kbd>
               </button>
@@ -588,9 +587,7 @@ export default function TopHeader() {
                             {user.battletag.trim().charAt(0).toUpperCase() || '?'}
                           </div>
                           <div className="min-w-0">
-                            <p className="text-2xs font-semibold text-zinc-400">
-                              BattleTag
-                            </p>
+                            <p className="text-2xs font-semibold text-zinc-400">BattleTag</p>
                             <p className="truncate text-sm font-semibold text-zinc-100">
                               {user.battletag}
                             </p>
@@ -677,10 +674,7 @@ export default function TopHeader() {
                   ) : null}
                 </div>
               ) : (
-                <button
-                  onClick={handleLoginClick}
-                  className="header-btn px-3 whitespace-nowrap"
-                >
+                <button onClick={handleLoginClick} className="header-btn px-3 whitespace-nowrap">
                   <BattleNetIcon className="h-4 w-4 text-[#148eff]" />
                   Sign in with Battle.net
                 </button>
@@ -697,7 +691,7 @@ export default function TopHeader() {
             <input
               type="text"
               value={characterName}
-              onChange={(e) => setCharacterName(e.target.value)}
+              onChange={(e) => typeCharacterName(e.target.value)}
               onFocus={() => setIsRecentSearchOpen(true)}
               placeholder="Character"
               className="field-sm flex-1"
@@ -730,10 +724,7 @@ export default function TopHeader() {
                 ))
               )}
             </select>
-            <button
-              type="submit"
-              className="header-btn px-3"
-            >
+            <button type="submit" className="header-btn px-3">
               Go
             </button>
             {isRecentSearchOpen && (

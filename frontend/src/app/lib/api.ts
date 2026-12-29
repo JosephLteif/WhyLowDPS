@@ -594,7 +594,7 @@ export async function fetchJsonCached<T>(
   options?: {
     ttl?: number;
     usePersistentCache?: boolean;
-    init?: RequestInit;
+    init?: FetchJsonInit;
   }
 ): Promise<T> {
   const { ttl = 300000, usePersistentCache = false, init } = options || {};

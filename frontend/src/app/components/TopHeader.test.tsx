@@ -1,11 +1,11 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
   push: vi.fn(),
   character: null as { region: string; realm: string; name: string } | null,
-  lastPlayed: null as { region: string; realm: string; name: string } | null,
+  lastPlayed: null as unknown,
 }));
 
 const nothing = vi.hoisted(() => () => ({ default: () => null }));
@@ -33,7 +33,7 @@ vi.mock('./CommandPalette', () => ({ COMMAND_PALETTE_OPEN_EVENT: 'palette' }));
 vi.mock('../lib/api', () => ({
   API_URL: '',
   fetchJsonCached: async (url: string) => {
-    if (url.includes('/user/last-played')) return { character: mocks.lastPlayed };
+    if (url.includes('/user/last-played')) return { character: await mocks.lastPlayed };
     if (url.includes('/user/characters')) {
       return {
         characters: [
@@ -83,6 +83,20 @@ describe('TopHeader character search', () => {
 
     await waitFor(() => expect(realm()).toHaveValue('kazzak'));
     expect(region()).toHaveValue('eu');
+  });
+
+  it('keeps the realm once a name is typed, even when the last played one arrives later', async () => {
+    const user = userEvent.setup();
+    let arrive: (character: unknown) => void = () => {};
+    mocks.lastPlayed = new Promise((resolve) => (arrive = resolve));
+    render(<TopHeader />);
+    await waitFor(() => expect(realm()).toHaveValue('kazzak'));
+
+    await user.type(screen.getAllByLabelText('Character name')[0], 'Some');
+    await act(async () => arrive({ region: 'us', realm: 'illidan', name: 'Played' }));
+
+    expect(region()).toHaveValue('eu');
+    expect(realm()).toHaveValue('kazzak');
   });
 
   it('searches a realm from the region that was picked', async () => {

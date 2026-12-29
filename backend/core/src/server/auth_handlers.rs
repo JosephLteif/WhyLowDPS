@@ -1554,7 +1554,12 @@ async fn fetch_account_characters(
             "https://{}.api.blizzard.com/profile/user/wow?namespace={}&locale=en_US",
             region, namespace
         );
-        let resp = client.get(&url).bearer_auth(access_token).send().await;
+        let resp = client
+            .get(&url)
+            .bearer_auth(access_token)
+            .timeout(std::time::Duration::from_secs(8))
+            .send()
+            .await;
 
         match resp {
             Ok(res) if res.status().is_success() => {
@@ -1704,6 +1709,9 @@ fn most_recently_played(
         })
 }
 
+/// How long to wait for all profiles together. The app gives up on the whole request after 30 s.
+const PROFILES_DEADLINE: std::time::Duration = std::time::Duration::from_secs(8);
+
 async fn fetch_character_profile(
     client: &reqwest::Client,
     access_token: &str,
@@ -1762,7 +1770,8 @@ pub async fn get_last_played_character(
         Ok(characters) => characters,
         Err(err) => return HttpResponse::InternalServerError().json(json!({"error": err})),
     };
-    let profiles: Vec<_> = stream::iter(characters)
+    let character_count = characters.len();
+    let answers: Vec<_> = stream::iter(characters)
         .map(|character| {
             let (client, access_token) = (&client, &access_token);
             async move {
@@ -1772,19 +1781,25 @@ pub async fn get_last_played_character(
             }
         })
         .buffer_unordered(8)
-        .filter_map(|result| async move { result })
+        // One slow profile should not hold back the others.
+        .take_until(Box::pin(tokio::time::sleep(PROFILES_DEADLINE)))
         .collect()
         .await;
+    let is_complete = answers.len() == character_count;
+    let profiles: Vec<_> = answers.into_iter().flatten().collect();
 
     let Some(character) = most_recently_played(profiles) else {
         // Possibly a Blizzard outage: use the last known answer and look again next time.
         let last_known = cached.map(|value| value["character"].clone());
         return HttpResponse::Ok().json(json!({"character": last_known}));
     };
-    store.set_cache(
-        &cache_key,
-        json!({"checked_at": now, "character": character}).to_string(),
-    );
+    // A partial answer may have missed the newest login, so look again next time.
+    if is_complete {
+        store.set_cache(
+            &cache_key,
+            json!({"checked_at": now, "character": character}).to_string(),
+        );
+    }
     HttpResponse::Ok().json(json!({"character": character}))
 }
 

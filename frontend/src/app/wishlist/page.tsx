@@ -11,12 +11,13 @@ import {
   buildGearItemUid,
   slotCandidatesFromWishlistSlot,
   slotFromInventoryType,
+  wishlistSlotLabel,
 } from '../lib/gear-utils';
 import { sourceTypeText } from '../lib/drop-source-kinds';
 import { getRoadmapStatus, type RoadmapStatus, type RoadmapStatusResult } from '../lib/roadmap';
 import { QUALITY_COLORS, useItemInfo } from '../lib/useItemInfo';
 import { useWowheadTooltips } from '../lib/useWowheadTooltips';
-import { SLOT_LABELS, type ResolveGearResponse, type ResolvedItem } from '../lib/types';
+import type { ResolveGearResponse, ResolvedItem } from '../lib/types';
 import { setSimAgainState } from '../lib/sim-return';
 import { parseCharacterInfo } from '../../lib/simc-parser';
 import type { Instance } from '../drop-finder/types';
@@ -76,13 +77,6 @@ function slotCandidates(item: WishlistItem): string[] {
 function groupLabel(item: WishlistItem): string {
   if (item.roadmap_source === 'owned-upgrade') return 'Crest upgrades';
   return item.instance_name || sourceTypeText(item.source_type || '') || 'Other';
-}
-
-function slotGroupLabel(item: WishlistItem): string {
-  const slot = slotCandidates(item)[0];
-  // Rings and trinkets fit either slot, so leave out the number.
-  if (slot) return (SLOT_LABELS[slot] || slot).replace(/ \d$/, '');
-  return (item.wishlist_slot || '').replace(/[_-]+/g, ' ').trim() || 'Other';
 }
 
 async function resolveSimcInputForOwner(opts: {
@@ -471,7 +465,7 @@ export default function WishlistPage() {
     (entries: { entry: WishlistItem; status: RoadmapStatusResult }[]) => {
       const map = new Map<string, { entry: WishlistItem; status: RoadmapStatusResult }[]>();
       for (const item of entries) {
-        const key = groupBy === 'slot' ? slotGroupLabel(item.entry) : groupLabel(item.entry);
+        const key = groupBy === 'slot' ? wishlistSlotLabel(item.entry) : groupLabel(item.entry);
         const list = map.get(key) || [];
         list.push(item);
         map.set(key, list);
@@ -508,8 +502,8 @@ export default function WishlistPage() {
                   status={itemStatus}
                   itemInfo={itemInfoMap[entry.item_id]}
                   instances={instances}
-                  slotName={groupBy === 'slot' ? undefined : slotGroupLabel(entry)}
-                  hidePlace={groupBy === 'instance'}
+                  slotName={groupBy === 'slot' ? undefined : wishlistSlotLabel(entry)}
+                  heading={group}
                   onToggle={(completed) => {
                     if (!entry.roadmap_id) return;
                     setRoadmapCompleted(entry.roadmap_id, completed, selectedOwnerKey);

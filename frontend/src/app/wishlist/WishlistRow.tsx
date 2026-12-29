@@ -14,8 +14,8 @@ interface WishlistRowProps {
   instances: Instance[];
   /** Left out when the heading above already names the slot. */
   slotName?: string;
-  /** The heading above already names the dungeon or raid. */
-  hidePlace?: boolean;
+  /** The heading above the row. A badge with the same name is left out. */
+  heading?: string;
   onToggle: (completed: boolean) => void;
   onRemove: () => void;
 }
@@ -26,7 +26,7 @@ export default function WishlistRow({
   itemInfo,
   instances,
   slotName,
-  hidePlace = false,
+  heading,
   onToggle,
   onRemove,
 }: WishlistRowProps) {
@@ -42,9 +42,7 @@ export default function WishlistRow({
   const wowheadExtra = getWowheadData(bonusIds, ilevel);
   const sourceTags: SourceTagLink[] = isUpgrade
     ? [{ text: 'Crest upgrade', path: '/upgrade-compare' }]
-    : visibleSourceTagLinks(entry, instances).filter(
-        (tag) => !hidePlace || tag.text !== entry.instance_name?.trim()
-      );
+    : visibleSourceTagLinks(entry, instances).filter((tag) => tag.text !== heading?.trim());
 
   return (
     <li className="flex items-center gap-4 px-4 py-2.5 transition-colors hover:bg-white/[0.05]">

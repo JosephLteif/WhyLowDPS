@@ -2,6 +2,7 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import type { ComponentProps } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import type { WishlistItem } from '../lib/wishlist';
+import { wishlistSlotLabel } from '../lib/gear-utils';
 import WishlistRow from './WishlistRow';
 
 const push = vi.fn();
@@ -41,7 +42,14 @@ describe('WishlistRow', () => {
   });
 
   it('leaves the place out when the heading names it', () => {
-    expect(show({ hidePlace: true }).row).toHaveTextContent("Primordial RobeChestiLvl 311Rav'i");
+    expect(show({ heading: 'Altar of Fangs' }).row).toHaveTextContent(
+      "Primordial RobeChestiLvl 311Rav'i"
+    );
+  });
+
+  it('does not repeat a heading that is not a place', () => {
+    const crafted = { ...entry, source_type: 'Crafted', instance_name: '', encounter: '' };
+    expect(show({ entry: crafted, heading: 'Crafted' }).row).not.toHaveTextContent('Crafted');
   });
 
   it('completes and reopens an item with its checkbox', () => {
@@ -67,5 +75,16 @@ describe('WishlistRow', () => {
     const { onRemove } = show();
     fireEvent.click(screen.getByRole('button', { name: 'Remove Primordial Robe from wishlist' }));
     expect(onRemove).toHaveBeenCalledOnce();
+  });
+});
+
+describe('wishlistSlotLabel', () => {
+  it('keeps an off-hand weapon in the off hand', () => {
+    expect(wishlistSlotLabel({ wishlist_slot: 'off_hand', inventory_type: 13 })).toBe('Off Hand');
+  });
+
+  it('falls back to the inventory type and leaves out ring numbers', () => {
+    expect(wishlistSlotLabel({ inventory_type: 13 })).toBe('Main Hand');
+    expect(wishlistSlotLabel({ inventory_type: 11 })).toBe('Ring');
   });
 });

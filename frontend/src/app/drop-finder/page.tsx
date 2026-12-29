@@ -818,7 +818,8 @@ export default function DropFinderPage() {
             (level) => resolveUpgrade(item, difficulty, dungeonDiff, level, upgradeTracks).ilvl
           ),
         catalystIds,
-        dungeonDifficulty: isDungeon ? dungeonDiff : undefined,
+        // A difficulty kept from another category is not what these items drop on.
+        dungeonDifficulty: isDungeon ? selectedDifficultyDef?.key : undefined,
       }),
       copy_enchants: copyEnchantsGems,
     };
@@ -833,6 +834,7 @@ export default function DropFinderPage() {
     autoCatalyze,
     copyEnchantsGems,
     isDungeon,
+    selectedDifficultyDef,
     upgradeTracks,
     activeSpecIds,
     classId,

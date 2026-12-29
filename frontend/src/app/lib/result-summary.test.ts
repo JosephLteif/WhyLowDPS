@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { pluralize, summarizeOutcome } from './result-summary';
+import { pluralize, summarizeBestGain, summarizeOutcome } from './result-summary';
 
 describe('result summaries', () => {
   it('uses the singular for one', () => {
@@ -25,5 +25,27 @@ describe('result summaries', () => {
       'No drop simmed higher'
     );
     expect(summarizeOutcome({ simType: 'top_gear', upgrades: 0, downgrades: 0 })).toBe('');
+  });
+
+  it('says how much the best alternative gains', () => {
+    const best = { dps: 120180, base_dps: 116742, base_dps_error: 32 };
+    expect(summarizeBestGain(best, 'top_gear')).toEqual({
+      kind: 'gain',
+      percent: '+2.9%',
+      label: 'best set',
+    });
+    expect(summarizeBestGain(best, 'droptimizer').label).toBe('best drop');
+    expect(summarizeBestGain(best, 'trinket_tier_heatmap').label).toBe('best option');
+  });
+
+  it('does not call a lead inside the margin of error a gain', () => {
+    const best = { dps: 100030, base_dps: 100000, base_dps_error: 50 };
+    expect(summarizeBestGain(best).label).toBe('Too close to call');
+    expect(summarizeBestGain({ ...best, base_dps_error: 5 })).toMatchObject({ percent: '+0.03%' });
+  });
+
+  it('keeps the current gear when nothing is ahead', () => {
+    expect(summarizeBestGain({ dps: 990, base_dps: 1000 }).label).toBe('Current gear is best');
+    expect(summarizeBestGain({ dps: 1000, base_dps: 1000 }).kind).toBe('keep');
   });
 });

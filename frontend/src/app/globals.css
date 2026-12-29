@@ -52,7 +52,8 @@
   .select-option {
     @apply flex w-full min-w-0 cursor-pointer items-center gap-2 rounded-md px-1.5 py-1.5 text-left font-medium transition-colors hover:bg-white/[0.07] hover:text-white focus-visible:bg-white/[0.07] focus-visible:text-white focus-visible:outline-none;
   }
-  .select-option[aria-selected='true'] {
+  .select-option[aria-selected='true'],
+  .select-option[aria-current='true'] {
     @apply bg-gold/10 text-gold;
   }
   .app-tooltip {
@@ -216,6 +217,16 @@
 }
 ::-webkit-scrollbar-thumb:hover {
   background: #3f3f46;
+}
+
+/* Number fields: no browser arrows. Typing and the arrow keys still work. */
+input[type='number'] {
+  appearance: textfield;
+}
+input[type='number']::-webkit-inner-spin-button,
+input[type='number']::-webkit-outer-spin-button {
+  appearance: none;
+  margin: 0;
 }
 
 /* Dropdowns: one arrow everywhere, instead of the browser's own */

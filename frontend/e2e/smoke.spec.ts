@@ -131,6 +131,23 @@ async function mockBackend(page: Page) {
             batch_id: null,
             size_bytes: 128,
             pinned: false,
+            best_result: {
+              dps: 123000,
+              base_dps: 120000,
+              base_dps_error: 30,
+              changes: [
+                {
+                  slot: 'waist',
+                  item_id: 3,
+                  name: 'New Belt',
+                  ilevel: 300,
+                  bonus_ids: [],
+                  enchant_id: 0,
+                  gem_id: 0,
+                  replaces: { name: 'Old Belt', ilevel: 280 },
+                },
+              ],
+            },
           },
           {
             id: 'sim-3',
@@ -491,23 +508,23 @@ test('history aligns filter controls on mobile', async ({ page }) => {
 
   const characterFilter = page.getByLabel('Character', { exact: true });
   const pinFilter = page.getByLabel('Pinned', { exact: true });
-  const keepLast = page.getByLabel('Keep last', { exact: true });
+  const simTypeFilter = page.getByLabel('Sim type', { exact: true });
   const search = page.getByLabel('Search history', { exact: true });
   await expect(page.getByRole('link', { name: /Alice/ })).toBeVisible();
-  const [characterBox, pinBox, keepBox, searchBox] = await Promise.all([
+  const [characterBox, pinBox, simTypeBox, searchBox] = await Promise.all([
     characterFilter.boundingBox(),
     pinFilter.boundingBox(),
-    keepLast.boundingBox(),
+    simTypeFilter.boundingBox(),
     search.boundingBox(),
   ]);
 
   expect(characterBox).not.toBeNull();
   expect(pinBox).not.toBeNull();
-  expect(keepBox).not.toBeNull();
+  expect(simTypeBox).not.toBeNull();
   expect(searchBox).not.toBeNull();
   expect(Math.abs(characterBox!.x - pinBox!.x)).toBeLessThanOrEqual(1);
-  expect(Math.abs(characterBox!.x - keepBox!.x)).toBeLessThanOrEqual(1);
-  expect(searchBox!.width).toBeGreaterThan(characterBox!.width);
+  expect(Math.abs(characterBox!.x - simTypeBox!.x)).toBeLessThanOrEqual(1);
+  expect(Math.abs(searchBox!.width - characterBox!.width)).toBeLessThanOrEqual(1);
 });
 
 test('history filters rows by simulation type', async ({ page }) => {
@@ -522,6 +539,24 @@ test('history filters rows by simulation type', async ({ page }) => {
   await expect(simTypeFilter).toHaveValue('top_gear');
   await expect(page.getByRole('link', { name: /Bob/ })).toBeVisible();
   await expect(page.getByRole('link', { name: /Alice/ })).toHaveCount(0);
+});
+
+test('history opens what to change for the best result', async ({ page }) => {
+  await page.goto('/history');
+  await dismissOptionalPrompts(page);
+
+  const toggle = page.getByRole('button', { name: /^Changes for the best result/ });
+  await expect(toggle).toHaveCount(1);
+  await expect(page.getByText('+2.5%')).toBeVisible();
+  await toggle.click();
+
+  const changes = page.getByRole('list', { name: 'Changes for the best result' });
+  await expect(changes.getByRole('link', { name: 'New Belt on Wowhead' })).toBeVisible();
+  await expect(changes.getByText('Waist', { exact: true })).toBeVisible();
+  await expect(page).toHaveURL(/\/history\/?$/);
+
+  await toggle.press('Enter');
+  await expect(changes).toHaveCount(0);
 });
 
 test('history supports day, range, and modifier selection', async ({ page }) => {

@@ -1,8 +1,8 @@
 'use client';
 
 import Link from 'next/link';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ChevronDown, GitCompareArrows, Pin, Search, Trash2, X } from 'lucide-react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
+import { ChevronDown, GitCompareArrows, LayoutGrid, Pin, Search, Trash2, X } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import {
   API_URL,
@@ -15,8 +15,14 @@ import {
   setSimPinned,
   updateConfig,
 } from '../lib/api';
-import { pluralize, summarizeOutcome } from '../lib/result-summary';
+import {
+  pluralize,
+  summarizeBestGain,
+  summarizeOutcome,
+  type BestResult,
+} from '../lib/result-summary';
 import { simResultHref } from '../lib/routes';
+import { specLook } from '../lib/spec-icon';
 import {
   clearScenarioSiblings,
   type ScenarioSibling,
@@ -24,8 +30,11 @@ import {
 } from '../lib/scenario-siblings';
 import { useAuth } from '../components/AuthContext';
 import { useNotifications } from '../components/shared/NotificationSystem';
+import SimTypeLabel, { SimTypeIcon } from '../components/shared/SimTypeLabel';
+import WowIcon from '../components/shared/WowIcon';
 import { trackSimulations, SIM_TYPE_LABELS } from '../lib/sim-tracking';
 import { getDpsMetric } from '../lib/dps-metric';
+import BestSetChanges from './BestSetChanges';
 import { decodeHistoryCharacterFilter, encodeHistoryCharacterFilter } from './utils';
 
 interface JobSummary {
@@ -45,6 +54,7 @@ interface JobSummary {
   size_bytes: number;
   upgrades?: number | null;
   downgrades?: number | null;
+  best_result?: BestResult | null;
   pinned?: boolean;
 }
 
@@ -137,7 +147,7 @@ function SimulationComparison({ sims, onClose }: { sims: JobSummary[]; onClose: 
   const [left, right] = sims;
   const leftMetric = getDpsMetric({ result: { dps_metric: left.dps_metric } });
   const sameMetric = leftMetric === getDpsMetric({ result: { dps_metric: right.dps_metric } });
-  const dpsDelta = (left.dps ?? 0) - (right.dps ?? 0);
+  const dpsDelta = (simDps(left) ?? 0) - (simDps(right) ?? 0);
   const renderValue = (value: string | number | null | undefined) =>
     value == null || value === '' ? '—' : String(value);
 
@@ -177,7 +187,7 @@ function SimulationComparison({ sims, onClose }: { sims: JobSummary[]; onClose: 
                 {getDpsMetric({ result: { dps_metric: sim.dps_metric } }).label}
               </dt>
               <dd className="text-right text-zinc-200 tabular-nums">
-                {sim.dps == null ? '—' : Math.round(sim.dps).toLocaleString()}
+                {simDps(sim) == null ? '—' : Math.round(simDps(sim)!).toLocaleString()}
               </dd>
               <dt className="text-zinc-400">Type</dt>
               <dd className="text-right text-zinc-300">
@@ -216,6 +226,59 @@ function describeSim(sim: JobSummary): string {
   return `${sim.player_name || 'the sim'} (${type}, ${timeAgo(sim.created_at)})`;
 }
 
+/** Spec icon and name in the class colour. An unknown class is written out instead. */
+function CharacterName({ name, playerClass }: { name: string; playerClass: string | null }) {
+  const look = specLook(playerClass);
+  return (
+    <>
+      {look && (
+        <span className="shrink-0" title={playerClass ?? undefined}>
+          <WowIcon
+            icon={look.icon}
+            alt={playerClass ?? ''}
+            width={20}
+            height={20}
+            className="h-5 w-5 rounded object-cover"
+          />
+        </span>
+      )}
+      <span className="max-w-40 shrink-0 truncate font-medium" style={{ color: look?.color }}>
+        {name}
+      </span>
+      {!look && playerClass && <span className="shrink-0 text-zinc-400">{playerClass}</span>}
+    </>
+  );
+}
+
+/** The DPS of the sim, or of the best gear it compared. */
+function simDps(sim: JobSummary): number | null {
+  if (sim.dps != null || !sim.best_result) return sim.dps;
+  return Math.max(sim.best_result.dps, sim.best_result.base_dps);
+}
+
+function BestGainText({ sim, best }: { sim: JobSummary; best: BestResult }) {
+  const gain = summarizeBestGain(best, sim.sim_type);
+  const counts = summarizeOutcome({
+    simType: sim.sim_type,
+    upgrades: sim.upgrades ?? 0,
+    downgrades: sim.downgrades ?? 0,
+  });
+  return (
+    <span
+      className={`min-w-0 truncate text-xs ${gain.kind === 'close' ? 'text-zinc-400' : 'text-zinc-300'}`}
+      title={counts}
+    >
+      {gain.kind === 'gain' && (
+        <span className="font-medium text-emerald-400 tabular-nums">{gain.percent} </span>
+      )}
+      {gain.label}
+    </span>
+  );
+}
+
+/** Fixed width, so the columns line up whichever buttons a row has. */
+const ROW_ACTIONS_WIDTH = 'sm:w-[9.5rem]';
+
 function SimRow({
   sim,
   compact,
@@ -237,181 +300,210 @@ function SimRow({
   onTogglePinned?: (id: string, pinned: boolean) => void;
   onRerun?: (sim: JobSummary) => void;
 }) {
+  const dps = simDps(sim);
+  const [showChanges, setShowChanges] = useState(false);
+  const changesId = useId();
+  const best = sim.status === 'done' ? sim.best_result : null;
+  const changes = best && best.dps > best.base_dps ? (best.changes ?? []) : [];
+
   return (
-    <div
-      className={`group flex min-w-0 flex-wrap items-center transition-colors sm:flex-nowrap ${
-        selected ? 'bg-gold/[0.08] ring-gold/20 ring-1 ring-inset' : 'hover:bg-white/[0.03]'
-      }`}
-      data-selected={selected}
-      data-history-row
-    >
-      {selectable && (
-        <div className={`shrink-0 ${compact ? 'pl-3' : 'pl-4'}`}>
-          <input
-            type="checkbox"
-            checked={!!selected}
-            onChange={(e) => {
-              const event = e.nativeEvent as MouseEvent;
-              onSelectToggle?.(sim.id, e.target.checked, {
-                shiftKey: event.shiftKey,
-                additive: event.ctrlKey || event.metaKey,
-              });
-            }}
-            onClick={(e) => e.stopPropagation()}
-            aria-label={`Select ${describeSim(sim)}`}
-          />
-        </div>
-      )}
-      <Link
-        href={simResultHref(sim.id)}
-        onClick={(e) => {
-          if (selectable && (e.shiftKey || e.ctrlKey || e.metaKey)) {
-            e.preventDefault();
-            e.stopPropagation();
-            onSelectToggle?.(sim.id, e.shiftKey ? true : !selected, {
-              shiftKey: e.shiftKey,
-              additive: e.ctrlKey || e.metaKey,
-            });
-            return;
-          }
-          if (!siblingGroup || siblingGroup.length <= 1) {
-            clearScenarioSiblings();
-            return;
-          }
-          const siblings: ScenarioSibling[] = siblingGroup.map((s, idx) => ({
-            id: s.id,
-            fightStyle: s.fight_style || 'Patchwerk',
-            targetCount: 0,
-            fightLength: 0,
-            simType: SIM_TYPE_LABELS[s.sim_type] || s.sim_type || `Scenario ${idx + 1}`,
-          }));
-          storeScenarioSiblings(siblings);
-        }}
-        className={`flex min-w-0 flex-1 items-center gap-2 transition-colors hover:bg-white/[0.03] ${compact ? 'px-3 py-2 sm:px-4' : 'px-3 py-3 sm:px-5'}`}
+    <div>
+      <div
+        className={`group flex min-w-0 flex-wrap items-center transition-colors sm:flex-nowrap ${
+          selected ? 'bg-gold/[0.08] ring-gold/20 ring-1 ring-inset' : 'hover:bg-white/[0.05]'
+        }`}
+        data-selected={selected}
+        data-history-row
       >
-        <span
-          className={`h-1.5 w-1.5 shrink-0 rounded-full ${STATUS_COLORS[sim.status] || STATUS_COLORS.pending}`}
-        />
-        {!compact && (
-          <span className="bg-gold/[0.08] text-gold text-2xs hidden w-32 shrink-0 rounded-md px-2 py-0.5 text-center font-medium lg:inline-block">
-            {SIM_TYPE_LABELS[sim.sim_type] || sim.sim_type}
-          </span>
+        {selectable && (
+          <div className="flex shrink-0 items-center pl-4">
+            <input
+              type="checkbox"
+              checked={!!selected}
+              onChange={(e) => {
+                const event = e.nativeEvent as MouseEvent;
+                onSelectToggle?.(sim.id, e.target.checked, {
+                  shiftKey: event.shiftKey,
+                  additive: event.ctrlKey || event.metaKey,
+                });
+              }}
+              onClick={(e) => e.stopPropagation()}
+              aria-label={`Select ${describeSim(sim)}`}
+            />
+          </div>
         )}
-        <div className="min-w-0 flex-1">
-          {sim.player_name ? (
-            <span className={`block truncate text-zinc-200 ${compact ? 'text-xs' : 'text-sm'}`}>
-              {sim.player_name}
-              {sim.pinned && (
-                <span className="border-gold/30 bg-gold/10 text-gold ml-2 inline-flex items-center gap-1 rounded border px-1.5 py-0.5 text-xs font-medium">
-                  <PinIcon pinned />
-                  Pinned
-                </span>
-              )}
-              {sim.player_class && <span className="ml-1.5 text-zinc-400">{sim.player_class}</span>}
-              {sim.status === 'failed' && (
-                <span className="ml-3 hidden text-xs text-red-300 sm:inline">Failed</span>
-              )}
-              {sim.sim_type === 'top_gear_exact_stats' && (
-                <span className="ml-2 inline-flex items-center rounded border border-sky-400/30 bg-sky-500/10 px-1.5 py-0.5 text-xs font-medium text-sky-300">
-                  Stats Sim
-                </span>
-              )}
-              {sim.status === 'done' && sim.upgrades != null && sim.downgrades != null && (
-                <span className="ml-3 text-xs text-zinc-300">
-                  {summarizeOutcome({
-                    simType: sim.sim_type,
-                    upgrades: sim.upgrades,
-                    downgrades: sim.downgrades,
-                  })}
-                </span>
-              )}
-            </span>
-          ) : sim.status === 'failed' ? (
-            <span className={`block truncate text-red-400/80 ${compact ? 'text-xs' : 'text-sm'}`}>
-              {sim.error_message || 'Failed'}
-            </span>
+        <span className="flex shrink-0 justify-center pl-3">
+          {changes.length > 0 ? (
+            <button
+              type="button"
+              onClick={() => setShowChanges(!showChanges)}
+              aria-expanded={showChanges}
+              aria-controls={changesId}
+              aria-label={`Changes for the best result: ${describeSim(sim)}`}
+              title={showChanges ? 'Hide changes' : 'Show what to change'}
+              className="focus-visible:ring-gold/60 -m-2 rounded-md p-2 focus-visible:ring-2 focus-visible:outline-none"
+            >
+              <ChevronIcon open={showChanges} />
+            </button>
           ) : (
-            <span className={`block truncate text-zinc-400 ${compact ? 'text-xs' : 'text-sm'}`}>
-              {sim.status === 'running'
-                ? 'Simulating...'
-                : sim.status === 'paused'
-                  ? 'Paused'
-                  : 'Pending...'}
+            <span className="flex w-4 justify-center">
+              <span
+                className={`h-1.5 w-1.5 rounded-full ${STATUS_COLORS[sim.status] || STATUS_COLORS.pending}`}
+              />
             </span>
           )}
-          {/* The type and time columns do not fit on a phone. */}
-          <span className="block truncate text-xs text-zinc-400 sm:hidden">
-            {sim.status === 'failed' || sim.status === 'cancelled'
-              ? `${sim.status === 'failed' ? 'Failed' : 'Cancelled'} · `
-              : ''}
-            {SIM_TYPE_LABELS[sim.sim_type] || sim.sim_type} · {timeAgo(sim.created_at)}
+        </span>
+        <Link
+          href={simResultHref(sim.id)}
+          onClick={(e) => {
+            if (selectable && (e.shiftKey || e.ctrlKey || e.metaKey)) {
+              e.preventDefault();
+              e.stopPropagation();
+              onSelectToggle?.(sim.id, e.shiftKey ? true : !selected, {
+                shiftKey: e.shiftKey,
+                additive: e.ctrlKey || e.metaKey,
+              });
+              return;
+            }
+            if (!siblingGroup || siblingGroup.length <= 1) {
+              clearScenarioSiblings();
+              return;
+            }
+            const siblings: ScenarioSibling[] = siblingGroup.map((s, idx) => ({
+              id: s.id,
+              fightStyle: s.fight_style || 'Patchwerk',
+              targetCount: 0,
+              fightLength: 0,
+              simType: SIM_TYPE_LABELS[s.sim_type] || s.sim_type || `Scenario ${idx + 1}`,
+            }));
+            storeScenarioSiblings(siblings);
+          }}
+          className={`flex min-w-0 flex-1 items-center gap-2 pr-3 pl-2 ${compact ? 'py-2' : 'py-3'}`}
+        >
+          {!compact && (
+            <SimTypeLabel simType={sim.sim_type} className="hidden w-40 shrink-0 lg:flex" />
+          )}
+          <div className="min-w-0 flex-1">
+            {sim.player_name ? (
+              <span
+                className={`flex min-w-0 items-center gap-2 text-zinc-200 ${compact ? 'text-xs' : 'text-sm'}`}
+              >
+                <CharacterName name={sim.player_name} playerClass={sim.player_class} />
+                {sim.pinned && (
+                  <span className="border-gold/30 bg-gold/10 text-gold inline-flex shrink-0 items-center gap-1 rounded border px-1.5 py-0.5 text-xs font-medium">
+                    <PinIcon pinned />
+                    <span className="sr-only sm:not-sr-only">Pinned</span>
+                  </span>
+                )}
+                {sim.status === 'failed' && (
+                  <span className="hidden shrink-0 text-xs text-red-300 sm:inline">Failed</span>
+                )}
+                {sim.sim_type === 'top_gear_exact_stats' && (
+                  <span className="inline-flex shrink-0 items-center rounded border border-sky-400/30 bg-sky-500/10 px-1.5 py-0.5 text-xs font-medium text-sky-300">
+                    Stats Sim
+                  </span>
+                )}
+                {sim.status === 'done' && sim.best_result && (
+                  <BestGainText sim={sim} best={sim.best_result} />
+                )}
+              </span>
+            ) : sim.status === 'failed' ? (
+              <span className={`block truncate text-red-400/80 ${compact ? 'text-xs' : 'text-sm'}`}>
+                {sim.error_message || 'Failed'}
+              </span>
+            ) : (
+              <span className={`block truncate text-zinc-400 ${compact ? 'text-xs' : 'text-sm'}`}>
+                {sim.status === 'running'
+                  ? 'Simulating...'
+                  : sim.status === 'paused'
+                    ? 'Paused'
+                    : 'Pending...'}
+              </span>
+            )}
+            {/* The type and time columns do not fit on a phone. */}
+            <span className="block truncate text-xs text-zinc-400 sm:hidden">
+              {sim.status === 'failed' || sim.status === 'cancelled'
+                ? `${sim.status === 'failed' ? 'Failed' : 'Cancelled'} · `
+                : ''}
+              {SIM_TYPE_LABELS[sim.sim_type] || sim.sim_type} · {timeAgo(sim.created_at)}
+            </span>
+          </div>
+          <span className="w-16 shrink-0 text-right text-sm text-zinc-200 tabular-nums sm:w-20">
+            {dps ? Math.round(dps).toLocaleString() : '—'}
+            {dps && sim.dps_metric ? (
+              <span className="text-2xs block text-zinc-400">
+                {getDpsMetric({ result: { dps_metric: sim.dps_metric } }).label}
+              </span>
+            ) : null}
           </span>
-        </div>
-        <span className="w-16 shrink-0 text-right text-sm text-zinc-200 tabular-nums sm:w-20">
-          {sim.dps ? Math.round(sim.dps).toLocaleString() : '—'}
-          {sim.dps && sim.dps_metric ? (
-            <span className="text-2xs block text-zinc-400">
-              {getDpsMetric({ result: { dps_metric: sim.dps_metric } }).label}
-            </span>
-          ) : null}
-        </span>
-        <span className="hidden w-20 shrink-0 text-right text-xs text-zinc-400 sm:block">
-          {FIGHT_STYLE_SHORT[sim.fight_style] || sim.fight_style}
-        </span>
-        <div className="hidden w-20 shrink-0 text-right sm:block">
-          <div className="text-2xs text-zinc-400">{timeAgo(sim.created_at)}</div>
-          {sim.size_bytes > 0 && (
-            <div className="text-xs text-zinc-400 tabular-nums">{formatSize(sim.size_bytes)}</div>
+          <span className="hidden w-24 shrink-0 text-right text-xs text-zinc-400 sm:block">
+            {FIGHT_STYLE_SHORT[sim.fight_style] || sim.fight_style}
+          </span>
+          <div className="hidden w-20 shrink-0 text-right sm:block">
+            <div className="text-2xs text-zinc-400">{timeAgo(sim.created_at)}</div>
+            {sim.size_bytes > 0 && (
+              <div className="text-xs text-zinc-400 tabular-nums">{formatSize(sim.size_bytes)}</div>
+            )}
+          </div>
+        </Link>
+        <div
+          className={`flex w-full shrink-0 items-center justify-end gap-2 px-3 pb-3 sm:mr-4 sm:gap-1 sm:px-0 sm:pb-0 ${ROW_ACTIONS_WIDTH}`}
+        >
+          {onTogglePinned && (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                onTogglePinned(sim.id, !(sim.pinned ?? false));
+              }}
+              className={`inline-flex h-7 w-7 items-center justify-center rounded-md border transition-colors focus-visible:ring-2 focus-visible:outline-none ${sim.pinned ? 'border-gold/40 bg-gold/10 text-gold hover:bg-gold/20 focus-visible:ring-gold/60' : 'hover:border-gold/30 hover:bg-gold/10 hover:text-gold focus-visible:ring-gold/60 border-white/10 bg-white/[0.03] text-zinc-400'}`}
+              title={sim.pinned ? 'Unpin' : 'Pin'}
+              aria-label={sim.pinned ? 'Unpin simulation' : 'Pin simulation'}
+            >
+              <PinIcon pinned={!!sim.pinned} />
+            </button>
+          )}
+          {onRerun && sim.status !== 'running' && sim.status !== 'pending' && (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                onRerun(sim);
+              }}
+              className="btn-sm focus-visible:ring-gold/60 h-7 px-2 py-0 focus-visible:ring-2 focus-visible:outline-none"
+              title="Run the same sim again"
+              aria-label={`Run again: ${describeSim(sim)}`}
+            >
+              Run again
+            </button>
+          )}
+          {onDelete && (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                if (confirm(`Delete ${describeSim(sim)}? This can't be undone.`)) onDelete(sim.id);
+              }}
+              className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-red-400/30 bg-red-500/10 text-red-300 transition-colors hover:bg-red-500/20 hover:text-red-200 focus-visible:ring-2 focus-visible:ring-red-300/60 focus-visible:outline-none"
+              title="Delete"
+              aria-label={`Delete ${describeSim(sim)}`}
+            >
+              <TrashIcon />
+            </button>
           )}
         </div>
-      </Link>
-      <div className="flex w-full shrink-0 items-center justify-end gap-2 px-3 pb-3 sm:mr-3 sm:ml-2 sm:w-auto sm:gap-1 sm:px-0 sm:pb-0">
-        {onTogglePinned && (
-          <button
-            type="button"
-            onClick={(e) => {
-              e.preventDefault();
-              e.stopPropagation();
-              onTogglePinned(sim.id, !(sim.pinned ?? false));
-            }}
-            className={`inline-flex h-7 w-7 items-center justify-center rounded-md border transition-colors focus-visible:ring-2 focus-visible:outline-none ${sim.pinned ? 'border-gold/40 bg-gold/10 text-gold hover:bg-gold/20 focus-visible:ring-gold/60' : 'hover:border-gold/30 hover:bg-gold/10 hover:text-gold focus-visible:ring-gold/60 border-white/10 bg-white/[0.03] text-zinc-400'}`}
-            title={sim.pinned ? 'Unpin' : 'Pin'}
-            aria-label={sim.pinned ? 'Unpin simulation' : 'Pin simulation'}
-          >
-            <PinIcon pinned={!!sim.pinned} />
-          </button>
-        )}
-        {onRerun && sim.status !== 'running' && sim.status !== 'pending' && (
-          <button
-            type="button"
-            onClick={(e) => {
-              e.preventDefault();
-              e.stopPropagation();
-              onRerun(sim);
-            }}
-            className="btn-sm focus-visible:ring-gold/60 h-7 px-2 py-0 focus-visible:ring-2 focus-visible:outline-none"
-            title="Run the same sim again"
-            aria-label={`Run again: ${describeSim(sim)}`}
-          >
-            Run again
-          </button>
-        )}
-        {onDelete && (
-          <button
-            type="button"
-            onClick={(e) => {
-              e.preventDefault();
-              e.stopPropagation();
-              if (confirm(`Delete ${describeSim(sim)}? This can't be undone.`)) onDelete(sim.id);
-            }}
-            className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-red-400/30 bg-red-500/10 text-red-300 transition-colors hover:bg-red-500/20 hover:text-red-200 focus-visible:ring-2 focus-visible:ring-red-300/60 focus-visible:outline-none"
-            title="Delete"
-            aria-label={`Delete ${describeSim(sim)}`}
-          >
-            <TrashIcon />
-          </button>
-        )}
       </div>
+      {showChanges && changes.length > 0 && (
+        <BestSetChanges
+          id={changesId}
+          changes={changes}
+          compact={compact}
+          onClose={() => setShowChanges(false)}
+        />
+      )}
     </div>
   );
 }
@@ -510,7 +602,7 @@ function BatchGroup({
   const simType = SIM_TYPE_LABELS[first?.sim_type] || first?.sim_type || 'Sim';
   // Exact-stats sims sit under the sim they belong to. They are not scenarios.
   const hasStatsSims = entry.batchId.startsWith('parent-');
-  const bestDps = Math.max(...entry.sims.map((s) => s.dps ?? 0));
+  const bestDps = Math.max(...entry.sims.map((s) => simDps(s) ?? 0));
   const batchSize = entry.sims.reduce((acc, s) => acc + s.size_bytes, 0);
   const batchIds = entry.sims.map((s) => s.id);
   const selectedCount = batchIds.filter((id) => selectedIds?.has(id)).length;
@@ -520,69 +612,77 @@ function BatchGroup({
   return (
     <div className="border-border border-b last:border-b-0">
       <div
-        className={`group relative flex min-w-0 cursor-pointer items-center gap-2 px-3 py-3 transition-colors sm:gap-3 sm:px-5 ${
+        className={`group relative flex min-w-0 cursor-pointer items-center transition-colors ${
           selectedCount > 0
             ? 'bg-gold/[0.08] ring-gold/20 ring-1 ring-inset'
-            : 'hover:bg-white/[0.03]'
+            : 'hover:bg-white/[0.05]'
         }`}
         onClick={() => setIsOpen(!isOpen)}
         data-selected={selectedCount > 0}
         data-history-row
       >
-        <input
-          type="checkbox"
-          checked={isBatchChecked}
-          ref={(el) => {
-            if (!el) return;
-            el.indeterminate = isBatchIndeterminate;
-          }}
-          onChange={(e) => {
-            const event = e.nativeEvent as MouseEvent;
-            onBatchSelectToggle?.(batchIds, e.target.checked, {
-              shiftKey: event.shiftKey,
-              additive: event.ctrlKey || event.metaKey,
-            });
-          }}
-          onClick={(e) => e.stopPropagation()}
-          aria-label={`Select ${entry.sims.length} sims of ${first?.player_name || 'this character'}`}
-        />
-        <ChevronIcon open={isOpen} />
-
-        <span className="bg-gold/[0.08] text-gold text-2xs hidden w-32 shrink-0 rounded-md px-2 py-0.5 text-center font-medium lg:inline-block">
-          {simType}
-        </span>
-
-        <div className="min-w-0 flex-1">
-          {/* The click bubbles up to the row. */}
-          <button
-            type="button"
-            aria-expanded={isOpen}
-            className="text-left text-sm font-medium text-zinc-200"
-          >
-            {first?.player_name || 'Character'}{' '}
-            <span className="text-zinc-400">
-              {hasStatsSims ? 'with exact stats' : `${entry.sims.length} scenarios`}
-            </span>
-          </button>
-          <span className="block truncate text-xs text-zinc-400 sm:hidden">
-            {simType} · {timeAgo(first?.created_at)}
+        <div className="flex shrink-0 items-center pl-4">
+          <input
+            type="checkbox"
+            checked={isBatchChecked}
+            ref={(el) => {
+              if (!el) return;
+              el.indeterminate = isBatchIndeterminate;
+            }}
+            onChange={(e) => {
+              const event = e.nativeEvent as MouseEvent;
+              onBatchSelectToggle?.(batchIds, e.target.checked, {
+                shiftKey: event.shiftKey,
+                additive: event.ctrlKey || event.metaKey,
+              });
+            }}
+            onClick={(e) => e.stopPropagation()}
+            aria-label={`Select ${entry.sims.length} sims of ${first?.player_name || 'this character'}`}
+          />
+        </div>
+        <div className="flex min-w-0 flex-1 items-center gap-2 px-3 py-3">
+          <span className="flex w-4 shrink-0 justify-center">
+            <ChevronIcon open={isOpen} />
           </span>
+
+          <SimTypeLabel simType={first?.sim_type} className="hidden w-40 shrink-0 lg:flex" />
+
+          <div className="min-w-0 flex-1">
+            {/* The click bubbles up to the row. */}
+            <button
+              type="button"
+              aria-expanded={isOpen}
+              className="flex max-w-full min-w-0 items-center gap-2 text-left text-sm text-zinc-200"
+            >
+              <CharacterName
+                name={first?.player_name || 'Character'}
+                playerClass={first?.player_class ?? null}
+              />
+              <span className="shrink-0 text-xs text-zinc-300">
+                {hasStatsSims ? 'with exact stats' : pluralize(entry.sims.length, 'scenario')}
+              </span>
+            </button>
+            <span className="block truncate text-xs text-zinc-400 sm:hidden">
+              {simType} · {timeAgo(first?.created_at)}
+            </span>
+          </div>
+
+          <span className="w-16 shrink-0 text-right text-sm text-zinc-200 tabular-nums sm:w-20">
+            {bestDps > 0 ? Math.round(bestDps).toLocaleString() : '—'}
+          </span>
+
+          <span className="hidden w-24 shrink-0 sm:block" />
+
+          <div className="hidden w-20 shrink-0 text-right sm:block">
+            <div className="text-2xs text-zinc-400">{timeAgo(first?.created_at)}</div>
+            {batchSize > 0 && (
+              <div className="text-xs text-zinc-400 tabular-nums">{formatSize(batchSize)}</div>
+            )}
+          </div>
         </div>
-
-        <span className="w-16 shrink-0 text-right text-sm text-zinc-200 tabular-nums sm:w-20">
-          {bestDps > 0 ? Math.round(bestDps).toLocaleString() : '—'}
-        </span>
-
-        <span className="hidden w-20 shrink-0 sm:block" />
-
-        <div className="hidden w-20 shrink-0 text-right sm:block">
-          <div className="text-2xs text-zinc-400">{timeAgo(first?.created_at)}</div>
-          {batchSize > 0 && (
-            <div className="text-xs text-zinc-400 tabular-nums">{formatSize(batchSize)}</div>
-          )}
-        </div>
-
-        <div className="mr-3 ml-2 flex shrink-0 items-center gap-1">
+        <div
+          className={`mr-3 flex shrink-0 items-center justify-end gap-1 sm:mr-4 ${ROW_ACTIONS_WIDTH}`}
+        >
           {onDelete && (
             <button
               type="button"
@@ -1008,89 +1108,56 @@ export default function HistoryPage() {
             </div>
           </div>
         )}
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:flex xl:flex-wrap xl:items-center">
-          <div className="xl:border-border grid min-w-0 grid-cols-[7.5rem_minmax(0,1fr)] items-center gap-2 xl:flex xl:border-r xl:pr-3">
-            <label
-              htmlFor="history-character-filter"
-              className="text-right text-xs whitespace-nowrap text-zinc-400"
-            >
-              Character
-            </label>
-            <select
-              id="history-character-filter"
-              className="field-sm w-full min-w-0 xl:w-48"
-              value={character ? encodeHistoryCharacterFilter(character) : 'all'}
-              onChange={(e) => {
-                setCharacter(decodeHistoryCharacterFilter(e.target.value));
-              }}
-            >
-              <option value="all">All sims</option>
-              {bnetCharacters.map((c, i) => (
-                <option key={i} value={encodeHistoryCharacterFilter(c)}>
-                  {c.name} - {c.realm} {c.source === 'history' ? '(History)' : ''}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div className="xl:border-border grid min-w-0 grid-cols-[7.5rem_minmax(0,1fr)] items-center gap-2 xl:flex xl:border-r xl:pr-3">
-            <label
-              htmlFor="history-pin-filter"
-              className="text-right text-xs whitespace-nowrap text-zinc-400"
-            >
-              Pinned
-            </label>
-            <select
-              id="history-pin-filter"
-              className="field-sm w-full min-w-0 xl:w-28"
-              value={pinFilter}
-              onChange={(e) => {
-                const val = e.target.value as 'all' | 'pinned' | 'unpinned';
-                setPinFilter(val);
-                setShowPinnedOnly(val === 'pinned');
-              }}
-            >
-              <option value="all">All</option>
-              <option value="pinned">Pinned</option>
-              <option value="unpinned">Not pinned</option>
-            </select>
-          </div>
-          <div className="xl:border-border grid min-w-0 grid-cols-[7.5rem_minmax(0,1fr)] items-center gap-2 xl:flex xl:border-r xl:pr-3">
-            <label
-              htmlFor="history-sim-type-filter"
-              className="text-right text-xs whitespace-nowrap text-zinc-400"
-            >
-              Sim type
-            </label>
-            <select
-              id="history-sim-type-filter"
-              className="field-sm w-full min-w-0 xl:w-40"
-              value={simTypeFilter}
-              onChange={(e) => setSimTypeFilter(e.target.value)}
-            >
-              <option value="all">All sim types</option>
-              {availableSimTypes.map((simType) => (
-                <option key={simType} value={simType}>
-                  {SIM_TYPE_LABELS[simType] || simType.replaceAll('_', ' ')}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div className="grid grid-cols-[7.5rem_auto] items-center gap-2 xl:flex">
-            <label
-              htmlFor="history-max-jobs"
-              className="text-right text-xs whitespace-nowrap text-zinc-400"
-            >
-              Keep last
-            </label>
-            <input
-              id="history-max-jobs"
-              type="number"
-              value={maxJobs}
-              onChange={(e) => setMaxJobs(parseInt(e.target.value) || 0)}
-              onBlur={(e) => handleMaxJobsChange(e.target.value)}
-              className="field-sm w-16"
-            />
-          </div>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:flex xl:flex-wrap xl:items-center">
+          <select
+            id="history-character-filter"
+            aria-label="Character"
+            className="field-sm w-full min-w-0 xl:w-48"
+            value={character ? encodeHistoryCharacterFilter(character) : 'all'}
+            onChange={(e) => {
+              setCharacter(decodeHistoryCharacterFilter(e.target.value));
+            }}
+          >
+            <option value="all">All characters</option>
+            {bnetCharacters.map((c, i) => (
+              <option key={i} value={encodeHistoryCharacterFilter(c)}>
+                {c.name} - {c.realm} {c.source === 'history' ? '(History)' : ''}
+              </option>
+            ))}
+          </select>
+          <select
+            id="history-sim-type-filter"
+            aria-label="Sim type"
+            className="field-sm w-full min-w-0 xl:w-48"
+            value={simTypeFilter}
+            onChange={(e) => setSimTypeFilter(e.target.value)}
+          >
+            <option value="all">
+              <LayoutGrid aria-hidden className="h-4 w-4 shrink-0" strokeWidth={1.75} />
+              All sim types
+            </option>
+            {availableSimTypes.map((simType) => (
+              <option key={simType} value={simType}>
+                <SimTypeIcon simType={simType} />
+                {SIM_TYPE_LABELS[simType] || simType.replaceAll('_', ' ')}
+              </option>
+            ))}
+          </select>
+          <select
+            id="history-pin-filter"
+            aria-label="Pinned"
+            className="field-sm w-full min-w-0 xl:w-36"
+            value={pinFilter}
+            onChange={(e) => {
+              const val = e.target.value as 'all' | 'pinned' | 'unpinned';
+              setPinFilter(val);
+              setShowPinnedOnly(val === 'pinned');
+            }}
+          >
+            <option value="all">Pinned or not</option>
+            <option value="pinned">Pinned only</option>
+            <option value="unpinned">Not pinned</option>
+          </select>
           <div className="relative min-w-0">
             <div className="pointer-events-none absolute inset-y-0 left-2.5 flex items-center">
               <SearchIcon />
@@ -1104,14 +1171,29 @@ export default function HistoryPage() {
               className="field-sm w-full pl-8 xl:w-48"
             />
           </div>
-          {sims.length > 0 && (
-            <button
-              onClick={handleClear}
-              className="h-10 w-full rounded-lg bg-red-500/10 px-3 text-xs font-semibold text-red-300 transition-colors hover:bg-red-500/20 sm:h-8 xl:ml-auto xl:w-auto"
-            >
-              Clear all
-            </button>
-          )}
+          <div className="flex items-center justify-between gap-4 sm:col-span-2 xl:ml-auto">
+            <label className="flex items-center gap-2 text-sm whitespace-nowrap text-zinc-200">
+              Keep last
+              <input
+                type="number"
+                min={1}
+                value={maxJobs}
+                onChange={(e) => setMaxJobs(parseInt(e.target.value) || 0)}
+                onBlur={(e) => handleMaxJobsChange(e.target.value)}
+                aria-label="Keep last"
+                className="field-sm w-14 text-center"
+              />
+              sims
+            </label>
+            {sims.length > 0 && (
+              <button
+                onClick={handleClear}
+                className="h-10 rounded-lg bg-red-500/10 px-3 text-xs font-semibold text-red-300 transition-colors hover:bg-red-500/20 sm:h-8"
+              >
+                Clear all
+              </button>
+            )}
+          </div>
         </div>
       </div>
 
@@ -1144,7 +1226,7 @@ export default function HistoryPage() {
       ) : (
         <div className="space-y-8">
           <div className="border-border bg-surface/95 sticky top-[var(--app-header-height)] z-20 flex flex-wrap items-center justify-between gap-2 rounded-lg border px-4 py-2 backdrop-blur">
-            <label className="inline-flex items-center gap-2 text-xs text-zinc-300">
+            <label className="inline-flex items-center gap-4 text-xs text-zinc-300">
               <input
                 type="checkbox"
                 checked={allVisibleSelected}
@@ -1165,8 +1247,11 @@ export default function HistoryPage() {
 
             return (
               <div key={group} className="space-y-2">
-                <h3 className="flex items-center px-1 text-sm font-semibold text-zinc-200">
-                  <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-2">
+                <h3 className="flex items-center px-[17px] text-sm font-semibold text-zinc-200">
+                  <label
+                    className="-my-1 flex min-w-0 cursor-pointer items-center gap-4 py-1 transition-colors hover:text-white hover:[&>input:not(:checked)]:border-zinc-300"
+                    title="Select every sim from this day"
+                  >
                     <input
                       type="checkbox"
                       checked={groupAllSelected}
@@ -1183,12 +1268,12 @@ export default function HistoryPage() {
                       aria-label={`Select all simulations from ${group}`}
                     />
                     <span className="truncate">{group}</span>
-                    <span className="ml-auto shrink-0 text-xs font-normal tracking-normal text-zinc-400 normal-case">
-                      {groupSelectedCount > 0
-                        ? `${groupSelectedCount}/${groupIds.length} selected`
-                        : pluralize(groupIds.length, 'sim')}
-                    </span>
                   </label>
+                  <span className="ml-auto shrink-0 pl-3 text-xs font-normal tracking-normal text-zinc-400 normal-case">
+                    {groupSelectedCount > 0
+                      ? `${groupSelectedCount}/${groupIds.length} selected`
+                      : pluralize(groupIds.length, 'sim')}
+                  </span>
                 </h3>
                 <div className="card overflow-hidden">
                   {filteredEntries[group].map((entry, idx) => {

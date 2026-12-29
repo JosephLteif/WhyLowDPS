@@ -17,9 +17,17 @@ import {
   Users,
 } from 'lucide-react';
 import { DISCORD_INVITE_URL } from '../lib/links';
+import { useActiveCharacter } from './ActiveCharacterContext';
 import { useAuth } from './AuthContext';
 import LoginModal from './LoginModal';
 import { API_URL, fetchJsonCached } from '../lib/api';
+import {
+  defaultSearchRealm,
+  defaultSearchRegion,
+  type AccountCharacter,
+  type CharacterHome,
+  type RealmOption,
+} from '../lib/character-search-defaults';
 import { characterHref } from '../lib/routes';
 import { useDismissOnOutside } from '../lib/useDismissOnOutside';
 import DesktopWindowTitleBar from './DesktopWindowTitleBar';
@@ -32,16 +40,6 @@ import { COMMAND_PALETTE_OPEN_EVENT } from './CommandPalette';
 import NotificationCenter from './shared/NotificationCenter';
 import { useGuidedTour } from './GuidedTour';
 import BattleNetIcon from './shared/BattleNetIcon';
-
-type SearchCharacter = {
-  realm: string;
-  region: string;
-};
-
-type RealmOption = {
-  slug: string;
-  name: string;
-};
 
 type RecentCharacterSearch = {
   name: string;
@@ -163,9 +161,27 @@ export default function TopHeader() {
 
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [characterName, setCharacterName] = useState('');
-  const [characterRegion, setCharacterRegion] = useState('us');
-  const [characterRealm, setCharacterRealm] = useState('');
-  const [realmOptions, setRealmOptions] = useState<RealmOption[]>([]);
+  const { character: activeCharacter } = useActiveCharacter();
+  const [lastPlayedCharacter, setLastPlayedCharacter] = useState<CharacterHome | null>(null);
+  const lastCharacter = lastPlayedCharacter ?? activeCharacter;
+  const [accountCharacters, setAccountCharacters] = useState<AccountCharacter[]>([]);
+  const [loadedRealms, setLoadedRealms] = useState<{ region: string; realms: RealmOption[] }>({
+    region: '',
+    realms: [],
+  });
+  // Empty until something is picked; the defaults apply until then.
+  const [pickedRegion, setPickedRegion] = useState('');
+  const [pickedRealm, setPickedRealm] = useState<CharacterHome | null>(null);
+  const characterRegion = pickedRegion || defaultSearchRegion(lastCharacter, accountCharacters);
+  const realmOptions = loadedRealms.region === characterRegion ? loadedRealms.realms : [];
+  const characterRealm =
+    pickedRealm?.region === characterRegion
+      ? pickedRealm.realm
+      : defaultSearchRealm(characterRegion, realmOptions, lastCharacter, accountCharacters);
+  const pickRealm = (region: string, realm: string) => {
+    setPickedRegion(region);
+    setPickedRealm({ region, realm });
+  };
   const [recentCharacterSearches, setRecentCharacterSearches] = useState<RecentCharacterSearch[]>(
     []
   );
@@ -232,20 +248,29 @@ export default function TopHeader() {
 
   useEffect(() => {
     let cancelled = false;
-    const loadDefaultRegion = async () => {
+    const loadAccountCharacters = async () => {
       if (lightMode) return;
       try {
-        const res = await fetchJsonCached<{ characters?: SearchCharacter[] }>(
+        const res = await fetchJsonCached<{ characters?: AccountCharacter[] }>(
           `${API_URL}/api/bnet/user/characters`,
           { ttl: 600000 }
         );
         if (cancelled) return;
-        const chars = Array.isArray(res?.characters) ? res.characters : [];
-        const preferred = chars.find((c) => c?.region)?.region?.toLowerCase();
-        if (preferred) setCharacterRegion(preferred);
+        setAccountCharacters(Array.isArray(res?.characters) ? res.characters : []);
       } catch {}
     };
-    void loadDefaultRegion();
+    const loadLastPlayedCharacter = async () => {
+      if (lightMode) return;
+      try {
+        const res = await fetchJsonCached<{ character?: CharacterHome | null }>(
+          `${API_URL}/api/bnet/user/last-played`,
+          { ttl: 600000 }
+        );
+        if (!cancelled) setLastPlayedCharacter(res?.character ?? null);
+      } catch {}
+    };
+    void loadAccountCharacters();
+    void loadLastPlayedCharacter();
     return () => {
       cancelled = true;
     };
@@ -254,8 +279,10 @@ export default function TopHeader() {
   useEffect(() => {
     let cancelled = false;
     const loadRealmOptions = async () => {
+      const setRealms = (realms: RealmOption[]) =>
+        setLoadedRealms({ region: characterRegion, realms });
       if (lightMode) {
-        setRealmOptions([]);
+        setRealms([]);
         return;
       }
       try {
@@ -264,9 +291,9 @@ export default function TopHeader() {
           { ttl: 86400000 }
         );
         if (cancelled) return;
-        setRealmOptions(Array.isArray(res?.realms) ? res.realms : []);
+        setRealms(Array.isArray(res?.realms) ? res.realms : []);
       } catch {
-        if (!cancelled) setRealmOptions([]);
+        if (!cancelled) setRealms([]);
       }
     };
     void loadRealmOptions();
@@ -274,10 +301,6 @@ export default function TopHeader() {
       cancelled = true;
     };
   }, [characterRegion, lightMode]);
-
-  useEffect(() => {
-    if (!characterRealm && realmOptions.length > 0) setCharacterRealm(realmOptions[0].slug);
-  }, [realmOptions, characterRealm]);
 
   useLayoutEffect(() => {
     const applyHeaderHeight = () => {
@@ -339,8 +362,7 @@ export default function TopHeader() {
 
   const handleRecentCharacterSearch = (search: RecentCharacterSearch) => {
     setCharacterName(search.name);
-    setCharacterRegion(search.region);
-    setCharacterRealm(search.realm);
+    pickRealm(search.region, search.realm);
     setIsRecentSearchOpen(false);
     router.push(characterHref(search.region, search.realm, search.name));
   };
@@ -404,7 +426,7 @@ export default function TopHeader() {
               />
               <select
                 value={characterRegion}
-                onChange={(e) => setCharacterRegion(e.target.value)}
+                onChange={(e) => setPickedRegion(e.target.value)}
                 className="field-sm w-16"
                 aria-label="Character region"
               >
@@ -415,7 +437,7 @@ export default function TopHeader() {
               </select>
               <select
                 value={characterRealm}
-                onChange={(e) => setCharacterRealm(e.target.value)}
+                onChange={(e) => pickRealm(characterRegion, e.target.value)}
                 className="field-sm w-40"
                 aria-label="Character realm"
               >
@@ -683,7 +705,7 @@ export default function TopHeader() {
             />
             <select
               value={characterRegion}
-              onChange={(e) => setCharacterRegion(e.target.value)}
+              onChange={(e) => setPickedRegion(e.target.value)}
               className="field-sm w-16"
               aria-label="Character region"
             >
@@ -694,7 +716,7 @@ export default function TopHeader() {
             </select>
             <select
               value={characterRealm}
-              onChange={(e) => setCharacterRealm(e.target.value)}
+              onChange={(e) => pickRealm(characterRegion, e.target.value)}
               className="field-sm w-24 sm:w-28"
               aria-label="Character realm"
             >

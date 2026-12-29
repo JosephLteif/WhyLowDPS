@@ -9,11 +9,12 @@ The format is based on Keep a Changelog and this project uses semantic versionin
 ### Changed
 
 - The window now fits your screen on first launch, and reopens at the size and position you left it.
-- Password managers can now recognise the Blizzard credential fields, and Enter submits them on the login screen.
+- Blizzard credential fields are now marked up as a login for browser password managers, and Enter submits them on the
+  login screen.
 - Character search now starts on the region and realm of the character you last played in game.
 - History rows now show a spec icon and the name in its class color, and an icon for the simulation type.
 - History now shows how much DPS the best result gains, instead of how many results simmed higher.
-- Sims in History with a better set now open to show which items to change.
+- Sims in History with a better set now open to show which items, talents or traits to change.
 - The simulation type filter in History now shows the same icons as the list.
 - Simplified the History filters, and number fields no longer show browser arrows.
 - The loot browser has fewer boxes and lines, labels the item level, and folds older expansions into one section.

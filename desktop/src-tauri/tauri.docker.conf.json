@@ -14,6 +14,10 @@
         "title": "WhyLowDps",
         "width": 1280,
         "height": 720,
+        "minWidth": 800,
+        "minHeight": 500,
+        "decorations": false,
+        "visible": false,
         "resizable": true,
         "fullscreen": false
       }

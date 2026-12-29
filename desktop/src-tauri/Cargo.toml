@@ -20,6 +20,7 @@ zip = "9"
 rusqlite = { version = "0.42", features = ["bundled", "backup"] }
 tauri-plugin-notification = "2"
 tauri-plugin-single-instance = "2"
+tauri-plugin-window-state = "2"
 discord-rich-presence = "1.1"
 keyring = "4.1.5"
 uuid = { version = "1", features = ["v4"] }

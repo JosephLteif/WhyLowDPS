@@ -22,6 +22,7 @@ import PwaUpdatePrompt from './components/PwaUpdatePrompt';
 import PwaInstallPrompt from './components/PwaInstallPrompt';
 import { NotificationProvider } from './components/shared/NotificationSystem';
 import { GuidedTourProvider } from './components/GuidedTour';
+import TooltipLayer from './components/shared/TooltipLayer';
 import SimulationActivity from './components/SimulationActivity';
 import SharedResultIntegrationListener from './components/SharedResultIntegrationListener';
 import '@fontsource-variable/inter';
@@ -63,6 +64,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           ['--app-header-height' as string]: '3rem',
         }}
       >
+        <TooltipLayer />
         <GuidedTourProvider>
           <NotificationProvider>
             <AuthProvider>

@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { API_URL, fetchJson } from '../../lib/api';
+import Switch from '../../components/shared/Switch';
 
 type DiscordWebhookSettingsResponse = {
   enabled: boolean;
@@ -216,21 +217,12 @@ export default function DiscordWebhookSettings() {
               Notifications are sent after a successful result is saved.
             </p>
           </div>
-          <button
-            type="button"
+          <Switch
+            checked={enabled}
             onClick={() => setEnabled((value) => !value)}
             disabled={loading || saving || testing}
-            aria-pressed={enabled}
-            className={`relative h-6 w-11 shrink-0 rounded-full transition-colors ${
-              enabled ? 'bg-gold' : 'border border-border bg-surface-2'
-            } disabled:opacity-60`}
-          >
-            <span
-              className={`absolute top-0.5 h-5 w-5 rounded-full transition-all ${
-                enabled ? 'left-[22px] bg-black' : 'left-0.5 bg-zinc-500'
-              }`}
-            />
-          </button>
+            aria-label="Notify me when sims finish"
+          />
         </div>
 
         <div className="border-t border-border/60 pt-4">
@@ -252,24 +244,14 @@ export default function DiscordWebhookSettings() {
                     <p className="text-sm text-zinc-200">{label}</p>
                     <p className="text-2xs text-zinc-400">{description}</p>
                   </div>
-                  <button
-                    type="button"
+                  <Switch
+                    checked={typeEnabled}
                     onClick={() =>
                       setNotificationTypes((current) => ({ ...current, [key]: !current[key] }))
                     }
                     disabled={loading || saving || testing}
                     aria-label={`${typeEnabled ? 'Disable' : 'Enable'} ${label} notifications`}
-                    aria-pressed={typeEnabled}
-                    className={`relative h-6 w-11 shrink-0 rounded-full transition-colors ${
-                      typeEnabled ? 'bg-gold' : 'border border-border bg-surface-2'
-                    } disabled:opacity-60`}
-                  >
-                    <span
-                      className={`absolute top-0.5 h-5 w-5 rounded-full transition-all ${
-                        typeEnabled ? 'left-[22px] bg-black' : 'left-0.5 bg-zinc-500'
-                      }`}
-                    />
-                  </button>
+                  />
                 </div>
               );
             })}

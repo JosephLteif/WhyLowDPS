@@ -410,7 +410,7 @@ export default function SimSharedConfig() {
           <ClipboardBanner message={banner.text} onDismiss={() => setBanner(null)} />
         </div>
       )}
-      <div data-tour="simc-input" className="card flex flex-col gap-3 px-5 py-4">
+      <div data-tour="simc-input" className="card flex flex-col gap-3 px-5 pt-3 pb-4">
         {detectedCharacterInfo && (
           <CharacterInfoBar
             info={detectedCharacterInfo}
@@ -422,33 +422,33 @@ export default function SimSharedConfig() {
           hidden={!showExport}
           className={`space-y-3 ${detectedCharacterInfo ? 'border-border/70 border-t pt-4' : ''}`}
         >
-        <div className="flex items-center justify-between">
-          <h2 className="section-title">SimC export</h2>
-          <SimcProfileDropdown
-            historyDropdownRef={historyDropdownRef}
-            historyDropdownOpen={historyDropdownOpen}
-            setHistoryDropdownOpen={setHistoryDropdownOpen}
-            selectedProfileMeta={selectedProfileMeta}
-            historyTab={historyTab}
-            setHistoryTab={setHistoryTab}
-            bnetProfiles={bnetProfiles}
-            simcInputHistory={simcInputHistory}
-            selectedSavedId={selectedSavedId}
-            selectedHistoryIdx={selectedHistoryIdx}
-            onSelectSavedProfile={(profile) => {
-              handleSelectSavedProfile(profile);
-              setIsExportOpen(false);
-            }}
-            onRequestDeleteSavedProfile={setDeleteProfileId}
-            onSelectHistoryProfile={(idx) => {
-              handleSelectHistoryProfile(idx);
-              setIsExportOpen(false);
-            }}
-            onDeleteHistoryProfile={handleDeleteHistoryProfile}
-            onClearHistory={handleClearHistory}
-          />
-        </div>
         <SimcInputEditor
+          title="SimC export"
+          actions={
+            <SimcProfileDropdown
+              historyDropdownRef={historyDropdownRef}
+              historyDropdownOpen={historyDropdownOpen}
+              setHistoryDropdownOpen={setHistoryDropdownOpen}
+              selectedProfileMeta={selectedProfileMeta}
+              historyTab={historyTab}
+              setHistoryTab={setHistoryTab}
+              bnetProfiles={bnetProfiles}
+              simcInputHistory={simcInputHistory}
+              selectedSavedId={selectedSavedId}
+              selectedHistoryIdx={selectedHistoryIdx}
+              onSelectSavedProfile={(profile) => {
+                handleSelectSavedProfile(profile);
+                setIsExportOpen(false);
+              }}
+              onRequestDeleteSavedProfile={setDeleteProfileId}
+              onSelectHistoryProfile={(idx) => {
+                handleSelectHistoryProfile(idx);
+                setIsExportOpen(false);
+              }}
+              onDeleteHistoryProfile={handleDeleteHistoryProfile}
+              onClearHistory={handleClearHistory}
+            />
+          }
           value={simcInput}
           onChange={handleEditExport}
           onPaste={handleSimcPaste}

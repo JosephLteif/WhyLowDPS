@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { type KeyboardEvent, useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { useDismissOnOutside } from '../../lib/useDismissOnOutside';
 import { useWowheadTooltips } from '../../lib/useWowheadTooltips';
@@ -20,7 +20,6 @@ interface CustomSelectProps {
   onChange: (value: string) => void;
   placeholder?: string;
   className?: string;
-  variant?: 'default' | 'header';
   /** Name for screen readers. The current value is added to it. */
   ariaLabel?: string;
 }
@@ -53,20 +52,19 @@ function SelectIconImage({ icon }: { icon: string }) {
   );
 }
 
+/** A drop-down whose options can have pictures. Without any, it is a normal select. */
 export default function CustomSelect({
   value,
   options,
   onChange,
   placeholder = 'Select option...',
   className = '',
-  variant = 'default',
   ariaLabel,
 }: CustomSelectProps) {
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement | null>(null);
   const selected = options.find((o) => o.value === value);
   useWowheadTooltips([open, options.length, value]);
-  const isHeader = variant === 'header';
 
   useDismissOnOutside(rootRef, open, () => setOpen(false));
 
@@ -95,10 +93,58 @@ export default function CustomSelect({
     }
 
     return (
-      <span className={`inline-flex ${sizeClass} shrink-0 overflow-hidden rounded border border-white/15`}>
+      <span
+        className={`inline-flex ${sizeClass} shrink-0 overflow-hidden rounded border border-white/15`}
+      >
         {content}
       </span>
     );
+  };
+
+  if (!options.some((option) => option.icon || option.desc)) {
+    return (
+      <div className={className} data-stop-add="true" onClick={(e) => e.stopPropagation()}>
+        <select
+          aria-label={ariaLabel}
+          value={selected ? value : ''}
+          onChange={(e) => onChange(e.target.value)}
+          className="field-sm w-full"
+        >
+          {!selected && (
+            <option value="" disabled hidden>
+              {placeholder}
+            </option>
+          )}
+          {options.map((option) => (
+            <option key={option.value} value={option.value}>
+              {option.label}
+            </option>
+          ))}
+        </select>
+      </div>
+    );
+  }
+
+  const choose = (next: string) => {
+    onChange(next);
+    setOpen(false);
+  };
+
+  const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (!open) return;
+    if (event.key === 'Escape') {
+      // Only the list closes, not the window it is in.
+      event.stopPropagation();
+      setOpen(false);
+      return;
+    }
+    if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
+    event.preventDefault();
+    const rows = Array.from(event.currentTarget.querySelectorAll<HTMLElement>('[role="option"]'));
+    const current = rows.indexOf(document.activeElement as HTMLElement);
+    const start = current >= 0 ? current : rows.findIndex((row) => row.ariaSelected === 'true');
+    const next = current < 0 ? Math.max(start, 0) : start + (event.key === 'ArrowDown' ? 1 : -1);
+    rows[Math.min(Math.max(next, 0), rows.length - 1)]?.focus();
   };
 
   return (
@@ -108,6 +154,7 @@ export default function CustomSelect({
       data-stop-add="true"
       onMouseDown={(e) => e.stopPropagation()}
       onClick={(e) => e.stopPropagation()}
+      onKeyDown={handleKeyDown}
     >
       <div
         role="button"
@@ -124,26 +171,25 @@ export default function CustomSelect({
           e.preventDefault();
           setOpen(!open);
         }}
-        className={`flex w-full items-center justify-between rounded border border-border bg-surface-2 px-2.5 text-white transition-all hover:border-border-light focus:border-gold outline-none ${
-          isHeader
-            ? 'py-2 text-xs font-medium'
-            : 'py-1.5 text-2xs font-medium'
+        className={`field-sm flex w-full cursor-pointer items-center justify-between gap-2 font-medium ${
+          open ? 'border-gold/50' : ''
         }`}
       >
         <span className="flex min-w-0 items-center gap-2">
           {selected && renderIcon(selected)}
-          <span className={`truncate ${!selected ? (isHeader ? 'text-zinc-300' : 'text-zinc-400') : ''}`}>
+          <span className={`truncate ${selected ? '' : 'text-zinc-400'}`}>
             {selected ? selected.label : placeholder}
           </span>
         </span>
-        <ChevronDown
-          className={`h-3 w-3 text-zinc-400 transition-transform duration-150 ${open ? 'rotate-180' : ''}`}
-          strokeWidth={2}
-        />
+        <ChevronDown className="h-3.5 w-3.5 shrink-0 text-zinc-400" strokeWidth={2} />
       </div>
 
       {open && (
-        <div className="absolute z-[110] mt-1 max-h-60 w-full overflow-y-auto rounded-md border border-border bg-surface-3 py-1 shadow-2xl shadow-black">
+        <div
+          role="listbox"
+          aria-label={ariaLabel}
+          className="select-menu absolute z-[110] mt-1 max-h-72 w-full overflow-y-auto text-xs"
+        >
           {options.map((opt) => (
             <div
               key={opt.value}
@@ -153,41 +199,22 @@ export default function CustomSelect({
               onMouseDown={(e) => {
                 e.preventDefault();
                 e.stopPropagation();
-                onChange(opt.value);
-                setOpen(false);
+                choose(opt.value);
               }}
               onKeyDown={(e) => {
                 if (e.key !== 'Enter' && e.key !== ' ') return;
                 e.preventDefault();
-                onChange(opt.value);
-                setOpen(false);
+                choose(opt.value);
               }}
-              className={`flex w-full flex-col px-3 py-1.5 text-left transition-colors ${
-                opt.value === value
-                  ? 'bg-gold/10 text-gold'
-                  : 'text-zinc-300 hover:bg-white/5 hover:text-white'
-              }`}
+              className="select-option"
             >
-              <span
-                className={`flex min-w-0 items-center gap-2 ${
-                  isHeader
-                    ? 'text-2xs font-semibold'
-                    : 'text-2xs font-semibold'
-                }`}
-              >
-                {renderIcon(opt)}
-                <span className="truncate">{opt.label}</span>
+              {renderIcon(opt)}
+              <span className="min-w-0">
+                <span className="block truncate">{opt.label}</span>
+                {opt.desc && <span className="text-2xs block text-zinc-400">{opt.desc}</span>}
               </span>
-              {opt.desc && (
-                <span className={`text-2xs ${opt.value === value ? 'text-gold/70' : 'text-zinc-400'}`}>
-                  {opt.desc}
-                </span>
-              )}
             </div>
           ))}
-          {options.length === 0 && (
-            <div className="px-3 py-2 text-2xs italic text-zinc-400">No options available</div>
-          )}
         </div>
       )}
     </div>

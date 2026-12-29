@@ -1,6 +1,7 @@
 'use client';
 
 import { type ReactNode, useId } from 'react';
+import Switch from './Switch';
 
 interface ToggleOptionCardProps {
   checked: boolean;
@@ -12,8 +13,6 @@ interface ToggleOptionCardProps {
   descriptionClassName?: string;
   activeClassName?: string;
   activeKnobClassName?: string;
-  inactiveClassName?: string;
-  inactiveKnobClassName?: string;
   note?: ReactNode;
 }
 
@@ -25,33 +24,22 @@ export default function ToggleOptionCard({
   disabled = false,
   titleClassName = 'text-base font-medium text-zinc-100 transition-colors group-hover:text-white',
   descriptionClassName = 'text-xs text-zinc-300',
-  activeClassName = 'bg-gold',
-  activeKnobClassName = 'bg-black',
-  inactiveClassName = 'border border-border bg-surface-2',
-  inactiveKnobClassName = 'bg-zinc-500',
+  activeClassName,
+  activeKnobClassName,
   note,
 }: ToggleOptionCardProps) {
   const id = useId();
   return (
     <div className="group flex flex-1 items-center gap-3">
-      <button
-        type="button"
+      <Switch
+        checked={checked}
+        activeClassName={activeClassName}
+        activeKnobClassName={activeKnobClassName}
         aria-labelledby={`${id}-title`}
         aria-describedby={`${id}-description`}
-        aria-pressed={checked}
-        aria-disabled={disabled}
         onClick={onToggle}
         disabled={disabled}
-        className={`relative h-5 w-9 shrink-0 rounded-full transition-colors ${
-          checked ? activeClassName : inactiveClassName
-        } ${disabled ? 'cursor-not-allowed opacity-60' : ''}`}
-      >
-        <div
-          className={`absolute top-0.5 h-4 w-4 rounded-full transition-all ${
-            checked ? `left-[18px] ${activeKnobClassName}` : `left-0.5 ${inactiveKnobClassName}`
-          }`}
-        />
-      </button>
+      />
       <div>
         <span id={`${id}-title`} className={titleClassName}>
           {title}

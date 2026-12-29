@@ -17,7 +17,10 @@ export function useDismissOnOutside(
     };
 
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onDismiss();
+      if (event.key !== 'Escape') return;
+      // An option has focus only while its list is open, and then Escape closes just that list.
+      if (event.target instanceof Element && event.target.closest('option')) return;
+      onDismiss();
     };
 
     document.addEventListener('pointerdown', handlePointerDown, true);

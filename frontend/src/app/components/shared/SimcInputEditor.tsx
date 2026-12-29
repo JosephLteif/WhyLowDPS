@@ -1,8 +1,11 @@
 'use client';
 
-import { useRef, useState, type UIEvent } from 'react';
+import { useRef, useState, type ReactNode, type UIEvent } from 'react';
 
 type SimcInputEditorProps = {
+  title: string;
+  /** Shown at the end of the title row. */
+  actions?: ReactNode;
   value: string;
   onChange: (value: string) => void;
   onPaste?: (value: string) => void;
@@ -41,6 +44,8 @@ function renderSimcLine(line: string) {
 }
 
 export default function SimcInputEditor({
+  title,
+  actions,
   value,
   onChange,
   onPaste,
@@ -62,15 +67,22 @@ export default function SimcInputEditor({
   const typographyClasses = 'font-mono text-xs leading-[1.6] whitespace-pre px-4 py-3';
 
   return (
-    <div className="space-y-2">
-      <div className="flex justify-end">
-        <button
-          type="button"
-          onClick={() => setExpanded((current) => !current)}
-          className="btn-sm"
-        >
-          {expanded ? 'Collapse' : 'Expand'}
-        </button>
+    <div className="space-y-2.5">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="section-title">{title}</h2>
+        <div className="flex items-center gap-2">
+          {(value || expanded) && (
+            <button
+              type="button"
+              onClick={() => setExpanded((current) => !current)}
+              aria-expanded={expanded}
+              className="btn-sm"
+            >
+              {expanded ? 'Collapse' : 'Expand'}
+            </button>
+          )}
+          {actions}
+        </div>
       </div>
       <div className="relative w-full rounded-lg border border-border bg-surface-2 shadow-sm transition-all duration-150 focus-within:border-gold/50 focus-within:ring-2 focus-within:ring-gold/20">
         <pre

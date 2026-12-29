@@ -218,6 +218,13 @@ pub struct ResolvedItem {
     /// Correlate virtual affix variants so only one global affix loadout is used per combo.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub global_affix_bundle_id: String,
+    /// The player does not want this equipped item in any combination. The equipped setup itself
+    /// is still simmed, so the results have something to compare with.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub leave_out: bool,
+    /// The player has one of this weapon, so it cannot be in both hands at once.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub single_copy: bool,
     #[serde(default)]
     pub encounter: String,
     #[serde(default)]

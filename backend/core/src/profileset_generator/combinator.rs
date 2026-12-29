@@ -96,6 +96,12 @@ pub fn build_slot_candidates(
                 candidates.insert(0, eq.clone());
             }
         }
+        // A slot cannot stay empty, so its only item is always used.
+        if candidates.iter().all(|item| item.leave_out) {
+            for item in &mut candidates {
+                item.leave_out = false;
+            }
+        }
         if !candidates.is_empty() {
             slot_item_lists.insert(slot_str, candidates);
         }
@@ -140,6 +146,7 @@ pub fn filter_valid_combos(
             catalyst_charges,
             &item_limit_category_cache,
         ) && !is_baseline_gear_set(&gear_set)
+            && !has_left_out_item(&gear_set)
         {
             let key = gear_set_identity_key(&gear_set);
             if seen.insert(key) {
@@ -214,6 +221,7 @@ pub fn filter_valid_combos_limited(
                 catalyst_charges,
                 &item_limit_category_cache,
             ) && !is_baseline_gear_set(&gear_set)
+                && !has_left_out_item(&gear_set)
             {
                 let key = gear_set_identity_key(&gear_set);
                 if seen.insert(key) {
@@ -265,6 +273,7 @@ pub fn count_valid_combos(
                 catalyst_charges,
                 &item_limit_category_cache,
             ) && !is_baseline_gear_set(&gear_set)
+                && !has_left_out_item(&gear_set)
             {
                 let key = gear_set_identity_key(&gear_set);
                 if seen.insert(key) {
@@ -289,7 +298,8 @@ pub fn has_item_limit_only_blockers(
     visit_cartesian_product(0, &mut indices, option_lists, &mut |indices| {
         let gear_set =
             build_gear_set_from_combo(indices, varying_slots, option_lists, slot_item_lists, spec);
-        let passes_non_limit_checks = validation::validate_unique_equipped(&gear_set)
+        let passes_non_limit_checks = !has_left_out_item(&gear_set)
+            && validation::validate_unique_equipped(&gear_set)
             && validation::validate_vault_constraint(&gear_set)
             && validation::validate_weapon_constraint(&gear_set, spec)
             && catalyst_charges
@@ -366,7 +376,9 @@ impl<'a> PartialComboState<'a> {
         if slot != "off_hand" {
             self.add_item_limit_categories(item, category_cache);
         }
-        !self.has_unique_conflict() && !self.has_item_limit_conflict()
+        // A two-hander can still take the place of an off hand, so that is only checked at the end.
+        let left_out = item.leave_out && slot != "off_hand";
+        !left_out && !self.has_unique_conflict() && !self.has_item_limit_conflict()
     }
 
     fn unset_item(
@@ -598,6 +610,10 @@ fn active_global_affix_bundle_id(gs: &HashMap<String, ResolvedItem>) -> Option<&
             Some(bundle_id)
         }
     })
+}
+
+fn has_left_out_item(gs: &HashMap<String, ResolvedItem>) -> bool {
+    gs.values().any(|item| item.leave_out)
 }
 
 pub fn is_baseline_gear_set(gs: &HashMap<String, ResolvedItem>) -> bool {

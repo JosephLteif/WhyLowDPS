@@ -338,10 +338,10 @@ export default function GearItemRow({
         className={`group has-[:focus-visible]:outline-gold cursor-pointer has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 ${baseClass} ${
           checked
             ? vault
-              ? 'border border-violet-200/70 bg-violet-300/[0.22] ring-2 ring-inset ring-violet-100 shadow-[0_0_0_1px_rgba(167,139,250,0.45)]'
+              ? 'border border-violet-300/80 bg-violet-400/[0.08]'
               : catalyst
-                ? 'border border-transparent bg-purple-400/[0.14] ring-[1.5px] ring-inset ring-purple-300/90'
-                : 'border border-transparent bg-gold/[0.14] ring-[1.5px] ring-inset ring-gold-light/90'
+                ? 'border border-purple-300/80 bg-purple-400/[0.07]'
+                : 'border border-gold/80 bg-gold/[0.05]'
             : vault
               ? 'border border-zinc-700/90 bg-violet-500/[0.015] ring-1 ring-violet-500/20 hover:border-violet-400/45 hover:bg-violet-500/[0.06] hover:ring-violet-400/35'
               : catalyst
@@ -359,7 +359,7 @@ export default function GearItemRow({
       onContextMenu={onContextMenu}
       className={`${baseClass} ${
         equipped
-          ? 'border border-gold/30 bg-gold/[0.05] ring-1 ring-inset ring-gold/25'
+          ? 'border border-gold/35 bg-gold/[0.04]'
           : ''
       }`}
     >

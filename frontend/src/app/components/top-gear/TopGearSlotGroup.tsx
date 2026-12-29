@@ -1,5 +1,5 @@
-import React, { useMemo } from 'react';
-import { Ellipsis, Plus } from 'lucide-react';
+import React from 'react';
+import { Ellipsis, Plus, ShieldCheck } from 'lucide-react';
 import { ResolvedItem } from '../../lib/types';
 import type { ItemInfo } from '../../lib/useItemInfo';
 import { QUALITY_COLORS } from '../../lib/useItemInfo';
@@ -23,12 +23,18 @@ function isTierOrCatalystItem(item: ResolvedItem): boolean {
   const sourceType = String(item.source_type || '').toLowerCase();
   const tag = String(item.tag || '').toLowerCase();
   const name = String(item.name || '').toLowerCase();
-  if (sourceType.includes('catalyst') || sourceType.includes('tier') || tag.includes('catalyst') || tag.includes('tier')) {
+  if (
+    sourceType.includes('catalyst') ||
+    sourceType.includes('tier') ||
+    tag.includes('catalyst') ||
+    tag.includes('tier')
+  ) {
     return true;
   }
   // Heuristic for class set naming patterns (e.g. "Abyssal Immolator's Grasp")
-  return /\b\w+'s\s+(grasp|gauntlets|handguards|gloves|hood|helm|crown|mantle|spaulders|shoulders|raiment|robes|chestguard|waistwrap|girdle|leggings|legguards|greaves|treads|boots)\b/i.test(name);
-
+  return /\b\w+'s\s+(grasp|gauntlets|handguards|gloves|hood|helm|crown|mantle|spaulders|shoulders|raiment|robes|chestguard|waistwrap|girdle|leggings|legguards|greaves|treads|boots)\b/i.test(
+    name
+  );
 }
 
 interface TopGearSlotGroupProps {
@@ -59,8 +65,12 @@ interface TopGearSlotGroupProps {
     tooltip?: string;
   }[];
   isItemSelected: (item: ResolvedItem) => boolean;
+  /** Whether the equipped item is ticked. */
+  isEquippedIncluded: (item: ResolvedItem) => boolean;
+  onToggleEquipped: (item: ResolvedItem) => void;
   hasLimitWarning?: (item: ResolvedItem) => boolean;
-  onToggleAll?: () => void;
+  /** Gets whether everything on the card is ticked already. */
+  onToggleAll?: (allSelected: boolean) => void;
   globalSelectionSummary?: {
     text: string;
     tooltip: string;
@@ -85,6 +95,8 @@ export default function TopGearSlotGroup({
   onItemContextMenu,
   itemDetails,
   isItemSelected,
+  isEquippedIncluded,
+  onToggleEquipped,
   hasLimitWarning,
   onToggleAll,
   globalSelectionSummary,
@@ -95,161 +107,183 @@ export default function TopGearSlotGroup({
   getWowheadData,
   itemOverline,
 }: TopGearSlotGroupProps) {
-  useMemo(() => {
-    const totalItems = equipped.length + alternatives.length;
-    if (totalItems === 0) return true;
-    let selectedCount = 0;
-    equipped.forEach((it) => {
-      if (isItemSelected(it)) selectedCount++;
-    });
-    alternatives.forEach((it) => {
-      if (isItemSelected(it)) selectedCount++;
-    });
-    return selectedCount === totalItems;
-  }, [equipped, alternatives, isItemSelected]);
+  const allSelected = alternatives.every(isItemSelected) && equipped.every(isEquippedIncluded);
   return (
-    <div className="card group/card space-y-1.5 p-4 transition-all hover:bg-white/[0.02]">
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-2">
-          <h2 className="text-sm font-semibold text-zinc-200 group-hover/card:text-zinc-100">
-            {label}
-          </h2>
-          {onToggleAll && (
-            <button
-              onClick={onToggleAll}
-              className="btn-sm"
-            >
-              All
-            </button>
-          )}
+    <div className="card group/card space-y-1.5 px-4 pt-2.5 pb-4 transition-all hover:bg-white/[0.02]">
+      <div className="flex items-center justify-between gap-2 pb-1">
+        <div className="flex min-w-0 items-center gap-2">
+          <h2 className="text-base leading-tight font-semibold text-zinc-100">{label}</h2>
           {globalSelectionSummary && (
             <span
-              className="cursor-help text-2xs font-semibold text-gold"
+              className="text-2xs text-gold cursor-help font-semibold"
               title={globalSelectionSummary.tooltip}
             >
               {globalSelectionSummary.text}
             </span>
           )}
         </div>
-        <button
-          onClick={() => onAddClick(slots[0])}
-          data-tour="loot-browser-trigger"
-          className="flex h-6 w-6 items-center justify-center rounded-full bg-gold/[0.12] text-gold transition-colors hover:bg-gold/[0.2]"
-          title={`Add ${label.toLowerCase()}`}
-        >
-          <Plus className="h-3 w-3" strokeWidth={2.5} />
-        </button>
+        <div className="flex shrink-0 items-center gap-3">
+          {onToggleAll && alternatives.length > 1 && (
+            <button
+              type="button"
+              onClick={() => onToggleAll(allSelected)}
+              aria-label={`${allSelected ? 'Clear' : 'Select all'}: ${label}`}
+              className="rounded-lg px-2.5 py-1.5 text-xs font-medium text-zinc-300 transition-colors hover:bg-white/5 hover:text-white"
+            >
+              {allSelected ? 'Clear' : 'Select all'}
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => onAddClick(slots[0])}
+            data-tour="loot-browser-trigger"
+            aria-label={`Add item: ${label}`}
+            title={`Add item: ${label}`}
+            className="btn-sm hover:text-gold h-[30px] w-[30px] px-0"
+          >
+            <Plus className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
+          </button>
+        </div>
       </div>
 
       <div className="space-y-1.5">
-        {equipped.map((item, idx) => (
+        {equipped.map((item, idx) =>
           (() => {
             const showOffSpecWarning = item.off_spec && !isTierOrCatalystItem(item);
             const info = itemInfoMap[item.item_id];
-            const nameColor = info ? QUALITY_COLORS[info.quality] || item.quality_color : item.quality_color;
+            const nameColor = info
+              ? QUALITY_COLORS[info.quality] || item.quality_color
+              : item.quality_color;
             return (
-          <GearItemRow
-            key={`eq-${idx}`}
-            icon={item.icon}
-            name={item.name}
-            nameColor={nameColor}
-            specWarning={showOffSpecWarning ? OFF_SPEC_WARNING : undefined}
-            limitWarning={hasLimitWarning?.(item) ? EMBELLISHMENT_LIMIT_WARNING : undefined}
-            dimmed={showOffSpecWarning === true}
-            overline={itemOverline ? itemOverline(item) : undefined}
-            details={itemDetails(item)}
-            equipped
-            showCheckbox={false}
-            href={item.item_id > 0 ? getWowheadUrl(item.item_id) : undefined}
-            wowheadData={item.item_id > 0 ? getWowheadData(item) : undefined}
-            optimized={
-              item.enchant_id > 0 ||
-              item.gem_id > 0 ||
-              (item.gem_ids?.length || 0) > 0 ||
-              (item.embellishment_item_id || 0) > 0
-            }
-            onContextMenu={(event) => onItemContextMenu(item, event)}
-          >
-            <button
-              type="button"
-              onClick={(event) => onItemContextMenu(item, event)}
-              onContextMenu={(event) => onItemContextMenu(item, event)}
-              className="mt-0.5 inline-flex h-6 items-center gap-1 rounded-lg border border-white/15 bg-white/[0.03] px-2 text-2xs font-semibold text-zinc-200 transition-colors hover:border-white/25 hover:bg-white/[0.08]"
-              title="Open item actions"
-            >
-              <Ellipsis className="h-3.5 w-3.5" strokeWidth={2} />
-            </button>
-          </GearItemRow>
+              <GearItemRow
+                key={`eq-${idx}`}
+                icon={item.icon}
+                name={item.name}
+                nameColor={nameColor}
+                specWarning={showOffSpecWarning ? OFF_SPEC_WARNING : undefined}
+                limitWarning={hasLimitWarning?.(item) ? EMBELLISHMENT_LIMIT_WARNING : undefined}
+                dimmed={showOffSpecWarning === true}
+                overline={
+                  <>
+                    {itemOverline?.(item)}
+                    <span
+                      role="img"
+                      aria-label="Equipped"
+                      title={
+                        isEquippedIncluded(item)
+                          ? 'Equipped'
+                          : 'Equipped. Still used if the slot would be empty.'
+                      }
+                      className="self-center text-emerald-400"
+                    >
+                      <ShieldCheck
+                        className="h-[18px] w-[18px]"
+                        strokeWidth={2}
+                        aria-hidden="true"
+                      />
+                    </span>
+                  </>
+                }
+                details={itemDetails(item)}
+                selectable
+                showCheckbox={false}
+                checked={isEquippedIncluded(item)}
+                onToggle={() => onToggleEquipped(item)}
+                href={item.item_id > 0 ? getWowheadUrl(item.item_id) : undefined}
+                wowheadData={item.item_id > 0 ? getWowheadData(item) : undefined}
+                optimized={
+                  item.enchant_id > 0 ||
+                  item.gem_id > 0 ||
+                  (item.gem_ids?.length || 0) > 0 ||
+                  (item.embellishment_item_id || 0) > 0
+                }
+                onContextMenu={(event) => onItemContextMenu(item, event)}
+              >
+                <button
+                  type="button"
+                  onClick={(event) => onItemContextMenu(item, event)}
+                  onContextMenu={(event) => onItemContextMenu(item, event)}
+                  className="-mt-1 -mr-1 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-zinc-400 transition-colors hover:bg-white/[0.07] hover:text-white"
+                  title="Item actions"
+                  aria-label={`Item actions: ${item.name}`}
+                >
+                  <Ellipsis className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
+                </button>
+              </GearItemRow>
             );
           })()
-        ))}
-
-        {equipped.length > 0 && alternatives.length > 0 && (
-          <div className="!my-2.5 h-px bg-gradient-to-r from-transparent via-border/40 to-transparent" />
         )}
 
-        {alternatives.map((item, idx) => (
+        {equipped.length > 0 && alternatives.length > 0 && (
+          <div className="via-border/40 !my-2.5 h-px bg-gradient-to-r from-transparent to-transparent" />
+        )}
+
+        {alternatives.map((item, idx) =>
           (() => {
             const showOffSpecWarning = item.off_spec && !isTierOrCatalystItem(item);
             const info = itemInfoMap[item.item_id];
-            const nameColor = info ? QUALITY_COLORS[info.quality] || item.quality_color : item.quality_color;
+            const nameColor = info
+              ? QUALITY_COLORS[info.quality] || item.quality_color
+              : item.quality_color;
             return (
-          <GearItemRow
-            key={`alt-${idx}`}
-            icon={item.icon}
-            name={item.name}
-            nameColor={nameColor}
-            specWarning={showOffSpecWarning ? OFF_SPEC_WARNING : undefined}
-            limitWarning={hasLimitWarning?.(item) ? EMBELLISHMENT_LIMIT_WARNING : undefined}
-            dimmed={showOffSpecWarning === true}
-            overline={itemOverline ? itemOverline(item) : undefined}
-            details={itemDetails(item)}
-            selectable
-            showCheckbox={false}
-            checked={isItemSelected(item)}
-            onToggle={() => onToggle(item)}
-            vault={item.origin === 'vault'}
-            catalyst={item.is_catalyst}
-            href={item.item_id > 0 ? getWowheadUrl(item.item_id) : undefined}
-            wowheadData={item.item_id > 0 ? getWowheadData(item) : undefined}
-            optimized={
-              item.enchant_id > 0 ||
-              item.gem_id > 0 ||
-              (item.gem_ids?.length || 0) > 0 ||
-              (item.embellishment_item_id || 0) > 0
-            }
-            onContextMenu={(event) => onItemContextMenu(item, event)}
-          >
-            <button
-              type="button"
-              onClick={(event) => onItemContextMenu(item, event)}
-              onContextMenu={(event) => onItemContextMenu(item, event)}
-              className="mt-0.5 inline-flex h-6 items-center gap-1 rounded-lg border border-white/15 bg-white/[0.03] px-2 text-2xs font-semibold text-zinc-200 transition-colors hover:border-white/25 hover:bg-white/[0.08]"
-              title="Open item actions"
-            >
-              <Ellipsis className="h-3.5 w-3.5" strokeWidth={2} />
-            </button>
-          </GearItemRow>
+              <GearItemRow
+                key={`alt-${idx}`}
+                icon={item.icon}
+                name={item.name}
+                nameColor={nameColor}
+                specWarning={showOffSpecWarning ? OFF_SPEC_WARNING : undefined}
+                limitWarning={hasLimitWarning?.(item) ? EMBELLISHMENT_LIMIT_WARNING : undefined}
+                dimmed={showOffSpecWarning === true}
+                overline={itemOverline ? itemOverline(item) : undefined}
+                details={itemDetails(item)}
+                selectable
+                showCheckbox={false}
+                checked={isItemSelected(item)}
+                onToggle={() => onToggle(item)}
+                vault={item.origin === 'vault'}
+                catalyst={item.is_catalyst}
+                href={item.item_id > 0 ? getWowheadUrl(item.item_id) : undefined}
+                wowheadData={item.item_id > 0 ? getWowheadData(item) : undefined}
+                optimized={
+                  item.enchant_id > 0 ||
+                  item.gem_id > 0 ||
+                  (item.gem_ids?.length || 0) > 0 ||
+                  (item.embellishment_item_id || 0) > 0
+                }
+                onContextMenu={(event) => onItemContextMenu(item, event)}
+              >
+                <button
+                  type="button"
+                  onClick={(event) => onItemContextMenu(item, event)}
+                  onContextMenu={(event) => onItemContextMenu(item, event)}
+                  className="-mt-1 -mr-1 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-zinc-400 transition-colors hover:bg-white/[0.07] hover:text-white"
+                  title="Item actions"
+                  aria-label={`Item actions: ${item.name}`}
+                >
+                  <Ellipsis className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
+                </button>
+              </GearItemRow>
             );
           })()
-        ))}
+        )}
         {hiddenAlternativeCount > 0 && onToggleHiddenAlternatives ? (
-          <div className="pt-1 text-center text-2xs text-zinc-400">
+          <div className="text-2xs pt-1 text-center text-zinc-400">
             {showingAllAlternatives ? (
               <button
                 type="button"
                 onClick={onToggleHiddenAlternatives}
-                className="font-semibold text-gold hover:text-gold/80"
+                className="text-gold hover:text-gold/80 font-semibold"
               >
                 Hide low level items
               </button>
             ) : (
               <>
-                {hiddenAlternativeCount} low level item{hiddenAlternativeCount === 1 ? '' : 's'} hidden.{' '}
+                {hiddenAlternativeCount} low level item{hiddenAlternativeCount === 1 ? '' : 's'}{' '}
+                hidden.{' '}
                 <button
                   type="button"
                   onClick={onToggleHiddenAlternatives}
-                  className="font-semibold text-gold hover:text-gold/80"
+                  className="text-gold hover:text-gold/80 font-semibold"
                 >
                   Show all items
                 </button>

@@ -1,5 +1,5 @@
 {
-  "contentRevision": "Unreleased-031f6bf7f23d",
+  "contentRevision": "Unreleased-f4b5105d5624",
   "releases": [
     {
       "version": "Unreleased",
@@ -104,6 +104,15 @@
           "summary": "If you host the app yourself, the new `RAIDBOTS_CHANNEL` setting loads test realm data. It is kept apart from live data."
         },
         {
+          "category": "feature",
+          "title": "Choose exactly what Top Gear compares",
+          "summary": "Untick an equipped item and no combination uses it. Your current setup is still simmed, so you have something to compare with.",
+          "items": [
+            "Weapons that fit in both hands have a counter in the loot browser. Pick two to try the same weapon in both hands, including two-handed weapons for Fury Warriors.",
+            "The loot browser stays open while you add items, and lists them so you can remove one again."
+          ]
+        },
+        {
           "category": "improvement",
           "title": "Read results faster",
           "summary": "Each result opens with one banner that shows your character, your DPS and what to do next.",
@@ -116,7 +125,12 @@
         {
           "category": "improvement",
           "title": "A more consistent look",
-          "summary": "Fonts, colors, buttons, icons and wording now match across the app, and small text is larger."
+          "summary": "Fonts, colors, buttons, drop-downs, switches, tooltips, icons and wording now match across the app, and small text is larger."
+        },
+        {
+          "category": "improvement",
+          "title": "A clearer Top Gear page",
+          "summary": "Equipped items have a shield, selected items have a softer color, and the loot browser opens right away on the tab and raid you used last."
         },
         {
           "category": "improvement",
@@ -155,6 +169,11 @@
         },
         {
           "category": "fix",
+          "title": "Use the app without Battle.net again",
+          "summary": "A synchronization error could cover the whole app when you weren't signed in. It no longer appears."
+        },
+        {
+          "category": "fix",
           "title": "Safer custom SimC text",
           "summary": "Custom SimC text and pasted exports can no longer read or write files on your computer."
         },
@@ -184,6 +203,7 @@
           "title": "Fix adding items by hand",
           "summary": "Items added to an empty slot, such as an off-hand next to a staff, are now part of the Top Gear comparison.",
           "items": [
+            "One-handed weapons you add are now also tried in the off-hand if your class can dual wield.",
             "Mages are no longer offered one-handed weapons in the off-hand.",
             "The raid list opens on the current raid."
           ]

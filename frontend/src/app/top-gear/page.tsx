@@ -6,6 +6,18 @@ import ErrorAlert from '../components/ErrorAlert';
 import SimulationLaunchButton from '../components/SimulationLaunchButton';
 import { useSimContext } from '../components/SimContext';
 import TopGearItemSelector from '../components/TopGearItemSelector';
+import {
+  pairedTopGearSlot,
+  tickedAlternatives,
+  uidMatchesItem,
+  usableLeftOut,
+} from '../components/top-gear/leftOutEquipped';
+import {
+  changeCopies,
+  countedCopies,
+  type LocalGearItem,
+  isSingleWeapon,
+} from '../components/top-gear/weaponCopies';
 import ExpansionTraitSection from '../components/top-gear/ExpansionTraitSection';
 import type { SavedVariantStudioState } from '../components/top-gear/TopGearVariantStudio';
 import SimReturnNotice from '../components/shared/SimReturnNotice';
@@ -25,11 +37,6 @@ import type { ResolvedItem, ResolveGearResponse } from '../lib/types';
 
 const TOP_GEAR_SIM_AGAIN_KEY = 'top-gear';
 
-interface LocalGearItem {
-  slot: string;
-  simc_string: string;
-  origin: string;
-}
 function appendLocalItemsToSimcInput(baseInput: string, localItems: LocalGearItem[]): string {
   let result = baseInput;
   if (localItems.length === 0) return result;
@@ -54,45 +61,6 @@ function appendLocalItemsToSimcInput(baseInput: string, localItems: LocalGearIte
 }
 function arraysEqual(a: string[], b: string[]) {
   return a.length === b.length && a.every((v, i) => v === b[i]);
-}
-
-function pairedTopGearSlot(slot: string): string | null {
-  if (slot === 'finger1') return 'finger2';
-  if (slot === 'finger2') return 'finger1';
-  if (slot === 'trinket1') return 'trinket2';
-  if (slot === 'trinket2') return 'trinket1';
-  return null;
-}
-
-function uidIdentity(uid: string): string {
-  const index = uid.lastIndexOf(':');
-  return index >= 0 ? uid.slice(0, index) : uid;
-}
-
-function uidCoreKey(uid: string): string | null {
-  const parts = uid.split(':');
-  const itemId = Number(parts[0]);
-  if (!Number.isFinite(itemId) || itemId <= 0) return null;
-  const origin = parts.find((part) => part === 'equipped' || part === 'bags' || part === 'vault');
-  return origin ? `${itemId}:${origin}` : null;
-}
-
-function itemCoreKey(item: Pick<ResolvedItem, 'item_id' | 'origin'>): string {
-  return `${item.item_id}:${item.origin}`;
-}
-
-function uidMatchesItem(uid: string, item: ResolvedItem): boolean {
-  const uidHasRedirectedBaseStats = /:r\d+(?=:|$)/.test(uid);
-  const itemInheritsBaseStats = /(?:^|,)redirected_base_stats=\d+(?:,|$)/.test(item.simc_string);
-  if (uid === item.uid) return true;
-  // Broad item ID matching would reselect both the inherited-stats and base tier variants.
-  if (uidHasRedirectedBaseStats || itemInheritsBaseStats) {
-    return uidIdentity(uid) === uidIdentity(item.uid);
-  }
-  return (
-    uidIdentity(uid) === uidIdentity(item.uid) ||
-    uidCoreKey(uid) === itemCoreKey(item)
-  );
 }
 
 function buildVariantRuleBaseKey(item: ResolvedItem): string {
@@ -139,6 +107,7 @@ function stripAffixesForPayload(item: ResolvedItem): ResolvedItem {
 interface TopGearSimAgainState {
   simcInput?: string;
   selectedUids?: Record<string, string[]>;
+  leftOutEquipped?: string[];
   localItems?: LocalGearItem[];
   savedVariantCopiesBySlot?: Record<string, ResolvedItem[]>;
   savedVariantRuleState?: SavedVariantStudioState | null;
@@ -161,6 +130,8 @@ export default function TopGearPage() {
   const characterDefaultsKey = getCharacterDefaultsKeyFromSimcInput(simcInput);
   const [resolved, setResolved] = useState<ResolveGearResponse | null>(null);
   const [selectedUids, setSelectedUids] = useState<Record<string, Set<string>>>({});
+  /** Slots whose equipped item is not ticked. */
+  const [leftOutEquipped, setLeftOutEquipped] = useState<string[]>([]);
   const [localItems, setLocalItems] = useState<LocalGearItem[]>([]);
   const [savedVariantCopiesBySlot, setSavedVariantCopiesBySlot] = useState<
     Record<string, ResolvedItem[]>
@@ -300,6 +271,9 @@ export default function TopGearPage() {
         next[slot] = new Set(Array.isArray(values) ? values.filter((v) => typeof v === 'string') : []);
       }
       setSelectedUids(next);
+    }
+    if (Array.isArray(restored.leftOutEquipped)) {
+      setLeftOutEquipped(restored.leftOutEquipped.filter((slot) => typeof slot === 'string'));
     }
 
     if (Array.isArray(restored.localItems)) {
@@ -493,6 +467,7 @@ export default function TopGearPage() {
               return;
             }
             setSelectedUids({});
+            setLeftOutEquipped([]);
             setTickedTraits([]);
             setLocalItems([]);
             setSavedVariantCopiesBySlot({});
@@ -589,6 +564,27 @@ export default function TopGearPage() {
 
   const buildItemsBySlotJson = useCallback((): Record<string, any[]> | null => {
     if (!resolved) return null;
+    const leftOutWornKeys = new Set<string>();
+    const leftOutRuleKeys = new Set<string>();
+    const isSingle = (item: ResolvedItem) => isSingleWeapon(localItems, item, maxUpgrade);
+    for (const slot of usableLeftOut(resolved, selectedUids, leftOutEquipped, isSingle)) {
+      const equipped = resolved.slots[slot].equipped!;
+      const ruleKey = buildVariantRuleBaseKey(equipped);
+      leftOutWornKeys.add(ruleKey);
+      if (!globalAffixesEnabled) continue;
+      // The enchant and gem rules make copies of the equipped item, which have to go too.
+      const paired = pairedTopGearSlot(slot);
+      const ticked = tickedAlternatives(resolved, selectedUids, paired ? [slot, paired] : [slot]);
+      if (!ticked.some((item) => buildVariantRuleBaseKey(item) === ruleKey)) {
+        leftOutRuleKeys.add(ruleKey);
+      }
+    }
+    const markLeftOut = (item: ResolvedItem) => {
+      const keys = item.origin === 'equipped' ? leftOutWornKeys : leftOutRuleKeys;
+      return keys.has(buildVariantRuleBaseKey(item)) ? { ...item, leave_out: true } : item;
+    };
+    const markSingle = (item: ResolvedItem) =>
+      isSingle(item) ? { ...item, single_copy: true } : item;
     const result: Record<string, any[]> = {};
     for (const [slot, slotRes] of Object.entries(resolved.slots)) {
       const paired = pairedTopGearSlot(slot);
@@ -658,10 +654,18 @@ export default function TopGearPage() {
       const deduped = Array.from(
         new Map(items.map((item) => [String(item.uid), item] as const)).values()
       );
-      if (deduped.length > 0) result[slot] = deduped;
+      if (deduped.length > 0) result[slot] = deduped.map((item) => markSingle(markLeftOut(item)));
     }
     return result;
-  }, [globalAffixesEnabled, resolved, savedVariantCopiesBySlot, selectedUids]);
+  }, [
+    globalAffixesEnabled,
+    leftOutEquipped,
+    localItems,
+    maxUpgrade,
+    resolved,
+    savedVariantCopiesBySlot,
+    selectedUids,
+  ]);
 
   // Fetch combo count whenever selection changes
   useEffect(() => {
@@ -919,6 +923,7 @@ export default function TopGearPage() {
         selectedUids: Object.fromEntries(
           Object.entries(selectedUids).map(([slot, values]) => [slot, [...values]])
         ),
+        leftOutEquipped,
         localItems,
         savedVariantCopiesBySlot,
         savedVariantRuleState,
@@ -1051,9 +1056,21 @@ export default function TopGearPage() {
             resolved={resolved}
             selectedUids={selectedUids}
             onSelectionChange={setSelectedUids}
+            leftOutEquipped={leftOutEquipped}
+            onLeftOutEquippedChange={setLeftOutEquipped}
             onResolvedChange={setResolved}
-            onItemAdded={(slot, simcString, origin) =>
-              setLocalItems((prev) => [...prev, { slot, simc_string: simcString, origin }])
+            weaponCopies={countedCopies(localItems)}
+            onItemAdded={(slot, simcString, origin, copies) =>
+              setLocalItems((prev) => [
+                ...prev,
+                { slot, simc_string: simcString, origin, ...copies },
+              ])
+            }
+            onItemCopiesChange={(simcString, change) =>
+              setLocalItems((prev) => changeCopies(prev, simcString, change))
+            }
+            onItemRemoved={(simcString) =>
+              setLocalItems((prev) => prev.filter((item) => item.simc_string !== simcString))
             }
             onVariantCopiesChange={setSavedVariantCopiesBySlot}
             onVariantRuleStateChange={setSavedVariantRuleState}

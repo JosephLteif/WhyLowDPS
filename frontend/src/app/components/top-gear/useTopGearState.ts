@@ -43,6 +43,11 @@ interface TopGearStateProps {
   onItemAdded: (slot: string, simcString: string, origin: string) => void;
 }
 
+/** Names one item in one slot, because rings and trinkets appear in two slots. */
+export function slotItemKey(slot: string, uid: string): string {
+  return `${slot}|${uid}`;
+}
+
 export function useTopGearState({
   resolved,
   selectedUids,
@@ -147,50 +152,39 @@ export function useTopGearState({
 
   const deselectAll = useCallback(() => onSelectionChange({}), [onSelectionChange]);
 
-  const selectAll = useCallback(() => {
-    const updated: Record<string, Set<string>> = {};
-    for (const [slot, slotRes] of Object.entries(resolved.slots)) {
-      updated[slot] = new Set();
-      if (slotRes.equipped) {
-        updated[slot].add(slotRes.equipped.uid);
-      }
-      for (const alt of slotRes.alternatives) {
-        updated[slot].add(alt.uid);
-      }
-    }
-    onSelectionChange(updated);
-  }, [resolved.slots, onSelectionChange]);
-
-  const toggleSlotAll = useCallback(
-    (slots: string[]) => {
-      const allSelected = slots.every((slot) => {
-        const slotRes = resolved.slots[slot];
-        if (!slotRes) return true;
-        const total = (slotRes.equipped ? 1 : 0) + slotRes.alternatives.length;
-        if (total === 0) return true;
-        return selectedUids[slot]?.size === total;
-      });
-
-      const updated = {
-        ...Object.fromEntries(Object.entries(selectedUids).map(([k, v]) => [k, new Set(v)])),
-      };
-
+  /** Tick everything in these slots, except `hidden` items (see `slotItemKey`). */
+  const selectSlots = useCallback(
+    (selection: Record<string, Set<string>>, slots: string[], hidden: Set<string>) => {
       for (const slot of slots) {
         const slotRes = resolved.slots[slot];
         if (!slotRes) continue;
-        if (allSelected) {
-          updated[slot] = new Set();
-        } else {
-          updated[slot] = new Set();
-          if (slotRes.equipped) updated[slot].add(slotRes.equipped.uid);
-          for (const alt of slotRes.alternatives) {
-            updated[slot].add(alt.uid);
-          }
-        }
+        const uids = slotRes.alternatives
+          .map((alt) => alt.uid)
+          .filter((uid) => !hidden.has(slotItemKey(slot, uid)));
+        selection[slot] = new Set(slotRes.equipped ? [slotRes.equipped.uid, ...uids] : uids);
+      }
+      return selection;
+    },
+    [resolved.slots]
+  );
+
+  const selectAll = useCallback(
+    (hidden: Set<string>) =>
+      onSelectionChange(selectSlots({}, Object.keys(resolved.slots), hidden)),
+    [resolved.slots, selectSlots, onSelectionChange]
+  );
+
+  const toggleSlotAll = useCallback(
+    (slots: string[], allSelected: boolean, hidden: Set<string>) => {
+      const updated = { ...selectedUids };
+      if (allSelected) {
+        for (const slot of slots) updated[slot] = new Set();
+      } else {
+        selectSlots(updated, slots, hidden);
       }
       onSelectionChange(updated);
     },
-    [resolved.slots, selectedUids, onSelectionChange]
+    [selectSlots, selectedUids, onSelectionChange]
   );
 
   const toggleGroup = useCallback(

@@ -18,7 +18,7 @@ fn prune_equipped_limit_overflow_candidates(
     for item in slot_item_lists
         .values()
         .flat_map(|items| items.iter())
-        .filter(|item| item.origin == crate::types::ItemOrigin::Equipped)
+        .filter(|item| item.origin == crate::types::ItemOrigin::Equipped && !item.leave_out)
     {
         for (cat_id, limit) in crate::game_data::get_item_limit_categories(&item.bonus_ids) {
             *equipped_counts.entry(cat_id).or_insert(0) += 1;

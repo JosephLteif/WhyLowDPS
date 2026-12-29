@@ -28,6 +28,8 @@ export default function WowIcon({ icon, alt = '', onError, ...props }: WowIconPr
         [
           raw ? getIconUrl(raw) : '',
           base ? `https://render.worldofwarcraft.com/icons/56/${base}.jpg` : '',
+          // Our icon names come from Raidbots, and Wowhead stores a few under another name.
+          base ? `https://www.raidbots.com/static/images/icons/56/${base}.png` : '',
           UNKNOWN_ICON,
         ].filter(Boolean)
       )

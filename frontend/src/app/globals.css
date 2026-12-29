@@ -207,6 +207,22 @@
 ::-webkit-scrollbar-track {
   background: transparent;
 }
+/* The page scrolls behind the fixed header, so its scrollbar starts below the header. */
+body::-webkit-scrollbar-track {
+  margin-top: var(--app-header-height);
+}
+/* The header cannot cover the scrollbar's strip, so its lines are continued there. */
+body:has(.app-header-safe-area)::-webkit-scrollbar {
+  background: linear-gradient(rgb(255 255 255 / 0.05) 0 0) 0 calc(var(--app-header-height) - 1px) /
+    100% 1px no-repeat;
+}
+body:has(.app-header-safe-area .desktop-title-bar)::-webkit-scrollbar {
+  background:
+    linear-gradient(rgb(255 255 255 / 0.05) 0 0) 0 calc(var(--app-header-height) - 1px) / 100% 1px
+      no-repeat,
+    linear-gradient(rgb(255 255 255 / 0.05) 0 0) 0 31px / 100% 1px no-repeat,
+    linear-gradient(#0a0a0b 0 0) 0 0 / 100% 32px no-repeat;
+}
 ::-webkit-scrollbar-thumb {
   background: #27272a;
   border-radius: 3px;

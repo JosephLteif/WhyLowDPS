@@ -50,7 +50,7 @@ export default function DesktopWindowTitleBar({
   return (
     <div
       data-tauri-drag-region
-      className={`${overlay ? 'absolute left-0 top-0 z-10 w-full' : 'relative'} h-8 border-b border-white/5 bg-[#0a0a0b] ${className}`}
+      className={`${overlay ? 'absolute left-0 top-0 z-10 w-full' : 'relative'} desktop-title-bar h-8 border-b border-white/5 bg-[#0a0a0b] ${className}`}
     >
       <Link
         data-tauri-drag-region="false"

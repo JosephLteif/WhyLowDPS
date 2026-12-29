@@ -30,6 +30,8 @@ The format is based on Keep a Changelog and this project uses semantic versionin
 
 ### Fixed
 
+- Fixed the page scrollbar running up beside the top bar.
+- Fixed a white flash at the window edge while resizing the desktop app.
 - Fixed notifications covering each other, and the simulation progress card floating too high on most pages.
 - Fixed app updates not being offered while the login or synchronization screen is showing.
 - Fixed character search keeping a realm from the previous region after switching region.

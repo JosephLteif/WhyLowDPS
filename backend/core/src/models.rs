@@ -120,21 +120,41 @@ pub struct BestResult {
     pub base_dps: f64,
     pub base_dps_error: Option<f64>,
     pub changes: Vec<GearChange>,
+    /// Set when the result uses other talents or traits than the current setup.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub talent_build: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub expansion_traits: Option<String>,
 }
 
 /// Lists the items of a result that are not equipped, with the item each one takes the place of.
+/// An off hand that has to come off is listed without an item.
 fn gear_changes(result: &serde_json::Value, equipped: &serde_json::Value) -> Vec<GearChange> {
     let number = |item: &serde_json::Value, key: &str| item[key].as_u64().unwrap_or(0);
     let text = |item: &serde_json::Value, key: &str| item[key].as_str().unwrap_or("").to_string();
-    let is_kept = |item: &serde_json::Value| item["is_kept"].as_bool().unwrap_or(false);
+    let is_kept = |item: &serde_json::Value| {
+        // Trinket heatmaps list the trinkets you wear as if they were new.
+        let is_worn_trinket = matches!(item["slot"].as_str(), Some("trinket1" | "trinket2"))
+            && ["trinket1", "trinket2"].iter().any(|slot| {
+                let worn = &equipped[*slot];
+                number(worn, "item_id") > 0
+                    && number(worn, "item_id") == number(item, "item_id")
+                    && number(worn, "ilevel") == number(item, "ilevel")
+            });
+        is_worn_trinket || item["is_kept"].as_bool().unwrap_or(false)
+    };
+    let has_off_hand = number(&equipped["off_hand"], "item_id") > 0;
+    let is_removed_off_hand = |item: &serde_json::Value| {
+        has_off_hand && item["slot"] == "off_hand" && number(item, "item_id") == 0
+    };
     let Some(items) = result["items"].as_array() else {
         return Vec::new();
     };
 
     let mut replaced_slots: Vec<&str> = Vec::new();
-    items
+    let mut changes: Vec<GearChange> = items
         .iter()
-        .filter(|item| !is_kept(item) && number(item, "item_id") > 0)
+        .filter(|item| !is_kept(item) && (number(item, "item_id") > 0 || is_removed_off_hand(item)))
         .map(|item| {
             let slot = item["slot"].as_str().unwrap_or("");
             // A new ring can push the old one to the other finger, so look there as well.
@@ -172,7 +192,47 @@ fn gear_changes(result: &serde_json::Value, equipped: &serde_json::Value) -> Vec
                 }),
             }
         })
-        .collect()
+        .collect();
+
+    // Drop Finder results only list the drop itself.
+    if has_off_hand && items.iter().any(|item| item["removes_off_hand"] == true) {
+        changes.push(GearChange {
+            slot: "off_hand".to_string(),
+            item_id: 0,
+            name: String::new(),
+            ilevel: 0,
+            bonus_ids: Vec::new(),
+            enchant_id: 0,
+            gem_id: 0,
+            replaces: Some(ReplacedItem {
+                name: text(&equipped["off_hand"], "name"),
+                ilevel: number(&equipped["off_hand"], "ilevel"),
+            }),
+        });
+    }
+    changes
+}
+
+/// The names of the trait choices that differ from the current setup.
+fn changed_traits(result: &serde_json::Value) -> Option<String> {
+    let names: Vec<&str> = result["expansion_traits"]["choices"]
+        .as_array()?
+        .iter()
+        .filter(|choice| choice["changed"] == true)
+        .filter_map(|choice| choice["name"].as_str())
+        .collect();
+    (!names.is_empty()).then(|| names.join(", "))
+}
+
+/// The result's talent build, when the current setup uses another one.
+fn changed_talents(result: &serde_json::Value, results: &[serde_json::Value]) -> Option<String> {
+    let read = |entry: &serde_json::Value| entry["talent_build"].as_str().map(String::from);
+    let current = results.iter().find(|entry| {
+        entry["name"]
+            .as_str()
+            .is_some_and(|name| name.starts_with("Currently Equipped"))
+    });
+    read(result).filter(|build| current.and_then(read).as_ref() != Some(build))
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -330,6 +390,8 @@ pub fn extract_result_summary(result_json: &Option<String>, simc_input: &str) ->
                                                 .get("dps_error")
                                                 .and_then(|e| e.as_f64()),
                                             changes: gear_changes(r, &v["equipped_gear"]),
+                                            talent_build: changed_talents(r, results),
+                                            expansion_traits: changed_traits(r),
                                         });
                                     }
                                 }
@@ -618,6 +680,8 @@ mod tests {
                 base_dps: 1000.0,
                 base_dps_error: Some(4.0),
                 changes: Vec::new(),
+                talent_build: None,
+                expansion_traits: None,
             })
         );
         let behind = summary_of(serde_json::json!([
@@ -673,6 +737,78 @@ mod tests {
             ]
         );
         assert_eq!(changes[1].bonus_ids, [7, 8]);
+    }
+
+    fn best_of(result: serde_json::Value) -> BestResult {
+        extract_result_summary(&Some(result.to_string()), "")
+            .best_result
+            .unwrap()
+    }
+
+    #[test]
+    fn history_summary_says_when_the_off_hand_comes_off() {
+        let equipped = serde_json::json!({
+            "main_hand": {"item_id": 1, "name": "Mace", "ilevel": 280},
+            "off_hand": {"item_id": 2, "name": "Shield", "ilevel": 281},
+        });
+        let staff = serde_json::json!({"slot": "main_hand", "item_id": 3, "name": "Staff"});
+        let mut dropped_staff = staff.clone();
+        dropped_staff["removes_off_hand"] = serde_json::json!(true);
+        let top_gear = serde_json::json!([staff, {"slot": "off_hand", "item_id": 0}]);
+
+        for (sim_type, items) in [
+            ("top_gear", top_gear),
+            ("droptimizer", serde_json::json!([dropped_staff])),
+        ] {
+            let best = best_of(serde_json::json!({
+                "type": sim_type, "base_dps": 1000.0, "equipped_gear": equipped,
+                "results": [{"name": "Combo 2", "dps": 1030.0, "delta": 30.0, "items": items}],
+            }));
+            assert_eq!(best.changes.len(), 2, "{sim_type}");
+            assert_eq!(best.changes[1].item_id, 0);
+            assert_eq!(best.changes[1].replaces.as_ref().unwrap().name, "Shield");
+        }
+    }
+
+    #[test]
+    fn history_summary_skips_trinkets_that_are_already_worn() {
+        let best = best_of(serde_json::json!({
+            "type": "top_gear", "base_dps": 1000.0,
+            "equipped_gear": {
+                "trinket1": {"item_id": 1, "name": "Worn", "ilevel": 300},
+                "trinket2": {"item_id": 2, "name": "Old", "ilevel": 290},
+            },
+            "results": [{"name": "Combo 2", "dps": 1030.0, "delta": 30.0, "items": [
+                {"slot": "trinket1", "item_id": 3, "name": "New", "ilevel": 310, "is_kept": false},
+                {"slot": "trinket2", "item_id": 1, "name": "Worn", "ilevel": 300, "is_kept": false},
+            ]}],
+        }));
+        assert_eq!(best.changes.len(), 1);
+        assert_eq!(best.changes[0].name, "New");
+        assert_eq!(best.changes[0].replaces.as_ref().unwrap().name, "Old");
+    }
+
+    #[test]
+    fn history_summary_names_talents_and_traits_only_when_they_change() {
+        let best_with = |talents: &str| {
+            best_of(serde_json::json!({
+                "type": "top_gear", "base_dps": 1000.0,
+                "results": [
+                    {"name": "Currently Equipped", "dps": 1000.0, "delta": 0.0,
+                     "talent_build": "Raid"},
+                    {"name": "Combo 2", "dps": 1030.0, "delta": 30.0,
+                     "talent_build": talents, "expansion_traits": {"name": "Power", "choices": [
+                         {"name": "Fire", "changed": true}, {"name": "Frost", "changed": false},
+                     ]}},
+                ],
+            }))
+        };
+        assert_eq!(
+            best_with("Dungeon").talent_build.as_deref(),
+            Some("Dungeon")
+        );
+        assert_eq!(best_with("Raid").talent_build, None);
+        assert_eq!(best_with("Raid").expansion_traits.as_deref(), Some("Fire"));
     }
 
     #[test]

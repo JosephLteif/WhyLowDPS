@@ -1,3 +1,4 @@
+import { GROUP_DPS } from './dps-metric';
 import { describe, expect, it } from 'vitest';
 import { pluralize, summarizeBestGain, summarizeOutcome } from './result-summary';
 
@@ -42,6 +43,11 @@ describe('result summaries', () => {
     const best = { dps: 100030, base_dps: 100000, base_dps_error: 50 };
     expect(summarizeBestGain(best).label).toBe('Too close to call');
     expect(summarizeBestGain({ ...best, base_dps_error: 5 })).toMatchObject({ percent: '+0.03%' });
+  });
+
+  it('shows group DPS gains with two decimals, like the results page', () => {
+    const best = { dps: 100140, base_dps: 100000 };
+    expect(summarizeBestGain(best, 'top_gear', GROUP_DPS)).toMatchObject({ percent: '+0.14%' });
   });
 
   it('keeps the current gear when nothing is ahead', () => {

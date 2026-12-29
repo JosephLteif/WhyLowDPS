@@ -256,8 +256,13 @@ function simDps(sim: JobSummary): number | null {
   return Math.max(sim.best_result.dps, sim.best_result.base_dps);
 }
 
+function bestGain(sim: JobSummary, best: BestResult) {
+  const metric = getDpsMetric({ result: { dps_metric: sim.dps_metric } });
+  return summarizeBestGain(best, sim.sim_type, metric);
+}
+
 function BestGainText({ sim, best }: { sim: JobSummary; best: BestResult }) {
-  const gain = summarizeBestGain(best, sim.sim_type);
+  const gain = bestGain(sim, best);
   const counts = summarizeOutcome({
     simType: sim.sim_type,
     upgrades: sim.upgrades ?? 0,
@@ -304,7 +309,9 @@ function SimRow({
   const [showChanges, setShowChanges] = useState(false);
   const changesId = useId();
   const best = sim.status === 'done' ? sim.best_result : null;
-  const changes = best && best.dps > best.base_dps ? (best.changes ?? []) : [];
+  const better = best && bestGain(sim, best).kind === 'gain' ? best : null;
+  const hasChanges =
+    !!better && !!(better.changes?.length || better.talent_build || better.expansion_traits);
 
   return (
     <div>
@@ -333,7 +340,7 @@ function SimRow({
           </div>
         )}
         <span className="flex shrink-0 justify-center pl-3">
-          {changes.length > 0 ? (
+          {hasChanges ? (
             <button
               type="button"
               onClick={() => setShowChanges(!showChanges)}
@@ -496,10 +503,10 @@ function SimRow({
           )}
         </div>
       </div>
-      {showChanges && changes.length > 0 && (
+      {showChanges && better && hasChanges && (
         <BestSetChanges
           id={changesId}
-          changes={changes}
+          best={better}
           compact={compact}
           onClose={() => setShowChanges(false)}
         />

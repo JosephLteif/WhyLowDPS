@@ -1,3 +1,4 @@
+import { OWN_DPS, type DpsMetric } from './dps-metric';
 import { calculateMeaningfulDifferenceThreshold, classifyDpsDifference } from './result-insights';
 
 export function pluralize(count: number, singular: string, plural = `${singular}s`): string {
@@ -47,6 +48,9 @@ export interface BestResult {
   base_dps: number;
   base_dps_error?: number | null;
   changes?: GearChange[];
+  /** Set when the best result uses other talents or traits than the current setup. */
+  talent_build?: string | null;
+  expansion_traits?: string | null;
 }
 
 export type BestGain =
@@ -59,7 +63,11 @@ const BEST_LABELS: Record<string, string> = {
 };
 
 /** What a finished comparison is worth, by the same margin of error rule as the results page. */
-export function summarizeBestGain(best: BestResult, simType?: string | null): BestGain {
+export function summarizeBestGain(
+  best: BestResult,
+  simType?: string | null,
+  metric: DpsMetric = OWN_DPS
+): BestGain {
   const delta = best.dps - best.base_dps;
   if (delta <= 0) return { kind: 'keep', label: 'Current gear is best' };
 
@@ -73,7 +81,7 @@ export function summarizeBestGain(best: BestResult, simType?: string | null): Be
   const percent = best.base_dps > 0 ? (delta / best.base_dps) * 100 : 0;
   return {
     kind: 'gain',
-    percent: `+${percent.toFixed(percent < 0.1 ? 2 : 1)}%`,
+    percent: `+${percent.toFixed(percent < 0.1 ? 2 : metric.percentDigits)}%`,
     label: BEST_LABELS[simType ?? ''] ?? 'best option',
   };
 }

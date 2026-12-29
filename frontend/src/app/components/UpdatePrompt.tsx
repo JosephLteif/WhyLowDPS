@@ -866,8 +866,9 @@ export default function UpdatePrompt() {
 
   return (
     <>
+      {/* Above SplashScreen (z-[9999]), which covers the whole window. */}
       {isUpdateToastVisible && (
-        <div className="fixed bottom-4 right-4 z-[86] w-80 rounded-lg border border-border bg-surface px-4 py-3 shadow-xl">
+        <div className="fixed bottom-4 right-4 z-[10000] w-80 rounded-lg border border-border bg-surface px-4 py-3 shadow-xl">
           <div className="flex items-start justify-between gap-3">
             <div>
               <p className="text-sm font-semibold text-white">

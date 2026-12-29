@@ -19,14 +19,19 @@ interface DropVerdictInput {
   results: TopGearResult[];
   baseDps: number;
   dpsError?: number;
-}
-
-function formatDps(value: number): string {
-  return `${Math.round(Math.abs(value)).toLocaleString()} DPS`;
+  /** What the numbers are called, such as "Group DPS". */
+  dpsLabel?: string;
 }
 
 /** Says whether a list of possible drops holds an upgrade, and which one is best. */
-export function getDropVerdict({ results, baseDps, dpsError }: DropVerdictInput): DropVerdict {
+export function getDropVerdict({
+  results,
+  baseDps,
+  dpsError,
+  dpsLabel = 'DPS',
+}: DropVerdictInput): DropVerdict {
+  const formatDps = (value: number) =>
+    `${Math.round(Math.abs(value)).toLocaleString()} ${dpsLabel}`;
   const [best, ...others] = results
     .filter((result) => result.delta !== 0)
     .sort((a, b) => b.delta - a.delta);

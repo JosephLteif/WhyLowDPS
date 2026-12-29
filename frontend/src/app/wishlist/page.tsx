@@ -13,6 +13,7 @@ import {
   slotCandidatesFromWishlistSlot,
   slotFromInventoryType,
 } from '../lib/gear-utils';
+import { sourceTypeText } from '../lib/drop-source-kinds';
 import { getRoadmapStatus, type RoadmapStatus, type RoadmapStatusResult } from '../lib/roadmap';
 import { getWowheadData, QUALITY_COLORS, useItemInfo, type ItemInfo } from '../lib/useItemInfo';
 import { useWowheadTooltips } from '../lib/useWowheadTooltips';
@@ -75,7 +76,7 @@ function slotCandidates(item: WishlistItem): string[] {
 function groupLabel(item: WishlistItem): string {
   if (item.roadmap_source === 'owned-upgrade') return 'Crest upgrades';
   const instance = item.instance_name || 'Unknown Instance';
-  const source = item.source_type || 'Unknown Source';
+  const source = sourceTypeText(item.source_type || '') || 'Unknown Source';
   return `${instance} - ${source}`;
 }
 

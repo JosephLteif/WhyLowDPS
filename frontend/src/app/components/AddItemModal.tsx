@@ -36,6 +36,9 @@ import CustomSelect from './shared/CustomSelect';
 import WowIcon from './shared/WowIcon';
 import { useDismissOnOutside } from '../lib/useDismissOnOutside';
 import { findBoostForTrack, type ItemBoost } from '../lib/itemBoosts';
+import { missivesForItem } from '../lib/crafted-items';
+import { getSourceTracks } from '../lib/source-tracks';
+import type { SeasonConfigResponse, SourceTrackDef } from '../lib/types';
 import { useItemBoosts } from '../lib/useGameContext';
 
 interface AddItemModalProps {
@@ -74,8 +77,6 @@ interface AddItemModalProps {
   canUseOffhand?: boolean;
   preferredSlot?: string | null;
 }
-
-const UPGRADE_TRACK_MAX_LEVEL = 6;
 
 interface SeasonDescriptor {
   expansionName: string | null;
@@ -195,43 +196,20 @@ function itemUsesCurrentSeasonUpgradeValues(
 }
 
 /**
- * Fixed track tiers for Delves, Prey, and PvP.
- * These categories don't use raid difficulty_info — they have fixed loot tracks
- * sourced from dungeon_info on each item.
- *
- *   Prey  → Adventurer, Champion
- *   Delve → Adventurer, Champion, Hero
- *   PvP   → Champion (fixed)
+ * Delves and Prey reward fixed upgrade tracks, listed in the season config.
+ * An empty list means the item keeps the item level it is published with.
  */
-const DELVE_TRACKS = [
-  { key: 'adventurer', label: 'Adventurer', infoSource: 'dungeon_info', infoDiff: 'heroic' },
-  { key: 'champion', label: 'Champion', infoSource: 'dungeon_info', infoDiff: 'mythic' },
-  { key: 'hero', label: 'Hero', infoSource: 'difficulty_info', infoDiff: 'heroic' },
-] as const;
-
-const PREY_TRACKS = [
-  { key: 'adventurer', label: 'Adventurer', infoSource: 'dungeon_info', infoDiff: 'heroic' },
-  { key: 'champion', label: 'Champion', infoSource: 'dungeon_info', infoDiff: 'mythic' },
-] as const;
-
-/** PvP items all drop at a single fixed track level. */
-const PVP_TRACKS = [
-  { key: 'champion', label: 'Champion', infoSource: 'dungeon_info', infoDiff: 'mythic' },
-] as const;
-
-type FixedTrackDef = { key: string; label: string; infoSource: string; infoDiff: string };
-
-function getFixedTracksForCategory(category: string, item: ExternalItem): FixedTrackDef[] | null {
+function getFixedTracksForCategory(
+  category: string,
+  item: ExternalItem,
+  seasonConfig: SeasonConfigResponse | null,
+  upgradeTracks: Record<string, any>
+): SourceTrackDef[] | null {
+  if (category === 'pvp') return [];
+  if (category !== 'delves') return null;
   const instName = (item.instance_name || item.encounter || '').toLowerCase();
-  if (category === 'delves') {
-    // If the item is from Prey, restrict to Prey tracks
-    if (instName.includes('prey') || item.source_type?.toLowerCase().includes('prey')) {
-      return PREY_TRACKS as unknown as FixedTrackDef[];
-    }
-    return DELVE_TRACKS as unknown as FixedTrackDef[];
-  }
-  if (category === 'pvp') return PVP_TRACKS as unknown as FixedTrackDef[];
-  return null;
+  const isPrey = instName.includes('prey') || item.source_type?.toLowerCase().includes('prey');
+  return getSourceTracks(seasonConfig, isPrey ? 'prey' : 'delves', upgradeTracks);
 }
 
 /** Track colors – mirrors the Drop Finder page to keep the app consistent. */
@@ -283,56 +261,6 @@ const LOOT_CATEGORIES = [
 ] as const;
 
 type LootCategory = (typeof LOOT_CATEGORIES)[number]['key'];
-
-function isActualCraftedItem(item: ExternalItem): boolean {
-  const sourceType = String(item.source_type || '').toLowerCase();
-  return (
-    sourceType.includes('profession') ||
-    (Array.isArray(item.crafted_base_bonus_ids) && item.crafted_base_bonus_ids.length > 0) ||
-    Number(item.missive_count || 0) > 0 ||
-    Array.isArray(item.embellishment_options)
-  );
-}
-
-function missivesForItem(item: ExternalItem, missives: MissiveOption[]): MissiveOption[] {
-  if (!isActualCraftedItem(item)) return [];
-
-  const secondaryStatIds = new Set([24, 25, 32, 36, 40, 49]);
-  const itemSecondaryStatCount =
-    item.stats?.filter((stat) => secondaryStatIds.has(Number(stat.id))).length || 0;
-  const explicitMissiveCount = Number(item.missive_count || 0);
-  const expectedCount = explicitMissiveCount > 0 ? explicitMissiveCount : itemSecondaryStatCount;
-  if (expectedCount <= 0) return [];
-
-  if (expectedCount === 1) {
-    const labels: Record<string, string> = {
-      crit: 'Critical Strike',
-      haste: 'Haste',
-      mastery: 'Mastery',
-      versatility: 'Versatility',
-    };
-    const byToken = new Map<string, MissiveOption>();
-    for (const missive of missives) {
-      const tokens = missive.token.split('/').filter(Boolean);
-      for (const token of tokens) {
-        if (!labels[token] || byToken.has(token)) continue;
-        byToken.set(token, {
-          token,
-          label: labels[token],
-          stat_count: 1,
-        });
-      }
-    }
-    const singles = Array.from(byToken.values()).sort((a, b) => a.label.localeCompare(b.label));
-    if (singles.length > 0) return singles;
-  }
-
-  const matching = missives.filter((missive) => {
-    const statCount = Number(missive.stat_count || missive.token.split('/').filter(Boolean).length);
-    return statCount === expectedCount;
-  });
-  return matching.length > 0 ? matching : missives;
-}
 
 function getDisplayQuality(
   item: ExternalItem,
@@ -462,44 +390,35 @@ const getEffectiveTier = (
   selectedDifficulty: string,
   itemTiers: Record<number, number>,
   upgradeTracks: Record<string, any>,
-  category: string
+  category: string,
+  seasonConfig: SeasonConfigResponse | null
 ) => {
   // ── Fixed-track categories (delves, prey, pvp) ──────────────────
-  const fixedTracks = getFixedTracksForCategory(category, item);
+  const fixedTracks = getFixedTracksForCategory(category, item, seasonConfig, upgradeTracks);
   if (fixedTracks) {
     // Pick track based on selectedDifficulty. If not available, fallback to the highest track.
-    let chosenIdx = fixedTracks.findIndex((t) => t.key === selectedDifficulty);
-    if (chosenIdx === -1) {
-      chosenIdx = fixedTracks.length - 1;
+    const chosen =
+      fixedTracks.find((t) => t.key === selectedDifficulty) ?? fixedTracks[fixedTracks.length - 1];
+    if (!chosen) {
+      return getFixedDropTier({ fixed: true, ilvl: item.ilevel, quality: item.quality });
     }
-    const chosen = fixedTracks[chosenIdx];
-    const infoBlock =
-      chosen.infoSource === 'dungeon_info'
-        ? item.dungeon_info?.[chosen.infoDiff]
-        : item.difficulty_info?.[chosen.infoDiff];
-    if (!infoBlock) return null;
 
-    const trackName = infoBlock.track || chosen.label;
-    const track = upgradeTracks[trackName];
-    const trackMaxLevel = track ? track[track.length - 1].level : UPGRADE_TRACK_MAX_LEVEL;
-    const baseLevel = infoBlock.level || 1;
-    const defaultLevel = Math.max(1, Math.min(baseLevel, trackMaxLevel));
-    const currentLevel = Math.max(
-      1,
-      Math.min(itemTiers[item.item_id] || defaultLevel, trackMaxLevel)
-    );
-
-    const levelInfo = track?.find((t: any) => t.level === currentLevel);
+    const track = upgradeTracks[chosen.track];
+    const trackMaxLevel = track[track.length - 1].level;
+    const dropLevel = Math.max(1, Math.min(chosen.level || 1, trackMaxLevel));
+    const currentLevel = Math.max(1, Math.min(itemTiers[item.item_id] || dropLevel, trackMaxLevel));
+    const levelInfo = track.find((t: any) => t.level === currentLevel);
+    const dropInfo = track.find((t: any) => t.level === dropLevel);
 
     return {
-      track: trackName,
+      track: chosen.track,
       level: currentLevel,
-      maxLevel: track ? track[track.length - 1].level : UPGRADE_TRACK_MAX_LEVEL,
-      ilvl: levelInfo?.ilvl || infoBlock.ilvl,
+      maxLevel: trackMaxLevel,
+      ilvl: levelInfo?.ilvl || item.ilevel,
       baseLevel: 1,
-      baseIlvl: infoBlock.ilvl,
-      bonus_id: infoBlock.bonus_id || 0,
-      quality: infoBlock.quality ?? item.quality,
+      baseIlvl: dropInfo?.ilvl || item.ilevel,
+      bonus_id: levelInfo?.bonus_id || 0,
+      quality: levelInfo?.quality || item.quality,
     };
   }
 
@@ -682,6 +601,7 @@ export default function AddItemModal({
     selectedDifficulty,
     canUseOffhand,
     seasonConfig,
+    upgradeTracks,
     rawGems,
     inventoryTypeToSlot,
     instanceMatchesCategory,
@@ -725,7 +645,14 @@ export default function AddItemModal({
   /** The level in use for an item, and the tier that level gives. */
   const resolveItemTier = (item: ExternalItem) => {
     const tierAt = (levels: Record<number, number>) =>
-      getEffectiveTier(item, effectiveDifficulty, levels, upgradeTracks, category);
+      getEffectiveTier(
+        item,
+        effectiveDifficulty,
+        levels,
+        upgradeTracks,
+        category,
+        seasonConfig
+      );
     const dropTier = tierAt({});
     if (!dropTier) return { tier: null, level: 0 };
     const level = resolveUpgradeLevel(
@@ -935,7 +862,7 @@ export default function AddItemModal({
     }
 
     // Fixed-track categories: resolve from getEffectiveTier directly
-    const fixedTracks = getFixedTracksForCategory(category, item);
+    const fixedTracks = getFixedTracksForCategory(category, item, seasonConfig, upgradeTracks);
     if (fixedTracks) {
       const tier = resolvedTier;
       if (tier) {

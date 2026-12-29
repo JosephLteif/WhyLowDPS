@@ -4,6 +4,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
 use super::types::SimOptions;
+use crate::expansion_traits;
 use crate::log_buffer::LogBuffer;
 use crate::models::{Job, JobStatus};
 use crate::result_parser;
@@ -47,10 +48,9 @@ pub(super) fn resolve_simc_binary_for_request(simc_path: &Path) -> Result<PathBu
 
 /// Sanitize user-provided custom SimC input by stripping dangerous directives.
 pub(super) fn sanitize_custom_simc(input: &str) -> String {
-    let blocked = regex::Regex::new(r"(?mi)^\s*(output|html|json2?|xml)\s*=").unwrap();
     input
         .lines()
-        .filter(|line| !blocked.is_match(line))
+        .filter(|line| !crate::simc_input_guard::has_file_option(line))
         .collect::<Vec<_>>()
         .join("\n")
 }
@@ -238,6 +238,13 @@ pub(super) fn apply_shared_simc_options(
     }
 }
 
+/// Finish a generated SimC input: expert fields, the chosen rotation, and the ranking metric.
+/// Every sim type goes through here.
+pub(super) fn inject_expert_fields(simc_input: &str, options: &SimOptions) -> String {
+    let injected = inject_expert_sections(simc_input, options);
+    super::group_metric::apply(super::rotation::apply(&injected, &options.rotation))
+}
+
 /// Inject expert mode fields at the correct positions in the SimC profile.
 ///
 /// For profileset sims (has `# Base Actor` and `### Combo` markers):
@@ -246,7 +253,7 @@ pub(super) fn apply_shared_simc_options(
 ///
 /// For quick sim (no markers):
 ///   {header} → {raw input} → {base_player} → {raid_actors} → {post_combos} → {footer}
-pub(super) fn inject_expert_fields(simc_input: &str, options: &SimOptions) -> String {
+fn inject_expert_sections(simc_input: &str, options: &SimOptions) -> String {
     let header = sanitize_custom_simc(&options.simc_header);
     let base_player = sanitize_custom_simc(&options.simc_base_player);
     let custom_apl = sanitize_custom_simc(&options.custom_apl);
@@ -466,6 +473,14 @@ fn inject_skipped_items(parsed: &mut Value, simc_input: &str, unknown: &BTreeSet
     }
 }
 
+/// Keep the list of possible drops with the result, so saved and shared results still have it.
+fn inject_drop_pool(parsed: &mut Value, combo_meta: Option<&Value>) {
+    let pool = combo_meta.and_then(|meta| meta.get("drop_pool"));
+    if let (Some(pool), Some(obj)) = (pool, parsed.as_object_mut()) {
+        obj.insert("drop_pool".to_string(), pool.clone());
+    }
+}
+
 fn gear_item_id(item: &str) -> Option<u64> {
     item.split(',')
         .find_map(|part| part.trim().strip_prefix("id="))
@@ -604,12 +619,15 @@ pub(super) fn spawn_staged_sim(
         let jid_logs = job_id.clone();
         let unknown_items = Arc::new(Mutex::new(BTreeSet::new()));
         let unknown_items_seen = unknown_items.clone();
+        let ignored_options = Arc::new(Mutex::new(BTreeSet::new()));
+        let ignored_options_seen = ignored_options.clone();
+        let prepared = expansion_traits::guard::prepare(&simc_input, &expansion_traits::current());
         match simc_runner::run_simc_staged(
             &simc,
             &job_id,
-            &simc_input,
+            &prepared.input,
             &options,
-            combo_count,
+            prepared.remaining_combos(combo_count),
             move |pct, stage, detail| {
                 store_progress.update_progress(&jid_progress, pct, stage, detail);
             },
@@ -621,6 +639,10 @@ pub(super) fn spawn_staged_sim(
                     .lock()
                     .unwrap()
                     .extend(simc_runner::unknown_item_id(line));
+                ignored_options_seen
+                    .lock()
+                    .unwrap()
+                    .extend(simc_runner::ignored_option(line).map(str::to_string));
                 logs.push_line(&jid_logs, line.to_string());
             },
         )
@@ -648,6 +670,8 @@ pub(super) fn spawn_staged_sim(
                     }
                 }
 
+                inject_drop_pool(&mut parsed, combo_meta_val.as_ref());
+
                 if let Some(baseline_live_stats) = job_snap
                     .as_ref()
                     .and_then(|j| j.options.as_ref())
@@ -663,7 +687,18 @@ pub(super) fn spawn_staged_sim(
                 }
 
                 inject_realm(&mut parsed, &simc_input);
+                super::rotation::inject_result(
+                    &mut parsed,
+                    &simc_input,
+                    &ignored_options.lock().unwrap(),
+                );
                 inject_skipped_items(&mut parsed, &simc_input, &unknown_items.lock().unwrap());
+                expansion_traits::guard::annotate_result(
+                    &mut parsed,
+                    combo_meta_val.as_ref(),
+                    prepared.notice,
+                    output.expansion_trait_retry,
+                );
                 let result_str = serde_json::to_string(&parsed).unwrap_or_default();
                 let raw_str = serde_json::to_string(&output.json).ok();
                 store.set_result(&job_id, result_str, raw_str);
@@ -712,11 +747,14 @@ pub(super) fn spawn_direct_sim(
         let log_job_id = job_id.clone();
         let unknown_items = Arc::new(Mutex::new(BTreeSet::new()));
         let unknown_items_seen = unknown_items.clone();
+        let ignored_options = Arc::new(Mutex::new(BTreeSet::new()));
+        let ignored_options_seen = ignored_options.clone();
 
+        let prepared = expansion_traits::guard::prepare(&simc_input, &expansion_traits::current());
         match simc_runner::run_simc(
             &simc,
             &job_id,
-            &simc_input,
+            &prepared.input,
             &options,
             move |current, total| {
                 let pct = 20 + ((current as f64 / total as f64) * 80.0) as u8;
@@ -732,6 +770,10 @@ pub(super) fn spawn_direct_sim(
                     .lock()
                     .unwrap()
                     .extend(simc_runner::unknown_item_id(line));
+                ignored_options_seen
+                    .lock()
+                    .unwrap()
+                    .extend(simc_runner::ignored_option(line).map(str::to_string));
                 logs.push_line(&log_job_id, line.to_string());
             },
         )
@@ -755,7 +797,18 @@ pub(super) fn spawn_direct_sim(
                     }
                 }
                 inject_realm(&mut parsed, &simc_input);
+                super::rotation::inject_result(
+                    &mut parsed,
+                    &simc_input,
+                    &ignored_options.lock().unwrap(),
+                );
                 inject_skipped_items(&mut parsed, &simc_input, &unknown_items.lock().unwrap());
+                expansion_traits::guard::annotate_result(
+                    &mut parsed,
+                    None,
+                    prepared.notice,
+                    output.expansion_trait_retry,
+                );
                 let result_str = serde_json::to_string(&parsed).unwrap_or_default();
                 let raw_str = serde_json::to_string(&output.json).ok();
                 store.set_result(&job_id, result_str, raw_str);
@@ -847,6 +900,18 @@ mod tests {
     }
 
     #[test]
+    fn drop_pool_is_copied_into_the_result_only_when_the_job_has_one() {
+        let mut parsed = json!({ "type": "top_gear" });
+        inject_drop_pool(&mut parsed, None);
+        inject_drop_pool(&mut parsed, Some(&json!({ "_combo_count": 1 })));
+        assert!(parsed.get("drop_pool").is_none());
+
+        let pool = json!([{ "item_id": 5 }]);
+        inject_drop_pool(&mut parsed, Some(&json!({ "drop_pool": pool })));
+        assert_eq!(parsed["drop_pool"], pool);
+    }
+
+    #[test]
     fn results_without_unknown_items_have_no_skipped_list() {
         let mut parsed = json!({ "equipped_gear": {} });
         inject_skipped_items(&mut parsed, "head=,id=1", &BTreeSet::new());
@@ -856,11 +921,13 @@ mod tests {
     #[test]
     fn sanitize_custom_simc_strips_output_directives_and_keeps_safe_lines() {
         let sanitized = sanitize_custom_simc(
-            "actions+=/use_item,name=safe\n output=/tmp/out.simc\nHTML=report.html\njson2=report.json\nxml=report.xml\n# keep comment",
+            "actions+=/use_item,name=safe\nactions.$(list)+=/wait\n output=/tmp/out.simc\nHTML=report.html\njson2=report.json\nxml=report.xml\n# keep comment",
         );
 
         assert!(sanitized.contains("actions+=/use_item,name=safe"));
         assert!(sanitized.contains("# keep comment"));
+        // Not dropped in silence: the check before the run refuses it with a message.
+        assert!(sanitized.contains("actions.$(list)+=/wait"));
         assert!(!sanitized.contains("output=/tmp/out.simc"));
         assert!(!sanitized.contains("HTML=report.html"));
         assert!(!sanitized.contains("json2=report.json"));
@@ -904,6 +971,39 @@ mod tests {
         assert!(!injected.contains("xml=raid.xml"));
         assert!(!injected.contains("json2=post.json"));
         assert!(!injected.contains("output=footer.simc"));
+    }
+
+    #[test]
+    fn rotation_applies_to_every_kind_of_input_and_only_to_the_player() {
+        let options = sim_options(json!({
+            "rotation": "one_button",
+            "simc_raid_actors": "priest=\"Helper\""
+        }));
+        for input in [
+            "mage=\"A\"\nspec=fire",
+            // Top Gear, Drop Finder and Crest Upgrades.
+            "# Base Actor\nmage=\"A\"\n### Combo 1\nhead=,id=1\n### Combo 2\nprofileset.\"Combo 2\"+=head=,id=2",
+            // The heatmap has no `### Combo 1` marker.
+            "# Base Actor\nmage=\"A\"\nhead=,id=1\n### Trinket 2\nprofileset.\"Trinket 2\"+=trinket1=,id=2",
+        ] {
+            let output = inject_expert_fields(input, &options);
+            assert!(output.contains("mage=\"A\"\nuse_blizzard_action_list=1\none_button_mode=1"));
+            assert_eq!(output.matches("use_blizzard_action_list").count(), 1);
+        }
+    }
+
+    #[test]
+    fn augmentation_ranks_by_group_dps_unless_raid_actors_are_added() {
+        let input =
+            "evoker=\"A\"\nspec=augmentation\n### Combo 2\nprofileset.\"Combo 2\"+=head=,id=2";
+        let solo = inject_expert_fields(input, &sim_options(json!({})));
+        assert!(solo.contains("profileset_metric=raid_dps"));
+        // The early stages of a staged sim keep the metric when they drop combinations.
+        let filtered = simc_runner::filter_simc_input(&solo, &std::collections::HashSet::new());
+        assert!(filtered.contains("profileset_metric=raid_dps"));
+
+        let raid = sim_options(json!({ "simc_raid_actors": "priest=\"B\"" }));
+        assert!(!inject_expert_fields(input, &raid).contains("profileset_metric"));
     }
 
     #[test]

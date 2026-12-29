@@ -122,6 +122,7 @@ mod tests {
             bonus_lists: Vec::new(),
             sources: None,
             profession: None,
+            contains: Vec::new(),
         }
     }
 
@@ -631,6 +632,76 @@ mod tests {
             "raidDifficulties": [{"key": "mythic", "track": "Myth"}],
             "aboveTrackDrop": {"ilvl": 344, "bonus_id": 13848, "quality": 4}
         });
+    }
+
+    #[test]
+    fn source_pools_only_offer_their_own_items_and_keep_real_bosses() {
+        let _state_guard = state::TEST_STATE_LOCK
+            .lock()
+            .unwrap_or_else(|err| err.into_inner());
+        let snapshot = GameDataSnapshot::capture();
+        install_raid_level_fixture();
+        let sourced = |id: u64, encounter: i64, instance: i64| {
+            let mut item = game_item(id, &format!("Item {id}"), 4, 300, 4, 0, 11);
+            item.sources = Some(vec![ItemSource {
+                encounter_id: Some(encounter),
+                instance_id: Some(instance),
+                very_rare: false,
+            }]);
+            item
+        };
+        // Dungeon 70 and an old raid boss share the number 70.
+        *state::INSTANCES.write().unwrap() = vec![
+            json!({"id": 70, "name": "Deep Dungeon", "type": "dungeon", "encounters": []}),
+            json!({"id": 5, "name": "Old Raid", "type": "raid", "encounters": [
+                {"id": 70, "name": "Old Boss", "itemSequenceLevel": 2}
+            ]}),
+            json!({"id": 6, "name": "New Raid", "type": "raid", "encounters": [
+                {"id": 600, "name": "New Boss", "itemSequenceLevel": 1}
+            ]}),
+            json!({"id": -80, "name": "Bonus Rolls", "type": "bonus-roll", "encounters": [
+                {"id": 600, "name": "New Boss", "encounterType": "boss", "sourceInstanceId": 6},
+                {"id": 70, "name": "Deep Dungeon", "encounterType": "dungeon", "sourceInstanceId": -1}
+            ]}),
+            json!({"id": -81, "name": "Epic", "type": "professionFarRealmEpic",
+                "encounters": [{"id": -33, "name": "Blacksmithing"}]}),
+            json!({"id": -82, "name": "Rare", "type": "professionFarRealmRare",
+                "encounters": [{"id": -33, "name": "Blacksmithing"}]}),
+        ];
+        *state::DROPS_BY_ENCOUNTER.write().unwrap() = Arc::new(HashMap::from([
+            (600_i64, vec![sourced(1, 600, 6)]),
+            (70_i64, vec![sourced(2, 70, -1), sourced(3, 70, 5)]),
+            (-33_i64, vec![sourced(4, -33, -81), sourced(5, -33, -82)]),
+        ]));
+
+        let items = |pool: i64| -> Vec<Value> {
+            let mut rows: Vec<Value> = get_instance_drops(pool, None, None)
+                .expect("pool drops")
+                .values()
+                .filter_map(Value::as_array)
+                .flatten()
+                .cloned()
+                .collect();
+            rows.sort_by_key(|row| row["item_id"].as_u64());
+            rows
+        };
+        let bonus = items(-80);
+        assert_eq!(bonus.len(), 2);
+        assert_eq!(bonus[0]["instance_name"], "New Raid");
+        assert_eq!(bonus[0]["encounter"], "New Boss");
+        assert_eq!(bonus[1]["item_id"], 2);
+        assert_eq!(bonus[1]["instance_name"], "Deep Dungeon");
+        assert_eq!(bonus[1]["source_type"], "dungeon");
+        let ids = |pool| -> Vec<u64> {
+            items(pool)
+                .iter()
+                .filter_map(|row| row["item_id"].as_u64())
+                .collect()
+        };
+        assert_eq!(ids(-81), [4]);
+        assert_eq!(ids(-82), [5]);
+
+        snapshot.restore();
     }
 
     #[test]

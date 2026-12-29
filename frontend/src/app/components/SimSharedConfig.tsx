@@ -14,9 +14,11 @@ import { convertMdtToSimc, isMdtString, parseMdtString } from '@/lib/mdt-parser'
 import ClipboardBanner from './shared/ClipboardBanner';
 import SimcInputEditor from './shared/SimcInputEditor';
 import SimcProfileDropdown from './SimcProfileDropdown';
+import RotationOptions from './RotationOptions';
 import RouteDetailsModal from './RouteDetailsModal';
 import RouteSelectorModal from './RouteSelectorModal';
 import ConfirmModal from './ConfirmModal';
+import SimSetupPicker from './SimSetupPicker';
 import {
   AdvancedOptions,
   CharacterInfoBar,
@@ -560,7 +562,9 @@ export default function SimSharedConfig() {
         />
       </div>
       <TalentPicker />
+      <SimSetupPicker />
       <FightSetupOptions />
+      <RotationOptions />
       <ConsumablesAndRaidBuffsOptions />
       <AdvancedOptions />
     </div>

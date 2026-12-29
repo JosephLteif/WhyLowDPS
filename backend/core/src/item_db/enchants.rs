@@ -662,6 +662,7 @@ mod tests {
             bonus_lists: Vec::new(),
             sources: None,
             profession: None,
+            contains: Vec::new(),
         }
     }
 

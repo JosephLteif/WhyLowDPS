@@ -62,11 +62,14 @@ pub(in crate::server) async fn create_droptimizer_sim(
     let job_id = job.id.clone();
     let created_at = job.created_at.clone();
 
-    let meta_json = serde_json::to_string(&json!({
+    let mut meta = json!({
         "_combo_metadata": combo_metadata,
         "_combo_count": combo_count,
-    }))
-    .unwrap_or_default();
+    });
+    if req.drop_pool.is_array() {
+        meta["drop_pool"] = req.drop_pool.clone();
+    }
+    let meta_json = serde_json::to_string(&meta).unwrap_or_default();
 
     job.combo_metadata_json = Some(meta_json);
     job.batch_id = req.options.batch_id.clone();

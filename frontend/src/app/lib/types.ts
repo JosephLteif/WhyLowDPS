@@ -55,6 +55,8 @@ export interface ResultItem extends ResolvedItem {
   encounter?: string;
   instance_name?: string;
   __kind?: string;
+  /** The drop this was made from, such as a tier token. Missing in older results. */
+  drop_item_id?: number;
   costs?: Record<string, number>;
   upgrade_costs?: Record<string, number>;
 }
@@ -69,6 +71,8 @@ export interface TopGearResult {
   items: ResultItem[];
   talent_build?: string;
   talent_spec?: string;
+  /** Trait choices this result used. Read it with `readUsedTraits`. */
+  expansion_traits?: unknown;
   target_error?: number;
   currencies?: Record<string, { id: number; name: string; icon: string }>;
 }
@@ -165,10 +169,19 @@ export interface DungeonCategory {
   difficulties: DifficultyDef[];
 }
 
+/** One reward rank a loot source can give, from the rules table in the backend. */
+export interface SourceTrackDef extends DifficultyDef {
+  track: string;
+  /** Dungeon loot cannot drop at this rank. */
+  raidOnly?: boolean;
+}
+
 export interface SeasonConfigResponse {
   season: string;
   raid_difficulties: DifficultyDef[];
   dungeon_categories: DungeonCategory[];
+  /** Reward ranks by source kind (delves, prey, ...). Missing kinds have no known rank. */
+  source_tracks?: Record<string, SourceTrackDef[]>;
 }
 
 // Gear slots constant (matches backend)

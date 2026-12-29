@@ -12,6 +12,9 @@ import {
 } from 'react';
 import { CircleAlert, Download, X } from 'lucide-react';
 import DpsHeroCard from '../../components/DpsHeroCard';
+import { DpsMetricProvider } from '../../components/DpsMetricContext';
+import ResultNotes from '../../components/ResultNotes';
+import { getDpsMetric } from '../../lib/dps-metric';
 import type { GearItem } from '../../components/GearOverview';
 import GearOverview from '../../components/GearOverview';
 import ResultsChart from '../../components/ResultsChart';
@@ -55,6 +58,7 @@ import { simResultHref } from '../../lib/routes';
 import { simulationTypeRoute } from '../../lib/simulation-routes';
 import { buildCharacterBackgroundUrl } from '../../lib/profile-format';
 import SkippedItemsWarning from '../../components/SkippedItemsWarning';
+import ExpansionTraitWarning from '../../components/ExpansionTraitWarning';
 import { hasTalents } from '../../lib/simc-input-utils';
 import { simulationEndTitle, trackSimulations, simTypeLabel } from '../../lib/sim-tracking';
 import {
@@ -1324,40 +1328,42 @@ export default function SimResultClient({ initialJob, shared = false }: SimResul
       <div className="space-y-4">
         {statusErrorBanner}
         {scenarioToolbar}
-        <SimStatus
-          status={job.status}
-          progress={job.progress}
-          queuePosition={job.queue_position}
-          progressStage={job.progress_stage}
-          progressDetail={job.progress_detail}
-          createdAt={job.created_at}
-          stagesCompleted={job.stages_completed}
-          stageTimings={job.stage_timings}
-          activeStageElapsed={job.active_stage_elapsed}
-          jobId={activeScenarioId}
-          onCancelled={handleCancelled}
-          onStatusChange={(status) =>
-            setJob((previous) => (previous ? { ...previous, status } : previous))
-          }
-          resumeAvailable={
-            job.status === 'paused' ? job.resume_available !== false : job.pause_available !== false
-          }
-          onRerun={handleRerunInput}
-          rerunning={rerunning}
-          logLines={logLines}
-          showLogs={showLogs}
-          onToggleLogs={handleToggleLogs}
-          profilesetsCompleted={job.profilesets_completed}
-          profilesetsTotal={job.profilesets_total}
-          cpuPct={job.cpu_pct}
-          memBytes={job.mem_bytes}
-          cpuCores={job.cpu_cores}
-          maxCpuCores={job.max_cpu_cores}
-          coresAvailable={job.cores_available}
-          iterations={job.iterations}
-          iterationsCompleted={job.iterations_completed}
-          fightStyle={job.fight_style}
-        />
+        <DpsMetricProvider value={getDpsMetric(job)}>
+          <SimStatus
+            status={job.status}
+            progress={job.progress}
+            queuePosition={job.queue_position}
+            progressStage={job.progress_stage}
+            progressDetail={job.progress_detail}
+            createdAt={job.created_at}
+            stagesCompleted={job.stages_completed}
+            stageTimings={job.stage_timings}
+            activeStageElapsed={job.active_stage_elapsed}
+            jobId={activeScenarioId}
+            onCancelled={handleCancelled}
+            onStatusChange={(status) =>
+              setJob((previous) => (previous ? { ...previous, status } : previous))
+            }
+            resumeAvailable={
+              job.status === 'paused' ? job.resume_available !== false : job.pause_available !== false
+            }
+            onRerun={handleRerunInput}
+            rerunning={rerunning}
+            logLines={logLines}
+            showLogs={showLogs}
+            onToggleLogs={handleToggleLogs}
+            profilesetsCompleted={job.profilesets_completed}
+            profilesetsTotal={job.profilesets_total}
+            cpuPct={job.cpu_pct}
+            memBytes={job.mem_bytes}
+            cpuCores={job.cpu_cores}
+            maxCpuCores={job.max_cpu_cores}
+            coresAvailable={job.cores_available}
+            iterations={job.iterations}
+            iterationsCompleted={job.iterations_completed}
+            fightStyle={job.fight_style}
+          />
+        </DpsMetricProvider>
       </div>
     );
   }
@@ -1442,11 +1448,13 @@ export default function SimResultClient({ initialJob, shared = false }: SimResul
       />
     ) : null;
 
-  return (
+  const resultView = (
     <div className="space-y-6">
       {statusErrorBanner}
       {scenarioToolbar}
       <SkippedItemsWarning items={r.skipped_items} />
+      <ResultNotes result={r} />
+      <ExpansionTraitWarning warning={r.expansion_trait_warning} />
 
       {isTopGear && isTrinketTierHeatmap ? (
         <TrinketTierHeatmap
@@ -1495,6 +1503,8 @@ export default function SimResultClient({ initialJob, shared = false }: SimResul
             talentString={r.talent_string as string | undefined}
             currencies={r.currencies as any}
             enableWishlistActions={isDropFinderResult}
+            dropPool={r.drop_pool}
+            skippedItems={r.skipped_items}
             baselineLiveStats={baselineLiveStats}
             simulatedStats={simulatedStats}
             generatedInput={job?.simc_input}
@@ -1917,4 +1927,6 @@ export default function SimResultClient({ initialJob, shared = false }: SimResul
       )}
     </div>
   );
+
+  return <DpsMetricProvider value={getDpsMetric(job)}>{resultView}</DpsMetricProvider>;
 }

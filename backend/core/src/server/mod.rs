@@ -16,6 +16,8 @@ pub mod dungeon_source_blizzard;
 #[cfg(feature = "web")]
 mod game_data_handlers;
 #[cfg(feature = "web")]
+mod group_metric;
+#[cfg(feature = "web")]
 mod helpers;
 #[cfg(feature = "web")]
 mod integrations;
@@ -23,6 +25,10 @@ mod integrations;
 mod job_handlers;
 #[cfg(feature = "web")]
 mod lan_access;
+#[cfg(feature = "web")]
+mod player_lines;
+#[cfg(feature = "web")]
+mod rotation;
 #[cfg(feature = "web")]
 mod route_handlers;
 #[cfg(feature = "web")]
@@ -201,6 +207,7 @@ fn public_light_mode_request(req: &ServiceRequest) -> bool {
                 | "/api/item-info/batch"
                 | "/api/max-upgrade-ilevels"
                 | "/api/top-gear/combo-count"
+                | "/api/top-gear/expansion-traits"
                 | "/api/top-gear/sim"
                 | "/api/upgrade-compare/combo-count"
                 | "/api/upgrade-compare/prepare"
@@ -1287,6 +1294,10 @@ pub async fn start_with_storage_bind_options_and_simc_runtime(
                 .route(
                     "/api/top-gear/combo-count",
                     web::post().to(sim_handlers::get_top_gear_combo_count),
+                )
+                .route(
+                    "/api/top-gear/expansion-traits",
+                    web::post().to(sim_handlers::get_expansion_trait_choices),
                 )
                 .route(
                     "/api/droptimizer/sim",

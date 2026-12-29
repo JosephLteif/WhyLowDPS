@@ -48,6 +48,9 @@ function normalizeQuality(options: OptionEntry[]): OptionEntry[] {
   return options.map((opt) => ({ ...opt, craftingQuality: inferQuality(opt) }));
 }
 
+/** `ready` means the lists come from the server. Otherwise they may be out of date. */
+export type ConsumableOptionsStatus = 'loading' | 'ready' | 'unavailable';
+
 export function useConsumableOptions(expansion?: number) {
   const filterByExpansion = useCallback((options: OptionEntry[]): OptionEntry[] => {
     if (typeof expansion !== 'number' || !Number.isFinite(expansion) || expansion <= 0) return options;
@@ -67,6 +70,8 @@ export function useConsumableOptions(expansion?: number) {
   const [tempEnchants, setTempEnchants] = useState<OptionEntry[]>(
     filterByExpansion(normalizeQuality(TEMP_ENCHANT_OPTIONS))
   );
+
+  const [status, setStatus] = useState<ConsumableOptionsStatus>('loading');
 
   useEffect(() => {
     let canceled = false;
@@ -96,14 +101,23 @@ export function useConsumableOptions(expansion?: number) {
         if (Array.isArray(data.temp_enchants)) {
           setTempEnchants(filterByExpansion(dedupeOptions(normalizeQuality(data.temp_enchants))));
         }
+        const complete = [
+          data.flasks,
+          data.foods,
+          data.potions,
+          data.augments,
+          data.temp_enchants,
+        ].every(Array.isArray);
+        setStatus(complete ? 'ready' : 'unavailable');
       })
       .catch(() => {
         // Keep static fallback options if the endpoint is unavailable.
+        if (!canceled) setStatus('unavailable');
       });
     return () => {
       canceled = true;
     };
   }, [expansion, filterByExpansion]);
 
-  return { flasks, foods, potions, augments, tempEnchants };
+  return { flasks, foods, potions, augments, tempEnchants, status };
 }

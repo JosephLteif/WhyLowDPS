@@ -241,6 +241,7 @@ mod tests {
             bonus_lists: Vec::new(),
             sources: None,
             profession: None,
+            contains: Vec::new(),
         };
 
         with_items_state(HashMap::from([(9001, db_item)]), || {

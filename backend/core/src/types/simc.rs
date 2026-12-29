@@ -39,6 +39,9 @@ pub struct SimcOutput {
     pub json: serde_json::Value,
     pub html_report: Option<String>,
     pub text_output: Option<String>,
+    /// Set when SimC could not use all expansion trait choices and the sim ran again.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub expansion_trait_retry: Option<crate::expansion_traits::guard::Retried>,
 }
 
 #[cfg(test)]
@@ -125,6 +128,7 @@ mod tests {
             json: json!({"player_name": "Tester", "dps": 1234.5}),
             html_report: Some("<html>report</html>".to_string()),
             text_output: None,
+            expansion_trait_retry: None,
         };
 
         let serialized = serde_json::to_value(&output).expect("serialize simc output");

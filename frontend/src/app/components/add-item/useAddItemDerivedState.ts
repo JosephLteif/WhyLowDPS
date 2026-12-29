@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import { SLOT_LABELS, type DifficultyDef, type SeasonConfigResponse } from '../../lib/types';
+import { getSourceTracks } from '../../lib/source-tracks';
 import type { ExternalItem, AddItemCategory } from './useAddItemState';
 import {
   CRAFTED_ALL_ITEMS_ID,
@@ -28,6 +29,7 @@ interface UseAddItemDerivedStateArgs {
   selectedDifficulty: string;
   canUseOffhand: boolean;
   seasonConfig: SeasonConfigResponse | null;
+  upgradeTracks: Record<string, any>;
   rawGems: RawGem[];
   inventoryTypeToSlot: Record<number, string>;
   instanceMatchesCategory: (inst: { name?: string; type?: string }, cat: string) => boolean;
@@ -47,6 +49,7 @@ export function useAddItemDerivedState(args: UseAddItemDerivedStateArgs) {
     localSearch,
     selectedDifficulty,
     seasonConfig,
+    upgradeTracks,
     rawGems,
     inventoryTypeToSlot,
     instanceMatchesCategory,
@@ -213,25 +216,13 @@ export function useAddItemDerivedState(args: UseAddItemDerivedStateArgs) {
         .find((item) => item.id === selectedInstance)
         ?.name?.toLowerCase()
         .includes('prey');
-      const makeTrack = (key: string, label: string, sortOrder: number): DifficultyDef => ({
-        key,
-        label,
-        track: label,
-        level: 1,
-        sortOrder,
-      });
-      if (isPrey) {
-        return [makeTrack('adventurer', 'Adventurer', 1), makeTrack('champion', 'Champion', 2)];
-      }
-      return [
-        makeTrack('adventurer', 'Adventurer', 1),
-        makeTrack('champion', 'Champion', 2),
-        makeTrack('hero', 'Hero', 3),
-      ];
+      return getSourceTracks(seasonConfig, isPrey ? 'prey' : 'delves', upgradeTracks).map(
+        (entry): DifficultyDef => ({ ...entry, label: entry.track })
+      );
     }
 
     return seasonConfig.raid_difficulties;
-  }, [seasonConfig, selectedInstance, instances, category]);
+  }, [seasonConfig, selectedInstance, instances, category, upgradeTracks]);
 
   const gems = useMemo(() => deduplicateGems(rawGems), [rawGems]);
   const currentGemExpansion = useMemo(

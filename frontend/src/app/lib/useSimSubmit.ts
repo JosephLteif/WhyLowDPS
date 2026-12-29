@@ -11,6 +11,7 @@ import { simResultHref } from './routes';
 import { simulationTypeRoute } from './simulation-routes';
 import { trackSimulations } from './sim-tracking';
 import { buildFightStylePayload } from './fight-style';
+import { effectiveRotation } from './rotation';
 import { normalizeLiveCharacterStats } from './stat-snapshot';
 import { DEFAULT_SIM_IDLE_TIMEOUT_SECONDS, DEFAULT_SIM_TIMEOUT_SECONDS } from './sim-timeout';
 import {
@@ -157,6 +158,7 @@ export function useSimSubmit({
     targetCount,
     fightLength,
     customApl,
+    rotation,
     simcChannel,
     includeTimeline,
     externalBuffChaosBrand,
@@ -303,6 +305,7 @@ export function useSimSubmit({
           scenarios.length > 0 ? scenarios : [{ id: '', fightStyle, targetCount, fightLength }];
 
         const batchId = scenarios.length > 0 ? createUuid() : undefined;
+        const chosenRotation = effectiveRotation(rotation, simcInput);
         const baselineLiveStats = await fetchBaselineLiveStats();
 
         const sharedPayload = {
@@ -316,6 +319,7 @@ export function useSimSubmit({
           ...(batchId ? { batch_id: batchId } : {}),
           ...(selectedTalent ? { talents: selectedTalent } : {}),
           ...(customApl ? { custom_apl: customApl } : {}),
+          ...(chosenRotation ? { rotation: chosenRotation } : {}),
           ...(simcHeader ? { simc_header: simcHeader } : {}),
           ...(simcBasePlayer ? { simc_base_player: simcBasePlayer } : {}),
           ...(simcRaidActors ? { simc_raid_actors: simcRaidActors } : {}),
@@ -526,6 +530,7 @@ export function useSimSubmit({
       targetCount,
       fightLength,
       customApl,
+      rotation,
       simcChannel,
       includeTimeline,
       externalBuffChaosBrand,

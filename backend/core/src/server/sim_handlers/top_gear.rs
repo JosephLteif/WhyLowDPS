@@ -1,9 +1,12 @@
 use super::*;
+use crate::expansion_traits::{self, compare};
 
 struct TopGearGeneration {
     generated_input: String,
     combo_count: usize,
     combo_metadata: HashMap<String, Vec<Value>>,
+    /// Names of the compared expansion trait choices, when there are any.
+    expansion_traits: Option<Value>,
 }
 
 fn top_gear_currency_metadata(
@@ -123,10 +126,44 @@ fn generate_top_gear_profilesets(
         (String::new(), combo_count, HashMap::new())
     };
 
+    let availability = expansion_traits::current();
+    if let Some(plan) = compare::plan(&availability, &simc_input, &req.expansion_trait_choices) {
+        if combo_count == 0 && consumables.is_some() {
+            return Err(crate::error::AppError::SimcError(format!(
+                "Select at least one more item or talent build to compare consumables together with {}.",
+                plan.name()
+            )));
+        }
+        let (combos, names) = compare::expand(
+            &plan,
+            compare::GearCombos {
+                input: generated_input,
+                count: combo_count,
+                metadata: combo_metadata,
+            },
+            &compare::BaseSetup {
+                base_profile: &base_profile,
+                items_by_slot: &items_by_slot,
+                selected_items: &req.selected_items,
+                talent_builds: &talent_builds,
+            },
+            req.max_combinations
+                .unwrap_or(*profileset_generator::MAX_COMBINATIONS),
+            include_profileset_input,
+        )?;
+        return Ok(TopGearGeneration {
+            generated_input: combos.input,
+            combo_count: combos.count,
+            combo_metadata: combos.metadata,
+            expansion_traits: Some(names),
+        });
+    }
+
     Ok(TopGearGeneration {
         generated_input,
         combo_count,
         combo_metadata,
+        expansion_traits: None,
     })
 }
 
@@ -159,6 +196,7 @@ pub(in crate::server) async fn create_top_gear_sim(
         generated_input,
         combo_count,
         combo_metadata,
+        expansion_traits,
     } = match generate_top_gear_profilesets(&req, true) {
         Ok(r) => r,
         Err(e) => {
@@ -202,12 +240,15 @@ pub(in crate::server) async fn create_top_gear_sim(
     let job_id = job.id.clone();
     let created_at = job.created_at.clone();
 
-    let meta_json = serde_json::to_string(&json!({
+    let mut meta = json!({
         "_combo_metadata": combo_metadata,
         "_combo_count": combo_count,
         "currencies": currencies,
-    }))
-    .unwrap_or_default();
+    });
+    if let Some(names) = expansion_traits {
+        meta[compare::METADATA_KEY] = names;
+    }
+    let meta_json = serde_json::to_string(&meta).unwrap_or_default();
 
     job.combo_metadata_json = Some(meta_json);
     job.batch_id = req.options.batch_id.clone();
@@ -260,6 +301,16 @@ pub(in crate::server) async fn get_top_gear_combo_count(
     }
 }
 
+/// The expansion trait choices this character can compare.
+pub(in crate::server) async fn get_expansion_trait_choices(
+    req: web::Json<ExpansionTraitChoicesRequest>,
+) -> HttpResponse {
+    HttpResponse::Ok().json(expansion_traits::describe_choices(
+        &expansion_traits::current(),
+        &req.simc_input,
+    ))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -301,10 +352,8 @@ mod tests {
             vec![json!({ "upgrade_costs": { "3008": 12 } })],
         )]);
 
-        let currencies = top_gear_currency_metadata(
-            &combo_metadata,
-            "# upgrade_currencies = c:3009:45",
-        );
+        let currencies =
+            top_gear_currency_metadata(&combo_metadata, "# upgrade_currencies = c:3009:45");
 
         assert_eq!(currencies["3008"]["id"].as_u64(), Some(3008));
         assert_eq!(currencies["3009"]["id"].as_u64(), Some(3009));
@@ -337,5 +386,79 @@ mod tests {
             .and_then(serde_json::Value::as_str)
             .unwrap_or_default()
             .contains("Could not detect character class"));
+    }
+
+    fn trait_request(choices: Option<Value>) -> TopGearRequest {
+        let mut request = json!({
+            "simc_input": "warrior=\"Tester\"\nspec=fury\ntalents=abc\nomnium_talents=11:1/21:1\nhead=,id=1000",
+            "selected_items": { "head": ["bag"] },
+            "items_by_slot": { "head": [
+                { "uid": "worn", "slot": "head", "item_id": 1000, "simc_string": ",id=1000",
+                  "origin": "equipped", "bonus_ids": [], "name": "Worn", "icon": "", "quality": 4 },
+                { "uid": "bag", "slot": "head", "item_id": 1001, "simc_string": ",id=1001",
+                  "origin": "bags", "bonus_ids": [], "name": "Bag", "icon": "", "quality": 4 }
+            ]}
+        });
+        if let Some(choices) = choices {
+            request["expansion_trait_choices"] = choices;
+        }
+        top_gear_request(request)
+    }
+
+    #[test]
+    fn expansion_traits_change_nothing_until_a_valid_choice_is_ticked() {
+        let _guard = crate::item_db::state::TEST_STATE_LOCK
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        let data = tempfile::tempdir().expect("data dir");
+        let empty = tempfile::tempdir().expect("empty data dir");
+        std::fs::write(
+            data.path().join("metadata.json"),
+            r#"{"files":["seasons.json","instances.json","omnium-talents.json"]}"#,
+        )
+        .expect("metadata");
+        std::fs::write(
+            data.path().join("omnium-talents.json"),
+            r#"{"nodes":[
+                {"id":1,"type":"choice","entries":[{"id":11,"name":"A"},{"id":12,"name":"B"}]},
+                {"id":2,"type":"single","entries":[{"id":21,"name":"C"}]}
+            ]}"#,
+        )
+        .expect("tree");
+
+        expansion_traits::load(empty.path());
+        let before = generate_top_gear_profilesets(&trait_request(None), true).expect("before");
+
+        expansion_traits::load(data.path());
+        for choices in [None, Some(json!([])), Some(json!([11, 21, 999]))] {
+            let same = generate_top_gear_profilesets(&trait_request(choices), true).expect("same");
+            assert_eq!(same.generated_input, before.generated_input);
+            assert_eq!(same.combo_count, before.combo_count);
+            assert_eq!(same.combo_metadata, before.combo_metadata);
+            assert!(same.expansion_traits.is_none());
+        }
+
+        let request = trait_request(Some(json!([12])));
+        let compared = generate_top_gear_profilesets(&request, true).expect("compared");
+        let counted = generate_top_gear_profilesets(&request, false).expect("counted");
+        assert_eq!(compared.combo_count, before.combo_count * 2);
+        assert_eq!(counted.combo_count, compared.combo_count);
+        assert!(compared
+            .generated_input
+            .contains("+=omnium_talents=12:1/21:1"));
+        assert!(compared.expansion_traits.is_some());
+
+        let mut with_flasks = request;
+        with_flasks.items_by_slot = Some(HashMap::new());
+        with_flasks.selected_items = HashMap::new();
+        with_flasks.options.consumable_matrix_flasks = vec!["a".to_string(), "b".to_string()];
+        for include_input in [true, false] {
+            let error = generate_top_gear_profilesets(&with_flasks, include_input)
+                .err()
+                .expect("the flasks would be ignored");
+            assert!(error.to_string().contains("compare consumables together"));
+        }
+
+        expansion_traits::load(empty.path());
     }
 }

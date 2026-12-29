@@ -21,6 +21,8 @@ interface CustomSelectProps {
   placeholder?: string;
   className?: string;
   variant?: 'default' | 'header';
+  /** Name for screen readers. The current value is added to it. */
+  ariaLabel?: string;
 }
 
 function SelectIconImage({ icon }: { icon: string }) {
@@ -58,6 +60,7 @@ export default function CustomSelect({
   placeholder = 'Select option...',
   className = '',
   variant = 'default',
+  ariaLabel,
 }: CustomSelectProps) {
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement | null>(null);
@@ -109,6 +112,9 @@ export default function CustomSelect({
       <div
         role="button"
         tabIndex={0}
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        aria-label={ariaLabel ? `${ariaLabel}: ${selected?.label ?? placeholder}` : undefined}
         onClick={(e) => {
           e.stopPropagation();
           setOpen(!open);

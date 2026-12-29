@@ -1797,6 +1797,14 @@ pub async fn download_missing_data_files(
             };
             !path.exists()
         })
+        // An optional file that left the feed cannot be repaired, and is not needed anymore.
+        .filter(|entry| {
+            entry.required
+                || entry.source != DataFileSource::Raidbots
+                || entry.remote_path.as_deref().is_none_or(|remote_path| {
+                    crate::expansion_traits::feed_lists_file(&root, remote_path) != Some(false)
+                })
+        })
         .collect();
     let (local_entries, raidbots_entries): (Vec<_>, Vec<_>) = missing_entries
         .into_iter()

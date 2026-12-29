@@ -885,7 +885,11 @@ pub(super) async fn get_sim_csv(
         }
     };
 
-    let mut csv = String::from("actor,dps,dps_error\n");
+    let dps_column = match result.get("dps_metric").and_then(Value::as_str) {
+        Some(crate::dps_metric::GROUP_DPS) => "group_dps",
+        _ => "dps",
+    };
+    let mut csv = format!("actor,{dps_column},{dps_column}_error\n");
 
     if result.get("type").and_then(|t| t.as_str()) == Some("top_gear") {
         // Top Gear / Droptimizer: base + profileset results
@@ -1816,6 +1820,16 @@ mod tests {
             text_body(get_sim_csv(web::Path::from("job".to_string()), store.clone()).await).await;
         assert!(csv.contains("actor,dps,dps_error"));
         assert!(csv.contains("Alice,1000.0,1.5"));
+
+        let mut group = make_job("group", JobStatus::Done, "2026-01-02T00:00:00Z");
+        group.result_json = Some(
+            json!({"type":"top_gear","dps_metric":"raid_dps","base_dps":900000.0,"results":[]})
+                .to_string(),
+        );
+        store.insert(group);
+        let csv =
+            text_body(get_sim_csv(web::Path::from("group".to_string()), store.clone()).await).await;
+        assert!(csv.starts_with("actor,group_dps,group_dps_error"));
 
         let mut no_result = make_job("empty", JobStatus::Pending, "2026-01-02T00:00:00Z");
         no_result.result_json = None;

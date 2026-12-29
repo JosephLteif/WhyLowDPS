@@ -3,6 +3,7 @@ use regex::Regex;
 use serde_json::Value;
 use std::collections::{HashMap, HashSet};
 use std::path::Path;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 use sysinfo::{Pid, ProcessRefreshKind, ProcessesToUpdate, System};
@@ -38,8 +39,7 @@ static RUNNING_PROCESSES: Lazy<Mutex<HashMap<String, u32>>> =
 static CANCELLED_JOBS: Lazy<Mutex<HashSet<String>>> = Lazy::new(|| Mutex::new(HashSet::new()));
 static JOB_CONTROLS: Lazy<Mutex<HashMap<String, Arc<SimulationControl>>>> =
     Lazy::new(|| Mutex::new(HashMap::new()));
-static SYSINFO: Lazy<Mutex<Option<System>>> =
-    Lazy::new(|| Mutex::new(System::new_all().ok()));
+static SYSINFO: Lazy<Mutex<Option<System>>> = Lazy::new(|| Mutex::new(System::new_all().ok()));
 
 struct AdmissionState {
     limit: usize,
@@ -1176,6 +1176,8 @@ async fn run_simc_subprocess(
     let output_file = tmp_dir.path().join("output.json");
     let html_file = tmp_dir.path().join("report.html");
 
+    // Every sim passes here, so this covers pasted exports as well as custom text.
+    crate::simc_input_guard::check(simc_input).map_err(AppError::SimcError)?;
     std::fs::write(&input_file, simc_input).map_err(AppError::IoError)?;
     if !simc_path.exists() {
         return Err(AppError::SimcError(format!(
@@ -1380,6 +1382,7 @@ async fn run_simc_subprocess(
         } else {
             Some(out_collected.join("\n"))
         },
+        expansion_trait_retry: None,
     })
 }
 
@@ -1422,6 +1425,13 @@ pub fn unknown_item_id(line: &str) -> Option<u64> {
         .next()?
         .parse()
         .ok()
+}
+
+/// The option in SimC's note that it does not know it. The sim goes on without that option.
+pub fn ignored_option(line: &str) -> Option<&str> {
+    let (_, rest) = line.split_once("Unknown option '")?;
+    let (name, rest) = rest.split_once('\'')?;
+    rest.trim_end().ends_with("ignoring").then_some(name)
 }
 
 fn format_simc_failure_message(message: String) -> String {
@@ -1480,6 +1490,50 @@ pub fn filter_simc_input(input: &str, keep: &HashSet<String>) -> String {
     out.join("\n")
 }
 
+/// Runs a sim, and again when SimC could not use the expansion trait choices.
+async fn with_expansion_trait_retries<F, Fut>(
+    simc_input: &str,
+    option_ignored: &AtomicBool,
+    on_l: impl Fn(&str),
+    run: F,
+) -> Result<SimcOutput>
+where
+    F: Fn(String, usize) -> Fut,
+    Fut: std::future::Future<Output = Result<SimcOutput>>,
+{
+    use crate::expansion_traits::guard::{problem_of, retry_input, Problem, Retried};
+
+    let mut input = simc_input.to_string();
+    let mut retried: Option<Retried> = None;
+    loop {
+        option_ignored.store(false, Ordering::Relaxed);
+        let skipped = retried.map_or(0, |retried| retried.skipped);
+        let mut result = run(input.clone(), skipped).await;
+        let error = result.as_ref().err().map(ToString::to_string);
+        let problem = problem_of(error.as_deref(), option_ignored.load(Ordering::Relaxed));
+        let next = problem
+            .as_ref()
+            .and_then(|problem| retry_input(problem, &input, retried));
+        match next {
+            // Without comparisons the finished sim is already the one without the choices.
+            Some((_, next)) if problem == Some(Problem::Ignored) && next.skipped == skipped => {
+                retried = Some(next);
+            }
+            Some((next_input, next)) => {
+                on_l("SimC could not use all expansion trait choices. Running again without them.");
+                input = next_input;
+                retried = Some(next);
+                continue;
+            }
+            None => {}
+        }
+        if let Ok(output) = &mut result {
+            output.expansion_trait_retry = retried;
+        }
+        return result;
+    }
+}
+
 pub async fn run_simc(
     simc_path: &Path,
     job_id: &str,
@@ -1488,10 +1542,33 @@ pub async fn run_simc(
     on_p: impl Fn(usize, usize),
     on_l: impl Fn(&str),
 ) -> Result<SimcOutput> {
+    // Held across all tries, so a pause or cancel in between still counts.
     let _control_guard = JobControlGuard {
         job_id: job_id.to_string(),
     };
     let _cancellation = CancellationGuard::new(job_id);
+    let option_ignored = AtomicBool::new(false);
+    let on_line = |line: &str| {
+        if crate::expansion_traits::guard::is_ignored(line) {
+            option_ignored.store(true, Ordering::Relaxed);
+        }
+        on_l(line);
+    };
+    let (on_p, on_line) = (&on_p, &on_line);
+    with_expansion_trait_retries(simc_input, &option_ignored, &on_l, |input, _| async move {
+        run_simc_once(simc_path, job_id, &input, options, on_p, on_line).await
+    })
+    .await
+}
+
+async fn run_simc_once(
+    simc_path: &Path,
+    job_id: &str,
+    simc_input: &str,
+    options: &Value,
+    on_p: impl Fn(usize, usize),
+    on_l: impl Fn(&str),
+) -> Result<SimcOutput> {
     let f = options
         .get("fight_style")
         .and_then(|v| v.as_str())
@@ -1592,10 +1669,51 @@ pub async fn run_simc_staged(
     on_sc: impl Fn(&str),
     on_l: impl Fn(&str) + Clone,
 ) -> Result<SimcOutput> {
+    // Held across all tries, so a pause or cancel in between still counts.
     let _control_guard = JobControlGuard {
         job_id: job_id.to_string(),
     };
     let _cancellation = CancellationGuard::new(job_id);
+    let option_ignored = AtomicBool::new(false);
+    let on_line = |line: &str| {
+        if crate::expansion_traits::guard::is_ignored(line) {
+            option_ignored.store(true, Ordering::Relaxed);
+        }
+        on_l(line);
+    };
+    let (on_p, on_sc, on_line) = (&on_p, &on_sc, &on_line);
+    with_expansion_trait_retries(
+        simc_input,
+        &option_ignored,
+        &on_l,
+        |input, skipped| async move {
+            run_simc_staged_once(
+                simc_path,
+                job_id,
+                &input,
+                options,
+                combo_count.saturating_sub(skipped),
+                on_p,
+                on_sc,
+                on_line,
+            )
+            .await
+        },
+    )
+    .await
+}
+
+#[allow(clippy::too_many_arguments)]
+async fn run_simc_staged_once(
+    simc_path: &Path,
+    job_id: &str,
+    simc_input: &str,
+    options: &Value,
+    combo_count: usize,
+    on_p: impl Fn(u8, &str, &str),
+    on_sc: impl Fn(&str),
+    on_l: impl Fn(&str) + Clone,
+) -> Result<SimcOutput> {
     let f = options
         .get("fight_style")
         .and_then(|v| v.as_str())
@@ -1942,7 +2060,10 @@ mod tests {
 
         tokio::time::sleep(Duration::from_millis(20)).await;
         cancelled_control.cancel();
-        assert!(waiting.await.expect("cancelled waiter should finish").is_err());
+        assert!(waiting
+            .await
+            .expect("cancelled waiter should finish")
+            .is_err());
 
         let (started_tx, started_rx) = tokio::sync::oneshot::channel();
         let next_admission = admission.clone();
@@ -2061,6 +2182,49 @@ mod tests {
     }
 
     #[test]
+    fn ignored_option_reads_only_the_unknown_option_note() {
+        assert_eq!(
+            ignored_option(
+                "Trivial: Warning: Unknown option 'one_button_mode' with value '1', ignoring"
+            ),
+            Some("one_button_mode")
+        );
+        assert_eq!(ignored_option("Unknown option 'x' stops the sim"), None);
+    }
+
+    #[tokio::test]
+    async fn an_option_simc_ignores_only_needs_another_run_for_comparisons() {
+        let warning = "Warning: Unknown option 'omnium_talents' with value '1:1', ignoring";
+        let compared = format!("{TRAIT_INPUT}profileset.\"Combo 2\"+=omnium_talents=2:1\n");
+        for (input, runs, skipped) in [(TRAIT_INPUT, 1, 0), (compared.as_str(), 2, 1)] {
+            let count = Mutex::new(0);
+            let (count, ignored) = (&count, &AtomicBool::new(false));
+            let output = with_expansion_trait_retries(
+                input,
+                ignored,
+                |_| {},
+                |input, _| async move {
+                    *count.lock().unwrap() += 1;
+                    let warns = input.contains("omnium_talents")
+                        && crate::expansion_traits::guard::is_ignored(warning);
+                    ignored.store(warns, Ordering::Relaxed);
+                    Ok(SimcOutput {
+                        json: json!({}),
+                        html_report: None,
+                        text_output: None,
+                        expansion_trait_retry: None,
+                    })
+                },
+            )
+            .await
+            .expect("sim");
+            let retried = output.expansion_trait_retry.expect("noted");
+            assert_eq!((retried.skipped, retried.without_all), (skipped, true));
+            assert_eq!(*count.lock().unwrap(), runs);
+        }
+    }
+
+    #[test]
     fn unknown_item_id_reads_only_the_missing_item_note() {
         assert_eq!(
             unknown_item_id(
@@ -2068,7 +2232,10 @@ mod tests {
             ),
             Some(268291)
         );
-        assert_eq!(unknown_item_id("Player A enchant 'X' (id=7987) requires"), None);
+        assert_eq!(
+            unknown_item_id("Player A enchant 'X' (id=7987) requires"),
+            None
+        );
     }
 
     #[test]
@@ -2709,6 +2876,103 @@ fight_style=Patchwerk
             .any(|line| line.contains("2 combos")));
     }
 
+    const TRAIT_INPUT: &str = "warrior=\"Tester\"\nomnium_talents=1:1\n";
+
+    #[tokio::test]
+    async fn sims_run_once_more_without_traits_that_simc_refuses() {
+        let script = fake_simc_script("traits", "refuses-traits");
+        let runs = Mutex::new(0);
+        let count_run = |line: &str| {
+            if line.contains("run started") {
+                *runs.lock().unwrap() += 1;
+            }
+        };
+
+        let direct = run_simc(
+            &script,
+            "traits-direct",
+            TRAIT_INPUT,
+            &json!({ "threads": 1 }),
+            |_, _| {},
+            count_run,
+        )
+        .await
+        .expect("direct sim");
+        let without_all = |skipped| {
+            Some(crate::expansion_traits::guard::Retried {
+                skipped,
+                without_all: true,
+            })
+        };
+        assert_eq!(direct.expansion_trait_retry, without_all(0));
+        assert_eq!(*runs.lock().unwrap(), 2);
+
+        let staged = run_simc_staged(
+            &script,
+            "traits-staged",
+            &format!("{TRAIT_INPUT}profileset.\"Combo 2\"+=omnium_talents=2:1\n"),
+            &json!({ "threads": 1 }),
+            2,
+            |_, _, _| {},
+            |_| {},
+            count_run,
+        )
+        .await
+        .expect("staged sim");
+        assert_eq!(staged.expansion_trait_retry, without_all(1));
+        assert_eq!(*runs.lock().unwrap(), 4);
+    }
+
+    #[tokio::test]
+    async fn other_errors_are_reported_without_another_run() {
+        let script = fake_simc_script("traits-other-error", "nonzero");
+        let runs = Mutex::new(0);
+        let error = run_simc(
+            &script,
+            "traits-other-error",
+            TRAIT_INPUT,
+            &json!({ "threads": 1 }),
+            |_, _| {},
+            |line| {
+                if line.contains("stderr failure") {
+                    *runs.lock().unwrap() += 1;
+                }
+            },
+        )
+        .await
+        .expect_err("error should be kept");
+        assert!(error.to_string().contains("stderr failure"));
+        assert_eq!(*runs.lock().unwrap(), 1);
+    }
+
+    #[tokio::test]
+    async fn a_cancelled_sim_is_not_run_again() {
+        let job_id = "traits-cancelled";
+        let script = fake_simc_script("traits-cancel", "refuses-traits");
+        let runs = Mutex::new(0);
+        register_job_control(job_id);
+        let error = run_simc(
+            &script,
+            job_id,
+            TRAIT_INPUT,
+            &json!({ "threads": 1 }),
+            |_, _| {},
+            |line| {
+                if line.contains("run started") {
+                    *runs.lock().unwrap() += 1;
+                }
+                // The player cancels right as the second try is about to start.
+                if line.contains("Running again") {
+                    kill_job(job_id);
+                }
+            },
+        )
+        .await
+        .expect_err("cancelled");
+        assert!(error.to_string().contains("cancelled"));
+        assert_eq!(*runs.lock().unwrap(), 1);
+    }
+
     fn fake_simc_script(name: &str, mode: &str) -> PathBuf {
         let dir = tempfile::tempdir().expect("fake simc dir").keep();
 
@@ -2776,6 +3040,22 @@ fight_style=Patchwerk
                   echo "missing stat plot args" >&2
                   exit 9
                 fi
+                echo '{"ok":true}' > "$out"
+                exit 0
+                "#
+                }
+                "refuses-traits" => {
+                    r#"#!/usr/bin/env bash
+                echo "run started"
+                if grep -q omnium_talents "$1"; then
+                  echo "Error: Initialization error: Player 'Tester': Unable to find expansion talent '1'." >&2
+                  exit 80
+                fi
+                for arg in "$@"; do
+                  case "$arg" in
+                    json2=*) out="${arg#json2=}" ;;
+                  esac
+                done
                 echo '{"ok":true}' > "$out"
                 exit 0
                 "#
@@ -2893,6 +3173,25 @@ fight_style=Patchwerk
                 if "%saw_iterations%"=="" exit /b 9
                 echo {"ok":true}>"%out%"
                 exit /b 0
+                "#
+                }
+                "refuses-traits" => {
+                    r#"@echo off
+                echo run started
+                for /f "usebackq tokens=1 delims==" %%K in ("%~1") do if "%%K"=="omnium_talents" goto refuse
+                set "out="
+                :loop
+                if "%~1"=="" goto done
+                set "arg=%~1"
+                if "%arg:~0,6%"=="json2=" set "out=%arg:~6%"
+                shift
+                goto loop
+                :done
+                echo {"ok":true}>"%out%"
+                exit /b 0
+                :refuse
+                echo Error: Initialization error: Player 'Tester': Unable to find expansion talent '1'. 1>&2
+                exit /b 80
                 "#
                 }
                 "staged-direct" => {

@@ -1,4 +1,5 @@
 import type { Instance } from '../drop-finder/types';
+import { sourceTypeText } from './drop-source-kinds';
 
 export interface SourceNavigationItem {
   source_type?: string;
@@ -80,7 +81,9 @@ export function buildSourceTagLinks(
   };
 
   const isSyntheticTag = (raw: string): boolean => {
-    const text = String(raw || '').trim().toLowerCase();
+    const text = String(raw || '')
+      .trim()
+      .toLowerCase();
     if (!text) return true;
     if (/^mod:\d+$/.test(text)) return true;
     if (/^i?l?v?l[:\s]*\d+$/.test(text)) return true;
@@ -93,7 +96,10 @@ export function buildSourceTagLinks(
   const tags = [
     { text: item.instance_name || '', path: detailsPath },
     // The app marks boosted items with a `mod:<id>` token that is not a source.
-    { text: (item.source_type || '').replace(/(^|\s)mod:\d+(?=\s|$)/gi, ''), path: listPath },
+    {
+      text: sourceTypeText((item.source_type || '').replace(/(^|\s)mod:\d+(?=\s|$)/gi, '').trim()),
+      path: listPath,
+    },
     { text: item.encounter || '', path: detailsPath },
   ]
     .map((tag) => ({ ...tag, text: normalizeTagText(tag.text) }))

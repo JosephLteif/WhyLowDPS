@@ -18,7 +18,7 @@ import {
 import { parseCharacterInfo } from '@/lib/simc-parser';
 import { useActiveCharacter } from './ActiveCharacterContext';
 
-interface SimContextType {
+export interface SimContextType {
   simcInput: string;
   setSimcInput: (v: string) => void;
   fightStyle: string;
@@ -39,6 +39,9 @@ interface SimContextType {
   setFightLength: (v: number) => void;
   customApl: string;
   setCustomApl: (v: string) => void;
+  /** `assisted_combat`, `one_button`, or empty for SimC's own rotation. */
+  rotation: string;
+  setRotation: (v: string) => void;
   simcChannel: string;
   setSimcChannel: (v: string) => void;
   includeTimeline: boolean;
@@ -101,6 +104,7 @@ interface SimContextType {
   setTalentBuilds: (v: { name: string; talentString: string }[]) => void;
   // Multi-sim scenarios
   scenarios: FightScenario[];
+  setScenarios: (v: FightScenario[]) => void;
   addScenario: () => void;
   removeScenario: (id: string) => void;
   clearScenarios: () => void;
@@ -158,6 +162,7 @@ export function SimProvider({ children }: { children: ReactNode }) {
   const [targetCount, _setTargetCount] = useState(1);
   const [fightLength, _setFightLength] = useState(300);
   const [customApl, setCustomApl] = useState('');
+  const [rotation, _setRotation] = useState('');
   const [simcChannel, _setSimcChannel] = useState('bundled');
   const [includeTimeline, _setIncludeTimeline] = useState(true);
   const [externalBuffChaosBrand, _setExternalBuffChaosBrand] = useState(true);
@@ -310,6 +315,7 @@ export function SimProvider({ children }: { children: ReactNode }) {
           getAppDefaultOption('fight.fightLength', { characterKey })
         )
       );
+      _setRotation(readStoredString('whylowdps_rotation'));
       _setIncludeTimeline(readStoredBool('whylowdps_include_timeline', true));
       _setExternalBuffChaosBrand(
         readStoredBool(
@@ -507,6 +513,13 @@ export function SimProvider({ children }: { children: ReactNode }) {
     _setFightLength(v);
     try {
       localStorage.setItem('whylowdps_fight_length', String(v));
+    } catch {}
+  }, []);
+
+  const setRotation = useCallback((v: string) => {
+    _setRotation(v);
+    try {
+      localStorage.setItem('whylowdps_rotation', v);
     } catch {}
   }, []);
 
@@ -788,6 +801,8 @@ export function SimProvider({ children }: { children: ReactNode }) {
         setFightLength,
         customApl,
         setCustomApl,
+        rotation,
+        setRotation,
         simcChannel,
         setSimcChannel,
         includeTimeline,
@@ -847,6 +862,7 @@ export function SimProvider({ children }: { children: ReactNode }) {
         talentBuilds,
         setTalentBuilds,
         scenarios,
+        setScenarios,
         addScenario,
         removeScenario,
         clearScenarios,

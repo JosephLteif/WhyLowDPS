@@ -107,6 +107,9 @@ pub struct JobSummary {
     pub player_class: Option<String>,
     pub realm: Option<String>,
     pub dps: Option<f64>,
+    /// Which number `dps` is. Missing for the player's own DPS.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub dps_metric: Option<String>,
     pub batch_id: Option<String>,
     pub size_bytes: u64,
     pub upgrades: Option<u32>,
@@ -121,6 +124,7 @@ pub struct ResultSummary {
     pub player_name: Option<String>,
     pub player_class: Option<String>,
     pub dps: Option<f64>,
+    pub dps_metric: Option<String>,
     pub realm: Option<String>,
     pub upgrades: Option<u32>,
     pub downgrades: Option<u32>,
@@ -131,6 +135,7 @@ pub fn extract_result_summary(result_json: &Option<String>, simc_input: &str) ->
         player_name: None,
         player_class: None,
         dps: None,
+        dps_metric: None,
         realm: None,
         upgrades: None,
         downgrades: None,
@@ -148,6 +153,10 @@ pub fn extract_result_summary(result_json: &Option<String>, simc_input: &str) ->
                 .and_then(|c| c.as_str())
                 .map(String::from);
             summary.dps = v.get("dps").and_then(|d| d.as_f64());
+            summary.dps_metric = v
+                .get("dps_metric")
+                .and_then(|metric| metric.as_str())
+                .map(String::from);
 
             if let Some(sim_type) = v.get("type").and_then(|t| t.as_str()) {
                 if sim_type == "top_gear" || sim_type == "droptimizer" {

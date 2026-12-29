@@ -35,6 +35,15 @@ describe('SelectedResultSummary', () => {
     expect(link.parentElement).toHaveTextContent('Equip Faded Breeches');
   });
 
+  it('names the trait choice to switch to when the gear stays the same', () => {
+    const choices = [
+      { name: 'Orbs', changed: true },
+      { name: 'Crit', changed: false },
+    ];
+    show({ delta: 2_000, expansion_traits: { name: 'Test Folio', choices } });
+    expect(screen.getByText('Switch to Orbs')).toBeInTheDocument();
+  });
+
   it('names two items and counts more', () => {
     const items = [7, 8, 9].map((id) => ({ item_id: id, name: `Ring ${id}`, is_kept: false }));
     const { unmount } = show({ delta: 2_000, items: items.slice(0, 2) as TopGearResult['items'] });

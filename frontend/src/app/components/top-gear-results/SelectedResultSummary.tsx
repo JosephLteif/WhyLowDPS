@@ -1,10 +1,12 @@
 import { Fragment, type ReactNode } from 'react';
+import { useDpsMetric } from '../DpsMetricContext';
 import { MeaningfulDifferenceIndicator } from '../ResultInsights';
 import ItemNameLink from '../shared/ItemNameLink';
 import {
   calculateMeaningfulDifferenceThreshold,
   classifyDpsDifference,
 } from '../../lib/result-insights';
+import { readUsedTraits } from '../../lib/expansion-traits';
 import { pluralize } from '../../lib/result-summary';
 import type { TopGearResult } from '../../lib/types';
 import type { ItemInfo } from '../../lib/useItemInfo';
@@ -31,6 +33,12 @@ function getAdvice(
     return 'Your current gear is about as good';
   }
   const changed = result.items.filter((item) => !item.is_kept && item.item_id > 0);
+  const changedTraits = (readUsedTraits(result.expansion_traits)?.choices ?? [])
+    .filter((choice) => choice.changed)
+    .map((choice) => choice.name);
+  if (changed.length === 0 && changedTraits.length > 0) {
+    return `Switch to ${changedTraits.join(' and ')}`;
+  }
   if (changed.length === 0) return 'Best gear combination';
   if (changed.length > MAX_NAMED_ITEMS) return `Equip these ${pluralize(changed.length, 'item')}`;
   return (
@@ -54,6 +62,7 @@ export default function SelectedResultSummary({
   isTopResult,
   itemInfo,
 }: SelectedResultSummaryProps) {
+  const { label: dpsLabel, percentDigits } = useDpsMetric();
   const margin = calculateMeaningfulDifferenceThreshold(dpsError, result.dps_error);
   // Colour only a difference that is bigger than chance. Anything else gets a label instead.
   const isClear = classifyDpsDifference(result.delta, margin) === 'meaningful';
@@ -73,8 +82,9 @@ export default function SelectedResultSummary({
           <>
             <span className={`text-base font-semibold ${deltaColor}`}>
               {sign}
-              {Math.round(result.delta).toLocaleString()} DPS
-              {baseDps > 0 && ` (${sign}${((result.delta / baseDps) * 100).toFixed(1)}%)`}
+              {Math.round(result.delta).toLocaleString()} {dpsLabel}
+              {baseDps > 0 &&
+                ` (${sign}${((result.delta / baseDps) * 100).toFixed(percentDigits)}%)`}
             </span>
             {margin != null && (
               <span className="text-zinc-400" title="Smaller differences may just be chance.">

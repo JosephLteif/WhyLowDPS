@@ -1,7 +1,9 @@
 #![recursion_limit = "256"]
 
 pub mod addon_parser;
+pub mod dps_metric;
 pub mod error;
+pub mod expansion_traits;
 pub mod game_data;
 pub mod gear_resolver;
 pub mod item_db;
@@ -12,6 +14,7 @@ pub mod profileset_generator;
 pub mod raidbots_channel;
 pub mod result_parser;
 pub mod server;
+pub mod simc_input_guard;
 pub mod simc_runner;
 pub mod simc_runtime;
 pub mod storage;

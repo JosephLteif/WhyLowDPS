@@ -26,7 +26,9 @@ use heatmap::*;
 use items::*;
 use matrix::*;
 use matrix_handlers::*;
-pub(super) use top_gear::{create_top_gear_sim, get_top_gear_combo_count};
+pub(super) use top_gear::{
+    create_top_gear_sim, get_expansion_trait_choices, get_top_gear_combo_count,
+};
 
 pub(super) async fn create_sim(
     http_req: HttpRequest,
@@ -512,6 +514,7 @@ mod tests {
             bonus_lists: Vec::new(),
             sources,
             profession: None,
+            contains: Vec::new(),
         };
 
         *crate::item_db::state::INSTANCES.write().unwrap() = vec![json!({
@@ -1063,6 +1066,41 @@ mod tests {
             .expect("droptimizer combo metadata object");
         assert_eq!(combo_metadata.len(), 1);
         assert!(combo_metadata.values().all(|value| value.is_array()));
+        assert_eq!(combo_metadata["Combo 2"][0]["drop_item_id"], 1001);
+        // Requests from before the drop pool existed leave no trace of it.
+        assert!(combo_meta.get("drop_pool").is_none());
+    }
+
+    #[actix_web::test]
+    async fn create_droptimizer_keeps_the_drop_pool_and_ignores_a_malformed_one() {
+        for (pool, kept) in [
+            (json!([{ "item_id": 1001 }, { "item_id": 1002 }]), true),
+            (json!("broken"), false),
+            (Value::Null, false),
+        ] {
+            let store = test_store();
+            let req = parse_droptimizer_req(json!({
+                "simc_input": "warrior=\"Tester\"\nspec=fury\n",
+                "drop_items": [{ "slot": "head", "item_id": 1001 }],
+                "drop_pool": pool,
+            }));
+            create_droptimizer_sim(
+                web::Json(req),
+                store.clone(),
+                test_simc_path(),
+                test_log_buffer(),
+            )
+            .await;
+
+            let id = store
+                .get_ref()
+                .list_recent(10, None, None, false, false, false)[0]
+                .id
+                .clone();
+            let raw = store.get_ref().get(&id).unwrap().combo_metadata_json;
+            let meta: Value = serde_json::from_str(&raw.unwrap()).unwrap();
+            assert_eq!(meta.get("drop_pool"), kept.then_some(&pool));
+        }
     }
 
     #[actix_web::test]

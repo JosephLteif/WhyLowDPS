@@ -39,6 +39,9 @@ pub struct SimOptions {
     /// Custom APL and SimC expansion options (e.g., actions=..., midnight.*, use_blizzard_action_list).
     #[serde(default)]
     pub custom_apl: String,
+    /// `assisted_combat`, `one_button`, or empty for SimC's own rotation.
+    #[serde(default, deserialize_with = "super::rotation::deserialize")]
+    pub rotation: String,
     // Batch grouping
     #[serde(default)]
     pub batch_id: Option<String>,
@@ -191,6 +194,7 @@ impl SimOptions {
             "consumable_matrix_temporary_enchants": self.consumable_matrix_temporary_enchants,
             "consumable_matrix_raid_buffs": self.consumable_matrix_raid_buffs,
         });
+        v["rotation"] = json!(self.rotation);
         v["heatmap_include_legacy_trinkets"] = json!(self.heatmap_include_legacy_trinkets);
         if let Some(stats) = &self.baseline_live_stats {
             v["baseline_live_stats"] = stats.clone();
@@ -235,6 +239,9 @@ pub struct TopGearRequest {
     pub max_combinations: Option<usize>,
     #[serde(default)]
     pub talent_builds: Vec<TalentBuild>,
+    /// Entry ids of the expansion trait choices to compare with the equipped ones.
+    #[serde(default)]
+    pub expansion_trait_choices: Vec<u64>,
     #[serde(default)]
     pub catalyst: bool,
     #[serde(default)]
@@ -244,9 +251,19 @@ pub struct TopGearRequest {
 }
 
 #[derive(Debug, Deserialize)]
+pub struct ExpansionTraitChoicesRequest {
+    #[serde(default)]
+    pub simc_input: String,
+}
+
+#[derive(Debug, Deserialize)]
 pub struct DroptimizerRequest {
     pub simc_input: String,
     pub drop_items: Vec<crate::types::ResolvedItem>,
+    /// Everything the chosen sources can give, for the odds in the results. Never needed to sim,
+    /// so any shape is accepted here and checked by the result page.
+    #[serde(default)]
+    pub drop_pool: serde_json::Value,
     #[serde(default = "default_copy_enchants")]
     pub copy_enchants: bool,
     #[serde(flatten)]

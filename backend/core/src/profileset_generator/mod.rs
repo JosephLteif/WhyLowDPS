@@ -587,21 +587,6 @@ pub fn generate_droptimizer_input(
         (item_id, ilevel)
     }
 
-    fn infer_token_slot(item_name: &str) -> Option<&'static str> {
-        let n = item_name.to_lowercase();
-        if n.contains("hungering") {
-            Some("hands")
-        } else if n.contains("unraveled") {
-            Some("shoulder")
-        } else if n.contains("corrupted") {
-            Some("legs")
-        } else if n.contains("fanatical") {
-            Some("head")
-        } else {
-            None
-        }
-    }
-
     fn build_item_simc_string(item: &ResolvedItem) -> String {
         let mut simc = if !item.simc_string.trim().is_empty() {
             let raw = item.simc_string.trim().to_string();
@@ -663,6 +648,27 @@ pub fn generate_droptimizer_input(
         oh.is_none() || oh == Some("") || oh == Some(",")
     };
 
+    let equipped_set: HashMap<String, ResolvedItem> = equipped_gear
+        .iter()
+        .map(|(slot, simc)| {
+            let bonus_ids = simc
+                .split(',')
+                .find_map(|part| part.trim().strip_prefix("bonus_id="))
+                .map(|raw| {
+                    raw.split(['/', ':'])
+                        .filter_map(|id| id.trim().parse().ok())
+                        .collect()
+                })
+                .unwrap_or_default();
+            let item = ResolvedItem {
+                bonus_ids,
+                ..ResolvedItem::default()
+            };
+            (slot.to_string(), item)
+        })
+        .collect();
+    let equipped_is_valid = crate::profileset::validation::validate_item_limits(&equipped_set);
+
     let mut combo_idx = 2;
     for item in drop_items {
         let mut candidates: Vec<(String, ResolvedItem)> = Vec::new();
@@ -689,17 +695,23 @@ pub fn generate_droptimizer_input(
                 candidates.push((slot, item.clone()));
             }
         } else if let Some(cid) = class_id {
-            // Some drop-finder entries (e.g. tier tokens in "Other") do not provide
-            // an equippable inventory_type. Infer the single token slot from the item name
-            // and simulate only that resulting tier piece.
-            if let Some(slot) = infer_token_slot(&item.name) {
-                if let Some(inv_type) = crate::gear_resolver::slot_to_inv_type(slot) {
-                    if let Some(tier_info) = crate::item_db::catalyst_tier_item(cid, inv_type) {
-                        let converted =
-                            crate::gear_resolver::build_catalyst_item(item, &tier_info, slot);
-                        candidates.push((slot.to_string(), converted));
-                    }
+            // Tier tokens cannot be worn. Sim the tier pieces they are exchanged for.
+            for inv_type in crate::item_db::token_inventory_types(item.item_id) {
+                let slots = crate::types::class_data::inv_type_to_slots(
+                    inv_type,
+                    class_name.as_deref(),
+                    &spec,
+                );
+                let Some(slot) = slots.first() else { continue };
+                let Some(tier_info) = crate::item_db::catalyst_tier_item(cid, inv_type) else {
+                    continue;
+                };
+                // A token from an earlier season does not give this season's tier.
+                if !crate::item_db::token_gives(item.item_id, tier_info.item_id) {
+                    continue;
                 }
+                let converted = crate::gear_resolver::build_catalyst_item(item, &tier_info, slot);
+                candidates.push((slot.to_string(), converted));
             }
         }
 
@@ -728,6 +740,18 @@ pub fn generate_droptimizer_input(
                         continue;
                     }
                 }
+            }
+
+            // Skip an item that would go over an equip limit, such as a third embellishment.
+            let removes_off_hand =
+                candidate_item.inventory_type == 17 && slot == "main_hand" && spec != "fury";
+            let mut worn = equipped_set.clone();
+            worn.insert(slot.clone(), candidate_item.clone());
+            if removes_off_hand {
+                worn.remove("off_hand");
+            }
+            if equipped_is_valid && !crate::profileset::validation::validate_item_limits(&worn) {
+                continue;
             }
 
             let mut simc = build_item_simc_string(&candidate_item);
@@ -762,7 +786,7 @@ pub fn generate_droptimizer_input(
             let c_name = format!("Combo {}", combo_idx);
             lines.push(format!("### {}", c_name));
             lines.push(format!("profileset.\"{}\"+={}={}", c_name, slot, simc));
-            if candidate_item.inventory_type == 17 && slot == "main_hand" && spec != "fury" {
+            if removes_off_hand {
                 lines.push(format!("profileset.\"{}\"+=off_hand=,", c_name));
             }
             if !talents.is_empty() {
@@ -775,6 +799,8 @@ pub fn generate_droptimizer_input(
                 json!([{
                     "slot": slot,
                     "item_id": candidate_item.item_id,
+                    // Differs from item_id for tier tokens, which are simmed as the tier piece.
+                    "drop_item_id": item.item_id,
                     "ilevel": candidate_item.ilevel,
                     "name": candidate_item.name,
                     "tag": candidate_item.tag,
@@ -998,4 +1024,48 @@ fn calculate_total_profileset_count(gear_combo_count: usize, talent_count: usize
     gear_combo_count
         .saturating_add(1)
         .saturating_mul(talent_count.max(1))
+}
+
+#[cfg(test)]
+mod droptimizer_tests {
+    use super::*;
+    use crate::item_db::state;
+    use std::sync::Arc;
+
+    #[test]
+    fn drops_that_exceed_an_equip_limit_are_left_out() {
+        let _guard = state::TEST_STATE_LOCK
+            .lock()
+            .unwrap_or_else(|err| err.into_inner());
+        let previous = state::ITEM_LIMIT_CATS.read().unwrap().clone();
+        *state::ITEM_LIMIT_CATS.write().unwrap() = Arc::new(HashMap::from([(77, (9, 2))]));
+
+        let profile = "mage=\"T\"\nspec=fire\nhead=,id=1,bonus_id=77\nchest=,id=2,bonus_id=5/77\n\
+                       legs=,id=3,bonus_id=5\n";
+        let crafted = |id: u64, slot: &str| ResolvedItem {
+            item_id: id,
+            slot: slot.to_string(),
+            ilevel: 300,
+            bonus_ids: vec![77],
+            simc_string: format!(",id={id},bonus_id=77,crafted_stats=36/49"),
+            ..ResolvedItem::default()
+        };
+        // A third embellishment is not allowed; replacing one of the two is.
+        let (input, count, _) =
+            generate_droptimizer_input(profile, &[crafted(10, "legs"), crafted(11, "head")], false);
+        // A staff takes the off-hand away, and its embellishment with it.
+        let mut staff = crafted(12, "main_hand");
+        staff.inventory_type = 17;
+        let (with_staff, _, _) = generate_droptimizer_input(
+            "mage=\"T\"\nspec=fire\nhead=,id=1,bonus_id=77\nmain_hand=,id=4\noff_hand=,id=5,bonus_id=77\n",
+            &[staff],
+            false,
+        );
+        *state::ITEM_LIMIT_CATS.write().unwrap() = previous;
+
+        assert!(with_staff.contains("+=main_hand=,id=12"), "{with_staff}");
+        assert_eq!(count, 1);
+        assert!(input.contains("head=,id=11,bonus_id=77,crafted_stats=36/49,ilevel=300"));
+        assert!(!input.contains("id=10"));
+    }
 }

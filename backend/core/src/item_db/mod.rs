@@ -10,6 +10,7 @@ pub mod bonuses;
 pub mod crafting;
 pub mod enchants;
 pub mod loader;
+mod loot_source_rules;
 pub mod missives;
 pub mod state;
 pub mod upgrades;
@@ -46,6 +47,7 @@ pub fn load(data_dir: &Path) {
     loader::load_squish_data(data_dir);
     loader::load_catalyst_conversions(data_dir);
     loader::load_consumables(data_dir);
+    crate::expansion_traits::load(data_dir);
     loader::load_game_context(data_dir);
 }
 
@@ -269,6 +271,32 @@ pub fn get_inventory_type(item_id: u64) -> Option<i64> {
     get_raw_item(item_id).and_then(|i| i.inventory_type)
 }
 
+/// Armor slots a tier token can be exchanged for, as inventory types.
+/// Most tokens give one slot. Curios give any tier slot.
+pub fn token_inventory_types(item_id: u64) -> Vec<u64> {
+    let items = items();
+    let mut types: Vec<u64> = items
+        .get(&item_id)
+        .map(|token| token.contains.as_slice())
+        .unwrap_or_default()
+        .iter()
+        .filter_map(|id| items.get(id)?.inventory_type)
+        // A robe (20) goes in the chest slot (5).
+        .map(|inv_type| if inv_type == 20 { 5 } else { inv_type })
+        .filter_map(|inv_type| u64::try_from(inv_type).ok())
+        .collect();
+    types.sort_unstable();
+    types.dedup();
+    types
+}
+
+/// Whether a token can be exchanged for this item.
+pub fn token_gives(token_id: u64, item_id: u64) -> bool {
+    items()
+        .get(&token_id)
+        .is_some_and(|token| token.contains.contains(&item_id))
+}
+
 pub(crate) fn get_raw_item(item_id: u64) -> Option<GameItem> {
     items().get(&item_id).cloned()
 }
@@ -443,6 +471,7 @@ pub fn list_enchants_for_slot(inv_type: u64) -> Vec<Value> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::types::class_data;
     use serde_json::Value;
     use std::collections::HashMap;
     use std::sync::Arc;
@@ -497,7 +526,96 @@ mod tests {
             bonus_lists: Vec::new(),
             sources: None,
             profession: None,
+            contains: Vec::new(),
         }
+    }
+
+    #[test]
+    fn tier_tokens_are_simmed_from_their_contents_whatever_their_name() {
+        let _lock = crate::item_db::state::TEST_STATE_LOCK.lock().unwrap();
+        let snapshot = StateSnapshot::capture();
+        let old_catalyst = state::CATALYST.read().unwrap().clone();
+        let old_classes = class_data::CLASSES.read().unwrap().clone();
+        let old_class_ids = class_data::CLASS_WOW_IDS.read().unwrap().clone();
+        *class_data::CLASSES.write().unwrap() = Arc::new(vec![class_data::ClassDef {
+            name: "mage".to_string(),
+            aliases: vec![],
+            max_armor: 1,
+            weapons: vec![],
+            specs: vec![],
+        }]);
+        class_data::set_class_wow_ids(HashMap::from([("mage".to_string(), 8)]));
+
+        let mut token: GameItem = serde_json::from_value(serde_json::json!({
+            "id": 900, "name": "Made Up Season Nine Bauble", "contains": [901]
+        }))
+        .unwrap();
+        let mut curio = token.clone();
+        curio.id = 910;
+        curio.contains = vec![901, 902, 999];
+        let mut last_season = token.clone();
+        last_season.id = 930;
+        last_season.contains = vec![903];
+        let mut malformed: GameItem = serde_json::from_value(serde_json::json!({
+            "id": 920, "contains": "nothing"
+        }))
+        .unwrap();
+        token.quality = 4;
+        malformed.quality = 4;
+        *state::ITEMS.write().unwrap() = Arc::new(
+            [
+                token,
+                curio,
+                malformed,
+                last_season,
+                game_item_with_inventory(903, 10),
+                game_item_with_inventory(901, 10),
+                game_item_with_inventory(902, 20),
+            ]
+            .into_iter()
+            .map(|item| (item.id, item))
+            .collect(),
+        );
+        let tier = |item_id| state::CatalystTierItem {
+            item_id,
+            name: "Tier piece".to_string(),
+            has_set: true,
+            ..Default::default()
+        };
+        *state::CATALYST.write().unwrap() = Arc::new(state::CatalystData {
+            tier_items: HashMap::from([((8, 10), tier(901)), ((8, 5), tier(902))]),
+            ..Default::default()
+        });
+
+        let sim = |item_id: u64| {
+            let item = crate::types::ResolvedItem {
+                item_id,
+                ilevel: 700,
+                ..Default::default()
+            };
+            crate::profileset_generator::generate_droptimizer_input(
+                "mage=\"Test\"\nspec=frost\nhands=,id=1,ilevel=600\nchest=,id=2,ilevel=600\n",
+                &[item],
+                false,
+            )
+            .0
+        };
+        let (one_slot, any_slot, nothing) = (sim(900), sim(910), sim(920));
+        let old_token = sim(930);
+        let types = (token_inventory_types(910), token_inventory_types(12345));
+
+        *state::CATALYST.write().unwrap() = old_catalyst;
+        *class_data::CLASSES.write().unwrap() = old_classes;
+        class_data::set_class_wow_ids(old_class_ids);
+        snapshot.restore();
+
+        assert!(one_slot.contains("+=hands=,id=901"), "{one_slot}");
+        assert!(!one_slot.contains("+=chest="), "{one_slot}");
+        assert!(any_slot.contains("+=hands=,id=901"), "{any_slot}");
+        assert!(any_slot.contains("+=chest=,id=902"), "{any_slot}");
+        assert!(!nothing.contains("profileset."), "{nothing}");
+        assert!(!old_token.contains("profileset."), "{old_token}");
+        assert_eq!(types, (vec![5, 10], vec![]));
     }
 
     #[test]

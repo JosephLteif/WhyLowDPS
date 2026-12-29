@@ -1,5 +1,6 @@
 import type { CSSProperties, ReactNode } from 'react';
 import { CLASS_COLORS } from '../lib/types';
+import { useDpsMetric } from './DpsMetricContext';
 
 export interface BannerStat {
   label: string;
@@ -48,6 +49,7 @@ export default function ResultBanner({
   stats,
   children,
 }: ResultBannerProps) {
+  const { label: dpsLabel } = useDpsMetric();
   const classColor = classColorFromLabel(playerClass);
   const tint: CSSProperties | undefined = classColor
     ? {
@@ -76,7 +78,7 @@ export default function ResultBanner({
           <p
             className={`mt-2 text-[2.75rem] leading-none font-semibold tracking-tight tabular-nums sm:text-[3.25rem] ${valueClassName}`}
           >
-            {value} <span className="text-xl tracking-normal text-zinc-300">DPS</span>
+            {value} <span className="text-xl tracking-normal text-zinc-300">{dpsLabel}</span>
           </p>
           {children}
         </div>

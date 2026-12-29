@@ -85,6 +85,13 @@ Routes from current versions of Mythic Dungeon Tools now work. You can also stop
 
 If you host the app yourself, the new `RAIDBOTS_CHANNEL` setting loads test realm data. It is kept apart from live data.
 
+#### Choose exactly what Top Gear compares
+
+Untick an equipped item and no combination uses it. Your current setup is still simmed, so you have something to compare with.
+
+- Weapons that fit in both hands have a counter in the loot browser. Pick two to try the same weapon in both hands, including two-handed weapons for Fury Warriors.
+- The loot browser stays open while you add items, and lists them so you can remove one again.
+
 ### Improvements
 
 #### Read results faster
@@ -97,7 +104,11 @@ Each result opens with one banner that shows your character, your DPS and what t
 
 #### A more consistent look
 
-Fonts, colors, buttons, icons and wording now match across the app, and small text is larger.
+Fonts, colors, buttons, drop-downs, switches, tooltips, icons and wording now match across the app, and small text is larger.
+
+#### A clearer Top Gear page
+
+Equipped items have a shield, selected items have a softer color, and the loot browser opens right away on the tab and raid you used last.
 
 #### Do more without Battle.net
 
@@ -129,6 +140,10 @@ Tier tokens and curios of the current season are now simmed as the tier piece th
 
 Your choices are no longer cleared while the item list loads or when it can't be loaded.
 
+#### Use the app without Battle.net again
+
+A synchronization error could cover the whole app when you weren't signed in. It no longer appears.
+
 #### Safer custom SimC text
 
 Custom SimC text and pasted exports can no longer read or write files on your computer.
@@ -154,6 +169,7 @@ DPS differences inside the margin of error are no longer shown as real gains.
 
 Items added to an empty slot, such as an off-hand next to a staff, are now part of the Top Gear comparison.
 
+- One-handed weapons you add are now also tried in the off-hand if your class can dual wield.
 - Mages are no longer offered one-handed weapons in the off-hand.
 - The raid list opens on the current raid.
 

@@ -3935,7 +3935,7 @@ dependencies = [
 
 [[package]]
 name = "whylowdps-core"
-version = "6.2.2"
+version = "6.3.0"
 dependencies = [
  "actix-cors",
  "actix-files",
@@ -3967,7 +3967,7 @@ dependencies = [
 
 [[package]]
 name = "whylowdps-server"
-version = "6.2.2"
+version = "6.3.0"
 dependencies = [
  "tempfile",
  "tokio",

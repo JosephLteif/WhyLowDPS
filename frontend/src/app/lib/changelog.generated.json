@@ -1,10 +1,10 @@
 {
-  "contentRevision": "Unreleased-031f6bf7f23d",
+  "contentRevision": "v6.3.0-b9246575c274",
   "releases": [
     {
-      "version": "Unreleased",
-      "date": "",
-      "title": "Clearer results and an easier app",
+      "version": "v6.3.0",
+      "date": "2026-12-29",
+      "title": "Release notes for v6.3.0",
       "entries": [
         {
           "category": "feature",

@@ -6809,7 +6809,7 @@ checksum = "a28ac98ddc8b9274cb41bb4d9d4d5c425b6020c50c46f25559911905610b4a88"
 
 [[package]]
 name = "whylowdps-core"
-version = "6.2.2"
+version = "6.3.0"
 dependencies = [
  "actix-cors",
  "actix-files",
@@ -6841,7 +6841,7 @@ dependencies = [
 
 [[package]]
 name = "whylowdps-desktop"
-version = "6.2.2"
+version = "6.3.0"
 dependencies = [
  "chrono",
  "discord-rich-presence",
@@ -6869,7 +6869,7 @@ dependencies = [
 
 [[package]]
 name = "whylowdps-server"
-version = "6.2.2"
+version = "6.3.0"
 dependencies = [
  "tempfile",
  "tokio",

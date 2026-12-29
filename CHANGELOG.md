@@ -6,6 +6,10 @@ The format is based on Keep a Changelog and this project uses semantic versionin
 
 ## [Unreleased]
 
+No unreleased changes yet.
+
+## [6.3.0] - 2026-12-29
+
 ### Added
 
 - Added a boss and source ranking to Drop Finder results: the average gain of one drop and the chance that it

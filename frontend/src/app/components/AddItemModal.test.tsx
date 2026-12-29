@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fetchJson } from '../lib/api';
 import AddItemModal from './AddItemModal';
@@ -96,6 +96,89 @@ describe('Loot Browser shared level', () => {
     view.rerender(modal(false));
     view.rerender(modal());
     expect(await screen.findByLabelText('Upgrade all to')).toHaveValue('');
+  });
+
+  it('has the items ready before it is opened, and keeps its place', async () => {
+    const view = render(modal(false));
+    await waitFor(() =>
+      expect(vi.mocked(fetchJson).mock.calls.some(([url]) => url.includes('/10/drops'))).toBe(true)
+    );
+    await act(async () => {});
+    view.rerender(modal());
+    expect(screen.getByText('Late Helm')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Crafted' }));
+    await act(async () => {});
+    view.rerender(modal(false));
+    view.rerender(modal());
+    expect(screen.getByRole('button', { name: 'Crafted' })).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('marks what was added until the item is changed or the browser is reopened', async () => {
+    const record = { created: [], selected: [], simcString: 'x', copies: 1, maxCopies: 1 };
+    const onAdd = vi.fn(() => record);
+    const onRemove = vi.fn();
+    const browser = (isOpen: boolean) => (
+      <AddItemModal
+        isOpen={isOpen}
+        onClose={vi.fn()}
+        onAdd={onAdd}
+        onRemove={onRemove}
+        className="mage"
+      />
+    );
+    const view = render(browser(true));
+    fireEvent.click(await screen.findByRole('button', { name: 'Add Early Helm' }));
+    expect(onAdd).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole('button', { name: 'Added Early Helm' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Add Late Helm' })).toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent('1 item added');
+
+    fireEvent.change(screen.getByLabelText('Upgrade level for Early Helm'), {
+      target: { value: '5' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Add Early Helm' }));
+    expect(screen.getByRole('status')).toHaveTextContent('2 items added');
+
+    const added = within(screen.getByRole('list', { name: 'Added items' }));
+    fireEvent.click(added.getAllByRole('button', { name: 'Remove Early Helm' })[1]);
+    expect(onRemove).toHaveBeenCalledWith(record);
+    expect(screen.getByRole('status')).toHaveTextContent('1 item added');
+    expect(screen.getByRole('button', { name: 'Add Early Helm' })).toBeInTheDocument();
+
+    view.rerender(browser(false));
+    view.rerender(browser(true));
+    expect(screen.getByRole('status')).toBeEmptyDOMElement();
+    expect(screen.getByRole('button', { name: 'Add Early Helm' })).toBeInTheDocument();
+  });
+
+  it('counts copies of a weapon that fits in both hands', async () => {
+    const record = { created: [], selected: [], simcString: 'x', copies: 1, maxCopies: 2 };
+    const onCopiesChange = vi.fn();
+    const onRemove = vi.fn();
+    render(
+      <AddItemModal
+        isOpen
+        onClose={vi.fn()}
+        onAdd={() => record}
+        onRemove={onRemove}
+        onCopiesChange={onCopiesChange}
+        className="rogue"
+      />
+    );
+    fireEvent.click(await screen.findByRole('button', { name: 'Add Early Helm' }));
+    const more = screen.getByRole('button', { name: 'One more Early Helm' });
+    fireEvent.click(more);
+    expect(onCopiesChange).toHaveBeenLastCalledWith(record, 1);
+    expect(more).toBeDisabled();
+    expect(screen.getByRole('status')).toHaveTextContent('2 items added');
+
+    const less = screen.getByRole('button', { name: 'One less Early Helm' });
+    fireEvent.click(less);
+    expect(onCopiesChange).toHaveBeenLastCalledWith(record, -1);
+    fireEvent.click(less);
+    expect(onRemove).toHaveBeenCalledWith(record);
+    expect(screen.getByRole('button', { name: 'Add Early Helm' })).toBeInTheDocument();
   });
 
   it('goes to a current raid when the Raid tab is chosen', async () => {

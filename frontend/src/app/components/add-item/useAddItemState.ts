@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { API_URL, fetchJson, getGameContext, type GameContext } from '../../lib/api';
 import type { SeasonConfigResponse } from '../../lib/types';
 import { getCurrentRaidInstances } from '../../lib/raid-catalog';
@@ -52,6 +52,16 @@ export interface MissiveOption {
   stat_count?: number;
 }
 
+/** What adding an item changed, so that it can be undone. */
+export interface AddedItemRecord {
+  created: Array<{ slot: string; uid: string }>;
+  selected: Array<{ slot: string; uid: string }>;
+  simcString: string;
+  copies: number;
+  /** Two for a weapon that fits in both hands, otherwise one. */
+  maxCopies: number;
+}
+
 export type AddItemCategory =
   | 'raid'
   | 'dungeon'
@@ -61,48 +71,13 @@ export type AddItemCategory =
   | 'pvp'
   | 'world_bosses';
 
-function mergeDropMaps(...maps: Array<Record<string, ExternalItem[]>>): Record<string, ExternalItem[]> {
-  const merged: Record<string, ExternalItem[]> = {};
+type DropMap = Record<string, ExternalItem[]>;
 
-  for (const map of maps) {
-    for (const [slot, items] of Object.entries(map || {})) {
-      if (!merged[slot]) merged[slot] = [];
-      merged[slot].push(...items);
-    }
-  }
+const NO_DROPS: DropMap = {};
 
-  return merged;
-}
-
-function scoreSearchDisplayItem(item: ExternalItem): number {
-  const encounter = String(item.encounter || '').trim().toLowerCase();
-  const instanceName = String(item.instance_name || '').trim().toLowerCase();
-  let score = 0;
-
-  if (encounter && encounter !== instanceName) score += 2;
-  if (instanceName) score += 1;
-  if (item.dungeon_info) score += 1;
-
-  return score;
-}
-
-function dedupeDropMapForSearch(data: Record<string, ExternalItem[]>): Record<string, ExternalItem[]> {
-  const deduped: Record<string, ExternalItem[]> = {};
-
-  for (const [slot, items] of Object.entries(data || {})) {
-    const byItemId = new Map<number, ExternalItem>();
-
-    for (const item of items || []) {
-      const existing = byItemId.get(item.item_id);
-      if (!existing || scoreSearchDisplayItem(item) > scoreSearchDisplayItem(existing)) {
-        byItemId.set(item.item_id, item);
-      }
-    }
-
-    deduped[slot] = Array.from(byItemId.values());
-  }
-
-  return deduped;
+/** Keeps the old object when a refresh brings the same data, so nothing is drawn again. */
+function keepIfSame<T>(previous: T, next: T): T {
+  return JSON.stringify(previous) === JSON.stringify(next) ? previous : next;
 }
 
 function normalizeUpgradeTracks(input: any): Record<string, any[]> {
@@ -145,8 +120,9 @@ export function useAddItemState(
 ) {
   const [instances, setInstances] = useState<any[]>([]);
   const [selectedInstance, setSelectedInstance] = useState<number>(0);
-  const [drops, setDrops] = useState<Record<string, ExternalItem[]>>({});
-  const [loading, setLoading] = useState(false);
+  const [sourcesLoaded, setSourcesLoaded] = useState(false);
+  /** Every list loaded so far, so that it is there at once the next time it is needed. */
+  const [dropsByUrl, setDropsByUrl] = useState<Record<string, DropMap>>({});
   const [globalSearch, setGlobalSearch] = useState('');
   const [localSearch, setLocalSearch] = useState('');
   const [seasonConfig, setSeasonConfig] = useState<SeasonConfigResponse | null>(null);
@@ -156,9 +132,6 @@ export function useAddItemState(
   const [category, setCategory] = useState<AddItemCategory>('raid');
   const [upgradeTracks, setUpgradeTracks] = useState<Record<string, any>>({});
   const [itemTiers, setItemTiers] = useState<Record<number, number>>({});
-  const [allPossibleDrops, setAllPossibleDrops] = useState<Record<string, ExternalItem[]>>({});
-  const [showSearchDropdown, setShowSearchDropdown] = useState(false);
-  const [isGlobalLoading, setIsGlobalLoading] = useState(false);
   const [groupBy, setGroupBy] = useState<'slot' | 'boss'>('slot');
   const [missives, setMissives] = useState<MissiveOption[]>([]);
   const [itemMissives, setItemMissives] = useState<Record<number, string[]>>({});
@@ -166,29 +139,25 @@ export function useAddItemState(
     Record<number, EmbellishmentOption | null>
   >({});
 
-  const buildQueryString = useCallback(() => {
-    const query = new URLSearchParams();
-    if (className) query.set('class_name', className);
-    if (spec) query.set('spec', spec);
-    return query.toString();
-  }, [className, spec]);
-
+  // The tab and source stay as they were: adding an item closes the browser, and the next item is
+  // often in the same place.
   useEffect(() => {
     if (isOpen) {
       setFilterSlot(preferredSlot || null);
       setGlobalSearch('');
       setLocalSearch('');
-      setCategory('raid');
-      setGroupBy('slot');
       setItemTiers({});
       setItemMissives({});
       setItemEmbellishments({});
     }
   }, [isOpen, preferredSlot]);
 
+  // Loaded before the browser is opened, then refreshed on every opening.
+  const sourcesRequested = useRef(false);
   useEffect(() => {
-    if (!isOpen) return;
-    const fetchInitial = async () => {
+    if (!isOpen && sourcesRequested.current) return;
+    sourcesRequested.current = true;
+    const loadSources = async () => {
       try {
         const [instData, seasonData, tracksData, missiveData, contextData] = await Promise.all([
           fetchJson<any[]>(`${API_URL}/api/instances`),
@@ -197,179 +166,76 @@ export function useAddItemState(
           fetchJson<any[]>(`${API_URL}/api/data/missives`),
           getGameContext().catch(() => null),
         ]);
-        setInstances(instData);
-        setSeasonConfig(seasonData);
-        setUpgradeTracks(normalizeUpgradeTracks(tracksData));
-        setMissives(missiveData);
-        setGameContext(contextData);
+        setInstances((current) => keepIfSame(current, instData));
+        setSeasonConfig((current) => keepIfSame(current, seasonData));
+        setUpgradeTracks((current) => keepIfSame(current, normalizeUpgradeTracks(tracksData)));
+        setMissives((current) => keepIfSame(current, missiveData));
+        setGameContext((current) => (contextData ? keepIfSame(current, contextData) : current));
 
-        if (instData.length > 0 && !selectedInstance) {
-          const firstRaid = getCurrentRaidInstances(instData, contextData).find(
-            (raid) => !raid.name.toLowerCase().includes('world boss')
-          );
-          if (firstRaid) setSelectedInstance(firstRaid.id);
-          else setSelectedInstance(instData[0].id);
-        }
+        const firstRaid = getCurrentRaidInstances(instData, contextData).find(
+          (raid) => !raid.name.toLowerCase().includes('world boss')
+        );
+        setSelectedInstance((current) => current || (firstRaid?.id ?? instData[0]?.id ?? 0));
       } catch (e) {
         console.error('Failed to fetch initial data', e);
+      } finally {
+        setSourcesLoaded(true);
       }
     };
-    fetchInitial();
-  }, [isOpen, selectedInstance]);
+    loadSources();
+  }, [isOpen]);
 
-  const fetchPoolDrops = useCallback(
-    async (poolIds: Array<number | undefined>) => {
+  const dropsUrl = useMemo(() => {
+    const params = new URLSearchParams();
+    if (className) params.set('class_name', className);
+    if (spec) params.set('spec', spec);
+    const query = params.toString();
+    const poolUrl = (poolIds: Array<number | undefined>) => {
       const ids = poolIds.filter((id): id is number => Number.isFinite(id));
-      if (ids.length === 0) return {};
-      return fetchJson<Record<string, ExternalItem[]>>(
-        `${API_URL}/api/instances/drops?ids=${encodeURIComponent(ids.join(','))}&${buildQueryString()}`
-      );
-    },
-    [buildQueryString]
-  );
+      if (ids.length === 0) return null;
+      return `${API_URL}/api/instances/drops?ids=${encodeURIComponent(ids.join(','))}&${query}`;
+    };
 
+    if (category === 'crafted') return `${API_URL}/api/instances/type/profession/drops?${query}`;
+    if (category === 'delves') {
+      return poolUrl([gameContext?.pools?.delves, gameContext?.pools?.prey]);
+    }
+    if (category === 'tier') return poolUrl([gameContext?.pools?.catalyst]);
+    return selectedInstance
+      ? `${API_URL}/api/instances/${selectedInstance}/drops?${query}`
+      : null;
+  }, [category, className, gameContext, selectedInstance, spec]);
+
+  const requestedUrls = useRef(new Set<string>());
   useEffect(() => {
-    if (!isOpen || selectedInstance === null) return;
-    let cancelled = false;
-    const fetchDrops = async () => {
-      setLoading(true);
-      setDrops({});
-      try {
-        const queryString = buildQueryString();
-        let data: Record<string, ExternalItem[]>;
-        if (category === 'crafted') {
-          data = await fetchJson<Record<string, ExternalItem[]>>(
-            `${API_URL}/api/instances/type/profession/drops?${queryString}`
-          );
-        } else if (category === 'delves') {
-          data = await fetchPoolDrops([
-            gameContext?.pools?.delves,
-            gameContext?.pools?.prey,
-          ]);
-        } else if (category === 'tier') {
-          data = await fetchPoolDrops([gameContext?.pools?.catalyst]);
-        } else if (selectedInstance === 0) {
-          const [raidRes, dungRes] = await Promise.all([
-            fetchJson<Record<string, ExternalItem[]>>(
-              `${API_URL}/api/instances/type/raid/drops?${queryString}`
-            ),
-            fetchJson<Record<string, ExternalItem[]>>(
-              `${API_URL}/api/instances/type/dungeon/drops?${queryString}`
-            ),
-          ]);
-          data = mergeDropMaps(raidRes, dungRes);
-        } else {
-          data = await fetchJson<Record<string, ExternalItem[]>>(
-            `${API_URL}/api/instances/${selectedInstance}/drops?${queryString}`
-          );
-        }
-        if (!cancelled) setDrops(data);
-      } catch (e) {
-        console.log(e);
-        if (!cancelled) setDrops({});
-      } finally {
-        if (!cancelled) setLoading(false);
-      }
-    };
-    fetchDrops();
-    return () => {
-      // The next category/source request owns the UI now; ignore late responses.
-      cancelled = true;
-    };
-  }, [isOpen, selectedInstance, category, buildQueryString, fetchPoolDrops, gameContext]);
+    if (!dropsUrl || (!isOpen && requestedUrls.current.has(dropsUrl))) return;
+    requestedUrls.current.add(dropsUrl);
+    const store = (data: DropMap | null) =>
+      setDropsByUrl((current) => {
+        const known = current[dropsUrl];
+        const next = data ? keepIfSame(known, data) : (known ?? NO_DROPS);
+        return next === known ? current : { ...current, [dropsUrl]: next };
+      });
+    fetchJson<DropMap>(dropsUrl).then(store, (e) => {
+      console.error('Failed to fetch loot', e);
+      store(null);
+    });
+  }, [dropsUrl, isOpen]);
 
-  useEffect(() => {
-    if (!isOpen) return;
-    let cancelled = false;
-    const fetchAllPossible = async () => {
-      setIsGlobalLoading(true);
-      try {
-        const queryString = buildQueryString();
-        let data: Record<string, ExternalItem[]> = {};
-
-        if (category === 'crafted') {
-          data = await fetchJson<Record<string, ExternalItem[]>>(
-            `${API_URL}/api/instances/type/profession/drops?${queryString}`
-          );
-        } else if (category === 'delves') {
-          data = await fetchPoolDrops([
-            gameContext?.pools?.delves,
-            gameContext?.pools?.prey,
-          ]);
-        } else if (category === 'tier') {
-          data = await fetchPoolDrops([gameContext?.pools?.catalyst]);
-        } else if (category === 'raid' || category === 'dungeon' || category === 'pvp' || category === 'world_bosses') {
-          const poolIds =
-            category === 'dungeon'
-              ? [gameContext?.pools?.mplus, gameContext?.pools?.normal_dungeons]
-              : [];
-          // The raid pool lists bosses, not raids, so it cannot be compared with raid IDs.
-          const currentRaidIds = new Set(
-            getCurrentRaidInstances(instances, gameContext).map((raid) => raid.id)
-          );
-          const poolInstanceIds = new Set(
-            poolIds
-              .flatMap((poolId) => instances.find((instance) => instance.id === poolId)?.encounters ?? [])
-              .map((encounter: any) => encounter.id),
-          );
-          const ids = instances
-            .filter((inst) => {
-              const type = String(inst.type || '').toLowerCase();
-              const name = String(inst.name || '').toLowerCase();
-              if (category === 'raid') {
-                return !name.includes('world boss') && currentRaidIds.has(inst.id);
-              }
-              if (category === 'dungeon') {
-                return (
-                  (type === 'dungeon' || type === 'expansion-dungeon' || type === 'mplus-chest') &&
-                  (poolInstanceIds.size === 0 || poolInstanceIds.has(inst.id))
-                );
-              }
-              if (category === 'pvp') return type.includes('pvp');
-              if (category === 'world_bosses') {
-                return name.includes('world boss') || type.includes('world-boss') || type.includes('world_boss');
-              }
-              return false;
-            })
-            .map((inst) => Number(inst.id))
-            .filter((id) => Number.isFinite(id));
-
-          if (ids.length > 0) {
-            data = await fetchJson<Record<string, ExternalItem[]>>(
-              `${API_URL}/api/instances/drops?ids=${ids.join(',')}${queryString ? `&${queryString}` : ''}`
-            );
-          }
-        }
-
-        if (!cancelled) setAllPossibleDrops(dedupeDropMapForSearch(data));
-      } catch (e) {
-        console.log(e);
-        if (!cancelled) setAllPossibleDrops({});
-      } finally {
-        if (!cancelled) setIsGlobalLoading(false);
-      }
-    };
-    fetchAllPossible();
-    return () => {
-      cancelled = true;
-    };
-  }, [isOpen, category, instances, buildQueryString, fetchPoolDrops, gameContext]);
+  const loadedDrops = dropsUrl ? dropsByUrl[dropsUrl] : undefined;
+  const drops = loadedDrops ?? NO_DROPS;
+  const loading = dropsUrl ? !loadedDrops : !sourcesLoaded;
 
   return {
     instances,
-    setInstances,
     selectedInstance,
     setSelectedInstance,
     drops,
-    setDrops,
     loading,
-    setLoading,
     globalSearch,
     setGlobalSearch,
     localSearch,
-    setLocalSearch,
     seasonConfig,
-    setSeasonConfig,
     gameContext,
     selectedDifficulty,
     setSelectedDifficulty,
@@ -378,15 +244,8 @@ export function useAddItemState(
     category,
     setCategory,
     upgradeTracks,
-    setUpgradeTracks,
     itemTiers,
     setItemTiers,
-    allPossibleDrops,
-    setAllPossibleDrops,
-    showSearchDropdown,
-    setShowSearchDropdown,
-    isGlobalLoading,
-    setIsGlobalLoading,
     groupBy,
     setGroupBy,
     missives,

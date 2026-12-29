@@ -51,6 +51,7 @@ import {
   MIN_SIM_TIMEOUT_SECONDS,
 } from '../lib/sim-timeout';
 import BattleNetIcon from '../components/shared/BattleNetIcon';
+import Switch from '../components/shared/Switch';
 
 // The server answers only after the SimC download, check and install are done.
 const SIMC_RUNTIME_UPDATE_TIMEOUT_MS = 5 * 60_000;
@@ -1525,20 +1526,11 @@ export default function SettingsPage() {
                   it looks like a SimC profile.
                 </p>
               </div>
-              <button
-                type="button"
+              <Switch
+                checked={autoClipboardPasteSimc}
                 onClick={() => setAutoClipboardPasteSimc(!autoClipboardPasteSimc)}
-                className={`relative h-6 w-11 shrink-0 rounded-full transition-colors ${
-                  autoClipboardPasteSimc ? 'bg-gold' : 'border-border bg-surface border'
-                }`}
-                aria-pressed={autoClipboardPasteSimc}
-              >
-                <span
-                  className={`absolute top-0.5 h-5 w-5 rounded-full transition-all ${
-                    autoClipboardPasteSimc ? 'left-[22px] bg-black' : 'left-0.5 bg-zinc-500'
-                  }`}
-                />
-              </button>
+                aria-label="Auto paste latest SimC from clipboard"
+              />
             </div>
           </div>
         </section>
@@ -1621,22 +1613,12 @@ export default function SettingsPage() {
                   is supported.
                 </p>
               </div>
-              <button
-                type="button"
-                disabled={lanSharingLoading}
+              <Switch
+                checked={lanSharingEnabled}
                 onClick={() => void updateLanSharing(!lanSharingEnabled)}
-                className={`relative h-6 w-11 shrink-0 rounded-full transition-colors ${
-                  lanSharingEnabled ? 'bg-gold' : 'border-border bg-surface border'
-                }`}
+                disabled={lanSharingLoading}
                 aria-label="Share this app over LAN"
-                aria-pressed={lanSharingEnabled}
-              >
-                <span
-                  className={`absolute top-0.5 h-5 w-5 rounded-full transition-all ${
-                    lanSharingEnabled ? 'left-[22px] bg-black' : 'left-0.5 bg-zinc-500'
-                  }`}
-                />
-              </button>
+              />
             </div>
 
             {(lanSharingEnabled || lanSharingRestartRequired) && (

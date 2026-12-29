@@ -6,7 +6,28 @@ The format is based on Keep a Changelog and this project uses semantic versionin
 
 ## [Unreleased]
 
-No unreleased changes yet.
+### Added
+
+- Added leaving equipped items out of Top Gear. Untick one and no combination uses it. It is still used when
+  nothing else can fill the slot, and your current setup is still simmed to compare with.
+- Added a counter for weapons that fit in both hands to the loot browser. One copy is tried in either hand,
+  two copies are also tried together. This includes two-handed weapons for Fury Warriors.
+- Added a bar to the loot browser with the items you added. It stays open while you add more, and items can
+  be removed again.
+
+### Changed
+
+- The loot browser now opens right away with its items and remembers the last tab and raid.
+- Top Gear has a cleaner layout, a shield on equipped items and a softer color for selected items.
+- Drop-downs, switches and tooltips now look the same across the app.
+
+### Fixed
+
+- Fixed a synchronization error that could cover the whole app when it was used without Battle.net.
+- Fixed added one-handed weapons, and two-handed weapons for Fury Warriors, never being tried in the off-hand.
+- Fixed missing icons for some embellishments, such as Arcanoweave Lining.
+- Fixed the loot browser tabs and item names being squeezed at medium window widths.
+- Fixed switches moving down a little when they are off.
 
 ## [6.3.0] - 2026-12-29
 

@@ -386,9 +386,7 @@ export default function AddItemInstanceSidebar({
       <button
         key={instance.id}
         onClick={() => onSelect(instance.id)}
-        className={`group flex min-w-0 items-center gap-2.5 rounded-lg px-3 py-2 text-left transition-all duration-150 ${
-          showExpansionLink ? 'flex-1' : 'w-full'
-        } ${
+        className={`group flex w-full min-w-0 items-center gap-2.5 rounded-lg px-3 py-2 text-left transition-all duration-150 ${
           isActive
             ? 'border border-gold/20 bg-gold/[0.08] text-gold shadow-sm'
             : 'border border-transparent text-zinc-400 hover:bg-white/[0.03] hover:text-zinc-200'
@@ -418,12 +416,12 @@ export default function AddItemInstanceSidebar({
     }
 
     return (
-      <div key={instance.id} className="flex min-w-0 items-center gap-1">
+      <div key={instance.id} className="min-w-0">
         {instanceButton}
         <button
           type="button"
           onClick={() => onSelectExpansion(instance.id, expansionId)}
-          className="max-w-[7rem] shrink-0 rounded-lg px-1.5 py-1 text-left text-xs font-medium text-zinc-400 transition-colors hover:bg-gold/[0.08] hover:text-gold"
+          className="ml-6 rounded-lg px-1.5 pb-1.5 text-left text-xs font-medium text-zinc-400 transition-colors hover:bg-gold/[0.08] hover:text-gold"
           title={`Show ${expansionNames.get(expansionId) || 'source expansion'}`}
         >
           {expansionNames.get(expansionId) || 'Expansion'}
@@ -523,7 +521,7 @@ export default function AddItemInstanceSidebar({
       </div>
 
       <div className="hidden h-full sm:block" style={{ width: sidebarWidth }}>
-        <div className="scrollbar-thin scrollbar-thumb-white/10 h-full w-full min-w-0 space-y-0.5 overflow-y-auto border-r border-border bg-surface/50 p-1.5">
+        <div className="scrollbar-thin scrollbar-thumb-white/10 h-full w-full min-w-0 space-y-0.5 overflow-y-auto overscroll-contain border-r border-border bg-surface/50 p-1.5">
           {hasOnlyCraftedFilters
             ? instances.map((instance) => renderInstance(instance))
             : groupedInstances.map(renderExpansionGroup)}

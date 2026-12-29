@@ -7,6 +7,7 @@ import { QUALITY_COLORS } from '../lib/useItemInfo';
 import type { ResolvedItem } from '../lib/types';
 import { useWowheadTooltips } from '../lib/useWowheadTooltips';
 import { useDismissOnOutside } from '../lib/useDismissOnOutside';
+import WowIcon from './shared/WowIcon';
 import {
   deduplicateEnchants,
   deduplicateGems,
@@ -422,7 +423,7 @@ export default function OptimizeItemModal({
   }
 
   return (
-    <div className="fixed inset-0 z-[100] flex items-center justify-center p-0 sm:p-4">
+    <div className="fixed inset-0 z-[100] m-0 flex items-center justify-center p-0 sm:p-4">
       <div className="absolute inset-0 bg-black/80 backdrop-blur-sm" onClick={onClose} />
 
       <div
@@ -617,8 +618,8 @@ export default function OptimizeItemModal({
                           evt.stopPropagation();
                         }}
                       >
-                        <img
-                          src={`https://render.worldofwarcraft.com/icons/56/${emb.icon}.jpg`}
+                        <WowIcon
+                          icon={emb.icon}
                           alt=""
                           className="h-8 w-8 rounded border border-white/10"
                         />

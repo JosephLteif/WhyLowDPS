@@ -36,6 +36,7 @@ import ConsumablePicker from './shared/ConsumablePicker';
 import SetupSection from './shared/SetupSection';
 import WowIcon from './shared/WowIcon';
 import { summarizeConsumables, summarizeFight } from '../lib/setup-summary';
+import Switch, { SwitchTrack } from './shared/Switch';
 
 const EXPERT_TABS = [
   {
@@ -831,13 +832,7 @@ export function ConsumablesAndRaidBuffsOptions() {
     >
           <div className="space-y-5 pt-1">
             <div className="space-y-3 rounded-lg border border-border/70 bg-surface-2/70 p-3.5">
-              <div>
-                <p className="text-base font-medium text-zinc-100">Consumables</p>
-                <p className="text-sm text-zinc-300">
-                  Select one per category for normal sims. Use Stat Weights matrix to compare many at
-                  once.
-                </p>
-              </div>
+              <p className="text-base font-medium text-zinc-100">Consumables</p>
               {multiSelectAllowed && (
                 <ToggleOptionCard
                   checked={multiConsumableMode}
@@ -1055,19 +1050,11 @@ export function AdvancedOptions() {
                 Include action sequence, cooldown timing, and buff uptime data in sim results.
               </p>
             </div>
-            <button
-              type="button"
+            <Switch
+              checked={includeTimeline}
               onClick={() => setIncludeTimeline(!includeTimeline)}
-              className={`relative h-5 w-9 rounded-full transition-colors ${
-                includeTimeline ? 'bg-gold' : 'border border-border bg-surface'
-              }`}
-            >
-              <span
-                className={`absolute top-0.5 h-4 w-4 rounded-full transition-all ${
-                  includeTimeline ? 'left-[18px] bg-black' : 'left-0.5 bg-zinc-500'
-                }`}
-              />
-            </button>
+              aria-label="Timeline and APL Analyzer"
+            />
           </div>
 
           {/* Expert Mode */}
@@ -1104,18 +1091,13 @@ function ExpertToggle({
 
   return (
     <div className="space-y-3 border-t border-border/60 pt-3">
-      <button type="button" onClick={() => setOpen(!open)} className="flex items-center gap-2.5">
-        <div
-          className={`relative h-5 w-9 shrink-0 rounded-full transition-colors ${
-            open ? 'bg-gold' : 'border border-border bg-surface-2'
-          }`}
-        >
-          <div
-            className={`absolute top-0.5 h-4 w-4 rounded-full transition-all ${
-              open ? 'left-[18px] bg-black' : 'left-0.5 bg-zinc-500'
-            }`}
-          />
-        </div>
+      <button
+        type="button"
+        aria-expanded={open}
+        onClick={() => setOpen(!open)}
+        className="flex items-center gap-2.5"
+      >
+        <SwitchTrack checked={open} />
         <span className="text-base font-medium text-zinc-100">Expert mode</span>
         {!open && hasContent && (
           <span className="rounded-md bg-gold/10 px-1.5 py-0.5 text-xs font-medium text-gold">

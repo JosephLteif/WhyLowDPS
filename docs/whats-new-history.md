@@ -6,7 +6,34 @@ Add new work under the `Unreleased` section. Stable bump and `promote-dev` relea
 
 ## Unreleased
 
-No unreleased changes yet.
+### New features
+
+#### Choose exactly what Top Gear compares
+
+Untick an equipped item and no combination uses it. Your current setup is still simmed, so you have something to compare with.
+
+- Weapons that fit in both hands have a counter in the loot browser. Pick two to try the same weapon in both hands, including two-handed weapons for Fury Warriors.
+- The loot browser stays open while you add items, and lists them so you can remove one again.
+
+### Improvements
+
+#### A clearer Top Gear page
+
+Equipped items have a shield, selected items have a softer color, and the loot browser opens right away on the tab and raid you used last.
+
+#### Controls that look the same everywhere
+
+Drop-downs, switches and tooltips now match across the app.
+
+### Bug fixes
+
+#### Use the app without Battle.net again
+
+A synchronization error could cover the whole app when you weren't signed in. It no longer appears.
+
+#### Try added weapons in both hands
+
+One-handed weapons you add are now also tried in the off-hand if your class can dual wield.
 
 ## v6.3.0 — 2026-12-29 — Release notes for v6.3.0
 

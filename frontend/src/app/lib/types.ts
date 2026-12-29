@@ -29,6 +29,10 @@ export interface ResolvedItem {
   exact_selection_only?: boolean;
   global_affix_bundle_id?: string;
   force_clear_enchant?: boolean;
+  /** Keep this equipped item out of every combination. Only set when a sim is requested. */
+  leave_out?: boolean;
+  /** There is one of this weapon, so not in both hands. Only set when a sim is requested. */
+  single_copy?: boolean;
   encounter?: string;
   encounter_id?: number;
   instance_name?: string;

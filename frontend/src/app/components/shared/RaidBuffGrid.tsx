@@ -73,7 +73,7 @@ export default function RaidBuffGrid({ entries, onSelectAll, onClear }: RaidBuff
             <button
               type="button"
               onClick={onSelectAll}
-              className="h-7 rounded-md border border-amber-300/40 bg-amber-500/14 px-2.5 text-2xs font-semibold text-amber-300 transition-colors hover:bg-amber-500/24 hover:text-amber-200"
+              className="btn-sm"
             >
               All
             </button>
@@ -82,7 +82,7 @@ export default function RaidBuffGrid({ entries, onSelectAll, onClear }: RaidBuff
             <button
               type="button"
               onClick={onClear}
-              className="h-7 rounded-md border border-zinc-600/80 bg-zinc-800/55 px-2.5 text-2xs font-semibold text-zinc-200 transition-colors hover:border-zinc-500 hover:bg-zinc-700/65"
+              className="rounded-lg px-2.5 py-1.5 text-xs font-medium text-zinc-300 transition-colors hover:bg-white/5 hover:text-white"
             >
               Clear
             </button>

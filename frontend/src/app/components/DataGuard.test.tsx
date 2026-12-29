@@ -6,6 +6,7 @@ const mocks = vi.hoisted(() => ({
   fetchJson: vi.fn(),
   useAuth: vi.fn(),
   replace: vi.fn(),
+  splashStatus: vi.fn(),
   pathname: '/',
   isNetworkUnavailableError: vi.fn(() => false),
 }));
@@ -40,13 +41,16 @@ vi.mock('./SplashScreen', () => ({
     status: string;
     retriesRemaining?: number;
     onRetry?: () => void;
-  }) => (
-    <>
-      <div data-testid="splash">{status}</div>
-      <div data-testid="retries-remaining">{retriesRemaining ?? 0}</div>
-      {onRetry && <button onClick={onRetry}>Retry</button>}
-    </>
-  ),
+  }) => {
+    mocks.splashStatus(status);
+    return (
+      <>
+        <div data-testid="splash">{status}</div>
+        <div data-testid="retries-remaining">{retriesRemaining ?? 0}</div>
+        {onRetry && <button onClick={onRetry}>Retry</button>}
+      </>
+    );
+  },
 }));
 
 import DataGuard from './DataGuard';
@@ -480,5 +484,122 @@ describe('DataGuard auth gating', () => {
 
     expect(await screen.findByText(/Repaired from verified recovery snapshot/)).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'metadata.json' })).not.toBeInTheDocument();
+  });
+});
+
+describe('DataGuard without Battle.net', () => {
+  const credentialsRequired = () =>
+    Object.assign(new Error('Blizzard API credentials required'), { status: 400 });
+  const auth = (overrides: { loading: boolean; lightMode: boolean }) => ({
+    user: null,
+    lanAccessRequired: false,
+    checkCredentialsStatus: vi.fn().mockResolvedValue({ globally_configured: false }),
+    ...overrides,
+  });
+  // A new element each time, because React skips a rerender with the same one.
+  const guard = () => (
+    <DataGuard>
+      <div>App content</div>
+    </DataGuard>
+  );
+  const syncCalls = () =>
+    mocks.fetchJson.mock.calls.filter(([url]) => String(url).endsWith('/api/data/sync'));
+  const flush = () => act(async () => void (await new Promise((r) => setTimeout(r, 0))));
+
+  let resolveStatus: Array<(value: unknown) => void>;
+  let rejectSync: Array<(error: unknown) => void>;
+
+  beforeEach(() => {
+    localStorage.clear();
+    vi.restoreAllMocks();
+    mocks.pathname = '/';
+    mocks.splashStatus.mockReset();
+    mocks.fetchJson.mockReset();
+    mocks.isNetworkUnavailableError.mockReturnValue(false);
+    resolveStatus = [];
+    rejectSync = [];
+    mocks.fetchJson.mockImplementation((url: string) => {
+      if (url.endsWith('/api/data/status')) return new Promise((r) => resolveStatus.push(r));
+      if (url.endsWith('/api/data/sync')) return new Promise((_, r) => rejectSync.push(r));
+      return Promise.resolve({ files: [] });
+    });
+  });
+
+  it.each(['needs_credentials', 'ready'])(
+    'opens a page without requesting a sync when the data status is %s',
+    async (status) => {
+      // The saved mode is only known after the first render.
+      mocks.useAuth.mockReturnValue(auth({ loading: true, lightMode: false }));
+      const { rerender } = render(guard());
+      mocks.useAuth.mockReturnValue(auth({ loading: true, lightMode: true }));
+      rerender(guard());
+      await flush();
+
+      // The refused sync arrives before the slower status response.
+      rejectSync.forEach((reject) => reject(credentialsRequired()));
+      await flush();
+      expect(mocks.splashStatus).not.toHaveBeenCalledWith('error');
+
+      resolveStatus.forEach((resolve) => resolve({ status, can_sync: false }));
+      expect(await screen.findByText('App content')).toBeInTheDocument();
+      expect(syncCalls()).toHaveLength(0);
+    }
+  );
+
+  it('ignores a refused sync that was requested before Battle.net was skipped', async () => {
+    mocks.useAuth.mockReturnValue(auth({ loading: false, lightMode: false }));
+    const { rerender } = render(guard());
+    await flush();
+    expect(syncCalls()).toHaveLength(1);
+
+    mocks.useAuth.mockReturnValue(auth({ loading: false, lightMode: true }));
+    rerender(guard());
+    rejectSync.forEach((reject) => reject(credentialsRequired()));
+    await flush();
+    expect(mocks.splashStatus).not.toHaveBeenCalledWith('error');
+
+    resolveStatus.forEach((resolve) => resolve({ status: 'needs_credentials', can_sync: false }));
+    expect(await screen.findByText('App content')).toBeInTheDocument();
+  });
+
+  it('clears an earlier sync failure when Battle.net is skipped', async () => {
+    mocks.useAuth.mockReturnValue(auth({ loading: false, lightMode: false }));
+    const { rerender } = render(guard());
+    await flush();
+    rejectSync.forEach((reject) => reject(credentialsRequired()));
+    await flush();
+
+    mocks.useAuth.mockReturnValue(auth({ loading: false, lightMode: true }));
+    rerender(guard());
+    await flush();
+    expect(screen.getByTestId('splash')).toHaveTextContent('syncing');
+  });
+
+  it('ignores a status response from before Battle.net was skipped', async () => {
+    mocks.useAuth.mockReturnValue(auth({ loading: false, lightMode: false }));
+    const { rerender } = render(guard());
+    await flush();
+    rejectSync.forEach((reject) => reject(credentialsRequired()));
+    await flush();
+    expect(resolveStatus).toHaveLength(1);
+
+    mocks.useAuth.mockReturnValue(auth({ loading: false, lightMode: true }));
+    rerender(guard());
+    await flush();
+    const syncsBefore = syncCalls().length;
+    resolveStatus[0]({ status: 'needs_credentials', can_sync: false });
+    expect(await screen.findByText('App content')).toBeInTheDocument();
+    expect(syncCalls()).toHaveLength(syncsBefore);
+  });
+
+  it('still refreshes ready data once the saved Battle.net session is restored', async () => {
+    localStorage.setItem('whylowdps_data_ready', 'true');
+    mocks.useAuth.mockReturnValue(auth({ loading: true, lightMode: false }));
+    const { rerender } = render(guard());
+    await flush();
+    mocks.useAuth.mockReturnValue(auth({ loading: false, lightMode: false }));
+    rerender(guard());
+    await flush();
+    expect(syncCalls()).toHaveLength(1);
   });
 });

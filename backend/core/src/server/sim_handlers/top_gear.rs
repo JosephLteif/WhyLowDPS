@@ -388,6 +388,184 @@ mod tests {
             .contains("Could not detect character class"));
     }
 
+    /// Combinations and the items in each one, for `(slot, item id, equipped, left out)` items.
+    fn combos_leaving_out(items: &[(&str, u64, bool, bool)]) -> (usize, Vec<Vec<u64>>) {
+        let mut by_slot: HashMap<&str, Vec<Value>> = HashMap::new();
+        let mut selected: HashMap<&str, Vec<String>> = HashMap::new();
+        for (slot, id, equipped, leave_out) in items {
+            let origin = if *equipped { "equipped" } else { "bags" };
+            let uid = format!("{id}::{origin}:{slot}");
+            if !equipped {
+                selected.entry(slot).or_default().push(uid.clone());
+            }
+            by_slot.entry(slot).or_default().push(json!({
+                "uid": uid, "slot": slot, "item_id": id, "simc_string": format!(",id={id}"),
+                "origin": origin, "bonus_ids": [], "name": "", "icon": "", "quality": 4,
+                "leave_out": leave_out,
+            }));
+        }
+        let worn: String = items
+            .iter()
+            .filter(|(_, _, equipped, _)| *equipped)
+            .map(|(slot, id, _, _)| format!("\n{slot}=,id={id}"))
+            .collect();
+        let request = top_gear_request(json!({
+            "simc_input": format!("mage=\"Tester\"\nspec=frost\ntalents=abc{worn}"),
+            "selected_items": selected,
+            "items_by_slot": by_slot,
+        }));
+        let generated = generate_top_gear_profilesets(&request, true).expect("combinations");
+        let counted = generate_top_gear_profilesets(&request, false).expect("count");
+        assert_eq!(counted.combo_count, generated.combo_count);
+        assert!(generated.combo_metadata.contains_key("Currently Equipped"));
+        for (slot, id, equipped, _) in items {
+            if *equipped {
+                let worn = format!("\n{slot}=,id={id}\n");
+                assert!(generated.generated_input.contains(&worn));
+            }
+        }
+
+        let mut combos: HashMap<&str, Vec<u64>> = HashMap::new();
+        for line in generated.generated_input.lines() {
+            if let Some((name, gear)) = line.split_once("\"+=") {
+                let ids = combos.entry(name).or_default();
+                ids.extend(
+                    gear.split_once("id=")
+                        .and_then(|(_, id)| id.parse::<u64>().ok()),
+                );
+            }
+        }
+        let mut combos: Vec<Vec<u64>> = combos.into_values().collect();
+        combos.iter_mut().for_each(|ids| ids.sort());
+        combos.sort();
+        (generated.combo_count, combos)
+    }
+
+    #[test]
+    fn a_left_out_equipped_item_is_in_no_combination() {
+        let _guard = crate::item_db::state::TEST_STATE_LOCK
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        let slots = |leave_out| {
+            combos_leaving_out(&[
+                ("neck", 100, true, leave_out),
+                ("neck", 101, false, false),
+                ("neck", 102, false, false),
+                ("back", 200, true, false),
+                ("back", 201, false, false),
+            ])
+        };
+        // Three necks and two backs, without the worn pair.
+        assert_eq!(slots(false).1.len(), 5);
+        let expected = [[101, 200], [101, 201], [102, 200], [102, 201]];
+        assert_eq!(slots(true).1, expected);
+
+        let (_, only) = combos_leaving_out(&[
+            ("neck", 100, true, true),
+            ("neck", 101, false, false),
+            ("back", 200, true, false),
+        ]);
+        assert_eq!(only, [[101, 200]]);
+    }
+
+    #[test]
+    fn leaving_out_a_ring_covers_both_ring_slots() {
+        let _guard = crate::item_db::state::TEST_STATE_LOCK
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        let rings = |first, second| {
+            combos_leaving_out(&[
+                ("finger1", 1, true, first),
+                ("finger1", 3, false, false),
+                ("finger1", 4, false, false),
+                ("finger2", 2, true, second),
+                ("finger2", 3, false, false),
+                ("finger2", 4, false, false),
+            ])
+            .1
+        };
+        assert_eq!(
+            rings(false, false),
+            [[1, 3], [1, 4], [2, 3], [2, 4], [3, 4]]
+        );
+        assert_eq!(rings(true, false), [[2, 3], [2, 4], [3, 4]]);
+        assert_eq!(rings(true, true), [[3, 4]]);
+    }
+
+    #[test]
+    fn a_weapon_is_in_both_hands_only_when_there_are_two() {
+        let hands = |single_copy: bool| {
+            let weapon = |slot: &str, id: u64, origin: &str| {
+                json!({
+                    "uid": format!("{id}::{origin}:{slot}"), "slot": slot, "item_id": id,
+                    "simc_string": format!(",id={id}"), "origin": origin, "bonus_ids": [],
+                    "name": "", "icon": "", "quality": 4,
+                    "single_copy": single_copy && origin == "bags",
+                })
+            };
+            let request = top_gear_request(json!({
+                "simc_input": "rogue=\"Tester\"\nspec=outlaw\ntalents=abc\nmain_hand=,id=1\noff_hand=,id=2",
+                "selected_items": {"main_hand": ["3::bags:main_hand"], "off_hand": ["3::bags:off_hand"]},
+                "items_by_slot": {
+                    "main_hand": [weapon("main_hand", 1, "equipped"), weapon("main_hand", 3, "bags")],
+                    "off_hand": [weapon("off_hand", 2, "equipped"), weapon("off_hand", 3, "bags")],
+                },
+            }));
+            let generated = generate_top_gear_profilesets(&request, true).expect("combinations");
+            let counted = generate_top_gear_profilesets(&request, false).expect("count");
+            assert_eq!(counted.combo_count, generated.combo_count);
+            generated.combo_count
+        };
+        // The new weapon in either hand, and then also in both.
+        assert_eq!(hands(false), hands(true) + 1);
+    }
+
+    #[test]
+    fn a_left_out_weapon_can_be_replaced_by_a_two_hander() {
+        let _guard = crate::item_db::state::TEST_STATE_LOCK
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        let staff = serde_json::from_value(json!({
+            "id": 9001, "name": "", "icon": "", "quality": 4, "inventoryType": 17
+        }))
+        .expect("staff");
+        let items = std::mem::replace(
+            &mut *crate::item_db::state::ITEMS.write().unwrap(),
+            Arc::new(HashMap::from([(9001, staff)])),
+        );
+        let weapons = |main, off| {
+            combos_leaving_out(&[
+                ("main_hand", 1, true, main),
+                ("main_hand", 9001, false, false),
+                ("off_hand", 2, true, off),
+                ("off_hand", 3, false, false),
+            ])
+            .1
+        };
+        let found = [
+            weapons(false, false),
+            weapons(true, false),
+            weapons(false, true),
+        ];
+        *crate::item_db::state::ITEMS.write().unwrap() = items;
+        assert_eq!(found[0], [vec![1, 3], vec![9001]]);
+        assert_eq!(found[1], [[9001]]);
+        assert_eq!(found[2], [vec![1, 3], vec![9001]]);
+    }
+
+    #[test]
+    fn an_equipped_item_stays_when_nothing_can_replace_it() {
+        let _guard = crate::item_db::state::TEST_STATE_LOCK
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        let (_, combos) = combos_leaving_out(&[
+            ("neck", 100, true, true),
+            ("back", 200, true, false),
+            ("back", 201, false, false),
+        ]);
+        assert_eq!(combos, [[100, 201]]);
+    }
+
     fn trait_request(choices: Option<Value>) -> TopGearRequest {
         let mut request = json!({
             "simc_input": "warrior=\"Tester\"\nspec=fury\ntalents=abc\nomnium_talents=11:1/21:1\nhead=,id=1000",

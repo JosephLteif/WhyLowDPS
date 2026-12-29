@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { CircleX } from 'lucide-react';
+import { CircleX, ShieldCheck } from 'lucide-react';
 import type { ResolvedItem } from '../../lib/types';
 import { API_URL } from '../../lib/api';
 import { buildGearItemIdentity } from '../../lib/gear-utils';
@@ -397,7 +397,7 @@ function SelectableOptionRow({
       }}
       className={`flex min-h-[48px] w-full cursor-pointer items-center gap-2 rounded-md border px-3 py-2 text-left text-xs font-semibold transition-colors ${
         isSelected
-          ? 'border-gold bg-gold/10 text-white shadow-[inset_0_0_0_1px_rgba(214,158,46,0.18)]'
+          ? 'border-gold/80 bg-gold/[0.05] text-white'
           : 'border-border bg-surface-2 text-zinc-300 hover:border-gold/45 hover:bg-surface'
       }`}
     >
@@ -433,16 +433,12 @@ function SelectableOptionRow({
       </div>
       {equipped ? (
         <span
+          role="img"
+          aria-label="Equipped"
           title="Equipped"
-          className="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-emerald-500/20 text-emerald-300"
+          className="shrink-0 text-emerald-400"
         >
-          <svg className="h-3 w-3" viewBox="0 0 20 20" fill="currentColor">
-            <path
-              fillRule="evenodd"
-              d="M16.704 5.29a1 1 0 010 1.42l-7.25 7.25a1 1 0 01-1.414 0l-3.25-3.25a1 1 0 111.414-1.42l2.543 2.544 6.543-6.544a1 1 0 011.414 0z"
-              clipRule="evenodd"
-            />
-          </svg>
+          <ShieldCheck className="h-[18px] w-[18px]" strokeWidth={2} aria-hidden="true" />
         </span>
       ) : null}
       <span
@@ -1369,7 +1365,7 @@ export default function TopGearVariantStudio({
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-[110] flex items-center justify-center p-4">
+    <div className="fixed inset-0 z-[110] m-0 flex items-center justify-center p-4">
       <div className="absolute inset-0 bg-black/80 backdrop-blur-sm" onClick={commitAndClose} />
 
       <div

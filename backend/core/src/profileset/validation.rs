@@ -50,8 +50,18 @@ pub fn validate_weapon_constraint(gear_set: &HashMap<String, ResolvedItem>, spec
     }
 }
 
-/// Validate unique-equipped constraints (e.g. rings, trinkets).
+/// Validate unique-equipped constraints (e.g. rings, trinkets), and that a weapon the player has
+/// one of is not in both hands.
 pub fn validate_unique_equipped(gear_set: &HashMap<String, ResolvedItem>) -> bool {
+    if let (Some(main), Some(off)) = (gear_set.get("main_hand"), gear_set.get("off_hand")) {
+        if main.single_copy
+            && off.single_copy
+            && main.item_id == off.item_id
+            && main.ilevel == off.ilevel
+        {
+            return false;
+        }
+    }
     for (slot1, slot2) in UNIQUE_SLOT_PAIRS {
         let item1 = gear_set.get(*slot1);
         let item2 = gear_set.get(*slot2);

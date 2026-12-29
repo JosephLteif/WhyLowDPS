@@ -1,14 +1,11 @@
 'use client';
 
 import { type MouseEvent, useEffect, useMemo, useRef, useState } from 'react';
-import { Search, X } from 'lucide-react';
+import { Check, Minus, Plus, Search, X } from 'lucide-react';
 import { getCurrentRaidInstances } from '../lib/raid-catalog';
 import { API_URL } from '../lib/api';
 import { INVENTORY_TYPE_TO_SLOT } from '../lib/gear-utils';
-import {
-  DEFAULT_TRACK_BADGE_CLASS,
-  TRACK_COLORS,
-} from '../lib/loot-track';
+import { DEFAULT_TRACK_BADGE_CLASS, TRACK_COLORS } from '../lib/loot-track';
 import { useWowheadTooltips } from '../lib/useWowheadTooltips';
 import { getWowheadData, QUALITY_COLORS } from '../lib/useItemInfo';
 import { wowExpansions, wowMythicPlusDungeons, wowSeasons } from '../lib/wow-season-content';
@@ -23,6 +20,7 @@ import {
   SLOT_FILTER_OPTIONS,
 } from './add-item/addItemDomain';
 import {
+  type AddedItemRecord,
   type EmbellishmentOption,
   type ExternalItem,
   type MissiveOption,
@@ -40,6 +38,20 @@ import { missivesForItem } from '../lib/crafted-items';
 import { getSourceTracks } from '../lib/source-tracks';
 import type { SeasonConfigResponse, SourceTrackDef } from '../lib/types';
 import { useItemBoosts } from '../lib/useGameContext';
+
+/** An item at the level and with the options it is added with. */
+interface AddedVersion {
+  key: string;
+  name: string;
+  icon: string;
+  quality: number;
+  ilevel: number;
+}
+
+interface AddedItem extends AddedVersion {
+  record: AddedItemRecord | null;
+  copies: number;
+}
 
 interface AddItemModalProps {
   isOpen: boolean;
@@ -71,7 +83,11 @@ interface AddItemModalProps {
       };
       boost?: ItemBoost;
     }
-  ) => void;
+  ) => AddedItemRecord | void;
+  /** Undoes one addition, with what onAdd returned for it. */
+  onRemove?: (record: AddedItemRecord) => void;
+  /** Adds or takes away a copy of a weapon that fits in both hands. */
+  onCopiesChange?: (record: AddedItemRecord, change: number) => void;
   className?: string | null;
   spec?: string | null;
   canUseOffhand?: boolean;
@@ -478,6 +494,8 @@ export default function AddItemModal({
   isOpen,
   onClose,
   onAdd,
+  onRemove,
+  onCopiesChange,
   className,
   spec,
   canUseOffhand = true,
@@ -503,7 +521,6 @@ export default function AddItemModal({
     setSelectedInstance,
     drops,
     loading,
-    isGlobalLoading,
     globalSearch,
     setGlobalSearch,
     localSearch,
@@ -633,11 +650,16 @@ export default function AddItemModal({
     category === 'world_bosses' || category === 'pvp' || category === 'crafted'
       ? 'normal'
       : selectedDifficulty;
-  const isSearchingAcrossCategory = globalSearch.trim().length > 0;
-  const isDropListLoading = loading || (isSearchingAcrossCategory && isGlobalLoading);
 
   // One level for the whole list; a single item can still choose its own.
   const [sharedLevel, setSharedLevel] = useState<number | null>(null);
+  const [shownMaxLevel, setShownMaxLevel] = useState(0);
+
+  /** Added since the browser was opened. */
+  const [addedItems, setAddedItems] = useState<AddedItem[]>([]);
+  useEffect(() => {
+    if (isOpen) setAddedItems([]);
+  }, [isOpen]);
   useEffect(() => {
     setSharedLevel(null);
   }, [category, isOpen]);
@@ -645,14 +667,7 @@ export default function AddItemModal({
   /** The level in use for an item, and the tier that level gives. */
   const resolveItemTier = (item: ExternalItem) => {
     const tierAt = (levels: Record<number, number>) =>
-      getEffectiveTier(
-        item,
-        effectiveDifficulty,
-        levels,
-        upgradeTracks,
-        category,
-        seasonConfig
-      );
+      getEffectiveTier(item, effectiveDifficulty, levels, upgradeTracks, category, seasonConfig);
     const dropTier = tierAt({});
     if (!dropTier) return { tier: null, level: 0 };
     const level = resolveUpgradeLevel(
@@ -705,7 +720,7 @@ export default function AddItemModal({
     }
   }, [difficulties, category, selectedDifficulty, setSelectedDifficulty]);
 
-  useWowheadTooltips([drops, selectedDifficulty, category, seasonalGems.length]);
+  useWowheadTooltips([isOpen, drops, selectedDifficulty, category, seasonalGems.length]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -725,7 +740,9 @@ export default function AddItemModal({
     };
   }, [isOpen]);
 
+  // Only crafted items can be embellished.
   useEffect(() => {
+    if (category !== 'crafted') return;
     const itemIds = new Set<number>();
     Object.values(drops).forEach((items) => {
       items.forEach((item) => {
@@ -771,17 +788,13 @@ export default function AddItemModal({
     };
   }, [drops, isOpen, category, embellishmentOptionsByItem]);
 
-  const handleAdd = (item: ExternalItem) => {
+  const handleAdd = (item: ExternalItem): AddedItemRecord | void => {
     const canSelectIlvl = usesCurrentSeasonUpgradeValues(item);
     const { tier: resolvedTier, level: resolvedLevel } = resolveItemTier(item);
     const effectiveTier = canSelectIlvl ? resolvedTier : null;
     const selectedRawLevel = resolvedLevel || 1;
     // The step after the last upgrade rank selects the seasonal boost.
-    const eligibleBoost = findBoostForTrack(
-      item.inventory_type,
-      effectiveTier?.track,
-      itemBoosts
-    );
+    const eligibleBoost = findBoostForTrack(item.inventory_type, effectiveTier?.track, itemBoosts);
     const boost =
       effectiveTier && eligibleBoost && selectedRawLevel === effectiveTier.maxLevel + 1
         ? eligibleBoost
@@ -846,7 +859,7 @@ export default function AddItemModal({
       Array.from(new Set([...baseBonusIds, ...missiveBonusIds]));
 
     if (!canSelectIlvl) {
-      onAdd(item, effectiveDifficulty, {
+      return onAdd(item, effectiveDifficulty, {
         bonus_ids: withEmbellishment(withCraftingBonuses([])),
         ilvl: item.ilevel,
         track_name: '',
@@ -858,7 +871,6 @@ export default function AddItemModal({
         embellishment: embellishmentOverride,
         gem: gemOverride,
       });
-      return;
     }
 
     // Fixed-track categories: resolve from getEffectiveTier directly
@@ -866,7 +878,7 @@ export default function AddItemModal({
     if (fixedTracks) {
       const tier = resolvedTier;
       if (tier) {
-        onAdd(item, 'normal', {
+        return onAdd(item, 'normal', {
           bonus_ids: withEmbellishment(withCraftingBonuses(tier.bonus_id ? [tier.bonus_id] : [])),
           ilvl: boost?.item_level ?? tier.ilvl,
           track_name: tier.track,
@@ -881,7 +893,7 @@ export default function AddItemModal({
           boost,
         });
       } else {
-        onAdd(item, 'normal', {
+        return onAdd(item, 'normal', {
           bonus_ids: withEmbellishment(withCraftingBonuses([])),
           ilvl: item.ilevel,
           track_name: '',
@@ -894,7 +906,6 @@ export default function AddItemModal({
           boost,
         });
       }
-      return;
     }
 
     const info = resolveInfoForDifficulty(item, effectiveDifficulty, category);
@@ -913,7 +924,7 @@ export default function AddItemModal({
         ? item.crafted_base_bonus_ids
         : [];
 
-      onAdd(item, levelInfo.key, {
+      return onAdd(item, levelInfo.key, {
         bonus_ids: withEmbellishment(withCraftingBonuses(craftedBaseBonusIds)),
         ilvl: levelInfo.ilvl,
         track_name: 'Radiance Crafted',
@@ -927,14 +938,13 @@ export default function AddItemModal({
         gem: gemOverride,
         boost,
       });
-      return;
     }
 
     if (trackName && selectedLevel && upgradeTracks[trackName]) {
       const track = upgradeTracks[trackName];
       const levelInfo = track.find((t: any) => t.level === selectedLevel);
       if (levelInfo) {
-        onAdd(item, effectiveDifficulty, {
+        return onAdd(item, effectiveDifficulty, {
           bonus_ids: withEmbellishment(
             withCraftingBonuses(Array.from(new Set([...baseBonusIds, levelInfo.bonus_id])))
           ),
@@ -950,10 +960,9 @@ export default function AddItemModal({
           gem: gemOverride,
           boost,
         });
-        return;
       }
     }
-    onAdd(
+    return onAdd(
       item,
       effectiveDifficulty,
       info
@@ -986,7 +995,35 @@ export default function AddItemModal({
     );
   };
 
-  const handleCardClick = (item: ExternalItem, event: MouseEvent<HTMLDivElement>) => {
+  const addVersion = (item: ExternalItem, version: AddedVersion) => {
+    if (addedItems.some((added) => added.key === version.key)) return;
+    const record = handleAdd(item) ?? null;
+    setAddedItems((current) => [...current, { ...version, record, copies: record?.copies ?? 1 }]);
+  };
+
+  const removeVersion = (version: AddedItem) => {
+    if (version.record) onRemove?.(version.record);
+    setAddedItems((current) => current.filter((added) => added.key !== version.key));
+  };
+
+  const changeAddedCopies = (version: AddedItem, change: number) => {
+    const copies = version.copies + change;
+    if (copies < 1) {
+      removeVersion(version);
+      return;
+    }
+    if (version.record) onCopiesChange?.(version.record, change);
+    setAddedItems((current) =>
+      current.map((added) => (added.key === version.key ? { ...added, copies } : added))
+    );
+  };
+  const addedCount = addedItems.reduce((sum, added) => sum + added.copies, 0);
+
+  const handleCardClick = (
+    item: ExternalItem,
+    version: AddedVersion,
+    event: MouseEvent<HTMLDivElement>
+  ) => {
     const target = event.target as HTMLElement;
     if (target.closest('[data-stop-add="true"]')) return;
     if (target.closest('button,input,a,select,textarea')) return;
@@ -994,33 +1031,40 @@ export default function AddItemModal({
     const selection = window.getSelection?.();
     if (selection && selection.toString().trim().length > 0) return;
 
-    handleAdd(item);
+    addVersion(item, version);
   };
 
   if (!isOpen) return null;
 
-  const sharedMaxLevel = Math.max(
-    0,
-    ...orderedFilteredDropEntries.flatMap(([, items]) =>
-      items
-        .filter(usesCurrentSeasonUpgradeValues)
-        .map((item) => resolveItemTier(item).tier?.maxLevel ?? 0)
-    )
-  );
+  // Keeps its last value while another list loads, so the menu does not blink in the header.
+  const sharedMaxLevel = loading
+    ? shownMaxLevel
+    : Math.max(
+        0,
+        ...orderedFilteredDropEntries.flatMap(([, items]) =>
+          items
+            .filter(usesCurrentSeasonUpgradeValues)
+            .map((item) => resolveItemTier(item).tier?.maxLevel ?? 0)
+        )
+      );
+  if (sharedMaxLevel !== shownMaxLevel) setShownMaxLevel(sharedMaxLevel);
 
   return (
-    <div className="fixed inset-x-0 top-[var(--app-header-height)] bottom-0 z-[100] flex items-center justify-center p-0 sm:p-4">
-      <div className="absolute inset-0 bg-black/75 backdrop-blur-md" onClick={onClose} />
+    <div className="fixed inset-x-0 top-[var(--app-header-height)] bottom-0 z-[100] m-0 flex items-center justify-center p-0 sm:p-4">
+      <div className="modal-backdrop-enter absolute inset-0 bg-black/80" onClick={onClose} />
       <div
         ref={modalRef}
         data-tour="loot-browser"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Loot Browser"
         tabIndex={-1}
-        className="mobile-modal-shell animate-in fade-in zoom-in border-border bg-bg relative flex h-full max-h-[calc(100dvh-var(--app-header-height))] min-h-0 w-full max-w-[88rem] flex-col overflow-hidden rounded-xl border shadow-2xl duration-200 sm:max-h-[calc(100dvh-var(--app-header-height)-2rem)]"
+        className="mobile-modal-shell modal-panel-enter border-border bg-bg relative flex h-full max-h-[calc(100dvh-var(--app-header-height))] min-h-0 w-full max-w-[88rem] flex-col overflow-hidden rounded-xl border shadow-2xl sm:max-h-[calc(100dvh-var(--app-header-height)-2rem)]"
       >
         {/* ── Header ─────────────────────────────────────────── */}
         <div className="border-border bg-surface/80 relative z-10 shrink-0 border-b px-4 py-3 sm:px-5 sm:py-4">
-          <div className="mb-3 flex flex-col items-stretch gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-center sm:gap-6">
+          <div className="mb-3 flex flex-col items-stretch gap-3 lg:flex-row lg:items-center lg:justify-between">
+            <div className="flex min-w-0 flex-col gap-3 lg:flex-row lg:items-center lg:gap-6">
               {/* Title */}
               <div>
                 <h2 className="text-lg font-semibold tracking-tight whitespace-nowrap text-white">
@@ -1086,7 +1130,7 @@ export default function AddItemModal({
               {category !== 'crafted' && (
                 <div className="min-w-0 flex-1 sm:w-48 sm:flex-none">
                   <CustomSelect
-                    variant="header"
+                    ariaLabel="Item type"
                     value={normalizeSlotFilter(filterSlot) || ''}
                     placeholder="All Item Types"
                     options={slotFilterOptions.map((slot) => ({
@@ -1170,9 +1214,9 @@ export default function AddItemModal({
             currentSeasonName={seasonConfig?.season}
             isDungeonBrowser={category === 'dungeon'}
           />
-          <div className="bg-bg flex-1 scrollbar-thin scrollbar-thumb-white/10 overflow-y-auto p-4 sm:p-5">
-            {isDropListLoading ? (
-              <div className="flex h-full items-center justify-center">
+          <div className="bg-bg flex-1 scrollbar-thin scrollbar-thumb-white/10 overflow-y-auto overscroll-contain p-4 sm:p-5">
+            {loading ? (
+              <div className="show-after-wait flex h-full items-center justify-center">
                 <div className="border-border border-t-gold h-12 w-12 animate-spin rounded-full border-[3px]" />
               </div>
             ) : Object.keys(filteredDrops).length === 0 ? (
@@ -1270,13 +1314,30 @@ export default function AddItemModal({
                             Array.isArray(opt.bonus_ids) &&
                             opt.bonus_ids.length > 0
                         );
+                        const version: AddedVersion = {
+                          key: [
+                            item.item_id,
+                            currentIlvl,
+                            trackName,
+                            selectedMissiveToken,
+                            selectedEmbellishment?.item_id ?? '',
+                            selectedGem?.gem_id ?? '',
+                          ].join('|'),
+                          name: item.name,
+                          icon: item.icon,
+                          quality: displayQuality,
+                          ilevel: currentIlvl,
+                        };
+                        const addedItem = addedItems.find((added) => added.key === version.key);
+                        const isAdded = Boolean(addedItem);
+                        const maxCopies = addedItem?.record?.maxCopies ?? 1;
                         return (
                           <div
                             key={`${item.item_id}-${item.encounter}-${item.instance_name}-${item.inventory_type}-${index}`}
                             className="group border-border bg-surface hover:border-gold/60 cursor-pointer rounded-lg border px-3 py-2 transition-colors"
-                            onClick={(event) => handleCardClick(item, event)}
+                            onClick={(event) => handleCardClick(item, version, event)}
                           >
-                            <div className="flex flex-wrap items-center gap-x-3 gap-y-2 sm:flex-nowrap">
+                            <div className="flex flex-wrap items-center gap-x-3 gap-y-2 lg:flex-nowrap">
                               <a
                                 href={`https://www.wowhead.com/item=${item.item_id}`}
                                 data-wowhead={`item=${item.item_id}&${whData}`}
@@ -1289,7 +1350,7 @@ export default function AddItemModal({
                                   alt=""
                                 />
                               </a>
-                              <div className="min-w-0 flex-1">
+                              <div className="min-w-0 flex-[1_1_10rem]">
                                 <div
                                   className="text-sm leading-snug font-semibold"
                                   style={{ color: QUALITY_COLORS[displayQuality] || '#f4f4f5' }}
@@ -1337,14 +1398,54 @@ export default function AddItemModal({
                                 >
                                   {currentIlvl}
                                 </span>
-                                <button
-                                  type="button"
-                                  onClick={() => handleAdd(item)}
-                                  aria-label={`Add ${item.name}`}
-                                  className="border-gold/45 bg-gold/[0.12] text-gold hover:bg-gold/25 h-8 rounded-lg border px-2.5 text-xs font-semibold transition-colors"
-                                >
-                                  Add
-                                </button>
+                                {addedItem && maxCopies > 1 ? (
+                                  <div
+                                    role="group"
+                                    aria-label={`Copies of ${item.name}`}
+                                    title="One copy is tried in either hand. Two are also tried together."
+                                    data-stop-add="true"
+                                    className="flex h-8 w-20 items-center justify-between rounded-lg border border-emerald-400/35 bg-emerald-500/10 text-xs font-semibold text-emerald-300"
+                                  >
+                                    <button
+                                      type="button"
+                                      onClick={() => changeAddedCopies(addedItem, -1)}
+                                      aria-label={`One less ${item.name}`}
+                                      className="flex h-full w-7 items-center justify-center rounded-l-lg transition-colors hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-40"
+                                    >
+                                      <Minus className="h-3.5 w-3.5" aria-hidden="true" />
+                                    </button>
+                                    <span className="tabular-nums">{addedItem.copies}</span>
+                                    <button
+                                      type="button"
+                                      onClick={() => changeAddedCopies(addedItem, 1)}
+                                      disabled={addedItem.copies >= maxCopies}
+                                      aria-label={`One more ${item.name}`}
+                                      className="flex h-full w-7 items-center justify-center rounded-r-lg transition-colors hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-40"
+                                    >
+                                      <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                                    </button>
+                                  </div>
+                                ) : (
+                                  <button
+                                    type="button"
+                                    onClick={() => addVersion(item, version)}
+                                    aria-label={`${isAdded ? 'Added' : 'Add'} ${item.name}`}
+                                    className={`flex h-8 w-20 items-center justify-center gap-1 rounded-lg border text-xs font-semibold transition-colors ${
+                                      isAdded
+                                        ? 'border-emerald-400/35 bg-emerald-500/10 text-emerald-300'
+                                        : 'border-gold/45 bg-gold/[0.12] text-gold hover:bg-gold/25'
+                                    }`}
+                                  >
+                                    {isAdded && (
+                                      <Check
+                                        className="h-3.5 w-3.5"
+                                        strokeWidth={2.5}
+                                        aria-hidden="true"
+                                      />
+                                    )}
+                                    {isAdded ? 'Added' : 'Add'}
+                                  </button>
+                                )}
                               </div>
                             </div>
                             {category === 'crafted' && (
@@ -1402,9 +1503,7 @@ export default function AddItemModal({
                                 onClick={(e) => e.stopPropagation()}
                               >
                                 <div className="flex items-center justify-between gap-2">
-                                  <span className="text-xs font-medium text-zinc-300">
-                                    Gem
-                                  </span>
+                                  <span className="text-xs font-medium text-zinc-300">Gem</span>
                                 </div>
                                 <CustomSelect
                                   value={selectedGem ? String(selectedGem.gem_id) : ''}
@@ -1440,9 +1539,7 @@ export default function AddItemModal({
                                 onClick={(e) => e.stopPropagation()}
                               >
                                 <div className="flex items-center justify-between gap-2">
-                                  <span className="text-xs font-medium text-zinc-300">
-                                    Stats
-                                  </span>
+                                  <span className="text-xs font-medium text-zinc-300">Stats</span>
                                 </div>
                                 <div className="flex flex-col gap-1.5">
                                   <CustomSelect
@@ -1470,6 +1567,53 @@ export default function AddItemModal({
             )}
           </div>
         </div>
+
+        <span role="status" className="sr-only">
+          {addedCount > 0 && `${pluralize(addedCount, 'item')} added`}
+        </span>
+        {addedItems.length > 0 && (
+          <div className="mobile-modal-footer border-border bg-surface/80 flex shrink-0 items-center gap-3 border-t px-4 py-3 sm:px-5">
+            <span className="flex shrink-0 items-center gap-1.5 text-xs font-semibold text-emerald-300">
+              <Check className="h-3.5 w-3.5" strokeWidth={2.5} aria-hidden="true" />
+              {addedCount} added
+            </span>
+            <ul
+              aria-label="Added items"
+              className="flex max-h-[4.5rem] min-w-0 flex-1 flex-wrap gap-1.5 overflow-y-auto overscroll-contain"
+            >
+              {addedItems.map((added) => (
+                <li
+                  key={added.key}
+                  className="border-border bg-surface-2 flex h-8 max-w-full items-center gap-2 rounded-lg border pl-1.5 text-xs font-medium"
+                >
+                  <WowIcon icon={added.icon} alt="" className="h-5 w-5 shrink-0 rounded" />
+                  <span
+                    className="truncate"
+                    style={{ color: QUALITY_COLORS[added.quality] || '#f4f4f5' }}
+                  >
+                    {added.name}
+                  </span>
+                  <span className="text-zinc-300 tabular-nums">{added.ilevel}</span>
+                  {added.copies > 1 && (
+                    <span className="font-semibold text-emerald-300">×{added.copies}</span>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => removeVersion(added)}
+                    aria-label={`Remove ${added.name}`}
+                    title="Remove"
+                    className="flex h-full w-7 shrink-0 items-center justify-center rounded-r-lg text-zinc-400 transition-colors hover:bg-white/10 hover:text-white"
+                  >
+                    <X className="h-3.5 w-3.5" strokeWidth={2} aria-hidden="true" />
+                  </button>
+                </li>
+              ))}
+            </ul>
+            <button type="button" onClick={onClose} className="btn-sm-accent h-8 shrink-0">
+              Done
+            </button>
+          </div>
+        )}
       </div>
     </div>
   );

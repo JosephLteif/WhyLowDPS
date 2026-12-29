@@ -1,6 +1,42 @@
 {
-  "contentRevision": "v6.3.0-b9246575c274",
+  "contentRevision": "Unreleased-36fd754c9366",
   "releases": [
+    {
+      "version": "Unreleased",
+      "date": "",
+      "title": "Upcoming changes",
+      "entries": [
+        {
+          "category": "feature",
+          "title": "Choose exactly what Top Gear compares",
+          "summary": "Untick an equipped item and no combination uses it. Your current setup is still simmed, so you have something to compare with.",
+          "items": [
+            "Weapons that fit in both hands have a counter in the loot browser. Pick two to try the same weapon in both hands, including two-handed weapons for Fury Warriors.",
+            "The loot browser stays open while you add items, and lists them so you can remove one again."
+          ]
+        },
+        {
+          "category": "improvement",
+          "title": "A clearer Top Gear page",
+          "summary": "Equipped items have a shield, selected items have a softer color, and the loot browser opens right away on the tab and raid you used last."
+        },
+        {
+          "category": "improvement",
+          "title": "Controls that look the same everywhere",
+          "summary": "Drop-downs, switches and tooltips now match across the app."
+        },
+        {
+          "category": "fix",
+          "title": "Use the app without Battle.net again",
+          "summary": "A synchronization error could cover the whole app when you weren't signed in. It no longer appears."
+        },
+        {
+          "category": "fix",
+          "title": "Try added weapons in both hands",
+          "summary": "One-handed weapons you add are now also tried in the off-hand if your class can dual wield."
+        }
+      ]
+    },
     {
       "version": "v6.3.0",
       "date": "2026-12-29",

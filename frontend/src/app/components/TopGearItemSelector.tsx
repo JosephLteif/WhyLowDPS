@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Plus } from 'lucide-react';
 import { API_URL, fetchJsonCached } from '../lib/api';
 import { pluralize } from '../lib/result-summary';
 import type { ResolvedItem, ResolveGearResponse } from '../lib/types';
@@ -18,12 +19,16 @@ import {
 import { useItemBoosts } from '../lib/useGameContext';
 import { useWowheadTooltips } from '../lib/useWowheadTooltips';
 import AddItemModal from './AddItemModal';
+import type { AddedItemRecord } from './add-item/useAddItemState';
+import { type LocalGearItem, slotsForItem } from './top-gear/weaponCopies';
 import OptimizeItemModal from './OptimizeItemModal';
 import { EMBELLISHMENT_BADGE_CLASS, ITEM_BOOST_BADGE_CLASS } from './shared/itemBadgeClasses';
 import { useSimContext } from './SimContext';
 import { getItemExtraEffects, useItemExtraEffects } from '../lib/itemExtraEffect';
 import TopGearItemContextMenu from './top-gear/TopGearItemContextMenu';
+import ComboPill from './ComboPill';
 import TopGearQuickSelect from './top-gear/TopGearQuickSelect';
+import { usableLeftOut } from './top-gear/leftOutEquipped';
 import TopGearSlotGroup from './top-gear/TopGearSlotGroup';
 import TopGearVariantStudio, { type SavedVariantStudioState } from './top-gear/TopGearVariantStudio';
 import type { BadgeDescriptor } from './top-gear/topGearItemUtils';
@@ -39,16 +44,27 @@ import {
   sameStringSet,
 } from './top-gear/topGearItemUtils';
 import { useTopGearLimitWarnings } from './top-gear/useTopGearLimitWarnings';
-import { useTopGearState } from './top-gear/useTopGearState';
+import { slotItemKey, useTopGearState } from './top-gear/useTopGearState';
 import StickyPageHeader from './StickyPageHeader';
-import { useNotifications } from './shared/NotificationSystem';
 
 interface TopGearItemSelectorProps {
   resolved: ResolveGearResponse;
   selectedUids: Record<string, Set<string>>;
   onSelectionChange: (selected: Record<string, Set<string>>) => void;
+  /** Slots whose equipped item is not ticked. */
+  leftOutEquipped: string[];
+  onLeftOutEquippedChange: (slots: string[]) => void;
   onResolvedChange: (resolved: ResolveGearResponse) => void;
-  onItemAdded: (slot: string, simcString: string, origin: string) => void;
+  /** Copies per added weapon, by its SimC text. */
+  weaponCopies: ReadonlyMap<string, number>;
+  onItemAdded: (
+    slot: string,
+    simcString: string,
+    origin: string,
+    copies?: Pick<LocalGearItem, 'copies' | 'also_in_bags'>
+  ) => void;
+  onItemCopiesChange: (simcString: string, change: number) => void;
+  onItemRemoved: (simcString: string) => void;
   onVariantCopiesChange: (variantsBySlot: Record<string, ResolvedItem[]>) => void;
   onVariantRuleStateChange?: (state: SavedVariantStudioState | null) => void;
   savedVariantCopiesBySlot?: Record<string, ResolvedItem[]>;
@@ -260,8 +276,13 @@ export default function TopGearItemSelector({
   resolved,
   selectedUids,
   onSelectionChange,
+  leftOutEquipped,
+  onLeftOutEquippedChange,
   onResolvedChange,
+  weaponCopies,
   onItemAdded,
+  onItemCopiesChange,
+  onItemRemoved,
   onVariantCopiesChange,
   onVariantRuleStateChange,
   savedVariantCopiesBySlot = {},
@@ -303,7 +324,6 @@ export default function TopGearItemSelector({
   const [loadingOtherTierOptions, setLoadingOtherTierOptions] = useState(false);
   const [isVariantStudioOpen, setVariantStudioOpen] = useState(false);
   const [showAllLowLevelByGroup, setShowAllLowLevelByGroup] = useState<Record<string, boolean>>({});
-  const { notify } = useNotifications();
   const [contextMenu, setContextMenu] = useState<{
     item: ResolvedItem;
     x: number;
@@ -1000,25 +1020,8 @@ export default function TopGearItemSelector({
   );
 
   const handleAddItem = useCallback(
-    async (item: any, difficulty: string, overrides?: any) => {
-      // Determine slot (simplified)
-      const type = item.inventory_type;
-      let slots = ['head'];
-      if (type === 1) slots = ['head'];
-      else if (type === 2) slots = ['neck'];
-      else if (type === 3) slots = ['shoulder'];
-      else if (type === 16) slots = ['back'];
-      else if (type === 5 || type === 20) slots = ['chest'];
-      else if (type === 9) slots = ['wrist'];
-      else if (type === 10) slots = ['hands'];
-      else if (type === 6) slots = ['waist'];
-      else if (type === 7) slots = ['legs'];
-      else if (type === 8) slots = ['feet'];
-      else if (type === 11) slots = ['finger1', 'finger2'];
-      else if (type === 12) slots = ['trinket1', 'trinket2'];
-      else if (type === 13 || type === 17 || type === 21) slots = ['main_hand'];
-      else if (type === 14 || type === 22 || type === 23) slots = ['off_hand'];
-
+    (item: any, difficulty: string, overrides?: any): AddedItemRecord => {
+      const slots = slotsForItem(item.inventory_type, resolved.character);
       const difficultyInfo =
         item.difficulty_info?.[difficulty] || item.dungeon_info?.[difficulty] || null;
       const slot = slots[0];
@@ -1135,6 +1138,8 @@ export default function TopGearItemSelector({
         season_id: Number.isFinite(item.season_id) ? item.season_id : undefined,
       };
 
+      const created: AddedItemRecord['created'] = [];
+      const newlySelected: AddedItemRecord['selected'] = [];
       const nextResolved = { ...resolved, slots: { ...resolved.slots } };
       slots.forEach((s) => {
         // An empty slot, such as the off hand next to a staff, is missing from the export.
@@ -1152,6 +1157,7 @@ export default function TopGearItemSelector({
             crafted_stats: overrides?.crafted_stats,
             embellishment_item_id: embellishment?.item_id,
           });
+          created.push({ slot: s, uid: slotUid });
           targetSlot.alternatives = [
             ...targetSlot.alternatives,
             { ...newItem, uid: slotUid, slot: s },
@@ -1175,33 +1181,80 @@ export default function TopGearItemSelector({
           embellishment_item_id: embellishment?.item_id,
         });
         if (!nextSelected[s]) nextSelected[s] = new Set();
+        if (!nextSelected[s].has(slotUid)) newlySelected.push({ slot: s, uid: slotUid });
         nextSelected[s].add(slotUid);
         lastAddedUid = slotUid;
       });
       onSelectionChange(nextSelected);
       rememberLimitWarningCandidate(lastAddedUid, Boolean(embellishment));
-      onItemAdded(slot, newItem.simc_string, 'bags');
-      setAddItemOpen(false);
-      notify({
-        title: `Added ${item.name}`,
-        description: 'It is selected for this comparison.',
-        variant: 'success',
-      });
+      // A weapon that came with the export has no limit, so it can already be in both hands.
+      const isEitherHand = slots.length === 2 && slot === 'main_hand';
+      const simcString = newItem.simc_string;
+      const copies = created.length > 0 ? 1 : weaponCopies.get(simcString);
+      if (created.length > 0) {
+        const alsoInBags = resolved.slots[slot]?.alternatives.some(
+          (alt) =>
+            alt.item_id === item.item_id &&
+            alt.origin !== 'equipped' &&
+            ![...weaponCopies.keys()].some((text) => text.startsWith(`,id=${alt.item_id},`))
+        );
+        onItemAdded(
+          slot,
+          simcString,
+          'bags',
+          isEitherHand ? { copies: 1, also_in_bags: alsoInBags } : undefined
+        );
+      }
+      return {
+        created,
+        selected: newlySelected,
+        simcString,
+        copies: copies ?? 1,
+        maxCopies: isEitherHand && copies ? 2 : 1,
+      };
+    },
+    [
+      resolved,
+      selectedUids,
+      weaponCopies,
+      onResolvedChange,
+      onSelectionChange,
+      onItemAdded,
+      rememberLimitWarningCandidate,
+    ]
+  );
+
+  const handleRemoveAddedItem = useCallback(
+    ({ created, selected, simcString }: AddedItemRecord) => {
+      const slots = { ...resolved.slots };
+      for (const { slot, uid } of created) {
+        if (!slots[slot]) continue;
+        const alternatives = slots[slot].alternatives.filter((item) => item.uid !== uid);
+        slots[slot] = { ...slots[slot], alternatives };
+      }
+      const nextSelected = { ...selectedUids };
+      for (const { slot, uid } of selected) {
+        nextSelected[slot] = new Set(nextSelected[slot]);
+        nextSelected[slot].delete(uid);
+      }
+      onResolvedChange({ ...resolved, slots });
+      onSelectionChange(nextSelected);
+      if (created.length > 0) onItemRemoved(simcString);
+      else onItemCopiesChange(simcString, -1);
     },
     [
       resolved,
       selectedUids,
       onResolvedChange,
       onSelectionChange,
-      onItemAdded,
-      setAddItemOpen,
-      rememberLimitWarningCandidate,
-      notify,
+      onItemRemoved,
+      onItemCopiesChange,
     ]
   );
 
-  const visibleGroups = useMemo(() => {
-    return DISPLAY_GROUPS.map((group) => {
+  const { visibleGroups, hiddenItems } = useMemo(() => {
+    const hiddenItems = new Set<string>();
+    const visibleGroups = DISPLAY_GROUPS.map((group) => {
       const equipped: ResolvedItem[] = [];
       const alternatives: ResolvedItem[] = [];
       const seenEquippedIdentities = new Set<string>();
@@ -1244,6 +1297,14 @@ export default function TopGearItemSelector({
         showAllLowLevelByGroup[group.label]
           ? alternatives
           : alternatives.filter((item) => !shouldHideAlternative(item));
+      if (!showAllLowLevelByGroup[group.label]) {
+        const hiddenIdentities = new Set(hiddenAlternatives.map(makeIdentity));
+        for (const slot of group.slots) {
+          for (const alt of resolved.slots[slot]?.alternatives ?? []) {
+            if (hiddenIdentities.has(makeIdentity(alt))) hiddenItems.add(slotItemKey(slot, alt.uid));
+          }
+        }
+      }
       return {
         group,
         equipped,
@@ -1252,6 +1313,7 @@ export default function TopGearItemSelector({
         showingAllAlternatives: Boolean(showAllLowLevelByGroup[group.label]),
       };
     }).filter((g) => g.equipped.length > 0 || g.alternatives.length > 0 || g.hiddenAlternativeCount > 0);
+    return { visibleGroups, hiddenItems };
   }, [resolved, selectedUids, showAllLowLevelByGroup]);
 
   const selectAllEligible = useCallback(() => {
@@ -1597,21 +1659,23 @@ export default function TopGearItemSelector({
       knownUids: Set<string>,
       order: string[]
     ): Set<string> => {
+    const leftOut = usableLeftOut(resolved, selection, leftOutEquipped);
     const orderIndex = new Map(order.map((uid, index) => [uid, index]));
     const candidates: { item: ResolvedItem; selected: boolean; sort: number; stable: number }[] = [];
     let stable = 0;
 
     for (const [slot, slotRes] of Object.entries(resolved.slots)) {
       const selected = selection[slot] || new Set<string>();
+      const equipped = leftOut.includes(slot) ? null : slotRes.equipped;
       const selectedItems = [
-        ...(slotRes.equipped && selected.has(slotRes.equipped.uid) ? [slotRes.equipped] : []),
+        ...(equipped && selected.has(equipped.uid) ? [equipped] : []),
         ...slotRes.alternatives.filter((alt) => selected.has(alt.uid)),
       ];
       const visibleItems =
         selectedItems.length > 0
           ? selectedItems
-          : slotRes.equipped
-            ? [slotRes.equipped]
+          : equipped
+            ? [equipped]
             : [];
 
       for (const item of visibleItems) {
@@ -1642,7 +1706,7 @@ export default function TopGearItemSelector({
         });
       return overflow;
     },
-    [resolved.slots, embellishmentOptionsByItem]
+    [resolved, embellishmentOptionsByItem, leftOutEquipped]
   );
 
   const localLimitWarningUids = useMemo(() => {
@@ -1795,6 +1859,14 @@ export default function TopGearItemSelector({
     },
     [selectedUids, knownEmbellishedUids, limitWarningOrder, setImmediateLimitWarningUids, getEmbellishmentLimitWarnings, toggleItem, embellishmentOptionsByItem, resolved.slots, forgetLimitWarningCandidate, rememberLimitWarningCandidate],
   );
+
+  const toggleEquipped = (item: ResolvedItem) => {
+    onLeftOutEquippedChange(
+      leftOutEquipped.includes(item.slot)
+        ? leftOutEquipped.filter((slot) => slot !== item.slot)
+        : [...leftOutEquipped, item.slot]
+    );
+  };
 
   const itemDetails = (item: ResolvedItem) => {
     const gemIconFallback = 'inv_misc_questionmark';
@@ -2095,7 +2167,6 @@ export default function TopGearItemSelector({
     [canManageAffixesForItem, canOptimizeItem, globalAffixesEnabled, isEnchantAvailabilityPending]
   );
 
-  const hasSelection = Object.values(selectedUids).some((s) => s.size > 0);
   const variantStudioItems = useMemo(() => {
     const byIdentity = new Map<string, ResolvedItem>();
 
@@ -2137,25 +2208,25 @@ export default function TopGearItemSelector({
       : null;
   const quickSelect = (
     <TopGearQuickSelect
-      comboCount={comboCount}
-      maxCombinations={effectiveMaxCombinations}
-      isComputing={comboComputing}
-      limitReached={comboLimitReached}
-      comboBreakdown={comboBreakdown}
-      hasSelection={hasSelection}
       vaultCount={vaultUids.length}
-      allVaultSelected={
-        vaultUids.length > 0 && vaultUids.every((c) => selectedUids[c.slot]?.has(c.uid))
-      }
       catalystCount={catalystUids.length}
       allCatalystSelected={
         catalystUids.length > 0 && catalystUids.every((c) => selectedUids[c.slot]?.has(c.uid))
       }
       onToggleVault={() => toggleGroup(vaultUids)}
       onToggleCatalyst={() => toggleGroup(catalystUids)}
-      onSelectAll={selectAll}
-      onSelectAllEligible={selectAllEligible}
-      onClear={deselectAll}
+      onSelectAll={() => {
+        onLeftOutEquippedChange([]);
+        selectAll(hiddenItems);
+      }}
+      onSelectAllEligible={() => {
+        onLeftOutEquippedChange([]);
+        selectAllEligible();
+      }}
+      onClear={() => {
+        onLeftOutEquippedChange(Object.keys(resolved.slots));
+        deselectAll();
+      }}
     />
   );
 
@@ -2165,6 +2236,8 @@ export default function TopGearItemSelector({
           isOpen={isAddItemOpen}
           onClose={() => setAddItemOpen(false)}
           onAdd={handleAddItem}
+          onRemove={handleRemoveAddedItem}
+          onCopiesChange={(record, change) => onItemCopiesChange(record.simcString, change)}
           className={resolved.character.class_name}
           spec={resolved.character.spec}
           canUseOffhand={resolved.character.can_use_offhand}
@@ -2274,30 +2347,32 @@ export default function TopGearItemSelector({
         }}
       />
 
-      <StickyPageHeader
-        className="mb-4"
-        left={
-          <div className="flex items-center gap-4">
-            <h2 className="text-base font-semibold text-zinc-100">
-              Select items
-            </h2>
+      <StickyPageHeader flat className="mb-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="mr-auto flex items-center gap-3">
+            <h2 className="section-title whitespace-nowrap">Select items</h2>
+            <span title={comboBreakdown || undefined}>
+              <ComboPill
+                comboCount={comboCount}
+                maxCombinations={effectiveMaxCombinations}
+                isComputing={comboComputing}
+                limitReached={comboLimitReached}
+              />
+            </span>
+          </div>
+          <div className="order-last flex w-full flex-wrap items-center gap-2 lg:order-none lg:w-auto">
+            {quickSelect}
+            {globalAffixesEnabled && (
             <button
-              onClick={() => openAddItem()}
-              className="btn-sm"
-            >
-              Add item
-            </button>
-            <button
+              type="button"
               onClick={() => setVariantStudioOpen(true)}
-              disabled={!globalAffixesEnabled || variantStudioItems.length === 0}
+              disabled={variantStudioItems.length === 0}
               title={
-                !globalAffixesEnabled
-                  ? 'Enable Global Enchants & Gems to use Enchant & Gem Rules.'
-                  : variantStudioItems.length === 0
-                    ? 'No compatible equipped or selected items are available for Enchant & Gem Rules.'
-                    : 'Open Enchant & Gem Rules'
+                variantStudioItems.length === 0
+                  ? 'Select an item that can have an enchant or gem first.'
+                  : undefined
               }
-              className="flex items-center gap-1.5 rounded-lg border border-white/12 bg-white/[0.04] px-2.5 py-1 text-2xs font-semibold text-zinc-200 transition-colors hover:bg-white/[0.08] disabled:cursor-not-allowed disabled:opacity-50"
+              className="btn-sm"
             >
               Enchant & Gem Rules
               {savedVariantCount > 0 ? (
@@ -2306,10 +2381,14 @@ export default function TopGearItemSelector({
                 </span>
               ) : null}
             </button>
+            )}
           </div>
-        }
-        right={quickSelect}
-      />
+          <button type="button" onClick={() => openAddItem()} className="btn-sm-accent">
+            <Plus className="h-3.5 w-3.5" strokeWidth={2} aria-hidden="true" />
+            Add item
+          </button>
+        </div>
+      </StickyPageHeader>
 
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2 2xl:grid-cols-3">
         {visibleGroups.map(({ group, equipped, alternatives, hiddenAlternativeCount, showingAllAlternatives }) => (
@@ -2331,7 +2410,13 @@ export default function TopGearItemSelector({
             optimizeDisabledReason={getOptimizeDisabledReason}
             optimizeTitle={globalAffixesEnabled ? 'Edit Embellishment' : 'Optimize Enchants and Sockets'}
             onItemContextMenu={openItemContextMenu}
-            onToggleAll={() => toggleSlotAll(group.slots)}
+            isEquippedIncluded={(item) => !leftOutEquipped.includes(item.slot)}
+            onToggleEquipped={toggleEquipped}
+            onToggleAll={(allSelected) => {
+              const others = leftOutEquipped.filter((slot) => !group.slots.includes(slot));
+              onLeftOutEquippedChange(allSelected ? [...others, ...group.slots] : others);
+              toggleSlotAll(group.slots, allSelected, hiddenItems);
+            }}
             globalSelectionSummary={getGlobalSelectionSummary(group.slots, [...equipped, ...alternatives])}
             hiddenAlternativeCount={hiddenAlternativeCount}
             showingAllAlternatives={showingAllAlternatives}

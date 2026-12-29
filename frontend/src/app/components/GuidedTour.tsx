@@ -212,7 +212,7 @@ export const GUIDED_TOURS: GuidedTourDefinition[] = [
         target: 'loot-browser-trigger',
         title: 'Open the Loot Browser',
         description:
-          'Use the plus button beside a gear slot to search raid, dungeon, tier, crafted, and other loot pools for items to compare.',
+          'Use the plus button on a gear slot to search raid, dungeon, tier, crafted, and other loot pools for items to compare.',
         placement: 'top',
         action: {
           type: 'click-target',

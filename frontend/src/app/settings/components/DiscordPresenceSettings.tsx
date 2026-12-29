@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { isDesktop } from '../../lib/api';
+import Switch from '../../components/shared/Switch';
 
 type DiscordPresenceSettingsResponse = {
   enabled: boolean;
@@ -143,21 +144,12 @@ export default function DiscordPresenceSettings() {
               Rich Presence is opt-in and never blocks simulations if Discord is unavailable.
             </p>
           </div>
-          <button
-            type="button"
+          <Switch
+            checked={enabled}
             onClick={() => setEnabled((value) => !value)}
             disabled={loading || saving}
-            aria-pressed={enabled}
-            className={`relative h-6 w-11 shrink-0 rounded-full transition-colors ${
-              enabled ? 'bg-gold' : 'border border-border bg-surface-2'
-            } disabled:opacity-60`}
-          >
-            <span
-              className={`absolute top-0.5 h-5 w-5 rounded-full transition-all ${
-                enabled ? 'left-[22px] bg-black' : 'left-0.5 bg-zinc-500'
-              }`}
-            />
-          </button>
+            aria-label="Share activity in Discord"
+          />
         </div>
 
         <div className="flex flex-wrap items-center gap-3">

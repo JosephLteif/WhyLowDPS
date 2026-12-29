@@ -135,12 +135,14 @@ export const INVENTORY_TYPE_TO_SLOT: Record<number, string> = {
   12: 'trinket1',
   13: 'main_hand',
   14: 'off_hand',
+  15: 'main_hand',
   16: 'back',
   17: 'main_hand',
   20: 'chest',
   21: 'main_hand',
   22: 'off_hand',
   23: 'off_hand',
+  26: 'main_hand',
 };
 
 export function slotCandidatesFromWishlistSlot(fallbackSlot: string): string[] {

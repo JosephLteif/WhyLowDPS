@@ -701,13 +701,11 @@ function SimcVersionDropdown({
         aria-haspopup="listbox"
         aria-expanded={open}
         onClick={() => setOpen((current) => !current)}
-        className="flex w-full items-center justify-between gap-3 rounded-md border border-gold/35 bg-surface-2/95 px-3 py-2 text-left text-sm font-semibold text-zinc-100 shadow-sm shadow-black/30 transition-colors hover:border-gold/60 hover:bg-surface"
+        className="input-field flex items-center justify-between gap-3 text-left font-medium"
       >
         <span className="min-w-0 truncate">{label}</span>
         <ChevronDown
-          className={`h-3.5 w-3.5 shrink-0 text-zinc-400 transition-transform duration-200 ${
-            open ? 'rotate-180' : ''
-          }`}
+          className="h-3.5 w-3.5 shrink-0 text-zinc-400"
           strokeWidth={2}
         />
       </button>
@@ -716,7 +714,7 @@ function SimcVersionDropdown({
         <div
           role="listbox"
           aria-label="SimC Version"
-          className="absolute left-0 top-full z-50 mt-1 w-[min(320px,calc(100vw-2rem))] min-w-0 overflow-hidden rounded-lg border border-border bg-surface/95 shadow-2xl backdrop-blur"
+          className="absolute left-0 top-full z-50 mt-1 w-[min(320px,calc(100vw-2rem))] select-menu min-w-0 overflow-hidden"
         >
           <div className="flex border-b border-border">
             <button
@@ -742,7 +740,7 @@ function SimcVersionDropdown({
               Nightly ({nightlyVersions.length})
             </button>
           </div>
-          <div className="max-h-[240px] overflow-y-auto py-2">
+          <div className="max-h-[240px] overflow-y-auto">
             <SimcVersionGroup
               title={activeChannel === 'weekly' ? 'Weekly' : 'Nightly'}
               latestLabel={`Latest ${activeChannel}`}
@@ -783,14 +781,12 @@ function SimcVersionGroup({
         role="option"
         aria-selected={latestSelected}
         onClick={onSelectLatest}
-        className={`w-full px-8 py-1.5 text-left text-xs font-semibold transition-colors ${
-          latestSelected ? 'bg-white/15 text-white' : 'text-zinc-100 hover:bg-white/10'
-        }`}
+        className="select-option text-xs"
       >
         {latestLabel}
       </button>
       {versions.length === 0 ? (
-        <div className="px-8 py-1.5 text-2xs italic text-zinc-400">
+        <div className="px-1.5 py-1.5 text-2xs italic text-zinc-400">
           No older {title.toLowerCase()} versions found yet.
         </div>
       ) : (
@@ -801,11 +797,7 @@ function SimcVersionGroup({
             role="option"
             aria-selected={selectedVersion === version.version}
             onClick={() => onSelectVersion(version.version)}
-            className={`w-full px-8 py-1.5 text-left text-xs font-semibold transition-colors ${
-              selectedVersion === version.version
-                ? 'bg-white/15 text-white'
-                : 'text-zinc-100 hover:bg-white/10'
-            }`}
+            className="select-option text-xs"
           >
             {formatSimcVersionName(version.version)}
           </button>

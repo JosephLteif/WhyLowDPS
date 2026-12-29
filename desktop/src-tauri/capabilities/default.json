@@ -15,6 +15,7 @@
     "core:window:allow-start-dragging",
     "shell:default",
     "updater:default",
+    "window-state:allow-save-window-state",
     "notification:default",
     "allow-clipboard-commands",
     "allow-app-commands",

@@ -138,6 +138,15 @@ async function listenToSimcRuntimeProgress(
   return eventModule.listen(SIMC_RUNTIME_PROGRESS_EVENT, (event) => callback(event.payload || {}));
 }
 
+async function saveWindowLayout() {
+  try {
+    const { invoke } = await import('@tauri-apps/api/core');
+    await invoke('plugin:window-state|save_window_state');
+  } catch {
+    // Only the window size is at stake, so the update goes ahead.
+  }
+}
+
 export default function UpdatePrompt() {
   const { notify } = useNotifications();
   const [state, setState] = useState<UpdateState>('idle');
@@ -308,6 +317,8 @@ export default function UpdatePrompt() {
             setState('idle');
             return;
           }
+          // On Windows the installer ends the app before it can save the window itself.
+          await saveWindowLayout();
           let downloaded = 0;
           await update.downloadAndInstall((event: TauriDownloadEvent) => {
             if (event.event === 'Started') {
@@ -866,7 +877,7 @@ export default function UpdatePrompt() {
 
   return (
     <>
-      {/* Above SplashScreen (z-[9999]), which covers the whole window. */}
+      {/* App update cards sit above SplashScreen (z-[9999]), which covers the whole window. */}
       {isUpdateToastVisible && (
         <div className="fixed bottom-4 right-4 z-[10000] w-80 rounded-lg border border-border bg-surface px-4 py-3 shadow-xl">
           <div className="flex items-start justify-between gap-3">
@@ -1006,7 +1017,7 @@ export default function UpdatePrompt() {
       )}
 
       {backgroundMode && state === 'downloading' && (
-        <div className="fixed bottom-4 right-4 z-[85] w-72 rounded-lg border border-border bg-surface px-4 py-3 shadow-xl">
+        <div className="fixed bottom-4 right-4 z-[10000] w-72 rounded-lg border border-border bg-surface px-4 py-3 shadow-xl">
           <p className="text-sm font-semibold text-white">Downloading update</p>
           <p className="mt-1 text-xs text-zinc-400">
             {progressPercent != null ? `${progressPercent}% complete` : 'Running in background...'}
@@ -1041,7 +1052,7 @@ export default function UpdatePrompt() {
       )}
 
       {backgroundMode && state === 'downloaded' && (
-        <div className="fixed bottom-4 right-4 z-[85] w-80 rounded-lg border border-emerald-500/20 bg-surface px-4 py-3 shadow-xl">
+        <div className="fixed bottom-4 right-4 z-[10000] w-80 rounded-lg border border-emerald-500/20 bg-surface px-4 py-3 shadow-xl">
           <p className="text-sm font-semibold text-white">Update Ready</p>
           <p className="mt-1 text-xs text-zinc-300">
             The update installed in the background. Restart the app to apply it.
@@ -1067,7 +1078,7 @@ export default function UpdatePrompt() {
       )}
 
       {backgroundMode && state === 'handoff' && (
-        <div className="fixed bottom-4 right-4 z-[85] w-80 rounded-lg border border-emerald-500/20 bg-surface px-4 py-3 shadow-xl">
+        <div className="fixed bottom-4 right-4 z-[10000] w-80 rounded-lg border border-emerald-500/20 bg-surface px-4 py-3 shadow-xl">
           <p className="text-sm font-semibold text-white">Installer Launched</p>
           <p className="mt-1 text-xs text-zinc-300">Finish setup, then reopen WhyLowDps.</p>
           <div className="mt-3 flex justify-end gap-2">

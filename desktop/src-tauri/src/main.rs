@@ -791,6 +791,8 @@ fn apply_close_behavior_choice(
 
 #[tauri::command]
 fn restart_app(app: tauri::AppHandle) {
+    // A restart skips the exit event that normally saves the window.
+    window_layout::save_main_window(&app);
     app.restart();
 }
 

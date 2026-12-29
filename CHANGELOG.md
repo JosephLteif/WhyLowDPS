@@ -25,9 +25,12 @@ The format is based on Keep a Changelog and this project uses semantic versionin
 - The wishlist button is now a star everywhere in the app.
 - The Wishlist page now looks like the rest of the app and asks before it clears your drops.
 - Item icons that Wowhead does not have are now looked up in other places before a question mark is shown.
+- Notifications now share one look and stack in the corner. They only move up when a run button or selection bar is
+  below them.
 
 ### Fixed
 
+- Fixed notifications covering each other, and the simulation progress card floating too high on most pages.
 - Fixed app updates not being offered while the login or synchronization screen is showing.
 - Fixed character search keeping a realm from the previous region after switching region.
 - Fixed uneven columns, raised checkboxes and two-tone hover in History.

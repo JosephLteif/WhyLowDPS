@@ -406,9 +406,7 @@ export default function SimSharedConfig() {
         {simPageTitle(normalizedPath)}
       </h1>
       {banner && (
-        <div className="pointer-events-none fixed bottom-4 right-4 z-[90]">
-          <ClipboardBanner message={banner.text} onDismiss={() => setBanner(null)} />
-        </div>
+        <ClipboardBanner message={banner.text} onDismiss={() => setBanner(null)} />
       )}
       <div data-tour="simc-input" className="card flex flex-col gap-3 px-5 pt-3 pb-4">
         {detectedCharacterInfo && (

@@ -1,6 +1,5 @@
 'use client';
 
-import { AlertCircle, CheckCircle2, Info, X } from 'lucide-react';
 import {
   createContext,
   type CSSProperties,
@@ -12,8 +11,10 @@ import {
   useState,
 } from 'react';
 import { usePathname } from 'next/navigation';
+import NoticeCard, { type NoticeVariant } from './NoticeCard';
+import { NotificationDockItem, NotificationDockProvider } from './NotificationDock';
 
-export type NotificationVariant = 'default' | 'success' | 'warning' | 'error' | 'info';
+export type NotificationVariant = NoticeVariant;
 
 export type NotificationAction = {
   label: string;
@@ -74,53 +75,12 @@ export type NotificationContextValue = {
 
 const NotificationContext = createContext<NotificationContextValue | null>(null);
 
-const notificationStyles: Record<
-  NotificationVariant,
-  { border: string; icon: string; title: string; progress: string; action: string }
-> = {
-  default: {
-    border: 'border-gold/30',
-    icon: 'bg-gold/10 text-gold',
-    title: 'text-zinc-100',
-    progress: 'bg-gold',
-    action: 'bg-gold/15 text-gold hover:bg-gold/25',
-  },
-  success: {
-    border: 'border-emerald-500/30',
-    icon: 'bg-emerald-500/10 text-emerald-300',
-    title: 'text-emerald-100',
-    progress: 'bg-emerald-400',
-    action: 'bg-emerald-500/15 text-emerald-200 hover:bg-emerald-500/25',
-  },
-  warning: {
-    border: 'border-amber-500/30',
-    icon: 'bg-amber-500/10 text-amber-300',
-    title: 'text-amber-100',
-    progress: 'bg-amber-400',
-    action: 'bg-amber-500/15 text-amber-200 hover:bg-amber-500/25',
-  },
-  error: {
-    border: 'border-red-500/30',
-    icon: 'bg-red-500/10 text-red-300',
-    title: 'text-red-100',
-    progress: 'bg-red-400',
-    action: 'bg-red-500/15 text-red-200 hover:bg-red-500/25',
-  },
-  info: {
-    border: 'border-sky-500/30',
-    icon: 'bg-sky-500/10 text-sky-300',
-    title: 'text-sky-100',
-    progress: 'bg-sky-400',
-    action: 'bg-sky-500/15 text-sky-200 hover:bg-sky-500/25',
-  },
-};
-
-const fallbackIcons = {
-  default: Info,
-  success: CheckCircle2,
-  warning: AlertCircle,
-  error: AlertCircle,
-  info: Info,
+const progressColors: Record<NotificationVariant, string> = {
+  default: 'bg-gold',
+  success: 'bg-emerald-400',
+  warning: 'bg-amber-400',
+  error: 'bg-red-400',
+  info: 'bg-sky-400',
 };
 
 let nextNotificationId = 0;
@@ -242,9 +202,6 @@ function NotificationCard({
   onDismiss: (id: string) => void;
   onMarkAsRead: (id: string) => void;
 }) {
-  const styles = notificationStyles[notification.variant];
-  const FallbackIcon = fallbackIcons[notification.variant];
-
   useEffect(() => {
     if (notification.isExiting || notification.durationMs <= 0) return;
 
@@ -252,56 +209,43 @@ function NotificationCard({
     return () => window.clearTimeout(timer);
   }, [notification.durationMs, notification.id, notification.isExiting, onDismiss]);
 
+  const { action } = notification;
   return (
-    <div
+    <NoticeCard
       role="status"
-      className={`notification-card bg-surface/95 pointer-events-auto relative w-[min(92vw,380px)] overflow-hidden rounded-xl border p-4 shadow-2xl shadow-black/40 backdrop-blur-sm ${styles.border} ${notification.isExiting ? 'notification-exit' : 'notification-enter'}`}
+      title={notification.title}
+      description={notification.description}
+      variant={notification.variant}
+      icon={notification.icon}
+      onDismiss={() => onDismiss(notification.id)}
+      className={`notification-card ${notification.isExiting ? 'notification-exit' : 'notification-enter'}`}
       style={{ '--notification-duration': `${notification.durationMs}ms` } as CSSProperties}
+      actions={
+        action && (
+          <button
+            type="button"
+            onClick={() => {
+              onMarkAsRead(notification.id);
+              try {
+                const result = action.onClick();
+                if (result) void result.catch(() => undefined);
+              } finally {
+                onDismiss(notification.id);
+              }
+            }}
+            className="btn-sm"
+          >
+            {action.label}
+          </button>
+        )
+      }
     >
-      <div className="flex items-start gap-3">
-        <div
-          className={`mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${styles.icon}`}
-        >
-          {notification.icon ?? <FallbackIcon className="h-4 w-4" strokeWidth={2} />}
-        </div>
-        <div className="min-w-0 flex-1">
-          <p className={`text-sm font-semibold ${styles.title}`}>{notification.title}</p>
-          {notification.description ? (
-            <div className="mt-1 text-xs leading-5 text-zinc-400">{notification.description}</div>
-          ) : null}
-          {notification.action ? (
-            <button
-              type="button"
-              onClick={() => {
-                onMarkAsRead(notification.id);
-                try {
-                  const result = notification.action?.onClick();
-                  if (result) void result.catch(() => undefined);
-                } finally {
-                  onDismiss(notification.id);
-                }
-              }}
-              className={`focus-visible:ring-gold/60 mt-3 rounded-md px-3 py-1.5 text-xs font-semibold transition-colors focus-visible:ring-2 focus-visible:outline-none ${styles.action}`}
-            >
-              {notification.action.label}
-            </button>
-          ) : null}
-        </div>
-        <button
-          type="button"
-          onClick={() => onDismiss(notification.id)}
-          className="focus-visible:ring-gold/60 rounded-md p-1 text-zinc-400 transition-colors hover:bg-white/10 hover:text-zinc-200 focus-visible:ring-2 focus-visible:outline-none"
-          aria-label={`Dismiss ${notification.title}`}
-        >
-          <X className="h-4 w-4" strokeWidth={2} />
-        </button>
-      </div>
       {notification.durationMs > 0 ? (
         <div
-          className={`notification-progress absolute inset-x-0 bottom-0 h-0.5 ${styles.progress}`}
+          className={`notification-progress absolute inset-x-0 bottom-0 h-0.5 ${progressColors[notification.variant]}`}
         />
       ) : null}
-    </div>
+    </NoticeCard>
   );
 }
 
@@ -474,21 +418,19 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
     <NotificationContext.Provider
       value={{ history, unreadCount, notify, dismiss, markAsRead, markAllAsRead, clearHistory }}
     >
-      {children}
-      <div
-        aria-live="polite"
-        aria-atomic="false"
-        className="pointer-events-none fixed right-4 bottom-4 z-[140] flex w-[calc(100%-2rem)] max-w-[380px] flex-col items-end gap-3 sm:right-6 sm:bottom-6"
-      >
-        {notifications.map((notification) => (
-          <NotificationCard
-            key={notification.id}
-            notification={notification}
-            onDismiss={dismiss}
-            onMarkAsRead={markAsRead}
-          />
-        ))}
-      </div>
+      <NotificationDockProvider>
+        {children}
+        <NotificationDockItem live>
+          {notifications.map((notification) => (
+            <NotificationCard
+              key={notification.id}
+              notification={notification}
+              onDismiss={dismiss}
+              onMarkAsRead={markAsRead}
+            />
+          ))}
+        </NotificationDockItem>
+      </NotificationDockProvider>
     </NotificationContext.Provider>
   );
 }

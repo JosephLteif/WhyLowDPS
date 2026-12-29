@@ -26,6 +26,8 @@ import {
   simTypeLabel,
 } from '../lib/sim-tracking';
 import { useNotifications } from './shared/NotificationSystem';
+import { NOTICE_SURFACE } from './shared/NoticeCard';
+import { NotificationDockItem } from './shared/NotificationDock';
 
 type SimulationStatus = 'pending' | 'running' | 'paused' | 'done' | 'failed' | 'cancelled';
 
@@ -110,15 +112,15 @@ function CompactSimulationRow({
         : 'Simulating');
 
   return (
-    <div className="hover:border-gold/30 flex items-stretch gap-1 rounded-lg border border-white/[0.06] bg-black/20 p-1 transition-colors hover:bg-white/[0.04]">
+    <div className="flex items-stretch gap-1 rounded-lg transition-colors hover:bg-white/[0.04]">
       <button
         type="button"
         onClick={() => onOpen(simulation.id)}
         className="focus-visible:ring-gold/60 group min-w-0 flex-1 rounded-md p-2 text-left focus-visible:ring-2 focus-visible:outline-none"
         aria-label={`Open ${title} ${simTypeLabel(simulation.simType)} result`}
       >
-        <div className="flex items-start gap-2.5">
-          <span className="bg-gold/10 text-gold mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-md">
+        <div className="flex items-start gap-3">
+          <span className="bg-gold/10 text-gold mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg">
             {isPaused ? (
               <Pause className="h-3.5 w-3.5" strokeWidth={2} />
             ) : isQueued ? (
@@ -390,66 +392,66 @@ export default function SimulationActivity() {
 
   if (minimized) {
     return (
-      <button
-        type="button"
-        onClick={() => setMinimized(false)}
-        className="border-gold/30 bg-surface/95 text-gold hover:border-gold/60 hover:bg-surface fixed right-4 bottom-24 z-[130] inline-flex items-center gap-2 rounded-full border px-3 py-2 text-xs font-semibold shadow-2xl shadow-black/40 backdrop-blur-sm transition-colors sm:right-6 sm:bottom-24"
-        title="Show simulation progress"
-        aria-label={`Show ${simulations.length} active simulation${simulations.length === 1 ? '' : 's'}`}
-      >
-        <Activity className="h-3.5 w-3.5" strokeWidth={2} />
-        <span>
-          {activeCount} active · {queuedCount} queued
-        </span>
-        <Maximize2 className="h-3.5 w-3.5" strokeWidth={2} />
-      </button>
+      <NotificationDockItem kind="activity">
+        <button
+          type="button"
+          onClick={() => setMinimized(false)}
+          className="border-border bg-surface/95 text-gold hover:bg-surface pointer-events-auto inline-flex items-center gap-2 rounded-full border px-3 py-2 text-xs font-semibold shadow-2xl shadow-black/40 backdrop-blur-sm transition-colors hover:border-zinc-500"
+          title="Show simulation progress"
+          aria-label={`Show ${simulations.length} active simulation${simulations.length === 1 ? '' : 's'}`}
+        >
+          <Activity className="h-3.5 w-3.5" strokeWidth={2} />
+          <span>
+            {activeCount} active · {queuedCount} queued
+          </span>
+          <Maximize2 className="h-3.5 w-3.5" strokeWidth={2} />
+        </button>
+      </NotificationDockItem>
     );
   }
 
   return (
-    <section
-      aria-label="Simulation progress"
-      className="border-gold/20 bg-surface/95 fixed right-4 bottom-24 z-[130] w-[min(92vw,360px)] overflow-hidden rounded-xl border p-3 shadow-2xl shadow-black/40 backdrop-blur-sm sm:right-6 sm:bottom-24"
-    >
-      <header className="mb-2 flex items-center justify-between gap-3 px-1">
-        <div className="flex min-w-0 items-center gap-2">
-          <Activity className="text-gold h-4 w-4 shrink-0" strokeWidth={2} />
-          <div className="min-w-0">
-            <p className="truncate text-xs font-semibold text-zinc-100">Simulation progress</p>
-            <p className="text-2xs text-zinc-400">
-              {activeCount} active · {queuedCount} queued
-            </p>
+    <NotificationDockItem kind="activity">
+      <section aria-label="Simulation progress" className={`${NOTICE_SURFACE} border-border p-2`}>
+        <header className="mb-1 flex items-center justify-between gap-3 px-2 pt-2">
+          <div className="flex min-w-0 items-center gap-2">
+            <div className="min-w-0">
+              <p className="truncate text-sm font-semibold text-zinc-100">Simulation progress</p>
+              <p className="text-2xs text-zinc-400">
+                {activeCount} active · {queuedCount} queued
+              </p>
+            </div>
           </div>
+          <div className="flex items-center gap-1">
+            <Link
+              href="/queue"
+              className="text-gold hover:bg-gold/10 text-2xs rounded-md px-2 py-1 font-semibold"
+            >
+              Manage queue
+            </Link>
+            <button
+              type="button"
+              onClick={() => setMinimized(true)}
+              className="focus-visible:ring-gold/60 rounded-md p-1.5 text-zinc-400 transition-colors hover:bg-white/10 hover:text-zinc-200 focus-visible:ring-2 focus-visible:outline-none"
+              title="Minimize simulation progress"
+              aria-label="Minimize simulation progress"
+            >
+              <Minimize2 className="h-3.5 w-3.5" strokeWidth={2} />
+            </button>
+          </div>
+        </header>
+        <div className="max-h-[40vh] space-y-1 overflow-y-auto">
+          {simulations.map((simulation) => (
+            <CompactSimulationRow
+              key={simulation.id}
+              simulation={simulation}
+              onOpen={openSimulation}
+              onCancel={cancelSimulation}
+              cancelling={cancellingIds.has(simulation.id)}
+            />
+          ))}
         </div>
-        <div className="flex items-center gap-1">
-          <Link
-            href="/queue"
-            className="text-gold hover:bg-gold/10 text-2xs rounded-md px-2 py-1 font-semibold"
-          >
-            Manage queue
-          </Link>
-          <button
-            type="button"
-            onClick={() => setMinimized(true)}
-            className="focus-visible:ring-gold/60 rounded-md p-1.5 text-zinc-400 transition-colors hover:bg-white/10 hover:text-zinc-200 focus-visible:ring-2 focus-visible:outline-none"
-            title="Minimize simulation progress"
-            aria-label="Minimize simulation progress"
-          >
-            <Minimize2 className="h-3.5 w-3.5" strokeWidth={2} />
-          </button>
-        </div>
-      </header>
-      <div className="max-h-[40vh] space-y-2 overflow-y-auto">
-        {simulations.map((simulation) => (
-          <CompactSimulationRow
-            key={simulation.id}
-            simulation={simulation}
-            onOpen={openSimulation}
-            onCancel={cancelSimulation}
-            cancelling={cancellingIds.has(simulation.id)}
-          />
-        ))}
-      </div>
-    </section>
+      </section>
+    </NotificationDockItem>
   );
 }

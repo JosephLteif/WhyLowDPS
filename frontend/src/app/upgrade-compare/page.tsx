@@ -21,6 +21,7 @@ import {
   consumeSimReturnNotice,
   type SimReturnNotice as SimReturnNoticeType,
 } from '../lib/sim-return';
+import { registerBottomBar } from '../components/shared/NotificationDock';
 
 const UPGRADE_COMPARE_SIM_AGAIN_KEY = 'upgrade-compare';
 
@@ -771,7 +772,7 @@ export default function UpgradeComparePage() {
       <ErrorAlert message={comboError || error} />
 
       <div className="mobile-safe-bottom sticky bottom-0 z-50 -mx-4 bg-gradient-to-t from-[#111] via-[#111] to-transparent px-4 pb-4 pt-6">
-        <SimulationLaunchButton
+        <div ref={registerBottomBar}><SimulationLaunchButton
           onSubmit={handleSubmit}
           dataTour="upgrade-submit"
           submitting={submitting}
@@ -792,7 +793,7 @@ export default function UpgradeComparePage() {
           ) : (
             submitLabel
           )}
-        </SimulationLaunchButton>
+        </SimulationLaunchButton></div>
       </div>
     </div>
   );

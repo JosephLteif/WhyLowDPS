@@ -69,6 +69,6 @@ describe('RootLayout', () => {
 
     expect(screen.getByText('Login screen')).toBeInTheDocument();
     await waitFor(() => expect(window.electronAPI?.checkForUpdate).toHaveBeenCalled());
-    expect(await screen.findByText('App Update')).toBeInTheDocument();
+    expect(await screen.findByText('App update')).toBeInTheDocument();
   });
 });

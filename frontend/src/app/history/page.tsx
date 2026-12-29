@@ -36,6 +36,7 @@ import { trackSimulations, SIM_TYPE_LABELS } from '../lib/sim-tracking';
 import { getDpsMetric } from '../lib/dps-metric';
 import BestSetChanges from './BestSetChanges';
 import { decodeHistoryCharacterFilter, encodeHistoryCharacterFilter } from './utils';
+import { registerBottomBar } from '../components/shared/NotificationDock';
 
 interface JobSummary {
   id: string;
@@ -1322,7 +1323,10 @@ export default function HistoryPage() {
         </div>
       )}
       {selectedIds.size > 0 && (
-        <div className="border-border bg-surface/95 fixed bottom-4 left-1/2 z-50 flex w-[min(95vw,760px)] -translate-x-1/2 flex-wrap items-center justify-between gap-3 rounded-xl border px-4 py-3 shadow-2xl backdrop-blur">
+        <div
+          ref={registerBottomBar}
+          className="border-border bg-surface/95 fixed bottom-4 left-1/2 z-50 flex w-[min(95vw,760px)] -translate-x-1/2 flex-wrap items-center justify-between gap-3 rounded-xl border px-4 py-3 shadow-2xl backdrop-blur"
+        >
           <div className="text-sm text-zinc-200">
             {selectedIds.size} record{selectedIds.size === 1 ? '' : 's'} selected
           </div>

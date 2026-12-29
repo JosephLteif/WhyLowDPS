@@ -186,10 +186,6 @@
   padding-bottom: max(1rem, env(safe-area-inset-bottom, 0px));
 }
 
-.mobile-fixed-bottom {
-  bottom: max(0.75rem, env(safe-area-inset-bottom, 0px));
-}
-
 .mobile-page-bottom {
   padding-bottom: max(7rem, calc(6rem + env(safe-area-inset-bottom, 0px)));
 }

@@ -34,6 +34,7 @@ import {
   type SimReturnNotice as SimReturnNoticeType,
 } from '../lib/sim-return';
 import type { ResolvedItem, ResolveGearResponse } from '../lib/types';
+import { registerBottomBar } from '../components/shared/NotificationDock';
 
 const TOP_GEAR_SIM_AGAIN_KEY = 'top-gear';
 
@@ -1108,7 +1109,7 @@ export default function TopGearPage() {
           }}
         >
           <div className="pointer-events-auto bg-gradient-to-t from-[#111] via-[#111] to-transparent pt-6">
-            <SimulationLaunchButton
+            <div ref={registerBottomBar}><SimulationLaunchButton
               onSubmit={handleSubmit}
               dataTour="top-gear-submit"
               disabled={submitDisabled}
@@ -1128,7 +1129,7 @@ export default function TopGearPage() {
               ) : (
                 'Find Top Gear'
               )}
-            </SimulationLaunchButton>
+            </SimulationLaunchButton></div>
           </div>
         </div>
       </div>

@@ -56,7 +56,7 @@ describe('UpdatePrompt', () => {
 
     renderUpdatePrompt();
 
-    await screen.findByText('App Update');
+    await screen.findByText('App update');
     expect(screen.queryByRole('status')).not.toBeInTheDocument();
     await userEvent.click(screen.getByLabelText('Dismiss update prompt'));
 
@@ -73,7 +73,7 @@ describe('UpdatePrompt', () => {
     await waitFor(() => {
       expect(window.electronAPI?.checkForUpdate).toHaveBeenCalled();
     });
-    expect(screen.queryByText('App Update')).not.toBeInTheDocument();
+    expect(screen.queryByText('App update')).not.toBeInTheDocument();
   });
 
   it('does not show an update when the native updater reports the installed version', async () => {
@@ -85,6 +85,6 @@ describe('UpdatePrompt', () => {
     await waitFor(() => {
       expect(mocks.check).toHaveBeenCalled();
     });
-    expect(screen.queryByText('App Update')).not.toBeInTheDocument();
+    expect(screen.queryByText('App update')).not.toBeInTheDocument();
   });
 });

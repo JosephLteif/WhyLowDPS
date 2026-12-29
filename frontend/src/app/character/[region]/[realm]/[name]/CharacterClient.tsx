@@ -3,7 +3,7 @@
 import { useParams, useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { AlertTriangle, ChevronDown, Copy, Heart, Trash2 } from 'lucide-react';
+import { AlertTriangle, ChevronDown, Copy, Star, Trash2 } from 'lucide-react';
 import {
   API_URL,
   deleteCharacterProfile,
@@ -610,9 +610,9 @@ export default function CharacterClient() {
             {rosterWishlistHref ? (
               <Link
                 href={rosterWishlistHref}
-                className="ml-2 flex items-center gap-1.5 rounded border border-rose-400/35 bg-rose-500/15 px-3 py-1 text-xs font-bold text-rose-200 backdrop-blur-sm hover:bg-rose-500/25 active:scale-95"
+                className="ml-2 flex items-center gap-1.5 rounded border border-gold/35 bg-gold/15 px-3 py-1 text-xs font-bold text-gold backdrop-blur-sm hover:bg-gold/25 active:scale-95"
               >
-                <Heart className="h-4 w-4" strokeWidth={2} />
+                <Star className="h-4 w-4" strokeWidth={2} />
                 Open wishlist
               </Link>
             ) : null}

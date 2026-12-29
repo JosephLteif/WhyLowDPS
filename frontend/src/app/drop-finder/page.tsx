@@ -818,6 +818,7 @@ export default function DropFinderPage() {
             (level) => resolveUpgrade(item, difficulty, dungeonDiff, level, upgradeTracks).ilvl
           ),
         catalystIds,
+        dungeonDifficulty: isDungeon ? dungeonDiff : undefined,
       }),
       copy_enchants: copyEnchantsGems,
     };
@@ -831,6 +832,7 @@ export default function DropFinderPage() {
     simulationUpgradeLevels,
     autoCatalyze,
     copyEnchantsGems,
+    isDungeon,
     upgradeTracks,
     activeSpecIds,
     classId,

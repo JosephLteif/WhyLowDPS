@@ -81,7 +81,7 @@ interface TopGearSlotGroupProps {
   getWowheadUrl: (itemId: number) => string;
   getWowheadData: (item: ResolvedItem) => string;
   getDisplayIlevel?: (item: ResolvedItem) => number;
-  itemOverline?: (item: ResolvedItem) => React.ReactNode;
+  itemBadges?: (item: ResolvedItem) => React.ReactNode;
 }
 
 export default function TopGearSlotGroup({
@@ -105,7 +105,7 @@ export default function TopGearSlotGroup({
   onToggleHiddenAlternatives,
   getWowheadUrl,
   getWowheadData,
-  itemOverline,
+  itemBadges,
 }: TopGearSlotGroupProps) {
   const allSelected = alternatives.every(isItemSelected) && equipped.every(isEquippedIncluded);
   return (
@@ -163,26 +163,24 @@ export default function TopGearSlotGroup({
                 specWarning={showOffSpecWarning ? OFF_SPEC_WARNING : undefined}
                 limitWarning={hasLimitWarning?.(item) ? EMBELLISHMENT_LIMIT_WARNING : undefined}
                 dimmed={showOffSpecWarning === true}
-                overline={
-                  <>
-                    {itemOverline?.(item)}
-                    <span
-                      role="img"
-                      aria-label="Equipped"
-                      title={
-                        isEquippedIncluded(item)
-                          ? 'Equipped'
-                          : 'Equipped. Still used if the slot would be empty.'
-                      }
-                      className="self-center text-emerald-400"
-                    >
-                      <ShieldCheck
-                        className="h-[18px] w-[18px]"
-                        strokeWidth={2}
-                        aria-hidden="true"
-                      />
-                    </span>
-                  </>
+                badges={itemBadges?.(item)}
+                headerExtras={
+                  <span
+                    role="img"
+                    aria-label="Equipped"
+                    title={
+                      isEquippedIncluded(item)
+                        ? 'Equipped'
+                        : 'Equipped. Still used if the slot would be empty.'
+                    }
+                    className="shrink-0 text-emerald-400"
+                  >
+                    <ShieldCheck
+                      className="h-[18px] w-[18px]"
+                      strokeWidth={2}
+                      aria-hidden="true"
+                    />
+                  </span>
                 }
                 details={itemDetails(item)}
                 selectable
@@ -234,7 +232,7 @@ export default function TopGearSlotGroup({
                 specWarning={showOffSpecWarning ? OFF_SPEC_WARNING : undefined}
                 limitWarning={hasLimitWarning?.(item) ? EMBELLISHMENT_LIMIT_WARNING : undefined}
                 dimmed={showOffSpecWarning === true}
-                overline={itemOverline ? itemOverline(item) : undefined}
+                badges={itemBadges?.(item)}
                 details={itemDetails(item)}
                 selectable
                 showCheckbox={false}

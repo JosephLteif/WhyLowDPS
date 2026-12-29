@@ -1,4 +1,5 @@
 import ItemBadge from './shared/ItemBadge';
+import WowIcon from './shared/WowIcon';
 import { AlertTriangle, Check } from 'lucide-react';
 
 /**
@@ -52,8 +53,8 @@ interface GearItemRowProps {
   children?: React.ReactNode;
   /** Optional inline indicators shown next to the item name */
   headerExtras?: React.ReactNode;
-  /** Optional small overline shown above item name */
-  overline?: React.ReactNode;
+  /** Optional badges under the name. The details then line up with them instead of the icon. */
+  badges?: React.ReactNode;
   /** Optional indicators shown near the item icon */
   iconExtras?: React.ReactNode;
   /** Optional context menu handler (e.g. right-click item actions) */
@@ -68,15 +69,6 @@ interface GearItemRowProps {
   reverse?: boolean;
   /** Optional icon size in px */
   iconSize?: number;
-}
-
-function getIconUrl(iconName: string): string {
-  const raw = String(iconName || '').trim();
-  if (!raw) return '';
-  if (/^https?:\/\//i.test(raw)) return raw;
-  const noExt = raw.replace(/\.(jpg|jpeg|png|webp)$/i, '');
-  const base = noExt.split('/').pop() || noExt;
-  return `https://wow.zamimg.com/images/wow/icons/large/${base}.jpg`;
 }
 
 export default function GearItemRow({
@@ -96,7 +88,7 @@ export default function GearItemRow({
   wowheadData,
   children,
   headerExtras,
-  overline,
+  badges,
   iconExtras,
   onContextMenu,
   specWarning,
@@ -107,9 +99,69 @@ export default function GearItemRow({
 }: GearItemRowProps) {
   const hasLeadingControl = showCheckbox && (selectable || equipped);
   const detailsIndentClass = hasLeadingControl ? 'pl-7' : 'pl-0';
-  const mainIconUrl = getIconUrl(icon);
   const textAlignClass = reverse ? 'text-right' : '';
   const detailParts = reverse ? [...(details || [])].reverse() : details || [];
+
+  const detailsBlock =
+    detailParts.length > 0 ? (
+        <div
+          className={`min-w-0 ${badges ? '' : `basis-full pt-1 ${detailsIndentClass}`} ${dimmed ? 'opacity-75' : ''} ${
+            reverse ? 'text-right' : ''
+          }`}
+        >
+          <div className={`flex flex-wrap items-center gap-1.5 ${reverse ? 'justify-end' : ''}`}>
+            {detailParts.map((p, i) =>
+              p.kind === 'gemIcon' && p.icon ? (
+                <a
+                  key={i}
+                  href={p.href}
+                  data-wowhead={p.wowheadData}
+                  title={p.wowheadData ? undefined : p.tooltip || p.text}
+                  className={`inline-flex h-6 w-6 items-center justify-center overflow-hidden rounded border border-sky-400/40 bg-sky-500/10 ${p.color || ''}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={p.href ? (e) => e.preventDefault() : undefined}
+                >
+                  <WowIcon
+                    icon={p.icon}
+                    alt={p.text}
+                    width={24}
+                    height={24}
+                    className="h-full w-full"
+                  />
+                </a>
+              ) : p.kind === 'iconText' && p.icon ? (
+                <ItemBadge
+                  key={i}
+                  text={p.text}
+                  icon={p.icon}
+                  href={p.href}
+                  wowheadData={p.wowheadData}
+                  title={p.tooltip || p.text}
+                  variant={p.badgeVariant || 'neutral'}
+                  className={p.color || ''}
+                />
+              ) : p.kind === 'plain' ? (
+                <span
+                  key={i}
+                  className={`text-xs leading-snug ${p.color || 'text-zinc-300'}`}
+                  title={p.tooltip || p.text}
+                >
+                  {p.text}
+                </span>
+              ) : (
+                <ItemBadge
+                  key={i}
+                  text={p.text}
+                  title={p.tooltip || p.text}
+                  variant={p.badgeVariant || 'neutral'}
+                  className={p.color || ''}
+                />
+              )
+            )}
+          </div>
+        </div>
+    ) : null;
 
   const content = (
     <>
@@ -155,9 +207,9 @@ export default function GearItemRow({
             e.stopPropagation();
           }}
         >
-          {mainIconUrl ? (
-            <img
-              src={mainIconUrl}
+          {icon ? (
+            <WowIcon
+              icon={icon}
               alt={name}
               width={iconSize}
               height={iconSize}
@@ -179,9 +231,9 @@ export default function GearItemRow({
           }`}
           style={{ width: iconSize, height: iconSize }}
         >
-          {mainIconUrl ? (
-            <img
-              src={mainIconUrl}
+          {icon ? (
+            <WowIcon
+              icon={icon}
               alt={name}
               width={iconSize}
               height={iconSize}
@@ -200,14 +252,7 @@ export default function GearItemRow({
       )}
 
       {/* Name + details */}
-      <div className={`min-w-0 flex-1 ${textAlignClass}`}>
-        {overline && (
-          <div
-            className={`mb-1 flex min-w-0 max-w-full flex-wrap items-start gap-1.5 ${reverse ? 'justify-end' : ''}`}
-          >
-            {overline}
-          </div>
-        )}
+      <div className={`min-w-0 flex-1 ${badges ? 'space-y-1' : ''} ${textAlignClass}`}>
         <div className={`flex min-w-0 items-center gap-1.5 ${reverse ? 'justify-end' : ''}`}>
           <span
             className={`block min-w-0 whitespace-normal break-words text-base leading-tight ${
@@ -219,6 +264,8 @@ export default function GearItemRow({
           </span>
           {headerExtras}
         </div>
+        {badges}
+        {badges && detailsBlock}
       </div>
 
       {/* Right side: children + ilvl */}
@@ -233,74 +280,7 @@ export default function GearItemRow({
         </span>
       )}
 
-      {detailParts.length > 0 && (
-        <div
-          className={`min-w-0 basis-full pt-1 ${detailsIndentClass} ${dimmed ? 'opacity-75' : ''} ${
-            reverse ? 'text-right' : ''
-          }`}
-        >
-          <div className={`flex flex-wrap items-center gap-1.5 ${reverse ? 'justify-end' : ''}`}>
-            {detailParts.map((p, i) =>
-              p.kind === 'gemIcon' && p.icon ? (
-                (() => {
-                  const detailIconUrl = getIconUrl(p.icon);
-                  return (
-                <a
-                  key={i}
-                  href={p.href}
-                  data-wowhead={p.wowheadData}
-                  title={p.wowheadData ? undefined : p.tooltip || p.text}
-                  className={`inline-flex h-6 w-6 items-center justify-center overflow-hidden rounded border border-sky-400/40 bg-sky-500/10 ${p.color || ''}`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  onClick={p.href ? (e) => e.preventDefault() : undefined}
-                >
-                  {detailIconUrl ? (
-                    <img
-                      src={detailIconUrl}
-                      alt={p.text}
-                      width={24}
-                      height={24}
-                      className="h-full w-full"
-                    />
-                  ) : (
-                    <span className="text-2xs">?</span>
-                  )}
-                </a>
-                  );
-                })()
-              ) : p.kind === 'iconText' && p.icon ? (
-                <ItemBadge
-                  key={i}
-                  text={p.text}
-                  icon={p.icon}
-                  href={p.href}
-                  wowheadData={p.wowheadData}
-                  title={p.tooltip || p.text}
-                  variant={p.badgeVariant || 'neutral'}
-                  className={p.color || ''}
-                />
-              ) : p.kind === 'plain' ? (
-                <span
-                  key={i}
-                  className={`text-xs leading-snug ${p.color || 'text-zinc-300'}`}
-                  title={p.tooltip || p.text}
-                >
-                  {p.text}
-                </span>
-              ) : (
-                <ItemBadge
-                  key={i}
-                  text={p.text}
-                  title={p.tooltip || p.text}
-                  variant={p.badgeVariant || 'neutral'}
-                  className={p.color || ''}
-                />
-              )
-            )}
-          </div>
-        </div>
-      )}
+      {!badges && detailsBlock}
 
       {specWarning && (
         <div className={`min-w-0 basis-full pt-1 ${detailsIndentClass} ${reverse ? 'text-right' : ''}`}>

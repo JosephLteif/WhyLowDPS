@@ -10,7 +10,6 @@ const PAGE_SIZE = 10;
 
 export interface ResultListProps {
   results: TopGearResult[];
-  maxDps: number;
   baseDps: number;
   dpsError?: number;
   equippedGear?: Record<string, ResultItem>;
@@ -31,6 +30,7 @@ export interface ResultListProps {
   isResultWishlisted?: (result: TopGearResult) => boolean;
   sourceInstances?: Instance[];
   baselineTierBySlot?: Record<string, string>;
+  hideDungeonBosses?: boolean;
   showHeader?: boolean;
   showRanks?: boolean;
   isBestResult?: (result: TopGearResult, index: number) => boolean;
@@ -38,7 +38,6 @@ export interface ResultListProps {
 
 export function ResultList({
   results,
-  maxDps,
   baseDps,
   dpsError,
   equippedGear,
@@ -56,6 +55,7 @@ export function ResultList({
   isResultWishlisted,
   sourceInstances = [],
   baselineTierBySlot = {},
+  hideDungeonBosses = false,
   showHeader = true,
   showRanks = true,
   isBestResult,
@@ -86,7 +86,6 @@ export function ResultList({
               key={result.name}
               result={result}
               rank={showRanks ? pageStart + idx + 1 : undefined}
-              maxDps={maxDps}
               baseDps={baseDps}
               dpsError={dpsError}
               equippedGear={equippedGear}
@@ -120,6 +119,7 @@ export function ResultList({
               isWishlisted={isResultWishlisted ? isResultWishlisted(result) : false}
               sourceInstances={sourceInstances}
               baselineTierBySlot={baselineTierBySlot}
+              hideDungeonBosses={hideDungeonBosses}
             />
           );
         })()

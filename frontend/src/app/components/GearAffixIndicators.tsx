@@ -1,6 +1,6 @@
 'use client';
 
-import { getIconUrl } from '../lib/useItemInfo';
+import WowIcon from './shared/WowIcon';
 
 type IndicatorItem = {
   icon?: string;
@@ -50,8 +50,8 @@ export default function GearAffixIndicators({
             rel="noopener noreferrer"
             onClick={(e) => e.preventDefault()}
           >
-            <img
-              src={getIconUrl(gem.icon)}
+            <WowIcon
+              icon={gem.icon}
               alt={gem.name || 'Gem'}
               width={size}
               height={size}
@@ -90,8 +90,8 @@ export default function GearAffixIndicators({
             rel="noopener noreferrer"
             onClick={(e) => e.preventDefault()}
           >
-            <img
-              src={getIconUrl(enchant.icon)}
+            <WowIcon
+              icon={enchant.icon}
               alt={enchant.name || 'Enchant'}
               width={size}
               height={size}

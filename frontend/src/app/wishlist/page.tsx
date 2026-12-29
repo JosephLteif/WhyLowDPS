@@ -3,7 +3,6 @@
 import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Check, RotateCcw } from 'lucide-react';
 import ErrorAlert from '../components/ErrorAlert';
 import { useAuth } from '../components/AuthContext';
 import { useSimContext } from '../components/SimContext';
@@ -15,9 +14,9 @@ import {
 } from '../lib/gear-utils';
 import { sourceTypeText } from '../lib/drop-source-kinds';
 import { getRoadmapStatus, type RoadmapStatus, type RoadmapStatusResult } from '../lib/roadmap';
-import { getWowheadData, QUALITY_COLORS, useItemInfo, type ItemInfo } from '../lib/useItemInfo';
+import { QUALITY_COLORS, useItemInfo } from '../lib/useItemInfo';
 import { useWowheadTooltips } from '../lib/useWowheadTooltips';
-import type { ResolveGearResponse, ResolvedItem } from '../lib/types';
+import { SLOT_LABELS, type ResolveGearResponse, type ResolvedItem } from '../lib/types';
 import { setSimAgainState } from '../lib/sim-return';
 import { parseCharacterInfo } from '../../lib/simc-parser';
 import type { Instance } from '../drop-finder/types';
@@ -35,6 +34,7 @@ import {
   type WishlistItem,
   type WishlistOwnerSummary,
 } from '../lib/wishlist';
+import WishlistRow from './WishlistRow';
 
 type SelectedItemsMap = Record<string, string[]>;
 type BnetCharacter = {
@@ -75,60 +75,14 @@ function slotCandidates(item: WishlistItem): string[] {
 
 function groupLabel(item: WishlistItem): string {
   if (item.roadmap_source === 'owned-upgrade') return 'Crest upgrades';
-  const instance = item.instance_name || 'Unknown Instance';
-  const source = sourceTypeText(item.source_type || '') || 'Unknown Source';
-  return `${instance} - ${source}`;
+  return item.instance_name || sourceTypeText(item.source_type || '') || 'Other';
 }
 
 function slotGroupLabel(item: WishlistItem): string {
-  const slot = (item.wishlist_slot || '').trim();
-  if (slot) {
-    return slot
-      .replace(/[_-]+/g, ' ')
-      .replace(/\s+/g, ' ')
-      .replace(/\b\w/g, (c) => c.toUpperCase());
-  }
-  const first = slotCandidates(item)[0];
-  if (!first) return 'Unknown Slot';
-  return first
-    .replace(/[_-]+/g, ' ')
-    .replace(/\s+/g, ' ')
-    .replace(/\b\w/g, (c) => c.toUpperCase());
-}
-
-function iconCandidates(icon: string): string[] {
-  const clean = (icon || '').trim().replace(/\.(jpg|jpeg|png|webp)$/i, '');
-  if (!clean) return [];
-  if (/^https?:\/\//i.test(clean)) return [clean];
-  return [
-    `https://render.worldofwarcraft.com/icons/56/${clean}.jpg`,
-    `https://wow.zamimg.com/images/wow/icons/large/${clean}.jpg`,
-    `https://wow.zamimg.com/images/wow/icons/small/${clean}.jpg`,
-  ];
-}
-
-function WishlistItemIcon({ icon, name }: { icon: string; name: string }) {
-  const sources = useMemo(() => iconCandidates(icon), [icon]);
-  const [index, setIndex] = useState(0);
-
-  useEffect(() => setIndex(0), [icon]);
-
-  if (sources.length === 0) {
-    return (
-      <div className="border-border bg-surface text-2xs flex h-9 w-9 items-center justify-center rounded border text-zinc-400">
-        ?
-      </div>
-    );
-  }
-
-  return (
-    <img
-      src={sources[index]}
-      alt={name}
-      className="border-border h-9 w-9 rounded border object-cover"
-      onError={() => setIndex((previous) => Math.min(previous + 1, sources.length - 1))}
-    />
-  );
+  const slot = slotCandidates(item)[0];
+  // Rings and trinkets fit either slot, so leave out the number.
+  if (slot) return (SLOT_LABELS[slot] || slot).replace(/ \d$/, '');
+  return (item.wishlist_slot || '').replace(/[_-]+/g, ' ').trim() || 'Other';
 }
 
 async function resolveSimcInputForOwner(opts: {
@@ -150,22 +104,16 @@ async function resolveSimcInputForOwner(opts: {
   return latest?.simc_input?.trim() || opts.activeSimcInput.trim();
 }
 
-function useResolvedGear(simcInput: string): {
-  resolved: ResolveGearResponse | null;
-  loading: boolean;
-} {
+function useResolvedGear(simcInput: string): ResolveGearResponse | null {
   const [resolved, setResolved] = useState<ResolveGearResponse | null>(null);
-  const [loading, setLoading] = useState(false);
 
   useEffect(() => {
     if (simcInput.trim().length < 10) {
       setResolved(null);
-      setLoading(false);
       return;
     }
     let cancelled = false;
     setResolved(null);
-    setLoading(true);
     fetchJson<ResolveGearResponse>(`${API_URL}/api/gear/resolve`, {
       method: 'POST',
       body: JSON.stringify({ simc_input: simcInput, max_upgrade: false, catalyst: false }),
@@ -175,182 +123,26 @@ function useResolvedGear(simcInput: string): {
       })
       .catch(() => {
         if (!cancelled) setResolved(null);
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
       });
     return () => {
       cancelled = true;
     };
   }, [simcInput]);
 
-  return { resolved, loading };
+  return resolved;
 }
 
-const STATUS_LABELS: Record<RoadmapStatus, string> = {
-  to_obtain: 'To obtain',
-  ready_to_upgrade: 'Ready to upgrade',
-  complete: 'Complete',
+const STATUS_SECTIONS: Record<RoadmapStatus, { title: string; note: string }> = {
+  to_obtain: {
+    title: 'To obtain',
+    note: 'Not in your gear yet. Check an item off when you get it.',
+  },
+  ready_to_upgrade: {
+    title: 'Ready to upgrade',
+    note: 'You own these. Sim the crests in Crest Upgrades.',
+  },
+  complete: { title: 'Complete', note: 'Already in your gear, or checked off by you.' },
 };
-
-function RoadmapItemRow({
-  entry,
-  status,
-  itemInfo,
-  instances,
-  onComplete,
-  onReopen,
-  onRemove,
-}: {
-  entry: WishlistItem;
-  status: RoadmapStatusResult;
-  itemInfo?: ItemInfo;
-  instances: Instance[];
-  onComplete: () => void;
-  onReopen: () => void;
-  onRemove: () => void;
-}) {
-  const router = useRouter();
-  const itemName = itemInfo?.name || entry.name;
-  const itemIcon = itemInfo?.icon || entry.icon;
-  const itemIlvl = getWishlistItemLevel(entry);
-  const itemBonusIds =
-    entry.bonus_ids || (entry.wishlist_bonus_id ? [entry.wishlist_bonus_id] : undefined);
-  const wowheadExtra = getWowheadData(itemBonusIds, itemIlvl);
-  const sourceTags =
-    entry.roadmap_source === 'owned-upgrade'
-      ? []
-      : buildSourceTagLinks(
-          { ...entry, encounter: entry.encounter || 'Unknown Encounter' },
-          instances
-        );
-  const qualityColor = itemInfo ? QUALITY_COLORS[itemInfo.quality] || '#fff' : '#fff';
-
-  return (
-    <div className="border-border bg-surface-2 flex items-start gap-3 rounded border px-3 py-2.5">
-      {status.status === 'complete' ? (
-        <button
-          type="button"
-          onClick={entry.roadmap_completed ? onReopen : undefined}
-          aria-label={entry.roadmap_completed ? `Reopen ${itemName}` : `${itemName} is complete`}
-          className={`mt-1 flex h-5 w-5 shrink-0 items-center justify-center rounded border ${
-            entry.roadmap_completed
-              ? 'border-emerald-400/60 bg-emerald-400/80 text-black'
-              : 'border-emerald-400/40 text-emerald-300'
-          }`}
-        >
-          {entry.roadmap_completed ? (
-            <Check className="h-3 w-3" strokeWidth={2.5} aria-hidden="true" />
-          ) : (
-            <span className="text-2xs">✓</span>
-          )}
-        </button>
-      ) : (
-        <button
-          type="button"
-          onClick={onComplete}
-          aria-label={`Mark ${itemName} complete`}
-          className="mt-1 h-5 w-5 shrink-0 rounded border border-zinc-600 text-transparent transition-colors hover:border-emerald-400/60 hover:text-emerald-300"
-        >
-          <Check className="mx-auto h-3 w-3" strokeWidth={2.5} aria-hidden="true" />
-        </button>
-      )}
-
-      <WishlistItemIcon icon={itemIcon} name={itemName} />
-      <div className="min-w-0 flex-1">
-        <div className="flex flex-wrap items-center gap-2">
-          <a
-            href={`https://www.wowhead.com/item=${entry.item_id}`}
-            data-wowhead={`item=${entry.item_id}${wowheadExtra ? `&${wowheadExtra}` : ''}`}
-            target="_blank"
-            rel="noreferrer"
-            className="hover:text-gold truncate text-sm font-medium"
-            style={{ color: qualityColor }}
-          >
-            {itemName}
-          </a>
-          <span
-            className={`text-2xs rounded border px-1.5 py-0.5 font-semibold ${
-              status.status === 'complete'
-                ? 'border-emerald-400/40 bg-emerald-500/10 text-emerald-200'
-                : status.status === 'ready_to_upgrade'
-                  ? 'border-gold/40 bg-gold/10 text-gold'
-                  : 'border-amber-400/40 bg-amber-500/10 text-amber-200'
-            }`}
-          >
-            {STATUS_LABELS[status.status]}
-          </span>
-        </div>
-        <div className="text-2xs mt-1 flex flex-wrap gap-1.5 text-zinc-400">
-          {itemIlvl ? (
-            <span>
-              {entry.roadmap_source === 'owned-upgrade' && status.ownedItem
-                ? `${status.ownedItem.ilevel} → ${itemIlvl} ilvl`
-                : `${itemIlvl} ilvl`}
-            </span>
-          ) : null}
-          {entry.roadmap_source === 'owned-upgrade' ? (
-            <Link
-              href="/upgrade-compare"
-              className="border-gold/35 bg-gold/10 text-gold hover:bg-gold/20 rounded border px-1.5 py-0.5 font-semibold"
-            >
-              Crest upgrade
-            </Link>
-          ) : (
-            sourceTags.map((tag, index) => (
-              <button
-                type="button"
-                key={`${entry.roadmap_id}:src:${index}`}
-                onClick={() => router.push(tag.path)}
-                className="rounded border border-amber-400/45 bg-amber-500/10 px-1.5 py-0.5 font-semibold text-amber-200 hover:bg-amber-500/20"
-              >
-                {tag.text}
-              </button>
-            ))
-          )}
-        </div>
-      </div>
-
-      <div className="flex shrink-0 items-center gap-1">
-        {entry.roadmap_completed ? (
-          <button
-            type="button"
-            onClick={onReopen}
-            className="border-border text-2xs inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-zinc-400 hover:text-zinc-200"
-          >
-            <RotateCcw className="h-3 w-3" aria-hidden="true" />
-            Reopen
-          </button>
-        ) : null}
-        <button
-          type="button"
-          onClick={onRemove}
-          className="rounded-lg border border-red-500/20 px-2 py-1 text-xs text-red-300 hover:bg-red-500/15"
-        >
-          Remove
-        </button>
-      </div>
-    </div>
-  );
-}
-
-function buildSourceTagLinks(
-  item: WishlistItem,
-  instances: Instance[]
-): { text: string; path: string }[] {
-  const tags: { text: string; path: string }[] = [];
-  const instance = instances.find(
-    (value) => value.name.toLowerCase() === (item.instance_name || '').toLowerCase()
-  );
-  if (instance) tags.push({ text: instance.name, path: `/drop-finder?instance=${instance.id}` });
-  if (item.encounter) {
-    tags.push({
-      text: item.encounter,
-      path: `/drop-finder?encounter=${encodeURIComponent(item.encounter)}`,
-    });
-  }
-  return tags;
-}
 
 export default function WishlistPage() {
   const router = useRouter();
@@ -392,7 +184,7 @@ export default function WishlistPage() {
     selectedOwnerKey === activeCharacterOwnerKey || !!selectedOwnerSummary?.name;
   const hasSimSource = !!simcInput.trim() || !!selectedOwnerSummary?.name;
   const activeSimcInput = selectedOwnerKey === activeCharacterOwnerKey ? simcInput : '';
-  const { resolved, loading: resolvedLoading } = useResolvedGear(activeSimcInput);
+  const resolved = useResolvedGear(activeSimcInput);
 
   const itemQueries = useMemo(
     () =>
@@ -694,96 +486,80 @@ export default function WishlistPage() {
     entries: { entry: WishlistItem; status: RoadmapStatusResult }[]
   ) => {
     if (entries.length === 0) return null;
+    const { title, note } = STATUS_SECTIONS[status];
     return (
       <section key={status} className="space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h3 className="text-sm font-semibold text-zinc-100">{STATUS_LABELS[status]}</h3>
-            <p className="mt-0.5 text-xs text-zinc-400">
-              {status === 'to_obtain'
-                ? 'Targets not found in the current export.'
-                : status === 'ready_to_upgrade'
-                  ? 'Owned upgrade targets to follow; open Crest Upgrades to simulate crests.'
-                  : 'Targets already reached or manually completed.'}
-            </p>
-          </div>
+        <div>
+          <h2 className="section-title">
+            {title} <span className="font-normal text-zinc-400 tabular-nums">{entries.length}</span>
+          </h2>
+          <p className="mt-0.5 text-sm text-zinc-400">{note}</p>
         </div>
         {groupedEntries(entries).map(([group, groupItems]) => (
-          <div key={group} className={groupBy === 'instance' ? 'card space-y-2 p-3' : 'space-y-2'}>
-            <h4
-              className={
-                groupBy === 'instance'
-                  ? 'text-xs font-semibold text-zinc-400'
-                  : 'text-sm font-semibold text-zinc-300'
-              }
-            >
+          <div key={group} className="card overflow-hidden">
+            <h3 className="border-border border-b px-4 py-2.5 text-sm font-semibold text-zinc-100">
               {group}
-            </h4>
-            {groupItems.map(({ entry, status: itemStatus }) => (
-              <RoadmapItemRow
-                key={entry.roadmap_id || `${entry.item_id}:${getWishlistItemLevel(entry)}`}
-                entry={entry}
-                status={itemStatus}
-                itemInfo={itemInfoMap[entry.item_id]}
-                instances={instances}
-                onComplete={() => {
-                  if (entry.roadmap_id) {
-                    setRoadmapCompleted(entry.roadmap_id, true, selectedOwnerKey);
+            </h3>
+            <ul className="divide-border/60 divide-y">
+              {groupItems.map(({ entry, status: itemStatus }) => (
+                <WishlistRow
+                  key={entry.roadmap_id || `${entry.item_id}:${getWishlistItemLevel(entry)}`}
+                  entry={entry}
+                  status={itemStatus}
+                  itemInfo={itemInfoMap[entry.item_id]}
+                  instances={instances}
+                  slotName={groupBy === 'slot' ? undefined : slotGroupLabel(entry)}
+                  hidePlace={groupBy === 'instance'}
+                  onToggle={(completed) => {
+                    if (!entry.roadmap_id) return;
+                    setRoadmapCompleted(entry.roadmap_id, completed, selectedOwnerKey);
                     refreshWishlist();
-                  }
-                }}
-                onReopen={() => {
-                  if (entry.roadmap_id) {
-                    setRoadmapCompleted(entry.roadmap_id, false, selectedOwnerKey);
+                  }}
+                  onRemove={() => {
+                    if (entry.roadmap_id) {
+                      removeRoadmapEntry(entry.roadmap_id, selectedOwnerKey);
+                    } else {
+                      removeFromWishlist(
+                        entry.item_id,
+                        selectedOwnerKey,
+                        getWishlistItemLevel(entry)
+                      );
+                    }
                     refreshWishlist();
-                  }
-                }}
-                onRemove={() => {
-                  if (entry.roadmap_id) {
-                    removeRoadmapEntry(entry.roadmap_id, selectedOwnerKey);
-                  } else {
-                    removeFromWishlist(
-                      entry.item_id,
-                      selectedOwnerKey,
-                      getWishlistItemLevel(entry)
-                    );
-                  }
-                  refreshWishlist();
-                }}
-              />
-            ))}
+                  }}
+                />
+              ))}
+            </ul>
           </div>
         ))}
       </section>
     );
   };
 
-  const statusDataReady = activeSimcInput.trim().length >= 10 && !resolvedLoading;
-  const counts = statusDataReady
-    ? `${toObtainEntries.length} to obtain · ${readyEntries.length} ready to upgrade · ${completeEntries.length} complete`
-    : `${wishlist.length} saved item${wishlist.length === 1 ? '' : 's'}`;
-
   return (
     <div className="mobile-page-bottom space-y-6 pb-28">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div>
           <h1 className="page-title">Wishlist</h1>
-          <p className="text-sm text-zinc-400">{counts}</p>
-          <p className="mt-1 text-xs text-zinc-400">
-            Follow saved drops and owned upgrades here; use{' '}
+          <p className="text-sm text-zinc-400">
+            Items you saved in{' '}
+            <Link href="/drop-finder" className="hover:text-gold text-zinc-300 underline">
+              Drop Finder
+            </Link>{' '}
+            and{' '}
             <Link href="/upgrade-compare" className="hover:text-gold text-zinc-300 underline">
               Crest Upgrades
-            </Link>{' '}
-            when you are ready to sim crest spending.
+            </Link>
+            .
           </p>
           {selectedOwnerKey !== activeCharacterOwnerKey ? (
             <p className="mt-1 text-xs text-amber-200/80">
-              Load this character&apos;s SimC export to refresh automatic status.
+              Load this character&apos;s SimC export to see which items they already have.
             </p>
           ) : null}
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <label className="text-xs text-zinc-400" htmlFor="roadmap-character">
+          <label className="text-sm text-zinc-300" htmlFor="roadmap-character">
             Character
           </label>
           <select
@@ -801,10 +577,16 @@ export default function WishlistPage() {
           <button
             type="button"
             onClick={() => {
+              if (
+                !confirm(
+                  `Remove all ${dropEntries.length} drops from this wishlist? This can't be undone.`
+                )
+              )
+                return;
               clearDropWishlist(selectedOwnerKey);
               refreshWishlist();
             }}
-            className="rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-1.5 text-xs text-red-300 hover:bg-red-500/20"
+            className="h-10 rounded-lg bg-red-500/10 px-3 text-xs font-semibold text-red-300 transition-colors hover:bg-red-500/20 disabled:pointer-events-none disabled:opacity-50 sm:h-8"
             disabled={dropEntries.length === 0}
           >
             Clear drops
@@ -818,39 +600,42 @@ export default function WishlistPage() {
               !hasSimSource ||
               !canGenerateForSelectedOwner
             }
-            className="btn-primary px-3 py-1.5 text-xs"
+            className="btn-primary h-10 px-3 py-0 text-xs sm:h-8"
           >
-            {preparingTopGear ? 'Preparing Top Gear...' : 'Simulate drops'}
+            {preparingTopGear ? 'Preparing Top Gear…' : 'Sim drops in Top Gear'}
           </button>
         </div>
       </div>
 
       <ErrorAlert message={error} />
 
-      <div className="flex flex-wrap items-center justify-between gap-2">
+      {wishlist.length > 0 && (
         <div className="flex items-center gap-2">
-          <span className="text-xs text-zinc-400">Group by</span>
-          <div className="border-border bg-surface-2 inline-flex rounded-lg border p-0.5">
-            {(['instance', 'slot'] as const).map((mode) => (
+          <span className="text-sm text-zinc-300">Group by</span>
+          <div className="flex gap-1">
+            {(
+              [
+                ['instance', 'Dungeon/raid'],
+                ['slot', 'Slot'],
+              ] as const
+            ).map(([mode, label]) => (
               <button
                 key={mode}
                 type="button"
                 onClick={() => setGroupBy(mode)}
-                className={`rounded-md px-2 py-1 text-xs transition ${
+                aria-pressed={groupBy === mode}
+                className={`rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors ${
                   groupBy === mode
-                    ? 'bg-gold/[0.12] text-gold'
-                    : 'hover:bg-surface-3 text-zinc-300 hover:text-zinc-100'
+                    ? 'border-gold/40 bg-gold/[0.08] text-gold'
+                    : 'border-border bg-surface-2 text-zinc-300 hover:border-zinc-500 hover:text-zinc-100'
                 }`}
               >
-                {mode === 'instance' ? 'By instance' : 'By slot'}
+                {label}
               </button>
             ))}
           </div>
         </div>
-        <Link href="/drop-finder" className="hover:text-gold text-xs text-zinc-400 underline">
-          Find more gear in Drop Finder
-        </Link>
-      </div>
+      )}
 
       {wishlist.length === 0 ? (
         <div className="card p-8 text-center text-sm text-zinc-400">

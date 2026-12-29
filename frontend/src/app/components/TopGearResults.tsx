@@ -28,7 +28,7 @@ import { calculateMeaningfulDifferenceThreshold } from '../lib/result-insights';
 import { pluralize } from '../lib/result-summary';
 import { trackSimulations } from '../lib/sim-tracking';
 import { filterResultsByDropSource, type DropSourceContext } from '../lib/drop-source-priority';
-import { parseCatalystOrigins, parseDropPool, parseSkippedItemIds } from '../lib/drop-pool';
+import { isBosslessDungeonPool, parseCatalystOrigins, parseDropPool, parseSkippedItemIds } from '../lib/drop-pool';
 import DropSourcePriority from './DropSourcePriority';
 import { buildCharacterBackgroundUrl } from '../lib/profile-format';
 
@@ -201,8 +201,6 @@ export default function TopGearResults({
     downgradeSlots,
     hasGroupingData,
   } = useTopGearResults({ results, equippedGear, baseDps });
-
-  const maxDps = results.length > 0 ? results[0].dps : baseDps;
 
   const allItemQueries = useMemo(() => {
     const seen = new Set<string>();
@@ -713,6 +711,8 @@ export default function TopGearResults({
     [dropPool, skippedItems, generatedInput]
   );
 
+  const hideDungeonBosses = isBosslessDungeonPool(dropSourceContext.pool ?? null);
+
   const sourceFilteredResults = useMemo(
     () =>
       sourceFilter
@@ -861,7 +861,6 @@ export default function TopGearResults({
                   )}
                   <ResultList
                     results={group}
-                    maxDps={maxDps}
                     baseDps={baseDps}
                     dpsError={dpsError}
                     equippedGear={equippedGear}
@@ -881,6 +880,7 @@ export default function TopGearResults({
                     isResultWishlisted={enableWishlistActions ? isResultWishlisted : undefined}
                     sourceInstances={sourceInstances}
                     baselineTierBySlot={baselineTierBySlot}
+                    hideDungeonBosses={hideDungeonBosses}
                     showRanks={false}
                     isBestResult={(result) => result === sourceFilteredResults[0] && result.delta > 0}
                   />
@@ -891,7 +891,6 @@ export default function TopGearResults({
         ) : (
           <RankedResults
             results={sourceFilteredResults}
-            maxDps={maxDps}
             baseDps={baseDps}
             dpsError={dpsError}
             equippedGear={equippedGear}
@@ -911,6 +910,7 @@ export default function TopGearResults({
             isResultWishlisted={enableWishlistActions ? isResultWishlisted : undefined}
             sourceInstances={sourceInstances}
             baselineTierBySlot={baselineTierBySlot}
+            hideDungeonBosses={hideDungeonBosses}
           />
         )}
       </CollapsibleSection>
@@ -976,6 +976,7 @@ export default function TopGearResults({
               framed={false}
               comparisonMode="result"
               sourceInstances={sourceInstances}
+              hideDungeonBosses={hideDungeonBosses}
             />
           </div>
         </CollapsibleSection>

@@ -1,3 +1,4 @@
+import WowIcon from './shared/WowIcon';
 import Link from 'next/link';
 import { ArrowDown, ArrowUp, Check, ClipboardList, Plus, X } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
@@ -403,8 +404,8 @@ export default function UpgradePlan({
                     >
                       <Check className="h-3 w-3" strokeWidth={2.5} aria-hidden="true" />
                     </button>
-                    <img
-                      src={getIconUrl(info?.icon || 'inv_misc_questionmark')}
+                    <WowIcon
+                      icon={info?.icon || 'inv_misc_questionmark'}
                       alt=""
                       className="mt-0.5 h-8 w-8 shrink-0 rounded ring-1 ring-white/10"
                       loading="lazy"

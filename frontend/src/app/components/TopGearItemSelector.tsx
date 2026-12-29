@@ -1,5 +1,6 @@
 'use client';
 
+import ItemFactBadges from './shared/ItemFactBadges';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Plus } from 'lucide-react';
 import { API_URL, fetchJsonCached } from '../lib/api';
@@ -195,17 +196,6 @@ function normalizeEmbellishmentName(value?: string | null): string {
     .replace(/\s*\((quality|rank|q)\s*\d+\)\s*$/i, '')
     .replace(/\s*\(\d+\)\s*$/i, '')
     .replace(/[^a-z0-9]/g, '');
-}
-
-function upgradeTierTagColor(label: string): string {
-  const targetTier = label.split('->').pop()?.trim().toLowerCase() || label.toLowerCase();
-  if (targetTier.includes('myth')) return '!border-orange-300/80 !text-orange-100';
-  if (targetTier.includes('hero')) return '!border-teal-300/80 !text-teal-100';
-  if (targetTier.includes('champion')) return '!border-emerald-300/80 !text-emerald-100';
-  if (targetTier.includes('veteran')) return '!border-sky-300/80 !text-sky-100';
-  if (targetTier.includes('adventurer')) return '!border-lime-300/80 !text-lime-100';
-  if (targetTier.includes('explorer')) return '!border-zinc-300/80 !text-zinc-100';
-  return '!border-teal-300/80 !text-teal-100';
 }
 
 function parseUpgradeLabel(value: string): {
@@ -1976,7 +1966,7 @@ export default function TopGearItemSelector({
               ? `spell=${effectiveEnchantId}`
               : undefined,
         tooltip: enchantName,
-        color: 'text-emerald-400/80',
+        color: 'text-emerald-200',
       });
     } else if (effectiveEnchantId > 0) {
       parts.push({
@@ -1987,7 +1977,7 @@ export default function TopGearItemSelector({
         href: `https://www.wowhead.com/spell=${effectiveEnchantId}`,
         wowheadData: `spell=${effectiveEnchantId}`,
         tooltip: 'Enchant',
-        color: 'text-emerald-400/80',
+        color: 'text-emerald-200',
       });
     }
     if (embellishmentName) {
@@ -2067,29 +2057,13 @@ export default function TopGearItemSelector({
     [resolved.character.class_name, enchantAvailabilityBySlot, embellishmentOptionsByItem, specName]
   );
 
-  const itemOverline = useCallback(
-    (item: ResolvedItem): React.ReactNode => {
-      const displayedIlevel = Number(item.ilevel || 0);
-      const trackLabel = parseUpgradeLabel(item.upgrade || '').segments.at(-1) || '';
-      return (
-        <>
-          {displayedIlevel > 0 ? (
-            <span className="rounded border border-zinc-400/40 bg-zinc-500/10 px-2 py-0.5 text-xs font-semibold leading-none text-zinc-200/90">
-              iLvl {displayedIlevel}
-            </span>
-          ) : null}
-          {trackLabel ? (
-            <span
-              className={`rounded border px-2 py-0.5 text-xs font-semibold leading-none ${upgradeTierTagColor(
-                trackLabel
-              )}`}
-            >
-              {trackLabel}
-            </span>
-          ) : null}
-        </>
-      );
-    },
+  const itemBadges = useCallback(
+    (item: ResolvedItem): React.ReactNode => (
+      <ItemFactBadges
+        ilevel={Number(item.ilevel || 0)}
+        track={parseUpgradeLabel(item.upgrade || '').segments.at(-1)}
+      />
+    ),
     []
   );
 
@@ -2427,7 +2401,7 @@ export default function TopGearItemSelector({
               }))
             }
             itemDetails={itemDetails}
-            itemOverline={itemOverline}
+            itemBadges={itemBadges}
             hasLimitWarning={hasEmbellishmentLimitWarning}
             isItemSelected={(item) => {
               const identity = makeIdentity(item);

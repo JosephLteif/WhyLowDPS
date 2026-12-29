@@ -1,4 +1,5 @@
-import type { CSSProperties } from 'react';
+import WowIcon from '../shared/WowIcon';
+import { Star } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ResultItem, TopGearResult } from '../../lib/types';
 import { specDisplayName } from '../../lib/types';
@@ -8,8 +9,6 @@ import type { Instance } from '../../drop-finder/types';
 import { calculateAverageIlevel } from '../../lib/ilevel';
 import {
   formatUpgradePreviewLabel,
-  labelsEqual,
-  parseUpgradeTierLevel,
 } from '../../lib/upgrade-preview';
 import { readUsedTraits } from '../../lib/expansion-traits';
 import { boostDelta, findAppliedBoost } from '../../lib/itemBoosts';
@@ -18,6 +17,7 @@ import ExpansionTraitBadges from './ExpansionTraitBadges';
 import ItemTag from './ItemTag';
 import { useDpsMetric } from '../DpsMetricContext';
 import { MeaningfulDifferenceIndicator } from '../ResultInsights';
+import { ROW_GRID, ROW_NUMBERS_GRID } from './rowGrid';
 import {
   AUGMENT_RUNE_OPTIONS,
   FLASK_OPTIONS,
@@ -26,62 +26,6 @@ import {
   POTION_OPTIONS,
   TEMP_ENCHANT_OPTIONS,
 } from '../../lib/sim-options-catalog';
-
-function normalizeTierToken(input?: string): string | null {
-  const normalized = String(input || '')
-    .trim()
-    .toLowerCase();
-  if (!normalized) return null;
-  if (normalized.startsWith('explorer')) return 'Exp';
-  if (normalized.startsWith('adventurer')) return 'Adv';
-  if (normalized.startsWith('veteran')) return 'Vet';
-  if (normalized.startsWith('champion')) return 'Champ';
-  if (normalized.startsWith('hero')) return 'Hero';
-  if (normalized.startsWith('myth')) return 'Myth';
-  return null;
-}
-
-function shortTierFromItem(item?: {
-  upgrade?: string;
-  tag?: string;
-  source_type?: string;
-}): string | null {
-  if (!item) return null;
-  const upgradeRaw = String(item.upgrade || '').trim();
-  if (upgradeRaw) {
-    const tokens = upgradeRaw.replace(/[_-]+/g, ' ').split(/\s+/);
-    for (const token of tokens) {
-      const mapped = normalizeTierToken(token);
-      if (mapped) return mapped;
-    }
-    const rankMatch = upgradeRaw.match(/(\d+)\s*\/\s*(\d+)/);
-    if (rankMatch) {
-      const level = Number(rankMatch[1]);
-      const max = Number(rankMatch[2]);
-      if (max >= 6) {
-        if (level <= 2) return 'Vet';
-        if (level <= 4) return 'Champ';
-        return 'Hero';
-      }
-    }
-  }
-  const tagTier = normalizeTierToken(item.tag);
-  if (tagTier) return tagTier;
-  const sourceType = String(item.source_type || '').toLowerCase();
-  for (const tierKey of ['explorer', 'adventurer', 'veteran', 'champion', 'hero', 'myth']) {
-    if (sourceType.includes(tierKey)) {
-      return normalizeTierToken(tierKey);
-    }
-  }
-  const tagRaw = String(item.tag || '').toLowerCase();
-  if (tagRaw.includes('myth')) return 'Myth';
-  if (tagRaw.includes('hero')) return 'Hero';
-  if (tagRaw.includes('champ')) return 'Champ';
-  if (tagRaw.includes('veteran')) return 'Vet';
-  if (tagRaw.includes('adventurer')) return 'Adv';
-  if (tagRaw.includes('explorer')) return 'Exp';
-  return null;
-}
 
 function extractTierLevelLabel(item?: {
   upgrade?: string;
@@ -104,42 +48,6 @@ function extractTierLevelLabel(item?: {
   return '';
 }
 
-function trackTagClass(label?: string): string {
-  const tier = String(label || '').toLowerCase();
-  if (tier.includes('myth')) return 'border-orange-400/55 bg-orange-500/15 text-orange-200';
-  if (tier.includes('hero')) return 'border-teal-400/45 bg-teal-500/12 text-teal-200';
-  if (tier.includes('champ')) return 'border-emerald-400/45 bg-emerald-500/12 text-emerald-200';
-  if (tier.includes('vet')) return 'border-sky-400/45 bg-sky-500/12 text-sky-200';
-  if (tier.includes('adv')) return 'border-lime-400/45 bg-lime-500/12 text-lime-200';
-  if (tier.includes('exp')) return 'border-zinc-400/45 bg-zinc-500/12 text-zinc-200';
-  return 'border-zinc-400/40 bg-zinc-500/10 text-zinc-200/90';
-}
-
-function tierColor(label: string): string {
-  const tier = label.trim().toLowerCase();
-  if (tier.includes('myth')) return 'rgba(249, 115, 22, 0.35)';
-  if (tier.includes('hero')) return 'rgba(56, 189, 248, 0.32)';
-  if (tier.includes('champ')) return 'rgba(16, 185, 129, 0.32)';
-  if (tier.includes('vet')) return 'rgba(34, 211, 238, 0.30)';
-  if (tier.includes('adv')) return 'rgba(132, 204, 22, 0.30)';
-  if (tier.includes('exp')) return 'rgba(113, 113, 122, 0.30)';
-  return 'rgba(20, 184, 166, 0.28)';
-}
-
-function tierTransitionStyle(label: string): CSSProperties | undefined {
-  const segments = label
-    .split(/\s*->\s*/)
-    .map((segment) => segment.trim())
-    .filter(Boolean);
-  if (segments.length < 2) return undefined;
-  const from = segments[segments.length - 2];
-  const to = segments[segments.length - 1];
-  if (labelsEqual(from, to)) return undefined;
-  return {
-    backgroundImage: `linear-gradient(90deg, ${tierColor(from)} 0%, ${tierColor(from)} 50%, ${tierColor(to)} 50%, ${tierColor(to)} 100%)`,
-  };
-}
-
 function dropBaselineKey(item: ResultItem): string {
   const slot = String(item.slot || '').toLowerCase();
   const itemId = Number(item.item_id || 0);
@@ -158,7 +66,6 @@ function dropBaselineKey(item: ResultItem): string {
 interface ResultRowProps {
   result: TopGearResult;
   rank?: number;
-  maxDps: number;
   baseDps: number;
   dpsError?: number;
   equippedGear?: Record<string, ResultItem>;
@@ -181,6 +88,8 @@ interface ResultRowProps {
   wishlistButtonDisabled?: boolean;
   sourceInstances?: Instance[];
   baselineTierBySlot?: Record<string, string>;
+  /** For Mythic+, where any boss can be the source. */
+  hideDungeonBosses?: boolean;
 }
 
 const CONSUMABLE_OPTION_BY_TOKEN: Record<string, OptionEntry> = Object.fromEntries(
@@ -233,7 +142,6 @@ function consumableLabelFromToken(token: string, fallbackCategory: string): stri
 export default function ResultRow({
   result,
   rank,
-  maxDps,
   baseDps,
   dpsError,
   equippedGear,
@@ -256,11 +164,11 @@ export default function ResultRow({
   wishlistButtonDisabled = false,
   sourceInstances = [],
   baselineTierBySlot = {},
+  hideDungeonBosses = false,
 }: ResultRowProps) {
-  const { percentDigits } = useDpsMetric();
+  const { label: dpsLabel, percentDigits } = useDpsMetric();
   const [contextMenu, setContextMenu] = useState<{ x: number; y: number } | null>(null);
   const contextMenuRef = useRef<HTMLDivElement | null>(null);
-  const barWidth = maxDps > 0 ? (result.dps / maxDps) * 100 : 0;
   const isEquipped = result.items.length === 0 || result.name.startsWith('Currently Equipped');
   const hasTalentBuild = !!result.talent_build;
 
@@ -346,13 +254,10 @@ export default function ResultRow({
     const bySlot: Record<
       string,
       {
-        upgradeState: 'upgrade' | 'downgrade' | null;
-        ilevelTagText?: string;
+        ilevel: number;
+        ilevelChange: number;
         tierText?: string;
-        tierClassName?: string;
-        tierStyle?: CSSProperties;
         ilevelTooltip?: string;
-        ilevelHighlightClass?: string;
         gemChanged: boolean;
         enchantChanged: boolean;
       }
@@ -361,7 +266,6 @@ export default function ResultRow({
       const equipped = equippedGear?.[it.slot];
       const currentIlevel = Number(equipped?.ilevel || 0);
       const nextIlevel = Number(it.ilevel || 0);
-      const nextTier = shortTierFromItem(it);
       const currentGem = Number(equipped?.gem_id || 0);
       const nextGem = Number(it.gem_id || 0);
       const currentEnchant = Number(equipped?.enchant_id || 0);
@@ -377,15 +281,7 @@ export default function ResultRow({
         Number(it.upgrade_levels || 0) > 0 || hasUpgradeCosts || inferredNeedsUpgrade;
 
       const ilvlChanged = currentIlevel > 0 && nextIlevel !== currentIlevel;
-      const upgradeState: 'upgrade' | 'downgrade' | null = needsUpgradeAction
-        ? 'upgrade'
-        : ilvlChanged
-          ? nextIlevel > currentIlevel
-            ? 'upgrade'
-            : 'downgrade'
-          : null;
-
-      const tierText = formatUpgradePreviewLabel({
+      const trackSteps = formatUpgradePreviewLabel({
         upgradeLabel: String(it.upgrade || '') || extractTierLevelLabel(it) || '',
         equippedUpgradeLabel: String(equipped?.upgrade || ''),
         equippedTierLevelLabel: extractTierLevelLabel(equipped) || baselineTierBySlot[it.slot] || '',
@@ -395,31 +291,21 @@ export default function ResultRow({
         upgradeLevels: Number(it.upgrade_levels || 0),
         boostIlevelDelta: boostDelta(findAppliedBoost(it, itemBoosts)),
       });
-      const nextTierLevel = parseUpgradeTierLevel(tierText.split(/\s*->\s*/).pop() || '');
+      // Only an upgrade of the item you wear has a real step before it. For other items the first
+      // step can be a guess from the item levels.
+      const isWornItem = !!equipped && Number(equipped.item_id) === Number(it.item_id);
+      const tierText = isWornItem ? trackSteps : trackSteps.split(/\s*->\s*/).pop() || '';
 
       bySlot[it.slot] = {
-        upgradeState,
-        ilevelTagText:
-          nextIlevel > 0
-            ? currentIlevel > 0
-              ? `iLvl ${currentIlevel} -> ${nextIlevel}`
-              : `iLvl ${nextIlevel}`
-            : undefined,
+        ilevel: nextIlevel,
+        ilevelChange: ilvlChanged && nextIlevel > 0 ? nextIlevel - currentIlevel : 0,
         tierText,
-        tierClassName: trackTagClass((nextTierLevel?.tier || nextTier || '').toString()),
-        tierStyle: tierTransitionStyle(tierText),
         ilevelTooltip:
           ilvlChanged || needsUpgradeAction
             ? inferredNeedsUpgrade && baselineDropIlevel > 0
               ? `${it.slot}: drop iLvl ${baselineDropIlevel} -> ${nextIlevel}`
               : `${it.slot}: ${currentIlevel || 0} -> ${nextIlevel}`
             : undefined,
-        ilevelHighlightClass:
-          upgradeState === 'upgrade'
-            ? 'bg-emerald-500/12 text-emerald-300'
-            : upgradeState === 'downgrade'
-              ? 'bg-red-500/12 text-red-300'
-              : 'text-zinc-300',
         gemChanged: nextGem !== currentGem && nextGem > 0,
         enchantChanged: nextEnchant !== currentEnchant && nextEnchant > 0,
       };
@@ -481,7 +367,7 @@ export default function ResultRow({
               rel="noopener noreferrer"
               onClick={(e) => e.preventDefault()}
             >
-              <img src={getIconUrl(meta.icon)} alt="" className="h-3 w-3 rounded-sm opacity-80" />
+              <WowIcon icon={meta.icon} alt="" className="h-3 w-3 rounded-sm opacity-80" />
               <span className="tabular-nums">{amount}</span>
             </a>
           );
@@ -518,6 +404,95 @@ export default function ResultRow({
     };
   }, [contextMenu]);
 
+  const consumableList = (
+    <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+      {consumableBadges.map(({ category, token }) => {
+        const opt = CONSUMABLE_OPTION_BY_TOKEN[token];
+        const label = consumableLabelFromToken(token, category);
+        const icon = opt?.icon
+          ? getIconUrl(opt.icon) ||
+            `https://wow.zamimg.com/images/wow/icons/small/${opt.icon}.jpg`
+          : '';
+        const itemId = Number(opt?.itemId || 0);
+        const tier =
+          consumableTierFromLabel(label) || consumableTierFromOption(token);
+        const tierLabel =
+          tier >= 3 ? 'Gold' : tier === 2 ? 'Silver' : tier === 1 ? 'Bronze' : '';
+        const showTierSquare = tier > 0;
+        return (
+          <a
+            key={`${category}:${token}`}
+            className="inline-flex items-center gap-1.5 rounded border border-gold/25 bg-gold/[0.07] px-1.5 py-0.5 text-xs text-gold/90"
+            title={`${category}: ${label}`}
+            data-wowhead={itemId > 0 ? `item=${itemId}` : undefined}
+            href={
+              itemId > 0 ? `https://www.wowhead.com/item=${itemId}` : undefined
+            }
+            onClick={(e) => e.preventDefault()}
+          >
+            {icon ? (
+              <img src={icon} alt="" className="h-3.5 w-3.5 rounded-[2px]" />
+            ) : null}
+            <span className="text-gold/85">
+              {label.replace(/\s*\((Gold|Silver|Bronze)\)\s*$/i, '')}
+            </span>
+            {showTierSquare ? (
+              tier === 1 ? (
+                <span
+                  className={`inline-flex h-3 w-3 items-center justify-center rounded-[2px] border ${consumableCheckClass()}`}
+                >
+                  <span className="h-1.5 w-1.5 rounded-[1px] bg-black/70" />
+                </span>
+              ) : (
+                <span
+                  className={`h-3 w-3 rounded-[2px] border ${consumableTierSquareClass(tierLabel)}`}
+                />
+              )
+            ) : null}
+          </a>
+        );
+      })}
+    </div>
+  );
+
+  // Your own gear splits the list: gains above it, losses below it.
+  if (isEquipped) {
+    return (
+      <div
+        onClick={onSelect}
+        className={`cursor-pointer rounded-xl px-3 py-2.5 transition-colors hover:bg-white/[0.04] ${
+          isSelected ? 'bg-emerald-500/[0.04] ring-1 ring-emerald-500/50' : ''
+        }`}
+      >
+        <div className="flex min-w-0 items-center gap-2.5">
+          {rank != null && (
+            <span className="w-6 shrink-0 text-center text-sm text-zinc-300 tabular-nums">{rank}</span>
+          )}
+          <span aria-hidden="true" className="h-px min-w-3 flex-1 bg-zinc-700" />
+          <div className="flex min-w-0 flex-wrap items-center justify-center gap-x-3 gap-y-1 text-sm">
+            <span className="font-semibold text-zinc-100">Current gear</span>
+            {talentBadge}
+            <span className="text-zinc-300 tabular-nums">
+              {Math.round(result.dps).toLocaleString()} {dpsLabel}
+            </span>
+            {baseAvgIlevel > 0 && (
+              <span className="text-zinc-400 tabular-nums">
+                iLvl {(baseAvgIlevel + ilvlGain).toFixed(2)}
+              </span>
+            )}
+          </div>
+          <span aria-hidden="true" className="h-px min-w-3 flex-1 bg-zinc-700" />
+        </div>
+        <div className="flex flex-wrap items-center justify-center gap-1.5">
+          {consumableBadges.length > 0 && consumableList}
+          <ExpansionTraitBadges traits={result.expansion_traits} />
+        </div>
+      </div>
+    );
+  }
+
+  const wishlistLabel = isWishlisted ? 'Remove from wishlist' : 'Add to wishlist';
+
   return (
     <div
       onClick={onSelect}
@@ -531,19 +506,13 @@ export default function ResultRow({
           ? 'bg-emerald-500/[0.04] ring-1 ring-emerald-500/50'
           : isBest
             ? `ring-1 ring-gold/30 ${isSelected ? 'bg-gold/[0.05]' : 'bg-transparent'}`
-            : isEquipped
-              ? 'ring-1 ring-white/5'
-              : ''
+            : ''
       }`}
     >
-      <div
-        className="absolute inset-y-0 left-0 bg-white/[0.03]"
-        style={{ width: `${barWidth}%` }}
-      />
-      <div className="relative grid min-w-0 gap-2 px-3 py-2 xl:grid-cols-[minmax(0,1fr)_35.25rem] xl:items-center xl:gap-x-6">
+      <div className={`${ROW_GRID} relative gap-2 px-3 py-2`}>
         <div className="flex min-w-0 items-start gap-2.5">
           {rank != null && (
-            <span className="w-6 shrink-0 text-right text-sm tabular-nums text-zinc-300">
+            <span className="flex h-12 w-6 shrink-0 items-center justify-center text-sm tabular-nums text-zinc-300">
               {rank}
             </span>
           )}
@@ -552,7 +521,7 @@ export default function ResultRow({
             {(() => {
               const hasChangedItems = changedItems.length > 0;
 
-            if (isEquipped || hasConsumableOnlyEquippedRow || hasTraitOnlyRow) {
+            if (hasConsumableOnlyEquippedRow || hasTraitOnlyRow) {
               return (
                 <div className="flex min-w-0 flex-wrap items-center gap-2">
                   <span className="text-base font-semibold text-zinc-100">
@@ -560,56 +529,7 @@ export default function ResultRow({
                   </span>
                   {talentBadge}
                   {consumableBadges.length > 0 ? (
-                    <div className="basis-full pt-0.5">
-                      <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-                        {consumableBadges.map(({ category, token }) => {
-                          const opt = CONSUMABLE_OPTION_BY_TOKEN[token];
-                          const label = consumableLabelFromToken(token, category);
-                          const icon = opt?.icon
-                            ? getIconUrl(opt.icon) ||
-                              `https://wow.zamimg.com/images/wow/icons/small/${opt.icon}.jpg`
-                            : '';
-                          const itemId = Number(opt?.itemId || 0);
-                          const tier =
-                            consumableTierFromLabel(label) || consumableTierFromOption(token);
-                          const tierLabel =
-                            tier >= 3 ? 'Gold' : tier === 2 ? 'Silver' : tier === 1 ? 'Bronze' : '';
-                          const showTierSquare = tier > 0;
-                          return (
-                            <a
-                              key={`${category}:${token}`}
-                              className="inline-flex items-center gap-1.5 rounded border border-gold/25 bg-gold/[0.07] px-1.5 py-0.5 text-xs text-gold/90"
-                              title={`${category}: ${label}`}
-                              data-wowhead={itemId > 0 ? `item=${itemId}` : undefined}
-                              href={
-                                itemId > 0 ? `https://www.wowhead.com/item=${itemId}` : undefined
-                              }
-                              onClick={(e) => e.preventDefault()}
-                            >
-                              {icon ? (
-                                <img src={icon} alt="" className="h-3.5 w-3.5 rounded-[2px]" />
-                              ) : null}
-                              <span className="text-gold/85">
-                                {label.replace(/\s*\((Gold|Silver|Bronze)\)\s*$/i, '')}
-                              </span>
-                              {showTierSquare ? (
-                                tier === 1 ? (
-                                  <span
-                                    className={`inline-flex h-3 w-3 items-center justify-center rounded-[2px] border ${consumableCheckClass()}`}
-                                  >
-                                    <span className="h-1.5 w-1.5 rounded-[1px] bg-black/70" />
-                                  </span>
-                                ) : (
-                                  <span
-                                    className={`h-3 w-3 rounded-[2px] border ${consumableTierSquareClass(tierLabel)}`}
-                                  />
-                                )
-                              ) : null}
-                            </a>
-                          );
-                        })}
-                      </div>
-                    </div>
+                    <div className="basis-full pt-0.5">{consumableList}</div>
                   ) : null}
                 </div>
               );
@@ -631,16 +551,14 @@ export default function ResultRow({
                         info={it.item_id > 0 ? itemInfoMap[it.item_id] : undefined}
                         enchant={it.enchant_id ? enchantInfoMap[it.enchant_id] : undefined}
                         gem={it.gem_id ? gemInfoMap[it.gem_id] : undefined}
-                        upgradeState={state?.upgradeState}
-                        ilevelTagText={state?.ilevelTagText}
+                        ilevel={state?.ilevel}
+                        ilevelChange={state?.ilevelChange}
                         tierText={state?.tierText}
-                        tierClassName={state?.tierClassName}
-                        tierStyle={state?.tierStyle}
                         ilevelTooltip={state?.ilevelTooltip}
-                        ilevelHighlightClass={state?.ilevelHighlightClass}
                         gemChanged={state?.gemChanged}
                         enchantChanged={state?.enchantChanged}
                         sourceInstances={sourceInstances}
+                        hideDungeonBosses={hideDungeonBosses}
                       />
                     );
                   })()
@@ -648,54 +566,7 @@ export default function ResultRow({
                 {costsDisplay}
                 {talentBadge}
                 {consumableBadges.length > 0 ? (
-                  <div className="basis-full pt-0.5">
-                    <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-                      {consumableBadges.map(({ category, token }) => {
-                        const opt = CONSUMABLE_OPTION_BY_TOKEN[token];
-                        const label = consumableLabelFromToken(token, category);
-                        const icon = opt?.icon
-                          ? getIconUrl(opt.icon) ||
-                            `https://wow.zamimg.com/images/wow/icons/small/${opt.icon}.jpg`
-                          : '';
-                        const itemId = Number(opt?.itemId || 0);
-                        const tier =
-                          consumableTierFromLabel(label) || consumableTierFromOption(token);
-                        const tierLabel =
-                          tier >= 3 ? 'Gold' : tier === 2 ? 'Silver' : tier === 1 ? 'Bronze' : '';
-                        const showTierSquare = tier > 0;
-                        return (
-                          <a
-                            key={`${category}:${token}`}
-                            className="inline-flex items-center gap-1.5 rounded border border-gold/25 bg-gold/[0.07] px-1.5 py-0.5 text-xs text-gold/90"
-                            title={`${category}: ${label}`}
-                            data-wowhead={itemId > 0 ? `item=${itemId}` : undefined}
-                            href={itemId > 0 ? `https://www.wowhead.com/item=${itemId}` : undefined}
-                            onClick={(e) => e.preventDefault()}
-                          >
-                            {icon ? (
-                              <img src={icon} alt="" className="h-3.5 w-3.5 rounded-[2px]" />
-                            ) : null}
-                            <span className="text-gold/85">
-                              {label.replace(/\s*\((Gold|Silver|Bronze)\)\s*$/i, '')}
-                            </span>
-                            {showTierSquare ? (
-                              tier === 1 ? (
-                                <span
-                                  className={`inline-flex h-3 w-3 items-center justify-center rounded-[2px] border ${consumableCheckClass()}`}
-                                >
-                                  <span className="h-1.5 w-1.5 rounded-[1px] bg-black/70" />
-                                </span>
-                              ) : (
-                                <span
-                                  className={`h-3 w-3 rounded-[2px] border ${consumableTierSquareClass(tierLabel)}`}
-                                />
-                              )
-                            ) : null}
-                          </a>
-                        );
-                      })}
-                    </div>
-                  </div>
+                  <div className="basis-full pt-0.5">{consumableList}</div>
                 ) : consumableSetLabel ? (
                   <div className="basis-full pt-0.5">
                     <span className="rounded bg-gold/10 px-2 py-0.5 text-xs text-gold">
@@ -707,35 +578,30 @@ export default function ResultRow({
             );
             })()}
             <ExpansionTraitBadges traits={result.expansion_traits} />
-            {isBest && (
-              <span className="mt-1 inline-flex rounded bg-gold/10 px-2 py-0.5 text-xs font-semibold text-gold">
-                Best
-              </span>
-            )}
           </div>
         </div>
-        <div className="grid min-w-0 grid-cols-3 gap-3 xl:grid-cols-[8rem_5rem_7rem_13rem]">
+        <div className={ROW_NUMBERS_GRID}>
           <span
             className={`flex min-w-0 flex-wrap items-center justify-start gap-x-1.5 text-sm tabular-nums xl:justify-end xl:text-base ${
-              !isEquipped && result.delta > 0
+              result.delta > 0
                 ? 'text-emerald-400'
-                : !isEquipped && result.delta < 0
+                : result.delta < 0
                   ? 'text-red-400'
                   : 'text-zinc-400'
             }`}
           >
             <span>
-              {!isEquipped && result.delta !== 0
+              {result.delta !== 0
                 ? (result.delta > 0 ? '+' : '') + Math.round(result.delta).toLocaleString()
                 : '-'}
             </span>
-            {!isEquipped && result.delta !== 0 && baseDps > 0 && (
+            {result.delta !== 0 && baseDps > 0 && (
               <span className="text-2xs opacity-85">
                 ({result.delta > 0 ? '+' : ''}
                 {((result.delta / baseDps) * 100).toFixed(percentDigits)}%)
               </span>
             )}
-            {!isEquipped && result.delta !== 0 && (
+            {result.delta !== 0 && (
               <MeaningfulDifferenceIndicator
                 delta={result.delta}
                 dpsError={dpsError}
@@ -747,7 +613,7 @@ export default function ResultRow({
             {Math.round(result.dps).toLocaleString()}
           </span>
           <div className="flex min-w-0 flex-col items-start gap-0.5 xl:items-end">
-            <span className="text-xs tabular-nums text-zinc-200 xl:text-sm">
+            <span className="text-sm tabular-nums text-zinc-200 xl:text-base">
               {(baseAvgIlevel + ilvlGain).toFixed(2)}
               {ilvlGain !== 0 && (
                 <span
@@ -761,8 +627,8 @@ export default function ResultRow({
               )}
             </span>
           </div>
-          <div className="col-span-3 flex items-center justify-end gap-2 xl:col-span-1">
-            {onAddToWishlist && !isEquipped && (
+          <div className="col-span-3 flex items-center justify-end gap-2 xl:col-span-1 xl:self-center">
+            {onAddToWishlist && (
               <button
                 type="button"
                 onClick={(e) => {
@@ -771,9 +637,19 @@ export default function ResultRow({
                   onAddToWishlist();
                 }}
                 disabled={wishlistButtonDisabled}
-                className="btn-sm px-2.5 py-1"
+                title={wishlistLabel}
+                aria-label={wishlistLabel}
+                className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg transition-colors disabled:opacity-60 ${
+                  isWishlisted
+                    ? 'text-gold hover:bg-gold/15'
+                    : 'text-zinc-400 hover:bg-white/10 hover:text-zinc-200'
+                }`}
               >
-                {isWishlisted ? 'Remove from wishlist' : 'Add to wishlist'}
+                <Star
+                  className="h-[18px] w-[18px]"
+                  fill={isWishlisted ? 'currentColor' : 'none'}
+                  strokeWidth={1.6}
+                />
               </button>
             )}
             {onLoadExactStats && exactStatsStatus !== 'same_base' && (
@@ -786,7 +662,7 @@ export default function ResultRow({
                 }}
                 disabled={exactStatsButtonDisabled}
                 title={exactStatsLabel}
-                className="btn-sm px-2.5 py-1 disabled:cursor-wait"
+                className="btn-sm w-28 px-2 disabled:cursor-wait"
               >
                 {exactStatsButtonLabel || 'Stats sim'}
               </button>
@@ -797,11 +673,11 @@ export default function ResultRow({
       {contextMenu && (
         <div
           ref={contextMenuRef}
-          className="fixed z-40 flex min-w-40 flex-col gap-1 rounded-lg border border-border bg-surface-2 p-1.5 shadow-xl"
+          className="select-menu fixed z-40 min-w-44 text-xs"
           style={{ left: contextMenu.x, top: contextMenu.y }}
           onClick={(e) => e.stopPropagation()}
         >
-          {onAddToWishlist && !isEquipped && (
+          {onAddToWishlist && (
             <button
               type="button"
               onClick={() => {
@@ -809,9 +685,9 @@ export default function ResultRow({
                 setContextMenu(null);
               }}
               disabled={wishlistButtonDisabled}
-              className="rounded-lg px-2 py-1 text-left text-xs font-medium text-zinc-200 transition-colors hover:bg-zinc-500/20 disabled:opacity-60"
+              className="select-option disabled:opacity-60"
             >
-              {isWishlisted ? 'Remove from wishlist' : 'Add to wishlist'}
+              {wishlistLabel}
             </button>
           )}
           {onLoadExactStats && exactStatsStatus !== 'same_base' && (
@@ -822,7 +698,7 @@ export default function ResultRow({
                 setContextMenu(null);
               }}
               disabled={exactStatsButtonDisabled}
-              className="rounded-lg px-2 py-1 text-left text-xs font-medium text-zinc-200 transition-colors hover:bg-zinc-500/20 disabled:cursor-wait disabled:opacity-60"
+              className="select-option disabled:cursor-wait disabled:opacity-60"
             >
               {exactStatsButtonLabel || 'Stats sim'}
             </button>

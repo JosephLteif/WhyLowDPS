@@ -1,6 +1,7 @@
 'use client';
 
-import { QUALITY_COLORS, getIconUrl, getWowheadData, getWowheadUrl, useItemInfo } from '../lib/useItemInfo';
+import WowIcon from './shared/WowIcon';
+import { QUALITY_COLORS, getWowheadData, getWowheadUrl, useItemInfo } from '../lib/useItemInfo';
 
 export type VaultRewardItem = {
   slot: string;
@@ -28,8 +29,8 @@ export default function VaultRewardsGrid({ items }: { items: VaultRewardItem[] }
           <div className="flex items-start justify-between gap-2">
             <div className="flex min-w-0 items-center gap-2">
               {itemInfo[Number(item.itemId)]?.icon ? (
-                <img
-                  src={getIconUrl(itemInfo[Number(item.itemId)].icon)}
+                <WowIcon
+                  icon={itemInfo[Number(item.itemId)].icon}
                   alt=""
                   className="h-8 w-8 rounded border border-white/10"
                 />

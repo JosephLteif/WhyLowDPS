@@ -16,6 +16,8 @@ export interface DropPoolItem {
   encounter_id: number;
   instance_name: string;
   instance_id: number;
+  /** The dungeon difficulty that was simmed, such as "mythic" or "mythic+10". */
+  dungeon_difficulty?: string;
 }
 
 type SourcedDropItem = DropItem & { encounter_id?: number; instance_id?: number };
@@ -41,6 +43,7 @@ export function buildDropPool({
   classId,
   ilevelsFor,
   catalystIds,
+  dungeonDifficulty,
 }: {
   drops: Record<string, DropItem[]>;
   activeSpecIds: number[];
@@ -48,6 +51,7 @@ export function buildDropPool({
   ilevelsFor: (item: DropItem) => number[];
   /** Catalyst item id by the id of the drop it was made from. */
   catalystIds?: Map<number, number>;
+  dungeonDifficulty?: string;
 }): DropPoolItem[] {
   return (Object.values(drops).flat() as SourcedDropItem[])
     .filter((item) => {
@@ -66,6 +70,7 @@ export function buildDropPool({
         encounter_id: sourceId(item.encounter_id),
         instance_name: text(item.instance_name),
         instance_id: sourceId(item.instance_id),
+        ...(dungeonDifficulty ? { dungeon_difficulty: dungeonDifficulty } : {}),
       };
     });
 }
@@ -86,10 +91,19 @@ export function parseDropPool(raw: unknown): DropPoolItem[] | null {
         encounter_id: sourceId(entry.encounter_id),
         instance_name: text(entry.instance_name),
         instance_id: sourceId(entry.instance_id),
+        dungeon_difficulty: text(entry.dungeon_difficulty) || undefined,
       },
     ];
   });
   return pool.length > 0 ? pool : null;
+}
+
+/**
+ * Mythic+ loot comes from the chest at the end and vault loot from the vault, so no boss drops it.
+ * Older results do not say how the dungeon was done, and count as having bosses.
+ */
+export function isBosslessDungeonPool(pool: DropPoolItem[] | null): boolean {
+  return !!pool?.some((item) => /^(mythic\+|vault)/.test(item.dungeon_difficulty ?? ''));
 }
 
 /** Ids of the items SimC did not know. It simmed those with an empty slot. */

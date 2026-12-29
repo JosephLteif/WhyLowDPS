@@ -43,5 +43,3 @@ export const RAID_TRACK_BY_DIFFICULTY: Record<string, string> = {
   heroic: 'Hero',
   mythic: 'Myth',
 };
-
-export const DEFAULT_TRACK_BADGE_CLASS = 'bg-surface-2 text-white border-border';

@@ -213,8 +213,12 @@ export default function IntegrationsSettingsSection({
         {showNewCredentialForm && (
           <>
             <div className="space-y-2">
-              <label className="text-sm font-medium text-zinc-300">Credential Name</label>
+              <label htmlFor="settings-credential-name" className="text-sm font-medium text-zinc-300">
+                Credential Name
+              </label>
               <input
+                id="settings-credential-name"
+                autoComplete="off"
                 type="text"
                 value={credentialName}
                 onChange={(e) => setCredentialName(e.target.value)}
@@ -224,8 +228,15 @@ export default function IntegrationsSettingsSection({
             </div>
 
             <div className="space-y-2">
-              <label className="text-sm font-medium text-zinc-300">Client ID</label>
+              <label htmlFor="settings-client-id" className="text-sm font-medium text-zinc-300">
+                Client ID
+              </label>
               <input
+                id="settings-client-id"
+                name="username"
+                autoComplete="username"
+                autoCapitalize="none"
+                spellCheck={false}
                 type="text"
                 value={clientId}
                 onChange={(e) => setClientId(e.target.value)}
@@ -235,8 +246,13 @@ export default function IntegrationsSettingsSection({
             </div>
 
             <div className="space-y-2">
-              <label className="text-sm font-medium text-zinc-300">Client Secret</label>
+              <label htmlFor="settings-client-secret" className="text-sm font-medium text-zinc-300">
+                Client Secret
+              </label>
               <input
+                id="settings-client-secret"
+                name="password"
+                autoComplete="current-password"
                 type="password"
                 value={secretTouched ? clientSecret : hasSecret ? '••••••••••••••••' : clientSecret}
                 onFocus={() => {

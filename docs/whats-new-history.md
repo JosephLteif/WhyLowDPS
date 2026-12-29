@@ -4,7 +4,38 @@ This is the append-only archive for the public GitHub Pages changelog. The app p
 
 Add new work under the `Unreleased` section. Stable bump and `promote-dev` releases promote that section to the selected version and date, synchronize the app data, and update `master` for GitHub Pages. `republish` only rebuilds an existing release tag.
 
-## Unreleased — Clearer results and an easier app
+## Unreleased
+
+### New features
+
+#### Choose exactly what Top Gear compares
+
+Untick an equipped item and no combination uses it. Your current setup is still simmed, so you have something to compare with.
+
+- Weapons that fit in both hands have a counter in the loot browser. Pick two to try the same weapon in both hands, including two-handed weapons for Fury Warriors.
+- The loot browser stays open while you add items, and lists them so you can remove one again.
+
+### Improvements
+
+#### A clearer Top Gear page
+
+Equipped items have a shield, selected items have a softer color, and the loot browser opens right away on the tab and raid you used last.
+
+#### Controls that look the same everywhere
+
+Drop-downs, switches and tooltips now match across the app.
+
+### Bug fixes
+
+#### Use the app without Battle.net again
+
+A synchronization error could cover the whole app when you weren't signed in. It no longer appears.
+
+#### Try added weapons in both hands
+
+One-handed weapons you add are now also tried in the off-hand if your class can dual wield.
+
+## v6.3.0 — 2026-12-29 — Release notes for v6.3.0
 
 ### New features
 
@@ -85,13 +116,6 @@ Routes from current versions of Mythic Dungeon Tools now work. You can also stop
 
 If you host the app yourself, the new `RAIDBOTS_CHANNEL` setting loads test realm data. It is kept apart from live data.
 
-#### Choose exactly what Top Gear compares
-
-Untick an equipped item and no combination uses it. Your current setup is still simmed, so you have something to compare with.
-
-- Weapons that fit in both hands have a counter in the loot browser. Pick two to try the same weapon in both hands, including two-handed weapons for Fury Warriors.
-- The loot browser stays open while you add items, and lists them so you can remove one again.
-
 ### Improvements
 
 #### Read results faster
@@ -104,11 +128,7 @@ Each result opens with one banner that shows your character, your DPS and what t
 
 #### A more consistent look
 
-Fonts, colors, buttons, drop-downs, switches, tooltips, icons and wording now match across the app, and small text is larger.
-
-#### A clearer Top Gear page
-
-Equipped items have a shield, selected items have a softer color, and the loot browser opens right away on the tab and raid you used last.
+Fonts, colors, buttons, icons and wording now match across the app, and small text is larger.
 
 #### Do more without Battle.net
 
@@ -140,10 +160,6 @@ Tier tokens and curios of the current season are now simmed as the tier piece th
 
 Your choices are no longer cleared while the item list loads or when it can't be loaded.
 
-#### Use the app without Battle.net again
-
-A synchronization error could cover the whole app when you weren't signed in. It no longer appears.
-
 #### Safer custom SimC text
 
 Custom SimC text and pasted exports can no longer read or write files on your computer.
@@ -169,7 +185,6 @@ DPS differences inside the margin of error are no longer shown as real gains.
 
 Items added to an empty slot, such as an off-hand next to a staff, are now part of the Top Gear comparison.
 
-- One-handed weapons you add are now also tried in the off-hand if your class can dual wield.
 - Mages are no longer offered one-handed weapons in the off-hand.
 - The raid list opens on the current raid.
 
@@ -991,46 +1006,47 @@ These stable tags are preserved in the repository. Releases whose detailed notes
 
 | Version | Tagged | Version | Tagged |
 | --- | --- | --- | --- |
-| v6.2.2 | 2026-11-03 | v6.2.1 | 2026-10-31 |
-| v6.2.0 | 2026-10-06 | v6.1.3 | 2026-09-25 |
-| v6.1.2 | 2026-09-23 | v6.1.1 | 2026-09-17 |
-| v6.1.0 | 2026-09-08 | v6.0.1 | 2026-09-06 |
-| v6.0.0 | 2026-09-06 | v5.0.1 | 2026-08-31 |
-| v5.0.0 | 2026-08-31 | v4.1.1 | 2026-08-25 |
-| v4.1.0 | 2026-08-24 | v4.0.0 | 2026-08-21 |
-| v3.8.0 | 2026-08-16 | v3.7.0 | 2026-08-14 |
-| v3.6.0 | 2026-08-13 | v3.5.2 | 2026-07-17 |
-| v3.5.1 | 2026-07-17 | v3.5.0 | 2026-07-10 |
-| v3.4.2 | 2026-07-07 | v3.4.1 | 2026-06-29 |
-| v3.4.0 | 2026-06-23 | v3.3.1 | 2026-06-18 |
-| v3.3.0 | 2026-06-16 | v3.2.0 | 2026-06-14 |
-| v3.1.2 | 2026-05-25 | v3.1.1 | 2026-05-24 |
-| v3.1.0 | 2026-05-19 | v3.0.1 | 2026-05-18 |
-| v3.0.0 | 2026-05-18 | v2.6.0 | 2026-05-13 |
-| v2.5.4 | 2026-05-12 | v2.5.3 | 2026-05-12 |
-| v2.5.2 | 2026-05-11 | v2.5.1 | 2026-05-11 |
-| v2.5.0 | 2026-05-11 | v2.4.0 | 2026-05-09 |
-| v2.3.1 | 2026-05-08 | v2.3.0 | 2026-05-07 |
-| v2.2.0 | 2026-05-06 | v2.1.0 | 2026-05-06 |
-| v2.0.0 | 2026-05-05 | v1.8.0 | 2026-05-04 |
-| v1.7.0 | 2026-05-03 | v1.6.0 | 2026-05-01 |
-| v1.5.1 | 2026-04-29 | v1.5.0 | 2026-04-29 |
-| v1.4.2 | 2026-04-28 | v1.4.1 | 2026-04-28 |
-| v1.4.0 | 2026-04-28 | v1.3.1 | 2026-04-23 |
-| v1.3.0 | 2026-04-23 | v1.2.4 | 2026-04-22 |
-| v1.2.3 | 2026-04-21 | v1.2.2 | 2026-04-21 |
-| v1.2.1 | 2026-04-21 | v1.2.0 | 2026-04-21 |
-| v1.1.0 | 2026-04-20 | v1.0.2 | 2026-04-20 |
-| v1.0.1 | 2026-04-20 | v1.0.0 | 2026-04-20 |
-| v0.9.5 | 2026-04-19 | v0.9.4 | 2026-04-19 |
-| v0.9.3 | 2026-04-19 | v0.9.2 | 2026-04-19 |
-| v0.9.1 | 2026-04-18 | v0.9.0 | 2026-04-18 |
-| v0.8.0 | 2026-04-14 | v0.7.1 | 2026-04-14 |
-| v0.7.0 | 2026-04-14 | v0.6.1 | 2026-04-12 |
-| v0.6.0 | 2026-04-12 | v0.5.0 | 2026-04-11 |
-| v0.4.4 | 2026-04-11 | v0.4.3 | 2026-04-11 |
-| v0.4.2 | 2026-04-11 | v0.4.1 | 2026-04-11 |
-| v0.4.0 | 2026-04-11 | v0.3.0 | 2026-04-11 |
-| v0.2.4 | 2026-04-09 | v0.2.3 | 2026-04-09 |
-| v0.2.2 | 2026-04-09 | v0.2.1 | 2026-04-09 |
-| v0.2.0 | 2026-04-09 | v0.1.0 | 2026-04-09 |
+| v6.3.0 | 2026-12-29 | v6.2.2 | 2026-11-03 |
+| v6.2.1 | 2026-10-31 | v6.2.0 | 2026-10-06 |
+| v6.1.3 | 2026-09-25 | v6.1.2 | 2026-09-23 |
+| v6.1.1 | 2026-09-17 | v6.1.0 | 2026-09-08 |
+| v6.0.1 | 2026-09-06 | v6.0.0 | 2026-09-06 |
+| v5.0.1 | 2026-08-31 | v5.0.0 | 2026-08-31 |
+| v4.1.1 | 2026-08-25 | v4.1.0 | 2026-08-24 |
+| v4.0.0 | 2026-08-21 | v3.8.0 | 2026-08-16 |
+| v3.7.0 | 2026-08-14 | v3.6.0 | 2026-08-13 |
+| v3.5.2 | 2026-07-17 | v3.5.1 | 2026-07-17 |
+| v3.5.0 | 2026-07-10 | v3.4.2 | 2026-07-07 |
+| v3.4.1 | 2026-06-29 | v3.4.0 | 2026-06-23 |
+| v3.3.1 | 2026-06-18 | v3.3.0 | 2026-06-16 |
+| v3.2.0 | 2026-06-14 | v3.1.2 | 2026-05-25 |
+| v3.1.1 | 2026-05-24 | v3.1.0 | 2026-05-19 |
+| v3.0.1 | 2026-05-18 | v3.0.0 | 2026-05-18 |
+| v2.6.0 | 2026-05-13 | v2.5.4 | 2026-05-12 |
+| v2.5.3 | 2026-05-12 | v2.5.2 | 2026-05-11 |
+| v2.5.1 | 2026-05-11 | v2.5.0 | 2026-05-11 |
+| v2.4.0 | 2026-05-09 | v2.3.1 | 2026-05-08 |
+| v2.3.0 | 2026-05-07 | v2.2.0 | 2026-05-06 |
+| v2.1.0 | 2026-05-06 | v2.0.0 | 2026-05-05 |
+| v1.8.0 | 2026-05-04 | v1.7.0 | 2026-05-03 |
+| v1.6.0 | 2026-05-01 | v1.5.1 | 2026-04-29 |
+| v1.5.0 | 2026-04-29 | v1.4.2 | 2026-04-28 |
+| v1.4.1 | 2026-04-28 | v1.4.0 | 2026-04-28 |
+| v1.3.1 | 2026-04-23 | v1.3.0 | 2026-04-23 |
+| v1.2.4 | 2026-04-22 | v1.2.3 | 2026-04-21 |
+| v1.2.2 | 2026-04-21 | v1.2.1 | 2026-04-21 |
+| v1.2.0 | 2026-04-21 | v1.1.0 | 2026-04-20 |
+| v1.0.2 | 2026-04-20 | v1.0.1 | 2026-04-20 |
+| v1.0.0 | 2026-04-20 | v0.9.5 | 2026-04-19 |
+| v0.9.4 | 2026-04-19 | v0.9.3 | 2026-04-19 |
+| v0.9.2 | 2026-04-19 | v0.9.1 | 2026-04-18 |
+| v0.9.0 | 2026-04-18 | v0.8.0 | 2026-04-14 |
+| v0.7.1 | 2026-04-14 | v0.7.0 | 2026-04-14 |
+| v0.6.1 | 2026-04-12 | v0.6.0 | 2026-04-12 |
+| v0.5.0 | 2026-04-11 | v0.4.4 | 2026-04-11 |
+| v0.4.3 | 2026-04-11 | v0.4.2 | 2026-04-11 |
+| v0.4.1 | 2026-04-11 | v0.4.0 | 2026-04-11 |
+| v0.3.0 | 2026-04-11 | v0.2.4 | 2026-04-09 |
+| v0.2.3 | 2026-04-09 | v0.2.2 | 2026-04-09 |
+| v0.2.1 | 2026-04-09 | v0.2.0 | 2026-04-09 |
+| v0.1.0 | 2026-04-09 |  |  |

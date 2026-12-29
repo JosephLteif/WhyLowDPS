@@ -8,6 +8,31 @@ The format is based on Keep a Changelog and this project uses semantic versionin
 
 ### Added
 
+- Added leaving equipped items out of Top Gear. Untick one and no combination uses it. It is still used when
+  nothing else can fill the slot, and your current setup is still simmed to compare with.
+- Added a counter for weapons that fit in both hands to the loot browser. One copy is tried in either hand,
+  two copies are also tried together. This includes two-handed weapons for Fury Warriors.
+- Added a bar to the loot browser with the items you added. It stays open while you add more, and items can
+  be removed again.
+
+### Changed
+
+- The loot browser now opens right away with its items and remembers the last tab and raid.
+- Top Gear has a cleaner layout, a shield on equipped items and a softer color for selected items.
+- Drop-downs, switches and tooltips now look the same across the app.
+
+### Fixed
+
+- Fixed a synchronization error that could cover the whole app when it was used without Battle.net.
+- Fixed added one-handed weapons, and two-handed weapons for Fury Warriors, never being tried in the off-hand.
+- Fixed missing icons for some embellishments, such as Arcanoweave Lining.
+- Fixed the loot browser tabs and item names being squeezed at medium window widths.
+- Fixed switches moving down a little when they are off.
+
+## [6.3.0] - 2026-12-29
+
+### Added
+
 - Added a boss and source ranking to Drop Finder results: the average gain of one drop and the chance that it
   is an upgrade. Items that are worse, too close to call or not simmed count as no gain.
 - Added Delves, Prey, Crafted, PvP, World bosses and Bonus rolls to Drop Finder. Only sources the synced
@@ -35,12 +60,6 @@ The format is based on Keep a Changelog and this project uses semantic versionin
 - Added a warning when a SimC export has no weapon or is missing several items.
 - Added a way to stop using a dungeon route without deleting it.
 - Added a link to the Simulationcraft addon next to the export box.
-- Added leaving equipped items out of Top Gear. Untick one and no combination uses it. It is still used when
-  nothing else can fill the slot, and your current setup is still simmed to compare with.
-- Added a counter for weapons that fit in both hands to the loot browser. One copy is tried in either hand,
-  two copies are also tried together. This includes two-handed weapons for Fury Warriors.
-- Added a bar to the loot browser with the items you added. It stays open while you add more, and items can
-  be removed again.
 
 ### Changed
 
@@ -64,9 +83,6 @@ The format is based on Keep a Changelog and this project uses semantic versionin
 - Failed, cancelled and missing sims now explain what happened and what to do.
 - Deleting a sim from the history now asks first.
 - Release container images are now built on a runner of their own architecture instead of through emulation.
-- The loot browser now opens right away with its items and remembers the last tab and raid.
-- Top Gear has a cleaner layout, a shield on equipped items and a softer color for selected items.
-- Drop-downs, switches and tooltips now look the same across the app.
 
 ### Fixed
 
@@ -100,11 +116,6 @@ The format is based on Keep a Changelog and this project uses semantic versionin
 - Fixed the Top Gear item menu, history groups and item checkboxes not working with a keyboard.
 - Fixed text that is not a dungeon route being saved as one.
 - Fixed the recovery steps on the start screen skipping a number.
-- Fixed a synchronization error that could cover the whole app when it was used without Battle.net.
-- Fixed added one-handed weapons, and two-handed weapons for Fury Warriors, never being tried in the off-hand.
-- Fixed missing icons for some embellishments, such as Arcanoweave Lining.
-- Fixed the loot browser tabs and item names being squeezed at medium window widths.
-- Fixed switches moving down a little when they are off.
 
 ## [6.2.2] - 2026-11-03
 

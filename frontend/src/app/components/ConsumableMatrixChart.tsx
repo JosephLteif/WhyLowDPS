@@ -223,7 +223,7 @@ export default function ConsumableMatrixChart({
                         <span
                           className="h-4 w-4 shrink-0 rounded-[3px] bg-cover bg-center"
                           style={{
-                            backgroundImage: `url(https://wow.zamimg.com/images/wow/icons/small/${resolvedIcon}.jpg)`,
+                            backgroundImage: `url(https://wow.zamimg.com/images/wow/icons/large/${resolvedIcon}.jpg)`,
                           }}
                         />
                       ) : (

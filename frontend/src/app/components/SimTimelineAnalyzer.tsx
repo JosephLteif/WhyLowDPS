@@ -81,7 +81,7 @@ interface SimTimelineAnalyzerProps {
 function SpellIcon({ icon }: { icon: string }) {
   return (
     <img
-      src={`https://wow.zamimg.com/images/wow/icons/small/${icon}.jpg`}
+      src={`https://wow.zamimg.com/images/wow/icons/large/${icon}.jpg`}
       alt=""
       className="h-5 w-5 shrink-0 rounded-[3px]"
     />
@@ -1037,7 +1037,7 @@ export default function SimTimelineAnalyzer({
                                   title={`${resolved.label} @ ${formatTime(event.t)}s`}
                                 >
                                   <img
-                                    src={`https://wow.zamimg.com/images/wow/icons/small/${icons.get(event.spell_id)!}.jpg`}
+                                    src={`https://wow.zamimg.com/images/wow/icons/large/${icons.get(event.spell_id)!}.jpg`}
                                     alt=""
                                     className="h-full w-full"
                                   />

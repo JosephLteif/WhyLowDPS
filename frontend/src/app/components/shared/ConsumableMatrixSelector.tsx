@@ -239,7 +239,7 @@ export default function ConsumableMatrixSelector({ title, options, selected, onC
                       }}
                     >
                       <img
-                        src={`https://wow.zamimg.com/images/wow/icons/small/${group.icon}.jpg`}
+                        src={`https://wow.zamimg.com/images/wow/icons/large/${group.icon}.jpg`}
                         alt=""
                         className="h-[22px] w-[22px] shrink-0 rounded-[4px]"
                       />
@@ -252,7 +252,7 @@ export default function ConsumableMatrixSelector({ title, options, selected, onC
                       }`}
                     >
                       <img
-                        src={`https://wow.zamimg.com/images/wow/icons/small/${group.icon}.jpg`}
+                        src={`https://wow.zamimg.com/images/wow/icons/large/${group.icon}.jpg`}
                         alt=""
                         className="h-[22px] w-[22px] shrink-0 rounded-[4px]"
                       />

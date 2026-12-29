@@ -411,7 +411,7 @@ export default function ResultRow({
         const label = consumableLabelFromToken(token, category);
         const icon = opt?.icon
           ? getIconUrl(opt.icon) ||
-            `https://wow.zamimg.com/images/wow/icons/small/${opt.icon}.jpg`
+            `https://wow.zamimg.com/images/wow/icons/large/${opt.icon}.jpg`
           : '';
         const itemId = Number(opt?.itemId || 0);
         const tier =

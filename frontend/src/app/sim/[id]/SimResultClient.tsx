@@ -18,6 +18,7 @@ import { getDpsMetric } from '../../lib/dps-metric';
 import type { GearItem } from '../../components/GearOverview';
 import GearOverview from '../../components/GearOverview';
 import ResultsChart from '../../components/ResultsChart';
+import { abilityDisplayName } from '../../lib/ability-name';
 import StatsRow from '../../components/StatsRow';
 import CollapsibleSection from '../../components/shared/CollapsibleSection';
 import SimStatus from '../../components/SimStatus';
@@ -1687,9 +1688,9 @@ export default function SimResultClient({ initialJob, shared = false }: SimResul
                               : null;
                           const cachedIcon = iconKey ? iconsMap.get(iconKey) : null;
                           const iconUrl = cachedIcon
-                            ? `https://wow.zamimg.com/images/wow/icons/small/${cachedIcon}.jpg`
+                            ? `https://wow.zamimg.com/images/wow/icons/large/${cachedIcon}.jpg`
                             : buff.icon
-                              ? `https://wow.zamimg.com/images/wow/icons/small/${buff.icon}.jpg`
+                              ? `https://wow.zamimg.com/images/wow/icons/large/${buff.icon}.jpg`
                               : null;
 
                           return (
@@ -1704,8 +1705,7 @@ export default function SimResultClient({ initialJob, shared = false }: SimResul
                                     data-wowhead={`${buff.spellId ? 'spell' : 'item'}=${buff.spellId || buff.itemId}`}
                                     target="_blank"
                                     rel="noopener noreferrer"
-                                    aria-hidden="true"
-                                    tabIndex={-1}
+                                    aria-label={`${abilityDisplayName(buff.name)} on Wowhead`}
                                     onClick={(e) => {
                                       e.preventDefault();
                                       if (wowheadHref)
@@ -1744,36 +1744,14 @@ export default function SimResultClient({ initialJob, shared = false }: SimResul
                               </div>
                               <div className="min-w-0 flex-1">
                                 <div className="flex items-center gap-2">
-                                  {buff.spellId || buff.itemId ? (
-                                    <a
-                                      href={wowheadHref || undefined}
-                                      data-wowhead={`${buff.spellId ? 'spell' : 'item'}=${buff.spellId || buff.itemId}`}
-                                      target="_blank"
-                                      rel="noopener noreferrer"
-                                      className="truncate text-sm leading-tight font-bold capitalize hover:underline"
-                                      onClick={(e) => {
-                                        e.preventDefault();
-                                        if (wowheadHref)
-                                          window.open(wowheadHref, '_blank', 'noopener,noreferrer');
-                                      }}
-                                    >
-                                      {(() => {
-                                        const rawName = buff.name.replace(/_/g, ' ');
-                                        return rawName
-                                          .replace(/\s*\((Gold|Silver|Bronze|Tier \d+)\)\s*$/i, '')
-                                          .replace(/\s+\d+\s*$/i, '');
-                                      })()}
-                                    </a>
-                                  ) : (
-                                    <p className="truncate text-sm leading-tight font-bold capitalize">
-                                      {(() => {
-                                        const rawName = buff.name.replace(/_/g, ' ');
-                                        return rawName
-                                          .replace(/\s*\((Gold|Silver|Bronze|Tier \d+)\)\s*$/i, '')
-                                          .replace(/\s+\d+\s*$/i, '');
-                                      })()}
-                                    </p>
-                                  )}
+                                  <p className="truncate text-sm select-text leading-tight font-bold">
+                                    {(() => {
+                                      const rawName = abilityDisplayName(buff.name);
+                                      return rawName
+                                        .replace(/\s*\((Gold|Silver|Bronze|Tier \d+)\)\s*$/i, '')
+                                        .replace(/\s+\d+\s*$/i, '');
+                                    })()}
+                                  </p>
                                   {(() => {
                                     const match =
                                       buff.name.match(

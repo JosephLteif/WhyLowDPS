@@ -30,6 +30,10 @@ The format is based on Keep a Changelog and this project uses semantic versionin
 
 ### Fixed
 
+- Fixed the damage breakdown showing only a tick for each part of an ability. Each part now has a bar sized as its
+  share of the ability, and names are easier to read.
+- Buff and ability names in results can now be selected. The Wowhead link and tooltip are on the icon.
+- Fixed blurry icons for raid buffs, consumables, the damage breakdown and the timeline.
 - Fixed the page scrollbar running up beside the top bar.
 - Fixed a white flash at the window edge while resizing the desktop app.
 - Fixed notifications covering each other, and the simulation progress card floating too high on most pages.

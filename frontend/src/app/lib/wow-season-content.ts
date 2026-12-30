@@ -268,11 +268,20 @@ async function fetchDataFileArray<T>(key: string): Promise<T[]> {
   return Array.isArray(parsed) ? (parsed as T[]) : [];
 }
 
-export async function getRuntimeWowSeasonContent(): Promise<{
+export interface RuntimeWowSeasonContent {
   expansions: WowExpansion[];
   seasons: WowSeason[];
   result: WowSeasonContentResult;
-}> {
+}
+
+let lastRuntimeContent: RuntimeWowSeasonContent | undefined;
+
+/** The last content that loaded, so a page can draw it at once on the next visit. */
+export function getLastRuntimeWowSeasonContent(): RuntimeWowSeasonContent | undefined {
+  return lastRuntimeContent;
+}
+
+export async function getRuntimeWowSeasonContent(): Promise<RuntimeWowSeasonContent> {
   try {
     const [runtimeExpansions, runtimeInstances, runtimeEncounters, runtimeSeasons, runtimeMplus] =
       await Promise.all([
@@ -282,7 +291,7 @@ export async function getRuntimeWowSeasonContent(): Promise<{
         fetchDataFileArray<WowSeason>('wow_seasons'),
         fetchDataFileArray<MythicPlusDungeonMapping>('wow_mythic_plus_dungeons'),
       ]);
-    return {
+    lastRuntimeContent = {
       expansions: runtimeExpansions,
       seasons: runtimeSeasons,
       result: buildWowSeasonContent({
@@ -292,11 +301,13 @@ export async function getRuntimeWowSeasonContent(): Promise<{
         mythicPlusDungeons: runtimeMplus,
       }),
     };
+    return lastRuntimeContent;
   } catch {
-    return {
+    lastRuntimeContent ??= {
       expansions: wowExpansions,
       seasons: wowSeasons,
       result: getStaticWowSeasonContent(),
     };
+    return lastRuntimeContent;
   }
 }

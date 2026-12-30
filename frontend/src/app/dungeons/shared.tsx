@@ -1,9 +1,8 @@
 'use client';
 
-import { useState } from 'react';
-import { API_URL } from '../lib/api';
+import InstanceImage from '../components/shared/InstanceImage';
 import type { DungeonAffix, DungeonInfo, MythicKeystoneDungeonDetail } from '../lib/api';
-import { wowInstances } from '../lib/wow-season-content';
+import { getInstanceImageSources } from '../lib/instance-artwork';
 
 export type DisplayAffix = DungeonAffix;
 
@@ -32,61 +31,6 @@ function formatMs(ms?: number | null): string | null {
   return `${Math.floor(totalSeconds / 60)}:${(totalSeconds % 60).toString().padStart(2, '0')}`;
 }
 
-function resolveAssetUrl(url?: string): string | undefined {
-  if (!url) return undefined;
-  return url.startsWith('/') ? `${API_URL}${url}` : url;
-}
-
-function dungeonImageSlug(name: string): string {
-  return name
-    .trim()
-    .toLowerCase()
-    .replace(/[\u2019']/g, '')
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-|-$/g, '');
-}
-
-function fallbackDungeonImages(dungeon: DungeonInfo): string[] {
-  const catalogImage = wowInstances.find(
-    (instance) =>
-      instance.id === dungeon.id || instance.name.toLowerCase() === dungeon.name.toLowerCase()
-  )?.imageUrl;
-  const zoneImage = dungeon.name
-    ? `https://render.worldofwarcraft.com/us/zones/${dungeonImageSlug(dungeon.name)}-small.jpg`
-    : undefined;
-  return [catalogImage, zoneImage].filter(
-    (url, index, urls): url is string => Boolean(url) && urls.indexOf(url) === index
-  );
-}
-
-function DungeonArtwork({ dungeon }: { dungeon: DungeonInfo }) {
-  const apiImageUrl = resolveAssetUrl(dungeon.image_url);
-  const fallbackImageUrls = fallbackDungeonImages(dungeon);
-  const [imageUrl, setImageUrl] = useState(
-    apiImageUrl && !apiImageUrl.includes('/api/data/images/')
-      ? apiImageUrl
-      : (fallbackImageUrls[0] ?? apiImageUrl)
-  );
-
-  return imageUrl ? (
-    <img
-      src={imageUrl}
-      alt=""
-      className="h-40 w-full object-cover"
-      loading="lazy"
-      decoding="async"
-      onError={() => {
-        setImageUrl((current) => {
-          const nextFallbackIndex = fallbackImageUrls.indexOf(current) + 1;
-          return fallbackImageUrls[nextFallbackIndex] ?? undefined;
-        });
-      }}
-    />
-  ) : (
-    <div className="h-40 bg-zinc-800" aria-hidden="true" />
-  );
-}
-
 export function fallbackUpgradeTimers(timerMs?: number | null, upgradeLevels?: number[]) {
   if (!timerMs || timerMs <= 0) return [];
   const levels = upgradeLevels?.length ? upgradeLevels : [1, 2, 3];
@@ -111,7 +55,14 @@ export function DungeonCard({
   mplusDetail?: MythicKeystoneDungeonDetail | null;
   showDetails?: boolean;
 }) {
-  const dungeonImage = <DungeonArtwork dungeon={dungeon} />;
+  const dungeonImage = (
+    <div className="h-40 overflow-hidden bg-zinc-800">
+      <InstanceImage
+        sources={getInstanceImageSources({ ...dungeon, image_button: undefined })}
+        className="h-full w-full object-cover"
+      />
+    </div>
+  );
 
   if (!showDetails) {
     return (
@@ -124,7 +75,6 @@ export function DungeonCard({
     );
   }
 
-  const isMplusDetailLoading = mplusDetail === undefined;
   const detailUpgrades = (mplusDetail?.keystone_upgrades ?? [])
     .map((upgrade) => ({
       upgrade_level: Number(upgrade?.upgrade_level ?? 0),
@@ -135,9 +85,7 @@ export function DungeonCard({
     .map((upgrade) => Number(upgrade))
     .filter((upgrade) => Number.isFinite(upgrade) && upgrade > 0)
     .sort((a, b) => a - b);
-  const fallbackUpgrades = isMplusDetailLoading
-    ? []
-    : fallbackUpgradeTimers(dungeon.keystone_timer_ms, dungeonUpgradeLevels);
+  const fallbackUpgrades = fallbackUpgradeTimers(dungeon.keystone_timer_ms, dungeonUpgradeLevels);
   const displayedUpgrades = detailUpgrades.length > 0 ? detailUpgrades : fallbackUpgrades;
   const encounterCount = dungeon.encounters?.length || dungeon.num_bosses || null;
 
@@ -151,16 +99,7 @@ export function DungeonCard({
           <p className="mt-1 truncate text-sm text-zinc-300">{dungeon.zone}</p>
         ) : null}
 
-        {isMplusDetailLoading ? (
-          <div className="mt-3 flex flex-wrap gap-1.5" aria-label="Loading keystone timers">
-            {[1, 2, 3].map((idx) => (
-              <span
-                key={`${dungeon.id}-timer-skeleton-${idx}`}
-                className="h-5 w-20 animate-pulse rounded bg-white/10"
-              />
-            ))}
-          </div>
-        ) : displayedUpgrades.length > 0 ? (
+        {displayedUpgrades.length > 0 ? (
           <div className="mt-3 flex flex-wrap gap-1.5" aria-label="Keystone score and timers">
             {displayedUpgrades.map((upgrade) => (
               <span

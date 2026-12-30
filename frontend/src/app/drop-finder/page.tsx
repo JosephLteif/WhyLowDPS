@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { memo, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Loader2 } from 'lucide-react';
 import ComboSummary from '../components/ComboSummary';
 import ErrorAlert from '../components/ErrorAlert';
@@ -25,7 +25,7 @@ import CategorySelector from './CategorySelector';
 import CraftedOptions from './CraftedOptions';
 import { defaultSourceSelection, repairSelection } from './drop-sources';
 import DropSlotList from './DropSlotList';
-import DungeonGrid from './DungeonGrid';
+import DungeonGrid, { DungeonGridPlaceholder } from './DungeonGrid';
 import UpgradeSimulationModeSelector, {
   type UpgradeSimulationMode,
 } from './UpgradeSimulationModeSelector';
@@ -81,8 +81,33 @@ interface DropFinderSimAgainState {
 
 function Spinner() {
   return (
-    <div className="flex justify-center py-8">
+    <div className="appear-late flex justify-center py-8">
       <Loader2 className="text-gold h-6 w-6 animate-spin" strokeWidth={2} />
+    </div>
+  );
+}
+
+/** Leaves its content on screen as it is while `hold` is true. */
+const HoldContent = memo(
+  function HoldContent({ children }: { hold: boolean; children: ReactNode }) {
+    return children;
+  },
+  (_, next) => next.hold
+);
+
+/** Always one line, so choosing more never moves the page below it. */
+function SelectionSummary({ label, chips }: { label: string; chips: string[] }) {
+  return (
+    <div className="flex h-7 items-center gap-3 overflow-x-auto overflow-y-hidden whitespace-nowrap">
+      <p className="shrink-0 text-xs font-semibold text-zinc-400">{label}</p>
+      {chips.map((chip) => (
+        <span
+          key={chip}
+          className="border-gold/30 bg-gold/10 text-gold shrink-0 rounded-md border px-2 py-1 text-xs font-semibold"
+        >
+          {chip}
+        </span>
+      ))}
     </div>
   );
 }
@@ -196,7 +221,7 @@ export default function DropFinderPage() {
   const [wishlistIds, setWishlistIds] = useState<Set<number>>(new Set());
   const [difficulty, setDifficulty] = useState('heroic');
   const [savedDungeonDiff, setDungeonDiff] = useState('mythic+10');
-  const [upgradeLevel, setUpgradeLevel] = useState(0);
+  const [savedUpgradeLevel, setUpgradeLevel] = useState(0);
   const [upgradeSimulationMode, setUpgradeSimulationMode] = useState<UpgradeSimulationMode>(
     () =>
       getAppDefaultOption('dropfinder.upgradeMode', {
@@ -210,7 +235,7 @@ export default function DropFinderPage() {
     getAppDefaultOption('dropfinder.copyEnchants', { characterKey: characterDefaultsKey })
   );
   const [returnNotice, setReturnNotice] = useState<SimReturnNoticeType | null>(null);
-  const [category, setCategory] = useState<Category | ''>('');
+  const [category, setCategory] = useState<Category | ''>('raids');
   const browseCats = useMemo(() => [...dungeonCats, ...sources], [dungeonCats, sources]);
   const activeSource = sources.find((source) => source.kind === category);
   // The list may not be loaded yet, or not at all. Its items have no item level without it.
@@ -443,15 +468,13 @@ export default function DropFinderPage() {
     ];
   }, [currentTrackInfo, upgradeTracks]);
 
-  useEffect(() => {
-    if (!currentTrackInfo || upgradeLevelOptions.length === 0) return;
-    const minLevel = currentTrackInfo.minLevel || 1;
-    const optionLevels = new Set(upgradeLevelOptions.map((opt) => Number(opt.key)));
-    setUpgradeLevel((prev) => {
-      if (optionLevels.has(prev) && prev >= minLevel) return prev;
-      return minLevel;
-    });
-  }, [currentTrackInfo, upgradeLevelOptions]);
+  // Worked out here and not in an effect, so no frame is drawn with a level that does not exist.
+  const upgradeLevel =
+    currentTrackInfo &&
+    upgradeLevelOptions.length > 0 &&
+    !upgradeLevelOptions.some((option) => option.key === savedUpgradeLevel)
+      ? currentTrackInfo.minLevel
+      : savedUpgradeLevel;
 
   const highestUpgradeLevel = useMemo(() => {
     if (!currentTrackInfo || upgradeLevelOptions.length === 0) return null;
@@ -885,6 +908,9 @@ export default function DropFinderPage() {
       ? 'Select items to simulate'
       : buttonLabel(`Find Upgrades (${selectedCount} items)`);
 
+  const firstLoad = catalogLoading && instances.length === 0;
+  const loadingDrops = dropState === 'loading';
+
   return (
     <div className="mobile-page-bottom space-y-6 pb-28">
       {returnNotice ? (
@@ -910,7 +936,7 @@ export default function DropFinderPage() {
         </div>
       )}
       {catalogLoading && (
-        <p className="text-xs text-zinc-400" role="status" aria-live="polite">
+        <p className="sr-only" role="status" aria-live="polite">
           Loading current raid and dungeon data...
         </p>
       )}
@@ -922,10 +948,13 @@ export default function DropFinderPage() {
           setSelectedId(defaultSourceSelection(sources.find((source) => source.kind === key)));
         }}
         showRaids={raids.length > 0 || browseCats.length === 0}
+        loading={firstLoad}
         categories={browseCats}
       />
 
-      {activeSource?.instances.length === 1 ? null : category && hasImages ? (
+      {firstLoad ? (
+        <DungeonGridPlaceholder />
+      ) : activeSource?.instances.length === 1 ? null : category && hasImages ? (
         <>
           <DungeonGrid
             value={selectedId}
@@ -942,20 +971,8 @@ export default function DropFinderPage() {
             allLabel={isRaid ? 'All Raids' : `All ${activeDungeonCat?.cat.label ?? 'Dungeons'}`}
           />
           {(isRaid || isDungeon) && (
-            <div className="card space-y-3 p-4">
-              <p className="text-xs font-semibold text-zinc-400">{selectionSummaryLabel}</p>
-              {selectionChips.length > 0 && (
-                <div className="flex flex-wrap gap-2">
-                  {selectionChips.map((chip) => (
-                    <span
-                      key={chip}
-                      className="border-gold/30 bg-gold/10 text-gold rounded-md border px-2 py-1 text-xs font-semibold"
-                    >
-                      {chip}
-                    </span>
-                  ))}
-                </div>
-              )}
+            <div className="card px-4 py-3">
+              <SelectionSummary label={selectionSummaryLabel} chips={selectionChips} />
             </div>
           )}
         </>
@@ -1028,20 +1045,8 @@ export default function DropFinderPage() {
             </div>
           )}
           {(isRaid || isDungeon) && (
-            <div className="mt-4 space-y-3 rounded-lg border border-white/10 bg-white/[0.02] p-3">
-              <p className="text-xs font-semibold text-zinc-400">{selectionSummaryLabel}</p>
-              {selectionChips.length > 0 && (
-                <div className="flex flex-wrap gap-2">
-                  {selectionChips.map((chip) => (
-                    <span
-                      key={chip}
-                      className="border-gold/30 bg-gold/10 text-gold rounded-md border px-2 py-1 text-xs font-semibold"
-                    >
-                      {chip}
-                    </span>
-                  ))}
-                </div>
-              )}
+            <div className="mt-4 rounded-lg border border-white/10 bg-white/[0.02] px-3 py-2">
+              <SelectionSummary label={selectionSummaryLabel} chips={selectionChips} />
             </div>
           )}
         </div>
@@ -1232,18 +1237,10 @@ export default function DropFinderPage() {
         </p>
       )}
 
-      {dropState === 'loading' && !drops && <Spinner />}
-
       {!categoryKnown && !loading && rawDrops && (
         <p className="py-6 text-center text-sm text-zinc-300" role="status">
           The data for this source is not available right now. Choose another category.
         </p>
-      )}
-
-      {dropState === 'loading' && drops && (
-        <div className="flex items-center justify-center py-2">
-          <Loader2 className="text-gold h-4 w-4 animate-spin" strokeWidth={2} />
-        </div>
       )}
 
       {dropState === 'error' && <ErrorAlert message={dropError || 'Could not load drops.'} />}
@@ -1254,60 +1251,88 @@ export default function DropFinderPage() {
         </p>
       )}
 
-      {drops && (
-        <>
-          <DropSlotList
-            drops={drops}
-            selected={selectedInView}
-            onToggle={(id) =>
-              setSelected((prev) => {
-                const next = new Set(prev);
-                if (next.has(id)) next.delete(id);
-                else next.add(id);
-                return next;
-              })
+      {(drops || loadingDrops) && (
+        // The previous loot stays in place until the new loot is there.
+        <div
+          aria-busy={loadingDrops}
+          className={loadingDrops ? 'relative min-h-screen' : undefined}
+        >
+          {loadingDrops && (
+            <div className="absolute inset-x-0 top-16 z-30">
+              <Spinner />
+            </div>
+          )}
+          <div
+            className={
+              loadingDrops
+                ? 'pointer-events-none opacity-50 transition-opacity delay-200'
+                : undefined
             }
-            onSelectAll={selectAll}
-            onClear={() => setSelected(new Set())}
-            classSpecIds={classSpecIds}
-            classId={classId}
-            difficulty={difficulty}
-            dungeonDiff={dungeonDiff}
-            upgradeLevel={upgradeLevel}
-            upgradeTracks={upgradeTracks}
-            headerLabel={headerLabel}
-            headerBreakdown={
-              typeof estimatedComboBreakdown !== 'number'
-                ? `${estimatedComboBreakdown.gearCombos.toLocaleString()} normal${
-                    estimatedComboBreakdown.gearCombos === 1 ? ' combo' : ' combos'
-                  } | +1 current gear${
-                    estimatedComboBreakdown.autoCatalystCombos > 0
-                      ? ` | ${estimatedComboBreakdown.autoCatalystCombos} Auto Catalyst`
-                      : ''
-                  }`
-                : null
-            }
-            headerActions={
-              <ComboSummary
-                comboCount={estimatedComboCount}
-                maxCombinations={maxCombinations ?? undefined}
-                size="md"
-                glowWhenActive
-              />
-            }
-            isWishlisted={(itemId) => wishlistIds.has(itemId)}
-            onToggleWishlist={(item, slotLabel, meta) => {
-              const next = toggleWishlistEntry({ item, slot: slotLabel, meta }, wishlistOwnerKey);
-              setWishlistIds(
-                new Set(
-                  next
-                    .filter((entry) => entry.roadmap_source !== 'owned-upgrade')
-                    .map((entry) => entry.item_id)
-                )
-              );
-            }}
-          />
+          >
+            <HoldContent hold={loadingDrops}>
+              {drops && (
+                <DropSlotList
+                  drops={drops}
+                  selected={selectedInView}
+                  onToggle={(id) =>
+                    setSelected((prev) => {
+                      const next = new Set(prev);
+                      if (next.has(id)) next.delete(id);
+                      else next.add(id);
+                      return next;
+                    })
+                  }
+                  onSelectAll={selectAll}
+                  onClear={() => setSelected(new Set())}
+                  classSpecIds={classSpecIds}
+                  classId={classId}
+                  difficulty={difficulty}
+                  dungeonDiff={dungeonDiff}
+                  upgradeLevel={upgradeLevel}
+                  upgradeTracks={upgradeTracks}
+                  headerLabel={headerLabel}
+                  headerBreakdown={
+                    typeof estimatedComboBreakdown !== 'number'
+                      ? `${estimatedComboBreakdown.gearCombos.toLocaleString()} normal${
+                          estimatedComboBreakdown.gearCombos === 1 ? ' combo' : ' combos'
+                        } | +1 current gear${
+                          estimatedComboBreakdown.autoCatalystCombos > 0
+                            ? ` | ${estimatedComboBreakdown.autoCatalystCombos} Auto Catalyst`
+                            : ''
+                        }`
+                      : null
+                  }
+                  headerActions={
+                    <ComboSummary
+                      comboCount={estimatedComboCount}
+                      maxCombinations={maxCombinations ?? undefined}
+                      size="md"
+                      glowWhenActive
+                    />
+                  }
+                  isWishlisted={(itemId) => wishlistIds.has(itemId)}
+                  onToggleWishlist={(item, slotLabel, meta) => {
+                    const next = toggleWishlistEntry(
+                      { item, slot: slotLabel, meta },
+                      wishlistOwnerKey
+                    );
+                    setWishlistIds(
+                      new Set(
+                        next
+                          .filter((entry) => entry.roadmap_source !== 'owned-upgrade')
+                          .map((entry) => entry.item_id)
+                      )
+                    );
+                  }}
+                />
+              )}
+            </HoldContent>
+          </div>
+        </div>
+      )}
 
+      {(drops || loadingDrops) && (
+        <>
           <ErrorAlert message={error} />
 
           <div className="mobile-safe-bottom sticky bottom-0 z-50 -mx-4 bg-gradient-to-t from-[#111] via-[#111] to-transparent px-4 pt-6 pb-4 sm:-mx-6 sm:px-6">
@@ -1316,7 +1341,7 @@ export default function DropFinderPage() {
                 onSubmit={handleSubmit}
                 dataTour="drop-finder-submit"
                 submitting={submitting}
-                disabled={selectedCount === 0 || !hasCharacter}
+                disabled={selectedCount === 0 || !hasCharacter || loadingDrops}
               >
                 {submitting ? (
                   <>

@@ -1,6 +1,28 @@
 {
-  "contentRevision": "v6.4.0-476e5ae76449",
+  "contentRevision": "Unreleased-b8bcd7375d45",
   "releases": [
+    {
+      "version": "Unreleased",
+      "date": "",
+      "title": "Upcoming changes",
+      "entries": [
+        {
+          "category": "improvement",
+          "title": "Drop Finder starts on Raids",
+          "summary": "Drop Finder now opens with the Raids section selected, so you can pick a raid right away."
+        },
+        {
+          "category": "fix",
+          "title": "Pages that stay still",
+          "summary": "Raids, Dungeons and Drop Finder show their content right away when you come back to them, and no longer jump around while loading.",
+          "items": [
+            "The loot in Drop Finder stays in place while you choose raids, dungeons or another loot source.",
+            "Pictures for World Bosses, Khaz Algar and Dragon Isles no longer load late every time.",
+            "Pages have some space at the bottom."
+          ]
+        }
+      ]
+    },
     {
       "version": "v6.4.0",
       "date": "2026-12-30",

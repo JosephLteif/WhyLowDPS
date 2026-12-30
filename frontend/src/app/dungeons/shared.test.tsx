@@ -38,4 +38,12 @@ describe('dungeon card timer fallbacks', () => {
       'https://example.com/current-dungeon.jpg'
     );
   });
+
+  it('has no placeholder that disappears again while the timers load', () => {
+    const dungeon = { id: 2, name: 'New Dungeon', encounters: ['Boss'] } as DungeonInfo;
+    const { container, rerender } = render(<DungeonCard dungeon={dungeon} />);
+    const before = container.innerHTML;
+    rerender(<DungeonCard dungeon={dungeon} mplusDetail={null} />);
+    expect(container.innerHTML).toBe(before);
+  });
 });

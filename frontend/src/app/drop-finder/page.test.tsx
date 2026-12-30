@@ -1,11 +1,16 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { consumeSimAgainState } from '../lib/sim-return';
+import { clearRemembered } from '../lib/remembered-json';
 import DropFinderPage from './page';
 
 type Payload = { drop_items: Record<string, unknown>[] } | null;
 const submitted = vi.hoisted(() => ({ build: null as null | (() => Promise<Payload>) }));
-const server = vi.hoisted(() => ({ tracksFail: false }));
+const server = vi.hoisted(() => ({
+  tracksFail: false,
+  raids: false,
+  drops: null as null | Promise<unknown>,
+}));
 
 vi.mock('../components/SimContext', () => ({
   useSimContext: () => ({
@@ -53,6 +58,12 @@ vi.mock('../lib/api', async (importOriginal) => ({
   fetchJson: vi.fn(async (url: string) => {
     if (url.endsWith('/api/instances')) {
       return [
+        ...(server.raids
+          ? [
+              { ...pool(900, 'raid', 'First Raid'), current_season: true },
+              { ...pool(901, 'raid', 'Second Raid'), current_season: true },
+            ]
+          : []),
         pool(-801, 'delve-zzz9', 'Delves Season 1'),
         pool(-805, 'professionFarRealmEpic', 'Epic items'),
         pool(-807, 'moon-fishing-zzz9', 'Moon Fishing'),
@@ -88,6 +99,8 @@ vi.mock('../lib/api', async (importOriginal) => ({
     if (url.endsWith('/api/data/missives')) {
       return [{ token: 'haste/mastery', label: 'Haste / Mastery', bonus_ids: [88] }];
     }
+    if (url.includes('/instances/drops') && server.drops) return server.drops;
+    if (url.includes('/instances/900/drops')) return { Head: [item(31, 'Raid Hood')] };
     if (url.includes('/instances/-801/drops')) {
       return { Head: [item(11, 'Delve Hood', { instance_id: -801 })] };
     }
@@ -106,6 +119,9 @@ const openCategory = async (name: string) =>
 describe('Drop Finder sources', () => {
   beforeEach(() => {
     server.tracksFail = false;
+    server.raids = false;
+    server.drops = null;
+    clearRemembered();
     vi.mocked(consumeSimAgainState).mockReturnValue(null);
   });
 
@@ -170,5 +186,32 @@ describe('Drop Finder sources', () => {
     expect(await screen.findByText(/not available right now/)).toBeInTheDocument();
     expect(screen.queryByText('Delve Hood')).toBeNull();
     expect(await submitted.build?.()).toBeNull();
+  });
+
+  it('starts on Raids', async () => {
+    server.raids = true;
+    render(<DropFinderPage />);
+    expect(await screen.findByRole('button', { name: 'First Raid' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Raids' })).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('keeps the loot in place while a changed selection loads', async () => {
+    server.raids = true;
+    let answer: (drops: unknown) => void = () => {};
+    server.drops = new Promise((resolve) => (answer = resolve));
+    render(<DropFinderPage />);
+    fireEvent.click(await screen.findByRole('button', { name: 'First Raid' }));
+    // One raid is sent as a list of one, like every raid selection.
+    answer({ Head: [item(31, 'Raid Hood')] });
+    const loot = await screen.findByText('Raid Hood');
+
+    server.drops = new Promise((resolve) => (answer = resolve));
+    fireEvent.click(screen.getByRole('button', { name: 'Second Raid' }));
+    expect(loot).toBeInTheDocument();
+    expect(loot.closest('[aria-busy="true"]')).not.toBeNull();
+
+    answer({ Head: [item(32, 'Other Hood')] });
+    expect(await screen.findByText('Other Hood')).toBeInTheDocument();
+    expect(document.querySelector('[aria-busy="true"]')).toBeNull();
   });
 });

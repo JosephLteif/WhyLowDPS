@@ -65,8 +65,9 @@ export function getInstanceImageSources(
     ...new Set(
       [
         apiImageUrl && !apiImageUrl.includes('/api/data/images/') ? apiImageUrl : undefined,
-        bundledImageUrl,
+        // Before the bundled address, which does not exist for these.
         fallbackImageUrl,
+        bundledImageUrl,
         blizzardZoneArtUrl(instance.name),
         instance.image_button ? journalArtUrl(instance.image_button) : undefined,
         apiImageUrl,

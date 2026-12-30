@@ -18,6 +18,8 @@ interface CategorySelectorProps {
   category: string;
   onChange: (key: string) => void;
   showRaids: boolean;
+  /** Holds the place of the sources until they are known. */
+  loading?: boolean;
   categories: { cat: DungeonCategory; instances: unknown[] }[];
 }
 
@@ -32,10 +34,14 @@ const ICONS: Record<string, LucideIcon> = {
   bonus_roll: Coins,
 };
 
+/** With Raids, as many as a normal season has. */
+const PLACEHOLDERS = 8;
+
 export default function CategorySelector({
   category,
   onChange,
   showRaids,
+  loading = false,
   categories,
 }: CategorySelectorProps) {
   const tabs = useMemo(
@@ -81,6 +87,10 @@ export default function CategorySelector({
           </button>
         );
       })}
+      {loading &&
+        Array.from({ length: PLACEHOLDERS }, (_, index) => (
+          <div key={index} aria-hidden className="card min-h-14" />
+        ))}
     </div>
   );
 }

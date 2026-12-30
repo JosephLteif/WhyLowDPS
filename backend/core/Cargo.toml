@@ -28,7 +28,6 @@ jsonwebtoken = { version = "11", features = ["rust_crypto"] }
 urlencoding = "2.1"
 thiserror = "2.0.18"
 zip = "9"
-sevenz-rust2 = { version = "0.25", features = ["zstd", "lz4", "deflate", "brotli"] }
 keyring = { version = "4.1.5", optional = true }
 
 actix-web = { version = "4", optional = true }
@@ -41,7 +40,7 @@ features = ["bundled"]
 optional = true
 
 [target.'cfg(windows)'.dependencies]
-windows = { version = "0.62", features = [
+windows = { version = "0.101", features = [
     "Foundation",
     "Win32_Foundation",
     "Win32_Security_Cryptography",

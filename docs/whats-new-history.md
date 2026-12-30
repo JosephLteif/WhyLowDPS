@@ -47,6 +47,10 @@ Character search starts on the region and realm of the character you last played
 
 The loot browser has fewer boxes and keeps older expansions together. The Wishlist asks before it clears your drops.
 
+#### Updated Windows support
+
+The Windows library behind saved credentials and SimC installs is up to date, and an unused library is gone.
+
 ### Bug fixes
 
 #### Get app updates on the login screen

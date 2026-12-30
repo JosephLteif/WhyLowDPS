@@ -1,5 +1,5 @@
 {
-  "contentRevision": "Unreleased-8e47c6e15782",
+  "contentRevision": "Unreleased-4469d96b814d",
   "releases": [
     {
       "version": "Unreleased",
@@ -29,6 +29,11 @@
           "items": [
             "The setup guide now explains how to run your first sim."
           ]
+        },
+        {
+          "category": "fix",
+          "title": "Click anywhere to pick a character",
+          "summary": "In the profile list, clicking a character's class or the empty space in its row now selects it, and the selected character is highlighted. Before, only the name worked."
         },
         {
           "category": "fix",

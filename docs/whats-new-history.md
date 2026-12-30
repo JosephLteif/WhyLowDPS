@@ -29,6 +29,10 @@ The website, README and setup guide now match the current app.
 
 ### Bug fixes
 
+#### Click anywhere to pick a character
+
+In the profile list, clicking a character's class or the empty space in its row now selects it, and the selected character is highlighted. Before, only the name worked.
+
 #### No consumables now means no consumables
 
 Drop Finder, the analysis pages, Trinket Upgrades and Upgrade Compare still used a default flask, food, potion, rune and weapon buff when you chose none. Their DPS was too high, and now it matches Quick Sim and Top Gear.

@@ -6,6 +6,10 @@ The format is based on Keep a Changelog and this project uses semantic versionin
 
 ## [Unreleased]
 
+No unreleased changes yet.
+
+## [6.4.0] - 2026-12-30
+
 ### Changed
 
 - Redesigned the character page: tabs with live values, fewer boxes, clearer titles, raid progress per difficulty with the

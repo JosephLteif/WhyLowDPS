@@ -548,6 +548,7 @@ pub(super) async fn create_upgrade_compare_sim(
     }
 
     let generated_input = inject_expert_fields(&generated_input, &req.options);
+    let generated_input = apply_shared_simc_options(&generated_input, &req.options, true);
 
     if let Some(resp) = validate_batch(&owner_id, &req.options.batch_id, store.get_ref().as_ref()) {
         return resp;
@@ -1060,11 +1061,17 @@ mod tests {
             "selected_slots": ["head"],
             "upgrade_depth": "highest_only",
             "budget_mode": "max_affordability",
-            "upgrade_budget_override": {}
+            "upgrade_budget_override": {},
+            "consumables_customized": true,
+            "consumable_food": "food_a",
+            "raid_buff_customized": true,
+            "raid_buff_bloodlust": false,
+            "raid_buff_battle_shout": true
         }));
+        let store = test_store();
         let resp = create_upgrade_compare_sim(
             web::Json(req),
-            test_store(),
+            store.clone(),
             test_simc_path(),
             test_log_buffer(),
         )
@@ -1078,6 +1085,25 @@ mod tests {
             .and_then(Value::as_str)
             .unwrap_or_default();
         assert!(detail.contains("simc binary not found") || detail.contains("missing"));
+
+        // The sim uses the consumables and raid buffs chosen on the page, for every combo.
+        let jobs = store.list_recent(10, None, None, false, false, false);
+        let job = store.get(&jobs[0].id).expect("stored upgrade compare job");
+        let (shared, _) = job
+            .simc_input
+            .split_once("### Combo 1")
+            .expect("combo marker");
+        for line in [
+            "flask=disabled",
+            "food=food_a",
+            "potion=disabled",
+            "augmentation=disabled",
+            "temporary_enchant=disabled",
+            "override.bloodlust=0",
+            "override.battle_shout=1",
+        ] {
+            assert!(shared.lines().any(|l| l == line), "missing {line}");
+        }
 
         *state::BONUSES.write().unwrap() = prev_bonuses;
         *state::UPGRADE_TRACKS.write().unwrap() = prev_tracks;

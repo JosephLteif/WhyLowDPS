@@ -44,6 +44,7 @@ import {
 import { parseTalentLoadouts, type TalentLoadoutParsed } from '../lib/types';
 import { useMythicDungeonDetails } from '../lib/useMythicDungeonDetails';
 import { useGameContext } from '../lib/useGameContext';
+import { normalizeLiveCharacterStats } from '../lib/stat-snapshot';
 import {
   getDungeonData,
   listInstances,
@@ -983,7 +984,7 @@ function StatRow({ label, value }: { label: string; value: string }) {
   );
 }
 
-function StatsCard({ statistics }: { statistics: CharacterStatisticsPayload }) {
+export function StatsCard({ statistics }: { statistics: CharacterStatisticsPayload }) {
   const stats = useMemo(() => {
     if (!statistics) return [];
     const statsObj = statistics as Record<string, unknown>;
@@ -1016,21 +1017,18 @@ function StatsCard({ statistics }: { statistics: CharacterStatisticsPayload }) {
         (typeof statObj?.percent === 'number' ? statObj.percent : null) ??
         (typeof statObj?.rating_bonus === 'number' ? statObj.rating_bonus : null) ??
         (typeof stat === 'number' ? stat : null);
-      if (p === null) return null;
 
       const r =
         (typeof ratingObj?.rating_normalized === 'number' ? ratingObj.rating_normalized : null) ??
         (typeof ratingObj?.rating === 'number' ? ratingObj.rating : null) ??
         (typeof rating === 'number' ? rating : null);
+      if (p === null) return r === null ? null : String(Math.round(r));
       const percStr = p.toFixed(2) + '%';
       return r !== null ? `${Math.round(r)} (${percStr})` : percStr;
     };
 
-    // Find the relevant primary stat (Int/Agi/Str)
-    const mainStat =
-      (statsObj.intellect as StatValue | undefined) ||
-      (statsObj.agility as StatValue | undefined) ||
-      (statsObj.strength as StatValue | undefined);
+    // Blizzard sends all three primary stats for every spec. The highest is the one in use.
+    const primary = normalizeLiveCharacterStats(statistics)?.primary;
 
     // Find the relevant crit/haste/mastery (they are usually mirrored in modern WoW, but we pick the best one)
     const crit =
@@ -1039,17 +1037,20 @@ function StatsCard({ statistics }: { statistics: CharacterStatisticsPayload }) {
       (statsObj.ranged_crit as StatValue | undefined) ||
       (statsObj.crit as StatValue | undefined);
     const haste =
-      (statsObj.melee_haste as StatValue | undefined) ||
+      // Melee haste can include attack speed bonuses, so it overstates Haste.
       (statsObj.spell_haste as StatValue | undefined) ||
+      (statsObj.melee_haste as StatValue | undefined) ||
       (statsObj.ranged_haste as StatValue | undefined) ||
       (statsObj.haste as StatValue | undefined);
     const mastery = statsObj.mastery as StatValue | undefined;
-    const versatility =
-      (statsObj.versatility_offensive_modifier as StatValue | undefined) ||
-      (statsObj.versatility as StatValue | undefined);
+    // `versatility` is the rating. Only the bonus field is a percent.
+    const versatility = statsObj.versatility_damage_done_bonus as StatValue | undefined;
 
     return [
-      { label: 'Main Stat', value: getEffectiveValue(mainStat) },
+      {
+        label: primary?.label ?? 'Main Stat',
+        value: primary ? Math.round(primary.value).toLocaleString() : '-',
+      },
       { label: 'Stamina', value: getEffectiveValue(statsObj.stamina as StatValue | undefined) },
       null,
       { label: 'Crit', value: getPercentValue(crit, crit) ?? '0.0%' },

@@ -112,6 +112,8 @@ function buildExactStatsRequest(
   return {
     simc_input: simcInput,
     ...(simOptions || {}),
+    // The generated input already holds the final consumables of this setup, None included.
+    consumables_customized: false,
     sim_type: 'top_gear_exact_stats',
     include_timeline: false,
     batch_id: parentSimId || undefined,

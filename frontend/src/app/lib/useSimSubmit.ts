@@ -25,8 +25,6 @@ import { useNotifications } from '../components/shared/NotificationSystem';
 interface UseSimSubmitOptions {
   /** API endpoint path, e.g. "/api/sim" */
   endpoint: string;
-  /** Make the consumable selectors authoritative, including when a category is set to None. */
-  consumablesCustomized?: boolean;
   /**
    * Build per-page payload fields (merged into the shared payload).
    * Return null to abort submission.
@@ -138,13 +136,7 @@ async function emitDesktopTrackedSims(
   }
 }
 
-export function useSimSubmit({
-  endpoint,
-  buildPayload,
-  validate,
-  simAgain,
-  consumablesCustomized = false,
-}: UseSimSubmitOptions) {
+export function useSimSubmit({ endpoint, buildPayload, validate, simAgain }: UseSimSubmitOptions) {
   const router = useRouter();
   const { notify } = useNotifications();
   const { lightMode } = useAuth();
@@ -340,7 +332,9 @@ export function useSimSubmit({
           raid_buff_battle_shout: raidBuffBattleShout,
           raid_buff_hunters_mark: raidBuffHuntersMark,
           raid_buff_bleeding: raidBuffBleeding,
-          ...(!isConsumableMatrix && consumablesCustomized ? { consumables_customized: true } : {}),
+          // Every page shows the consumable selectors, so None has to mean None. Without this flag
+          // SimC fills empty categories with its own defaults. The matrix sets its own baseline.
+          ...(!isConsumableMatrix ? { consumables_customized: true } : {}),
           ...(shouldSendSingleConsumables && consumableFlask.trim()
             ? { consumable_flask: consumableFlask.trim() }
             : {}),

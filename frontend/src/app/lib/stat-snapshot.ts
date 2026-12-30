@@ -118,14 +118,12 @@ export function normalizeLiveCharacterStats(
     (statsObj.ranged_crit as StatValue | undefined) ||
     (statsObj.crit as StatValue | undefined);
   const haste =
-    (statsObj.melee_haste as StatValue | undefined) ||
+    // Melee haste can include attack speed bonuses, so it overstates Haste.
     (statsObj.spell_haste as StatValue | undefined) ||
+    (statsObj.melee_haste as StatValue | undefined) ||
     (statsObj.ranged_haste as StatValue | undefined) ||
     (statsObj.haste as StatValue | undefined);
   const mastery = statsObj.mastery as StatValue | undefined;
-  const versatility =
-    (statsObj.versatility_offensive_modifier as StatValue | undefined) ||
-    (statsObj.versatility as StatValue | undefined);
 
   const staminaValue = getEffectiveNumber(statsObj.stamina as StatValue | undefined);
 
@@ -137,7 +135,8 @@ export function normalizeLiveCharacterStats(
     haste: getSecondaryStat(haste, haste),
     mastery: getSecondaryStat(mastery, mastery),
     versatility: getSecondaryStat(
-      versatility,
+      // `versatility` is the rating. Only the bonus field is a percent.
+      statsObj.versatility_damage_done_bonus as StatValue | undefined,
       statsObj.versatility as StatValue | undefined
     ),
   };
@@ -151,4 +150,16 @@ export function normalizeLiveCharacterStats(
     snapshot.versatility;
 
   return hasData ? snapshot : null;
+}
+
+/**
+ * Live stats to compare a sim with, or null when they belong to another spec. Blizzard only sends
+ * stats for the spec the character logged out in, which may not be the simmed one.
+ */
+export function comparableLiveStats(
+  live: StatSnapshot | null,
+  simulated: StatSnapshot | null
+): StatSnapshot | null {
+  if (live?.primary && simulated?.primary && live.primary.key !== simulated.primary.key) return null;
+  return live;
 }

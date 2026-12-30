@@ -6,7 +6,7 @@ import {
   CartesianGrid,
   ComposedChart,
   Line,
-  Scatter,
+  ReferenceDot,
   Tooltip,
   XAxis,
   YAxis,
@@ -528,8 +528,12 @@ export default function SimTimelineAnalyzer({
                 margin={{ top: 10, right: 14, left: -8, bottom: 0 }}
               >
                 <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.08)" />
+                {/* Cooldowns fall between DPS samples, so they need a continuous axis. */}
                 <XAxis
                   dataKey="t"
+                  type="number"
+                  domain={['dataMin', 'dataMax']}
+                  tickCount={13}
                   tick={{ fill: '#8f8f9a', fontSize: 11 }}
                   tickFormatter={(v) => `${Math.round(Number(v))}s`}
                   minTickGap={20}
@@ -558,15 +562,18 @@ export default function SimTimelineAnalyzer({
                   dot={false}
                   isAnimationActive={false}
                 />
-                {cooldownMarkers.length > 0 && (
-                  <Scatter
-                    data={cooldownMarkers}
-                    dataKey="markerY"
+                {/* Not a Scatter: its own data would replace the DPS samples in the tooltip. */}
+                {cooldownMarkers.map((marker) => (
+                  <ReferenceDot
+                    key={marker.key}
+                    x={marker.t}
+                    y={marker.markerY}
+                    r={4.5}
                     fill="#8B5CF6"
-                    shape="circle"
-                    isAnimationActive={false}
+                    stroke="none"
+                    ifOverflow="extendDomain"
                   />
-                )}
+                ))}
               </ComposedChart>
             )}
           </MeasuredChartFrame>

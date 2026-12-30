@@ -6,7 +6,27 @@ Add new work under the `Unreleased` section. Stable bump and `promote-dev` relea
 
 ## Unreleased
 
-No unreleased changes yet.
+### Bug fixes
+
+#### No consumables now means no consumables
+
+Drop Finder, the analysis pages, Trinket Upgrades and Upgrade Compare still used a default flask, food, potion, rune and weapon buff when you chose none. Their DPS was too high, and now it matches Quick Sim and Top Gear.
+
+- Upgrade Compare also ignored the consumables and raid buffs you chose. It now uses them.
+- Drop Finder no longer offers multi-select for consumables, because its sim never used those choices.
+- Getting the stats of a Top Gear setup keeps that setup's consumables.
+
+#### Correct Haste and Versatility
+
+The character page and new sim results now show your real Versatility percent. Before, they showed the rating as a percent, such as 429%.
+
+- The character page shows your real main stat. It always showed Intellect before.
+- Haste no longer includes melee attack speed bonuses, which made it far too high for some classes.
+- Sim results no longer compare your stats with a spec that uses another main stat.
+
+#### DPS Timeline in the right order
+
+Times on the DPS Timeline no longer jump back at the end, and each cooldown marker now sits at the time it was used. Hovering shows the time and DPS under your cursor.
 
 ## v6.3.2 — 2026-12-30 — Release notes for v6.3.2
 

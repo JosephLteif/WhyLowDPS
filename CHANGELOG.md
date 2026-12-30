@@ -27,6 +27,7 @@ The format is based on Keep a Changelog and this project uses semantic versionin
 - Item icons that Wowhead does not have are now looked up in other places before a question mark is shown.
 - Notifications now share one look and stack in the corner. They only move up when a run button or selection bar is
   below them.
+- Updated the Windows system library used for saved credentials and SimC installs, and removed an unused 7z library.
 
 ### Fixed
 

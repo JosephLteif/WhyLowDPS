@@ -1,5 +1,5 @@
 {
-  "contentRevision": "Unreleased-29892c015914",
+  "contentRevision": "Unreleased-142aef996a91",
   "releases": [
     {
       "version": "Unreleased",
@@ -52,6 +52,11 @@
           "category": "improvement",
           "title": "A simpler loot browser and Wishlist",
           "summary": "The loot browser has fewer boxes and keeps older expansions together. The Wishlist asks before it clears your drops."
+        },
+        {
+          "category": "improvement",
+          "title": "Updated Windows support",
+          "summary": "The Windows library behind saved credentials and SimC installs is up to date, and an unused library is gone."
         },
         {
           "category": "fix",

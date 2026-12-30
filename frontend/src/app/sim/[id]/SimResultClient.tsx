@@ -34,7 +34,7 @@ import ResultInsights from '../../components/ResultInsights';
 import { calculateAverageIlevel } from '../../lib/ilevel';
 import CharacterLinkButton from '../../components/CharacterLinkButton';
 import { useAuth } from '../../components/AuthContext';
-import type { StatSnapshot } from '../../lib/stat-snapshot';
+import { comparableLiveStats, type StatSnapshot } from '../../lib/stat-snapshot';
 import type { ResultItem, TopGearResult } from '../../lib/types';
 import {
   AUGMENT_RUNE_OPTIONS,
@@ -1394,8 +1394,11 @@ export default function SimResultClient({ initialJob, shared = false }: SimResul
     job.sim_type === 'stat_weights' ||
     job.sim_type === 'stat-weights' ||
     job.sim_type === 'stat_plot';
-  const baselineLiveStats = (r.baseline_live_stats as StatSnapshot | undefined) || null;
   const simulatedStats = (r.simulated_stats as StatSnapshot | undefined) || null;
+  const baselineLiveStats = comparableLiveStats(
+    (r.baseline_live_stats as StatSnapshot | undefined) || null,
+    simulatedStats
+  );
   const rawTopGearResults = Array.isArray(r.results) ? (r.results as Array<any>) : [];
   const topGearResults = rawTopGearResults
     .filter((entry) => entry && typeof entry === 'object')

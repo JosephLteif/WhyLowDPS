@@ -1,5 +1,5 @@
 {
-  "contentRevision": "Unreleased-ef2ee8a1c916",
+  "contentRevision": "Unreleased-7312a198375e",
   "releases": [
     {
       "version": "Unreleased",
@@ -21,7 +21,8 @@
           "title": "Correct Haste and Versatility",
           "summary": "The character page and new sim results now show your real Versatility percent. Before, they showed the rating as a percent, such as 429%.",
           "items": [
-            "Haste no longer includes melee attack speed bonuses, which made it far too high for some classes."
+            "Haste no longer includes melee attack speed bonuses, which made it far too high for some classes.",
+            "Sim results no longer compare your stats with a spec that uses another main stat."
           ]
         },
         {

@@ -151,3 +151,15 @@ export function normalizeLiveCharacterStats(
 
   return hasData ? snapshot : null;
 }
+
+/**
+ * Live stats to compare a sim with, or null when they belong to another spec. Blizzard only sends
+ * stats for the spec the character logged out in, which may not be the simmed one.
+ */
+export function comparableLiveStats(
+  live: StatSnapshot | null,
+  simulated: StatSnapshot | null
+): StatSnapshot | null {
+  if (live?.primary && simulated?.primary && live.primary.key !== simulated.primary.key) return null;
+  return live;
+}

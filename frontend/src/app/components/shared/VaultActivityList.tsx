@@ -1,70 +1,135 @@
+'use client';
+
 import { Check, Circle } from 'lucide-react';
 import type { ReactNode } from 'react';
-import { useEffect, useRef, useState } from 'react';
-import type { WeeklyVaultMythicRun, WeeklyVaultRaidBoss } from '../../lib/character-panel-utils';
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import {
+  getHighestRaidDifficulty,
+  type WeeklyVaultMythicRun,
+  type WeeklyVaultRaidBoss,
+} from '../../lib/character-panel-utils';
+import { placeTooltip } from '../../lib/tooltip-position';
+import { RAID_DIFFICULTY_LABELS, RAID_DIFFICULTY_TEXT } from './raid-difficulty';
 
-type VaultActivityListProps =
-  | {
-      kind: 'mythic';
-      items: WeeklyVaultMythicRun[];
-      maxItems?: number;
-      children: ReactNode;
-      className?: string;
-      label?: string;
-    }
-  | {
-      kind: 'raid';
-      items: WeeklyVaultRaidBoss[];
-      displayItems?: WeeklyVaultRaidBoss[];
-      maxItems?: number;
-      children: ReactNode;
-      className?: string;
-      label?: string;
-    };
+const MAX_ITEMS = 12;
 
-function formatDifficulty(value: string): string {
-  const normalized = value.trim().toLowerCase();
-  if (!normalized) return '';
-  return normalized.charAt(0).toUpperCase() + normalized.slice(1).replace(/_/g, ' ');
+type VaultActivityListProps = {
+  maxItems?: number;
+  children: ReactNode;
+  className?: string;
+  label?: string;
+} & (
+  | { kind: 'mythic'; items: WeeklyVaultMythicRun[] }
+  | { kind: 'raid'; items: WeeklyVaultRaidBoss[]; displayItems?: WeeklyVaultRaidBoss[] }
+);
+
+function MythicRuns({ runs }: { runs: WeeklyVaultMythicRun[] }) {
+  if (runs.length === 0) return <p>No dungeons finished this week.</p>;
+  return (
+    <>
+      <p className="mb-1.5 font-semibold text-white">
+        {runs.length === 1 ? 'Best run this week' : `Best ${runs.length} runs this week`}
+      </p>
+      <ul className="space-y-1">
+        {runs.map((run) => (
+          <li key={run.id} data-vault-activity-item className="flex justify-between gap-6">
+            <span className="min-w-0 truncate">{run.dungeon}</span>
+            <span className="font-semibold text-white tabular-nums">+{run.level}</span>
+          </li>
+        ))}
+      </ul>
+    </>
+  );
 }
 
-export default function VaultActivityList(props: VaultActivityListProps) {
-  const { kind, items, children, className = '', label } = props;
-  const [open, setOpen] = useState(false);
-  const rootRef = useRef<HTMLDivElement | null>(null);
-  const isMythic = kind === 'mythic';
-  const activityItems = kind === 'raid' ? (props.displayItems ?? items) : items;
-  const maxItems = isMythic && props.maxItems ? Math.max(1, props.maxItems) : undefined;
-  const visibleItems = activityItems.slice(0, maxItems ?? 12);
-  const placeholderCount = maxItems ? Math.max(0, maxItems - visibleItems.length) : 0;
-  const remainingCount = maxItems ? 0 : Math.max(0, activityItems.length - visibleItems.length);
-  const raidGroups = new Map<string, WeeklyVaultRaidBoss[]>();
-  if (!isMythic) {
-    for (const item of visibleItems) {
-      const boss = item as WeeklyVaultRaidBoss;
-      const group = raidGroups.get(boss.raid) ?? [];
-      group.push(boss);
-      raidGroups.set(boss.raid, group);
-    }
+function RaidBosses({ bosses }: { bosses: WeeklyVaultRaidBoss[] }) {
+  if (bosses.length === 0) return <p>No raid bosses killed this week.</p>;
+  const raids = new Map<string, WeeklyVaultRaidBoss[]>();
+  for (const boss of bosses.slice(0, MAX_ITEMS)) {
+    raids.set(boss.raid, [...(raids.get(boss.raid) ?? []), boss]);
   }
+  const hidden = bosses.length - MAX_ITEMS;
 
-  const toggleOpen = () => setOpen((current) => !current);
+  return (
+    <>
+      <div className={`grid gap-x-8 gap-y-3 ${raids.size > 1 ? 'sm:grid-cols-[auto_auto]' : ''}`}>
+        {Array.from(raids, ([raid, raidBosses]) => (
+          <div key={raid} className="min-w-0">
+            <p className="mb-1.5 truncate font-semibold text-white">{raid}</p>
+            <ul className="space-y-1">
+              {raidBosses.map((boss) => {
+                const difficulty = getHighestRaidDifficulty(boss.difficulties);
+                const Icon = boss.killedThisWeek ? Check : Circle;
+                return (
+                  <li
+                    key={boss.key}
+                    data-vault-activity-item
+                    className={`flex min-w-0 items-center gap-1.5 ${boss.killedThisWeek ? 'text-white' : 'text-zinc-400'}`}
+                  >
+                    <Icon
+                      className={`h-3 w-3 shrink-0 ${boss.killedThisWeek ? 'text-emerald-300' : ''}`}
+                      aria-hidden="true"
+                    />
+                    <span className="min-w-0 truncate">{boss.boss}</span>
+                    {difficulty ? (
+                      <span className={`ml-auto shrink-0 pl-4 ${RAID_DIFFICULTY_TEXT[difficulty]}`}>
+                        {RAID_DIFFICULTY_LABELS[difficulty]}
+                      </span>
+                    ) : null}
+                    <span className="sr-only">
+                      {boss.killedThisWeek ? 'killed this week' : 'not killed this week'}
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        ))}
+      </div>
+      {hidden > 0 ? <p className="mt-1.5 text-zinc-400">+{hidden} more</p> : null}
+    </>
+  );
+}
+
+/** Wraps a vault slot and shows what counts towards it in a tooltip. */
+export default function VaultActivityList(props: VaultActivityListProps) {
+  const { kind, children, className = '', label, maxItems = MAX_ITEMS } = props;
+  const [open, setOpen] = useState(false);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const bubbleRef = useRef<HTMLDivElement>(null);
+  const tooltipId = useId();
+  const isMythic = kind === 'mythic';
+
+  useLayoutEffect(() => {
+    if (!open || !rootRef.current || !bubbleRef.current) return;
+    // Mythic+ sits below Raid, so its tooltip opens downwards and leaves the raid row visible.
+    placeTooltip(
+      bubbleRef.current,
+      rootRef.current.getBoundingClientRect(),
+      isMythic ? 'bottom' : 'top'
+    );
+  });
 
   useEffect(() => {
     if (!open) return;
-
-    const handlePointerDown = (event: PointerEvent) => {
-      if (!rootRef.current?.contains(event.target as Node)) setOpen(false);
+    const close = () => setOpen(false);
+    const onPointerDown = (event: PointerEvent) => {
+      if (!rootRef.current?.contains(event.target as Node)) close();
     };
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setOpen(false);
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') close();
     };
 
-    document.addEventListener('pointerdown', handlePointerDown);
-    document.addEventListener('keydown', handleKeyDown);
+    document.addEventListener('pointerdown', onPointerDown);
+    document.addEventListener('keydown', onKeyDown);
+    document.addEventListener('scroll', close, true);
+    window.addEventListener('resize', close);
     return () => {
-      document.removeEventListener('pointerdown', handlePointerDown);
-      document.removeEventListener('keydown', handleKeyDown);
+      document.removeEventListener('pointerdown', onPointerDown);
+      document.removeEventListener('keydown', onKeyDown);
+      document.removeEventListener('scroll', close, true);
+      window.removeEventListener('resize', close);
     };
   }, [open]);
 
@@ -75,118 +140,48 @@ export default function VaultActivityList(props: VaultActivityListProps) {
       role="button"
       tabIndex={0}
       aria-expanded={open}
+      aria-describedby={open ? tooltipId : undefined}
       aria-label={`Show ${label ? `${label} ` : ''}${isMythic ? 'dungeon run' : 'raid boss kill'} details for this week`}
-      onClick={(event) => {
-        if (
-          !(event.target instanceof Element) ||
-          !event.target.closest('[data-vault-activity-panel]')
-        ) {
-          toggleOpen();
-        }
+      onPointerEnter={(event) => {
+        if (event.pointerType !== 'touch') setOpen(true);
       }}
+      onPointerLeave={(event) => {
+        if (event.pointerType !== 'touch') setOpen(false);
+      }}
+      onFocus={(event) => {
+        if (event.currentTarget.matches(':focus-visible')) setOpen(true);
+      }}
+      onBlur={() => setOpen(false)}
+      onClick={() => setOpen(true)}
       onKeyDown={(event) => {
         if (event.key === 'Enter' || event.key === ' ') {
           event.preventDefault();
-          toggleOpen();
+          setOpen((current) => !current);
         }
       }}
-      className={`group relative min-w-0 ${className}`.trim()}
+      className={`min-w-0 ${className}`.trim()}
     >
       {children}
-
-      <div
-        data-vault-activity-panel
-        role="tooltip"
-        className={`${open ? 'pointer-events-auto visible opacity-100' : 'pointer-events-none invisible opacity-0 group-focus-within:pointer-events-auto group-focus-within:visible group-focus-within:opacity-100 group-hover:pointer-events-auto group-hover:visible group-hover:opacity-100'} absolute bottom-[calc(100%+0.5rem)] left-1/2 z-30 w-[min(26rem,calc(100vw-2rem))] -translate-x-1/2 rounded-lg border p-3 shadow-2xl transition-all duration-150 ${isMythic ? 'border-gold/30 bg-[#17130c]' : 'border-emerald-400/30 bg-[#0b1715]'}`}
-      >
-        <div className="mb-2 flex items-center justify-between gap-2">
-          <p className="text-2xs font-semibold text-zinc-100">
-            {isMythic
-              ? `Top ${maxItems ?? activityItems.length} runs this week:`
-              : 'Bosses killed this week:'}
-          </p>
-        </div>
-
-        {visibleItems.length > 0 || placeholderCount > 0 ? (
-          <>
-            {isMythic ? (
-              <div className="max-h-56 space-y-1 overflow-y-auto pr-1">
-                {visibleItems.map((item) => {
-                  const run = item as WeeklyVaultMythicRun;
-                  return (
-                    <div
-                      key={run.id}
-                      data-vault-activity-item
-                      className="border-gold/15 text-2xs flex min-w-0 items-center gap-1.5 rounded border bg-black/25 px-2 py-1.5 text-emerald-300"
-                    >
-                      <Check className="h-3 w-3 shrink-0" aria-hidden="true" />
-                      <span className="min-w-0 truncate">
-                        {run.dungeon} ({run.level})
-                      </span>
-                    </div>
-                  );
-                })}
-                {Array.from({ length: placeholderCount }, (_, index) => (
-                  <div
-                    key={`placeholder-${index}`}
-                    data-vault-activity-item
-                    className="text-2xs flex min-w-0 items-center gap-1.5 rounded border border-white/5 bg-black/15 px-2 py-1.5 text-zinc-400"
-                  >
-                    <Circle className="h-3 w-3 shrink-0" aria-hidden="true" />
-                    <span>Not yet completed</span>
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <div className="grid max-h-56 grid-cols-1 gap-x-4 gap-y-3 overflow-y-auto pr-1 sm:grid-cols-2">
-                {Array.from(raidGroups.entries()).map(([raid, bosses]) => (
-                  <div key={raid} className="min-w-0">
-                    <p className="text-2xs mb-1 truncate font-semibold text-zinc-100">{raid}</p>
-                    <div className="space-y-1">
-                      {bosses.map((boss) => {
-                        const difficulty = boss.difficulties
-                          .map(formatDifficulty)
-                          .filter(Boolean)
-                          .join(' / ');
-                        const killedThisWeek = boss.killedThisWeek;
-                        return (
-                          <div
-                            key={boss.key}
-                            data-vault-activity-item
-                            className={`text-2xs flex min-w-0 items-start gap-1.5 ${killedThisWeek ? 'text-emerald-300' : 'text-zinc-400'}`}
-                          >
-                            {killedThisWeek ? (
-                              <Check className="mt-0.5 h-3 w-3 shrink-0" aria-hidden="true" />
-                            ) : (
-                              <Circle
-                                className="mt-0.5 h-3 w-3 shrink-0 text-zinc-400"
-                                aria-hidden="true"
-                              />
-                            )}
-                            <span className="min-w-0 truncate">
-                              {boss.boss}
-                              {difficulty ? ` (${difficulty})` : ''}
-                            </span>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-            {remainingCount > 0 ? (
-              <p className="text-2xs pt-1 text-zinc-400">+{remainingCount} more activities</p>
-            ) : null}
-          </>
-        ) : (
-          <p className="text-2xs text-zinc-400 italic">
-            {isMythic
-              ? 'No dungeon runs recorded this week.'
-              : 'No raid boss kills recorded this week.'}
-          </p>
-        )}
-      </div>
+      {open
+        ? createPortal(
+            <div
+              ref={bubbleRef}
+              id={tooltipId}
+              role="tooltip"
+              data-vault-activity-panel
+              className="app-tooltip max-w-[min(34rem,calc(100vw-1rem))] px-3 py-2.5"
+            >
+              {props.kind === 'mythic' ? (
+                <MythicRuns
+                  runs={[...props.items].sort((a, b) => b.level - a.level).slice(0, maxItems)}
+                />
+              ) : (
+                <RaidBosses bosses={props.displayItems ?? props.items} />
+              )}
+            </div>,
+            document.body
+          )
+        : null}
     </div>
   );
 }

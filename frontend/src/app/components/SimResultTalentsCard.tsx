@@ -44,7 +44,7 @@ export default function SimResultTalentsCard({ talentString }: SimResultTalentsC
           Playground
         </Link>
       </div>
-      <div className="bg-black/20 p-2">
+      <div className="p-2">
         <TalentTree talentString={talentString} bare />
       </div>
     </div>

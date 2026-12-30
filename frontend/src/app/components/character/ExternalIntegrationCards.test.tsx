@@ -1,8 +1,9 @@
-import { render, screen } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { fireEvent, render, screen } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
 import {
-  RaiderIoMythicPlusDetails,
-  RaiderIoRaidAttribution,
+  RaiderIoAchievements,
+  RaiderIoRanks,
+  RaiderIoStatus,
   WarcraftLogsRaidCard,
 } from './ExternalIntegrationCards';
 import type { CharacterIntegrationState } from './ExternalIntegrationCards';
@@ -73,17 +74,12 @@ const warcraftLogs: WarcraftLogsData = {
 };
 
 describe('ExternalIntegrationCards', () => {
-  it('renders Raider.IO best-run details, ranks, and attribution without a duplicate score', () => {
-    render(<RaiderIoMythicPlusDetails data={raiderIo} />);
+  it('lists the Raider.IO ranks it has', () => {
+    render(<RaiderIoRanks ranks={{ world: 1200, region: 340, realm: null }} />);
 
-    expect(screen.getByText('Ara-Kara')).toBeInTheDocument();
-    expect(screen.getByText('510 score')).toBeInTheDocument();
-    expect(screen.getByText('#1,200')).toBeInTheDocument();
-    expect(screen.queryByText('2,842')).not.toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Raider.IO' })).toHaveAttribute(
-      'href',
-      'https://raider.io'
-    );
+    expect(screen.getByText('World rank').parentElement).toHaveTextContent('1,200');
+    expect(screen.getByText('Region rank').parentElement).toHaveTextContent('340');
+    expect(screen.queryByText('Realm rank')).not.toBeInTheDocument();
   });
 
   it('renders Warcraft Logs reports and ranking metrics without a duplicate progression card', () => {
@@ -102,38 +98,42 @@ describe('ExternalIntegrationCards', () => {
     );
   });
 
-  it('renders Raider.IO as a compact raid source without duplicate progression totals', () => {
-    render(<RaiderIoRaidAttribution state={state(raiderIo)} />);
+  it('names raid achievements in full', () => {
+    render(<RaiderIoAchievements achievements={raiderIo.raid_achievements} />);
 
-    expect(screen.getByText('Supplemental source: Raider.IO')).toBeInTheDocument();
-    expect(screen.getByText(/Public source and profile link/)).toBeInTheDocument();
-    expect(screen.getByText(/Last scanned/)).toBeInTheDocument();
-    expect(screen.getByText(/Current Raid · AOTC/)).toBeInTheDocument();
-    expect(screen.queryByText('6/8 H')).not.toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Open Raider.IO profile' })).toHaveAttribute(
-      'href',
-      raiderIo.profile_url
+    expect(screen.getByText('Ahead of the Curve')).toBeInTheDocument();
+    expect(screen.getByText(/^Current Raid, .*2026/)).toBeInTheDocument();
+    expect(screen.queryByText('Cutting Edge')).not.toBeInTheDocument();
+  });
+
+  it('leaves out achievements from raids that are not shown', () => {
+    const { container } = render(
+      <RaiderIoAchievements
+        achievements={raiderIo.raid_achievements}
+        raidNames={['Another Raid']}
+      />
     );
+    expect(container).toBeEmptyDOMElement();
   });
 
-  it('filters Raider.IO achievements to raids in the active Blizzard view', () => {
-    render(<RaiderIoRaidAttribution state={state(raiderIo)} currentRaidNames={['Another Raid']} />);
+  it('says how old the Raider.IO data is and refreshes it', () => {
+    const onRefresh = vi.fn();
+    render(<RaiderIoStatus state={state(raiderIo)} onRefresh={onRefresh} />);
 
-    expect(screen.queryByText(/AOTC/)).not.toBeInTheDocument();
-    expect(screen.getByText('Supplemental source: Raider.IO')).toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent(/Raider\.IO data from .*2026/);
+    fireEvent.click(screen.getByRole('button', { name: 'Refresh Raider.IO' }));
+    expect(onRefresh).toHaveBeenCalledOnce();
   });
 
-  it('retains the Raider.IO profile while its raid source refreshes', () => {
-    render(<RaiderIoRaidAttribution state={{ ...state(raiderIo), refreshing: true }} />);
-
-    expect(screen.getByText(/Updating Raider.IO/)).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Open Raider.IO profile' })).toBeInTheDocument();
+  it('says when Raider.IO is updating', () => {
+    render(<RaiderIoStatus state={{ ...state(raiderIo), refreshing: true }} />);
+    expect(screen.getByRole('status')).toHaveTextContent('Updating Raider.IO');
   });
 
   it('keeps the Raider.IO source independent when Warcraft Logs is unavailable', () => {
     render(
       <>
-        <RaiderIoRaidAttribution state={state(raiderIo)} />
+        <RaiderIoStatus state={state(raiderIo)} />
         <WarcraftLogsRaidCard
           warcraftLogs={{
             enabled: true,
@@ -146,7 +146,7 @@ describe('ExternalIntegrationCards', () => {
       </>
     );
 
-    expect(screen.getByText('Supplemental source: Raider.IO')).toBeInTheDocument();
+    expect(screen.getByText(/Raider\.IO data from/)).toBeInTheDocument();
     expect(screen.getByText('Data unavailable.')).toBeInTheDocument();
   });
 });

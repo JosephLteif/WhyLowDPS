@@ -57,7 +57,7 @@
     @apply bg-gold/10 text-gold;
   }
   .app-tooltip {
-    @apply pointer-events-none fixed top-0 left-0 z-[1000] w-max max-w-72 rounded-md border border-border-light bg-surface-3 px-2.5 py-1.5 text-xs font-medium whitespace-pre-line text-zinc-100 shadow-lg shadow-black/50;
+    @apply pointer-events-none fixed top-0 left-0 z-[1000] w-max max-w-72 rounded-md border border-border-light bg-surface-3 px-2.5 py-1.5 text-xs font-medium whitespace-pre-line text-zinc-100;
   }
   .app-tooltip::after {
     @apply absolute h-2 w-2 -translate-x-1/2 rotate-45 border-border-light bg-surface-3;

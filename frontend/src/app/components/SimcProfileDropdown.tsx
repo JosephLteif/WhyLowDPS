@@ -83,12 +83,12 @@ export default function SimcProfileDropdown({
         />
       </button>
       {historyDropdownOpen && (
-        <div className="absolute right-0 top-full z-50 mt-1 w-[min(320px,calc(100vw-2rem))] min-w-0 overflow-hidden rounded-lg border border-border bg-surface/95 shadow-2xl backdrop-blur">
-          <div className="flex border-b border-border">
+        <div className="border-border bg-surface/95 absolute top-full right-0 z-50 mt-1 w-[min(320px,calc(100vw-2rem))] min-w-0 overflow-hidden rounded-lg border shadow-2xl backdrop-blur">
+          <div className="border-border flex border-b">
             <button
               type="button"
               onClick={() => setHistoryTab('saved')}
-              className={`flex-1 border-b-2 px-3 py-2 text-2xs font-semibold transition-colors ${
+              className={`text-2xs flex-1 border-b-2 px-3 py-2 font-semibold transition-colors ${
                 historyTab === 'saved'
                   ? 'border-gold text-gold'
                   : 'border-transparent text-zinc-400 hover:text-zinc-300'
@@ -99,7 +99,7 @@ export default function SimcProfileDropdown({
             <button
               type="button"
               onClick={() => setHistoryTab('history')}
-              className={`flex-1 border-b-2 px-3 py-2 text-2xs font-semibold transition-colors ${
+              className={`text-2xs flex-1 border-b-2 px-3 py-2 font-semibold transition-colors ${
                 historyTab === 'history'
                   ? 'border-gold text-gold'
                   : 'border-transparent text-zinc-400 hover:text-zinc-300'
@@ -111,42 +111,45 @@ export default function SimcProfileDropdown({
           <div className="max-h-[240px] overflow-y-auto">
             {historyTab === 'saved' ? (
               bnetProfiles.length === 0 ? (
-                <div className="px-3 py-4 text-center text-2xs text-zinc-400">
+                <div className="text-2xs px-3 py-4 text-center text-zinc-400">
                   No saved character profiles
                 </div>
               ) : (
                 bnetProfiles.map((profile) => (
                   <div
                     key={profile.id}
-                    className="flex items-center justify-between px-3 py-2.5 hover:bg-surface-2/70"
+                    className={`hover:bg-surface-2/70 flex items-stretch pr-3 ${selectedSavedId === profile.id ? 'bg-surface-2/70' : ''}`}
                   >
                     <button
                       type="button"
                       onClick={() => onSelectSavedProfile(profile)}
-                      className={`flex-1 text-left ${
-                        selectedSavedId === profile.id ? 'text-gold' : ''
-                      }`}
+                      className="flex min-w-0 flex-1 items-center justify-between gap-3 py-2.5 pl-3 text-left"
                     >
-                      <div className="text-xs font-semibold text-zinc-100">{profile.name}</div>
-                      <div className="text-2xs font-medium text-zinc-100">
-                        {formatRealmName(profile.realm)} ({profile.region})
+                      <div className="min-w-0">
+                        <div className="text-xs font-semibold text-zinc-100">{profile.name}</div>
+                        <div className="text-2xs font-medium text-zinc-100">
+                          {formatRealmName(profile.realm)} ({profile.region})
+                        </div>
                       </div>
+                      <span
+                        className="text-2xs shrink-0 font-semibold"
+                        style={{ color: resolveClassColor(profile.class) || '#71717a' }}
+                      >
+                        {[
+                          profile.spec ? specDisplayName(profile.spec) : null,
+                          titleCaseWords(profile.class),
+                        ]
+                          .filter(Boolean)
+                          .join(' ')}
+                      </span>
                     </button>
-                    <span
-                      className="text-2xs font-semibold"
-                      style={{ color: resolveClassColor(profile.class) || '#71717a' }}
-                    >
-                      {[profile.spec ? specDisplayName(profile.spec) : null, titleCaseWords(profile.class)]
-                        .filter(Boolean)
-                        .join(' ')}
-                    </span>
                     <button
                       type="button"
                       onClick={(e) => {
                         e.stopPropagation();
                         onRequestDeleteSavedProfile(profile.id);
                       }}
-                      className="ml-3 inline-flex h-7 w-7 items-center justify-center rounded-md text-rose-400/80 transition-colors hover:bg-rose-500/10 hover:text-rose-300"
+                      className="ml-3 inline-flex h-7 w-7 shrink-0 items-center justify-center self-center rounded-md text-rose-400/80 transition-colors hover:bg-rose-500/10 hover:text-rose-300"
                       title="Delete profile"
                       aria-label="Delete profile"
                     >
@@ -170,7 +173,7 @@ export default function SimcProfileDropdown({
                 ))
               )
             ) : simcInputHistory.length === 0 ? (
-              <div className="px-3 py-4 text-center text-2xs text-zinc-400">No history yet</div>
+              <div className="text-2xs px-3 py-4 text-center text-zinc-400">No history yet</div>
             ) : (
               simcInputHistory.map((profile, idx) => {
                 const info = parseCharacterInfo(profile);
@@ -182,42 +185,42 @@ export default function SimcProfileDropdown({
                 return (
                   <div
                     key={idx}
-                    className={`flex items-center justify-between px-3 py-2 hover:bg-surface-2/70 ${
+                    className={`hover:bg-surface-2/70 flex items-stretch pr-3 ${
                       selectedHistoryIdx === idx ? 'bg-surface-2/70' : ''
                     }`}
                   >
                     <button
                       type="button"
                       onClick={() => onSelectHistoryProfile(idx)}
-                      className={`flex-1 text-left ${
-                        selectedHistoryIdx === idx ? 'text-gold' : ''
-                      }`}
+                      className="flex min-w-0 flex-1 items-center justify-between gap-3 py-2 pl-3 text-left"
                     >
-                      <div className="text-xs font-semibold text-zinc-100">{name}</div>
-                      {info?.kind === 'character' && (realm || region) && (
-                        <div className="text-2xs font-medium text-zinc-100">
-                          {formatRealmName(realm)}
-                          {region ? ` (${region})` : ''}
-                        </div>
+                      <div className="min-w-0">
+                        <div className="text-xs font-semibold text-zinc-100">{name}</div>
+                        {info?.kind === 'character' && (realm || region) && (
+                          <div className="text-2xs font-medium text-zinc-100">
+                            {formatRealmName(realm)}
+                            {region ? ` (${region})` : ''}
+                          </div>
+                        )}
+                      </div>
+                      {charClass && (
+                        <span
+                          className="text-2xs shrink-0 font-semibold"
+                          style={{ color: resolveClassColor(charClass) || '#71717a' }}
+                        >
+                          {[charSpec ? specDisplayName(charSpec) : null, titleCaseWords(charClass)]
+                            .filter(Boolean)
+                            .join(' ')}
+                        </span>
                       )}
                     </button>
-                    {charClass && (
-                      <span
-                        className="text-2xs font-semibold"
-                        style={{ color: resolveClassColor(charClass) || '#71717a' }}
-                      >
-                        {[charSpec ? specDisplayName(charSpec) : null, titleCaseWords(charClass)]
-                          .filter(Boolean)
-                          .join(' ')}
-                      </span>
-                    )}
                     <button
                       type="button"
                       onClick={(e) => {
                         e.stopPropagation();
                         onDeleteHistoryProfile(idx);
                       }}
-                      className="ml-3 inline-flex h-7 w-7 items-center justify-center rounded-md text-rose-400/80 transition-colors hover:bg-rose-500/10 hover:text-rose-300"
+                      className="ml-3 inline-flex h-7 w-7 shrink-0 items-center justify-center self-center rounded-md text-rose-400/80 transition-colors hover:bg-rose-500/10 hover:text-rose-300"
                       title="Delete profile"
                       aria-label="Delete profile"
                     >
@@ -246,7 +249,7 @@ export default function SimcProfileDropdown({
             <button
               type="button"
               onClick={onClearHistory}
-              className="w-full border-t border-border px-3 py-2 text-left text-2xs text-red-400 hover:bg-red-500/10"
+              className="border-border text-2xs w-full border-t px-3 py-2 text-left text-red-400 hover:bg-red-500/10"
             >
               Clear All
             </button>

@@ -8,11 +8,21 @@ The format is based on Keep a Changelog and this project uses semantic versionin
 
 ### Changed
 
+- Redesigned the character page: tabs with live values, fewer boxes, clearer titles, raid progress per difficulty with the
+  bosses you have left, dungeons sorted by lowest rating, and vault slots laid out like the Great Vault.
+- The Raiding tab can now show raids from past seasons and expansions, and lists the newest expansion first.
+- Talent trees now fit in the window for every class, with sharper icons, greyed-out unpicked talents and rank numbers
+  only on talents with several ranks. The game's art for your spec now shows behind the trees. This also applies to sim
+  results, the talent picker and the Talent Playground.
 - Drop Finder no longer offers consumable multi-select, as its sim always ignored those choices.
 - The README, website and setup guides now show the current app, and the setup guide explains how to run your first sim.
 
 ### Fixed
 
+- Fixed the Raiding tab opening on The War Within with no raids to show instead of Midnight.
+- Vault progress no longer looks partly filled when you have no kills or runs this week.
+- Clicking anywhere on a character in the profile list now selects it, not only its name.
+- Vault tooltips no longer run off the window or need scrolling, and list only the dungeons you finished.
 - Drop Finder, Quick Weights, Stat Plot, Tier Slot Matrix, Trinket Upgrades and Upgrade Compare now sim without a
   consumable when it is set to None. They used SimulationCraft's defaults, which made DPS too high.
 - Upgrade Compare now uses the consumables and raid buffs you choose. It ignored them before.

@@ -76,6 +76,12 @@ Check the pulls and the DPS you need, then sim the whole route.
 
 ![Dungeon route with its timer, pulls and required DPS](docs/assets/screenshots/route.png)
 
+### Character page
+
+See your gear, raid progress, Mythic+ score and vault, and what to do next.
+
+![Character page with raid progress on each difficulty and the bosses left](docs/assets/screenshots/character-raiding.png)
+
 ### Talent Playground
 
 Edit, save and export builds for each character.

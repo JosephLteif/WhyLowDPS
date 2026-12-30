@@ -1,6 +1,7 @@
 import { ExternalLink, RefreshCw } from 'lucide-react';
 import type { IntegrationEnvelope, RaiderIoData, WarcraftLogsData } from '../../lib/api';
 import { normalizeEncounterName } from '../../lib/warcraft-logs-guides';
+import PanelSection, { DetailRow } from '../shared/PanelSection';
 
 export type CharacterIntegrationState<T> = {
   enabled: boolean;
@@ -93,215 +94,95 @@ function ProviderCard<T>({
   );
 }
 
-export function RaiderIoMythicPlusDetails({ data }: { data: RaiderIoData }) {
-  const ranks = (
-    [
-      ['World', data.ranks?.world],
-      ['Region', data.ranks?.region],
-      ['Realm', data.ranks?.realm],
-    ] as Array<[string, number | null | undefined]>
-  ).filter((entry): entry is [string, number] => entry[1] !== null && entry[1] !== undefined);
-
+export function RaiderIoRanks({ ranks }: { ranks: RaiderIoData['ranks'] }) {
+  const rows: Array<[string, number | null | undefined]> = [
+    ['Realm rank', ranks?.realm],
+    ['Region rank', ranks?.region],
+    ['World rank', ranks?.world],
+  ];
   return (
-    <div className="space-y-3">
-      {ranks.length > 0 && (
-        <div>
-          <p className="text-2xs mb-2 font-semibold text-zinc-400">Overall season rank</p>
-          <div className="flex flex-wrap gap-1.5">
-            {ranks.map(([label, value]) => (
-              <span
-                key={label}
-                className="text-2xs rounded border border-white/10 bg-black/20 px-2 py-1 text-zinc-300"
-              >
-                {label}{' '}
-                <span className="font-semibold text-zinc-100 tabular-nums">
-                  #{formatRank(value)}
-                </span>
-              </span>
-            ))}
-          </div>
-        </div>
+    <>
+      {rows.map(([label, value]) =>
+        value === null || value === undefined ? null : (
+          <DetailRow key={label} label={label} value={Math.round(value).toLocaleString()} />
+        )
       )}
-      {data.best_runs.length > 0 ? (
-        <div className="space-y-1.5">
-          <p className="text-2xs font-semibold text-zinc-400">Raider.IO best runs</p>
-          {data.best_runs.map((run, index) => (
-            <div
-              key={`${run.dungeon}-${index}`}
-              className="text-2xs flex items-center justify-between gap-3 rounded border border-white/5 bg-black/20 px-2.5 py-2"
-            >
-              <div className="min-w-0">
-                {run.url ? (
-                  <a
-                    href={run.url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="hover:text-gold truncate font-medium text-zinc-200 hover:underline"
-                  >
-                    {run.dungeon}
-                  </a>
-                ) : (
-                  <p className="truncate font-medium text-zinc-200">{run.dungeon}</p>
-                )}
-                {formatRaiderIoRunDate(run.completed_at) && (
-                  <p className="text-2xs mt-0.5 text-zinc-400">
-                    Completed {formatRaiderIoRunDate(run.completed_at)}
-                  </p>
-                )}
-              </div>
-              <div className="text-2xs flex shrink-0 items-center gap-1.5 tabular-nums">
-                {run.level !== null && (
-                  <span className="rounded border border-white/10 px-1.5 py-0.5 text-zinc-300">
-                    +{run.level}
-                  </span>
-                )}
-                {run.score !== null && (
-                  <span className="border-gold/30 bg-gold/5 text-gold rounded border px-1.5 py-0.5">
-                    {Math.round(run.score)} score
-                  </span>
-                )}
-              </div>
-            </div>
-          ))}
-        </div>
-      ) : (
-        <p className="text-2xs text-zinc-400">No current-season best runs found.</p>
-      )}
-      <div className="text-2xs flex flex-wrap items-center gap-x-3 gap-y-1 text-zinc-400">
-        <span>
-          Data by{' '}
-          <a
-            href="https://raider.io"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="hover:text-gold text-zinc-400 hover:underline"
-          >
-            Raider.IO
-          </a>
-          .
-        </span>
-        <a
-          href={data.profile_url}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="text-gold inline-flex items-center gap-1 font-semibold hover:underline"
-        >
-          Open Raider.IO profile <ExternalLink className="h-3 w-3" />
-        </a>
-      </div>
-    </div>
+    </>
   );
 }
 
-export function RaiderIoRaidAttribution({
+/** Raid achievements with a date, for the raids named. Leave the names out to list them all. */
+export function RaiderIoAchievements({
+  achievements,
+  raidNames,
+}: {
+  achievements: RaiderIoData['raid_achievements'];
+  raidNames?: string[];
+}) {
+  const shown = raidNames ? new Set(raidNames.map(normalizeEncounterName)) : null;
+  const rows = achievements
+    .filter(({ raid }) => !shown || shown.has(normalizeEncounterName(raid)))
+    .flatMap((achievement) => {
+      const raid = formatRaiderIoRaidName(achievement.raid);
+      return [
+        { title: 'Ahead of the Curve', date: formatDay(achievement.ahead_of_the_curve_at), raid },
+        { title: 'Cutting Edge', date: formatDay(achievement.cutting_edge_at), raid },
+      ].filter((row) => row.date);
+    });
+  if (rows.length === 0) return null;
+
+  return (
+    <PanelSection title="Raid achievements">
+      {rows.map((row) => (
+        <div key={`${row.title}-${row.raid}`} className="py-1.5 text-sm">
+          <p className="font-semibold text-white">{row.title}</p>
+          <p className="text-zinc-400">
+            {row.raid}, {row.date}
+          </p>
+        </div>
+      ))}
+    </PanelSection>
+  );
+}
+
+/** One quiet line that says where Raider.IO data comes from and how old it is. */
+export function RaiderIoStatus({
   state,
-  currentRaidNames,
   onRefresh,
 }: {
   state: CharacterIntegrationState<RaiderIoData> | null;
-  currentRaidNames?: string[];
   onRefresh?: () => void;
 }) {
   if (!state?.enabled) return null;
 
   const snapshot = state.snapshot;
   const data = snapshot?.status === 'ok' ? snapshot.data : null;
-  const isLoading = state.loading && !snapshot;
-  const lastScanned = data ? formatRaiderIoRunDate(data.last_crawled_at) : null;
-  const currentRaidNameSet = currentRaidNames
-    ? new Set(currentRaidNames.map(normalizeEncounterName))
-    : null;
-  const visibleAchievements = data
-    ? currentRaidNameSet
-      ? data.raid_achievements.filter((achievement) =>
-          currentRaidNameSet.has(normalizeEncounterName(achievement.raid))
-        )
-      : data.raid_achievements
-    : [];
-  const status = state.refreshing
-    ? 'Updating Raider.IO…'
-    : data
-      ? state.error
-        ? 'Refresh failed; showing the last successful Raider.IO snapshot.'
-        : 'Public source and profile link'
-      : isLoading
-        ? 'Loading Raider.IO source…'
-        : snapshot?.status === 'not_found'
-          ? 'Character not found on Raider.IO; Blizzard progression remains visible.'
-          : 'Raider.IO data unavailable; Blizzard progression remains visible.';
+  const updated = data ? formatDay(data.last_crawled_at) : null;
+  const busy = state.loading || state.refreshing;
+  let text: string;
+  if (busy) text = 'Updating Raider.IO…';
+  else if (data && state.error) text = 'Raider.IO did not answer, so this is the last saved data.';
+  else if (data) text = updated ? `Raider.IO data from ${updated}.` : 'Includes Raider.IO data.';
+  else if (snapshot?.status === 'not_found') text = 'This character is not on Raider.IO.';
+  else text = 'Raider.IO is not available right now.';
 
   return (
-    <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-md border border-white/10 bg-black/20 px-3 py-2.5">
-      <div className="min-w-0">
-        <p className="text-2xs font-semibold text-zinc-300">Supplemental source: Raider.IO</p>
-        <p
-          className={`text-2xs mt-0.5 ${state.error && !state.refreshing ? 'text-amber-300' : 'text-zinc-400'}`}
+    <p
+      role="status"
+      className={`text-xs ${state.error && !busy ? 'text-amber-300' : 'text-zinc-400'}`}
+    >
+      {text}{' '}
+      {onRefresh && !busy && (
+        <button
+          type="button"
+          onClick={onRefresh}
+          className="text-gold font-semibold hover:underline"
+          aria-label="Refresh Raider.IO"
         >
-          {status}
-          {lastScanned ? ` · Last scanned ${lastScanned}` : ''}
-        </p>
-        {data && visibleAchievements.length > 0 && (
-          <div className="mt-2 flex flex-wrap items-center gap-1.5">
-            <span className="text-2xs font-semibold text-zinc-400">Achievements</span>
-            {visibleAchievements.flatMap((achievement) => {
-              const labels = [];
-              const raidName = formatRaiderIoRaidName(achievement.raid);
-              const aheadOfTheCurveDate = achievement.ahead_of_the_curve_at
-                ? formatRaiderIoRunDate(achievement.ahead_of_the_curve_at)
-                : null;
-              const cuttingEdgeDate = achievement.cutting_edge_at
-                ? formatRaiderIoRunDate(achievement.cutting_edge_at)
-                : null;
-              if (aheadOfTheCurveDate) {
-                labels.push(
-                  <span
-                    key={`${achievement.raid}-aotc`}
-                    className="text-2xs rounded border border-emerald-400/20 bg-emerald-400/10 px-1.5 py-0.5 text-emerald-200"
-                  >
-                    {raidName} · AOTC · {aheadOfTheCurveDate}
-                  </span>
-                );
-              }
-              if (cuttingEdgeDate) {
-                labels.push(
-                  <span
-                    key={`${achievement.raid}-cutting-edge`}
-                    className="text-2xs rounded border border-violet-400/20 bg-violet-400/10 px-1.5 py-0.5 text-violet-200"
-                  >
-                    {raidName} · Cutting Edge · {cuttingEdgeDate}
-                  </span>
-                );
-              }
-              return labels;
-            })}
-          </div>
-        )}
-      </div>
-      <div className="flex shrink-0 items-center gap-3">
-        {data && (
-          <a
-            href={data.profile_url}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="text-gold text-2xs inline-flex items-center gap-1 font-semibold hover:underline"
-          >
-            Open Raider.IO profile <ExternalLink className="h-3 w-3" />
-          </a>
-        )}
-        {onRefresh && (
-          <button
-            type="button"
-            onClick={onRefresh}
-            disabled={state.loading || state.refreshing}
-            className="rounded border border-white/10 bg-black/20 p-1.5 text-zinc-400 transition-colors hover:text-white disabled:opacity-50"
-            aria-label="Refresh Raider.IO raid source"
-            title="Refresh Raider.IO raid source"
-          >
-            <RefreshCw className={`h-3.5 w-3.5 ${state.refreshing ? 'animate-spin' : ''}`} />
-          </button>
-        )}
-      </div>
-    </div>
+          Refresh
+        </button>
+      )}
+    </p>
   );
 }
 
@@ -403,10 +284,6 @@ function formatMetric(value: number | null): string {
   return value === null ? '—' : Number.isInteger(value) ? value.toLocaleString() : value.toFixed(1);
 }
 
-function formatRank(value: number): string {
-  return Math.round(value).toLocaleString();
-}
-
 function formatRaiderIoRaidName(value: string): string {
   return value
     .split(/[-_]+/)
@@ -415,14 +292,11 @@ function formatRaiderIoRaidName(value: string): string {
     .join(' ');
 }
 
-function formatRaiderIoRunDate(value: string | null): string | null {
+function formatDay(value: string | null): string | null {
   if (!value) return null;
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return null;
-  return new Intl.DateTimeFormat(undefined, {
-    dateStyle: 'medium',
-    timeStyle: 'short',
-  }).format(date);
+  return new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' }).format(date);
 }
 
 function formatPercentMetric(value: number | null): string {

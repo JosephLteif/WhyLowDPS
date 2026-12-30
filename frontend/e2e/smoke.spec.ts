@@ -277,14 +277,13 @@ test('mythic overview lists season dungeon bests on desktop and mobile', async (
     await page.setViewportSize(viewport);
     await page.goto('/character/us/Illidan/Alice?tab=mythic');
     await dismissOptionalPrompts(page);
-    const section = page.getByRole('region', { name: 'Season dungeon bests' });
+    const section = page.getByRole('region', { name: 'Best run in each dungeon' });
     await expect(section.getByRole('row')).toHaveCount(9);
     await expect(section.getByRole('row', { name: /Altar of Fangs/ })).toContainText('+10');
     await expect(section.getByRole('row', { name: /Den of Nalorakk/ })).toContainText('+8');
     await expect(section.getByRole('row', { name: /Murder Row/ })).toHaveText(
       /Murder Row\s*0\s*0\s*-/
     );
-    await expect(page.getByText('Completed runs counted:')).toContainText('1');
     const bounds = await section.boundingBox();
     expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(viewport.width);
     expect(await section.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(
@@ -334,21 +333,17 @@ test('tracked character dashboard gives the vault room to breathe', async ({ pag
     await expect(raidActivities).toHaveCount(3);
     await expect(mythicActivity).toBeVisible();
     await expect(raidActivity).toBeVisible();
-    await expect(mythicActivity.locator('[data-vault-activity-panel]')).toBeHidden();
+    await expect(page.locator('[data-vault-activity-panel]')).toBeHidden();
     await mythicActivity.hover();
-    await expect(mythicActivity.locator('[data-vault-activity-panel]')).toBeVisible();
-    await expect(mythicActivity.locator('[data-vault-activity-panel]')).toContainText(
-      'Halls of Valor'
-    );
-    const mythicPanelBox = await mythicActivity
-      .locator('[data-vault-activity-panel]')
-      .boundingBox();
+    await expect(page.locator('[data-vault-activity-panel]')).toBeVisible();
+    await expect(page.locator('[data-vault-activity-panel]')).toContainText('Halls of Valor');
+    const mythicPanelBox = await page.locator('[data-vault-activity-panel]').boundingBox();
     expect(mythicPanelBox).not.toBeNull();
     expect(mythicPanelBox!.x).toBeGreaterThanOrEqual(0);
     expect(mythicPanelBox!.x + mythicPanelBox!.width).toBeLessThanOrEqual(viewport.width);
     await raidActivity.hover();
-    await expect(raidActivity.locator('[data-vault-activity-panel]')).toBeVisible();
-    await expect(raidActivity.locator('[data-vault-activity-panel]')).toContainText('First Boss');
+    await expect(page.locator('[data-vault-activity-panel]')).toBeVisible();
+    await expect(page.locator('[data-vault-activity-panel]')).toContainText('First Boss');
 
     const [cardBox, overviewBox, vaultBox] = await Promise.all([
       card.boundingBox(),
@@ -379,7 +374,7 @@ test('character vault reveals weekly activity on hover', async ({ page }) => {
   await page.goto('/character/us/Illidan/Alice?tab=vault');
   await dismissOptionalPrompts(page);
 
-  await expect(page.getByText('Overall Vault Progress', { exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /of 6 slots open/ })).toBeVisible();
   const mythicActivities = page.locator('[data-vault-activity="mythic"]');
   const raidActivities = page.locator('[data-vault-activity="raid"]');
   const mythicActivity = mythicActivities.first();
@@ -390,12 +385,10 @@ test('character vault reveals weekly activity on hover', async ({ page }) => {
   await expect(raidActivity).toBeVisible();
 
   await mythicActivity.hover();
-  await expect(mythicActivity.locator('[data-vault-activity-panel]')).toContainText(
-    'Halls of Valor'
-  );
+  await expect(page.locator('[data-vault-activity-panel]')).toContainText('Halls of Valor');
   await dismissOptionalPrompts(page);
   await raidActivity.hover();
-  await expect(raidActivity.locator('[data-vault-activity-panel]')).toContainText('First Boss');
+  await expect(page.locator('[data-vault-activity-panel]')).toContainText('First Boss');
 });
 
 test('dashboard quick links can be reordered and persist their order', async ({ page }) => {

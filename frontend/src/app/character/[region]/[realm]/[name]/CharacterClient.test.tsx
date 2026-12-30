@@ -37,20 +37,13 @@ vi.mock('../../../../components/CharacterPanel', () => ({
     mythicPlus?: Record<string, unknown> | null;
     characterBackgroundUrl?: string | null;
   }) => (
-    <div
-      data-testid="character-panel"
-      data-character-background-url={characterBackgroundUrl || ''}
-    >
+    <div data-testid="character-panel" data-character-background-url={characterBackgroundUrl || ''}>
       {JSON.stringify(mythicPlus)}
     </div>
   ),
 }));
 
 vi.mock('../../../../components/ConfirmModal', () => ({
-  default: () => null,
-}));
-
-vi.mock('../../../../components/shared/ToggleOptionCard', () => ({
   default: () => null,
 }));
 

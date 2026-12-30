@@ -1,19 +1,28 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import Link from 'next/link';
-import { RefreshCw } from 'lucide-react';
 import TalentTree from './TalentTree';
 import { type TalentTreeData, useTalentTree } from '../lib/useTalentTree';
-import CharacterQuickLinks from './character/CharacterQuickLinks';
-import CharacterOverviewCard from './character/CharacterOverviewCard';
-import MythicDungeonBests from './character/MythicDungeonBests';
+import CharacterOverviewCard, { formatRaidTopProgress } from './character/CharacterOverviewCard';
+import MythicDungeonBests, {
+  runTimeClass,
+  runTimeTitle,
+  sortByRoomToImprove,
+} from './character/MythicDungeonBests';
 import CharacterPageTabs, { type CharacterPageTab } from './character/CharacterPageTabs';
-import RaidProgressionGrid from './RaidProgressionGrid';
+import RaidProgressionGrid, { describeNextBosses, type RaidViewMode } from './RaidProgressionGrid';
 import GearOverview, { type GearItem as OverviewGearItem } from './GearOverview';
 import VaultRewardsGrid, { type VaultRewardItem } from './VaultRewardsGrid';
-import SectionCard from './shared/SectionCard';
-import VaultTrack, { useVaultTrackerData } from './shared/VaultTracker';
+import PanelSection, { DetailRow } from './shared/PanelSection';
+import {
+  countVaultSlots,
+  describeNextVaultStep,
+  useVaultTrackerData,
+  VaultSlotList,
+  VaultSlotTiles,
+  type VaultTrackerData,
+} from './shared/VaultTracker';
 import { buildCharacterTalentString } from '../lib/character-panel-talent';
 import type {
   CharacterPanelEquipment,
@@ -27,24 +36,25 @@ import type {
   CharacterTalentSelection,
   MythicPlusPayload,
   RaidEncountersPayload,
-  RaidMode,
 } from '../lib/character-domain-types';
 import {
-  buildCharacterExternalLinks,
   getMythicDungeonBests,
   getRaidExpansionOptions,
   getMemberProfileHref,
+  getWeeklyResetStartMs,
   isCurrentExpansionPlaceholder,
   mergeMythicPlusDisplay,
   parseVaultRewardsFromSimcInput,
   parseRaidProgressionData,
-  raidMatchesActiveIds,
+  summarizeCurrentRaidProgress,
   summarizeMythicPlus,
+  type CharacterMythicPlusSummary,
+  type CharacterRaidProgression,
 } from '../lib/character-panel-utils';
 import { parseTalentLoadouts, type TalentLoadoutParsed } from '../lib/types';
 import { useMythicDungeonDetails } from '../lib/useMythicDungeonDetails';
 import { useGameContext } from '../lib/useGameContext';
-import { normalizeLiveCharacterStats } from '../lib/stat-snapshot';
+import { normalizeLiveCharacterStats, type SnapshotSecondaryStat } from '../lib/stat-snapshot';
 import {
   getDungeonData,
   listInstances,
@@ -54,8 +64,9 @@ import {
 } from '../lib/api';
 import type { Instance } from '../drop-finder/types';
 import {
-  RaiderIoRaidAttribution,
-  RaiderIoMythicPlusDetails,
+  RaiderIoAchievements,
+  RaiderIoRanks,
+  RaiderIoStatus,
   WarcraftLogsRaidCard,
   type CharacterIntegrationState,
 } from './character/ExternalIntegrationCards';
@@ -68,8 +79,6 @@ function getUpgradeLabel(item: Record<string, any>): string {
 }
 
 interface CharacterPanelProps {
-  name: string;
-  realm: string;
   region: string;
   profile: CharacterProfilePayload;
   characterClass: string;
@@ -92,8 +101,6 @@ interface CharacterPanelProps {
 }
 
 export default function CharacterPanel({
-  name,
-  realm,
   region,
   profile,
   characterClass,
@@ -173,19 +180,48 @@ export default function CharacterPanel({
     return normalized;
   }, [equipment]);
   const [pageTab, setPageTab] = useState<CharacterPageTab>(initialTab || 'profile');
-  const quickLinks = useMemo(
-    () => buildCharacterExternalLinks(region, realm, name),
-    [name, realm, region]
+  const vaultTrackerData = useVaultTrackerData({
+    mythicPlus,
+    raidEncounters,
+    region,
+    periods: seasonPeriods,
+    activeRaidInstanceIds,
+  });
+  const vaultSlots = countVaultSlots(vaultTrackerData);
+  const mplusDungeonDetailsByName = useMythicDungeonDetails('us');
+  const mythicSummary = useMemo(
+    () => summarizeMythicPlus(mythicPlus, region, seasonPeriods, mplusDungeonDetailsByName),
+    [mplusDungeonDetailsByName, mythicPlus, region, seasonPeriods]
   );
+  const raiderIoData =
+    raiderIoIntegration?.snapshot?.status === 'ok' ? raiderIoIntegration.snapshot.data : null;
+  const mythicDisplay = mergeMythicPlusDisplay(mythicSummary, raiderIoData);
+  const raidProgress = useMemo(
+    () =>
+      summarizeCurrentRaidProgress(raidEncounters, region, seasonPeriods, activeRaidInstanceIds)
+        ?.topProgress ?? null,
+    [activeRaidInstanceIds, raidEncounters, region, seasonPeriods]
+  );
+  const itemLevel = Number(profile.equipped_item_level) || null;
 
   return (
     <div className="flex flex-col gap-6">
-      <CharacterQuickLinks {...quickLinks} characterLabel={`${name} - ${realm}`} />
-      <CharacterPageTabs value={pageTab} onChange={setPageTab} />
+      <CharacterPageTabs
+        value={pageTab}
+        onChange={setPageTab}
+        details={{
+          profile: itemLevel ? `${itemLevel} item level` : 'Gear and talents',
+          raiding: formatRaidTopProgress(raidProgress),
+          mythic: mythicDisplay.score
+            ? `${Math.round(mythicDisplay.score).toLocaleString()} score`
+            : 'No score yet',
+          vault: `${vaultSlots.open} of ${vaultSlots.total} slots open`,
+        }}
+      />
 
       {pageTab === 'profile' && (
-        <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(0,7fr)_minmax(320px,3fr)]">
-          <div className="flex min-w-0 flex-col gap-6">
+        <>
+          <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(0,1fr)_320px] 2xl:grid-cols-[minmax(0,1fr)_400px]">
             <GearOverview
               gear={profileGear}
               title="Equipped Gear"
@@ -194,45 +230,38 @@ export default function CharacterPanel({
               characterClassName={characterClass}
               fullWidth
             />
-
-            <TalentsCard
-              activeSpec={activeSpec}
-              activeLoadout={activeLoadout}
-              talentString={talentString}
-              specId={specId}
-              tree={tree}
-              latestSimcInput={latestSimcInput}
-            />
+            <div className="card min-w-0 space-y-7 p-5">
+              <StatsCard statistics={statistics} />
+              <CharacterOverviewCard
+                profile={profile}
+                professions={professions}
+                mythicPlus={mythicDisplay}
+                raidProgress={raidProgress}
+                vaultSlotsOpen={vaultSlots.open}
+                vaultSlotsTotal={vaultSlots.total}
+              />
+            </div>
           </div>
 
-          <div className="flex min-w-0 flex-col gap-4">
-            <StatsCard statistics={statistics} />
-            <CharacterOverviewCard
-              profile={profile}
-              activeSpecName={
-                activeSpec?.specialization?.name || specializations?.active_specialization?.name
-              }
-              professions={professions}
-              mythicPlus={mythicPlus}
-              raidEncounters={raidEncounters}
-              region={region}
-              periods={seasonPeriods}
-              activeRaidInstanceIds={activeRaidInstanceIds}
-              layout="stacked"
-            />
-          </div>
-        </div>
+          <TalentsCard
+            activeSpec={activeSpec}
+            activeLoadout={activeLoadout}
+            talentString={talentString}
+            specId={specId}
+            tree={tree}
+            latestSimcInput={latestSimcInput}
+          />
+        </>
       )}
 
       {pageTab === 'mythic' && (
         <MythicPlusCard
           mythicPlus={mythicPlus}
-          raidEncounters={raidEncounters}
+          summary={mythicSummary}
+          score={mythicDisplay.score}
+          vault={vaultTrackerData}
+          dungeonDetailsByName={mplusDungeonDetailsByName}
           region={region}
-          periods={seasonPeriods}
-          activeRaidInstanceIds={activeRaidInstanceIds}
-          realm={realm}
-          name={name}
           raiderIo={raiderIoIntegration}
           onRefreshIntegrations={onRefreshIntegrations}
         />
@@ -240,8 +269,8 @@ export default function CharacterPanel({
 
       {pageTab === 'raiding' && (
         <RaidSectionCard
-          mythicPlus={mythicPlus}
           raidEncounters={raidEncounters}
+          vault={vaultTrackerData}
           region={region}
           periods={seasonPeriods}
           activeRaidInstanceIds={activeRaidInstanceIds}
@@ -251,99 +280,90 @@ export default function CharacterPanel({
         />
       )}
       {pageTab === 'vault' && (
-        <VaultOverviewCard
-          mythicPlus={mythicPlus}
-          raidEncounters={raidEncounters}
-          latestSimcInput={latestSimcInput}
-          region={region}
-          periods={seasonPeriods}
-          activeRaidInstanceIds={activeRaidInstanceIds}
-        />
+        <VaultOverviewCard vault={vaultTrackerData} latestSimcInput={latestSimcInput} />
       )}
     </div>
   );
 }
 
 function VaultOverviewCard({
-  mythicPlus,
-  raidEncounters,
+  vault,
   latestSimcInput,
-  region,
-  periods,
-  activeRaidInstanceIds,
 }: {
-  mythicPlus: MythicPlusPayload;
-  raidEncounters: RaidEncountersPayload;
+  vault: VaultTrackerData;
   latestSimcInput?: string | null;
-  region?: string;
-  periods?: Array<Record<string, unknown>>;
-  activeRaidInstanceIds?: number[];
 }) {
   const vaultItems = useMemo(
     () => parseVaultRewardsFromSimcInput(latestSimcInput) as VaultRewardItem[],
     [latestSimcInput]
   );
-  const vaultTrackerData = useVaultTrackerData({
-    mythicPlus,
-    raidEncounters,
-    region,
-    periods,
-    activeRaidInstanceIds,
-  });
+  const { open, total } = countVaultSlots(vault);
 
   return (
-    <div className="space-y-3">
-      <h3 className="section-title">
-        Overall Vault Progress
-      </h3>
-
-      <div className="grid grid-cols-1 gap-2">
-        <SectionCard title="Raid Track">
-          <VaultTrack kind="raid" data={vaultTrackerData} showHeader={false} />
-        </SectionCard>
-
-        <SectionCard title="Mythic+ Track">
-          <VaultTrack kind="mythic" data={vaultTrackerData} showHeader={false} />
-        </SectionCard>
+    <>
+      <div className="card p-5 sm:p-6">
+        <div className="mb-6 flex flex-wrap items-baseline gap-x-4 gap-y-1">
+          <h2 className="text-xl font-semibold text-white tabular-nums">
+            {open} of {total} slots open
+          </h2>
+          <p className="text-sm text-zinc-300">{describeNextVaultStep(vault)}</p>
+        </div>
+        <div className="space-y-6">
+          <VaultSlotTiles kind="raid" data={vault} />
+          <VaultSlotTiles kind="mythic" data={vault} />
+        </div>
       </div>
 
       {vaultItems.length > 0 && (
-        <SectionCard title="Vault item choices">
-          <VaultRewardsGrid items={vaultItems} />
-        </SectionCard>
+        <div className="card p-5 sm:p-6">
+          <PanelSection title="Vault item choices">
+            <VaultRewardsGrid items={vaultItems} />
+          </PanelSection>
+        </div>
       )}
+    </>
+  );
+}
+
+/** The wide list on the left and the narrow summary on the right of the Raiding and Mythic+ tabs. */
+function SplitLayout({ main, side }: { main: ReactNode; side: ReactNode }) {
+  return (
+    <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(0,1fr)_320px] 2xl:grid-cols-[minmax(0,1fr)_400px]">
+      <div className="card min-w-0 p-5 sm:p-6">{main}</div>
+      <div className="flex min-w-0 flex-col gap-6">{side}</div>
     </div>
   );
 }
 
+function formatRelative(timestamp: number): string {
+  if (!timestamp || timestamp <= 0) return 'Unknown time';
+  const deltaMs = Date.now() - timestamp;
+  if (deltaMs <= 0) return 'Just now';
+  const hours = Math.floor(deltaMs / (60 * 60 * 1000));
+  if (hours < 24) return `${hours || 1}h ago`;
+  return `${Math.floor(hours / 24)}d ago`;
+}
+
 function MythicPlusCard({
   mythicPlus,
-  raidEncounters,
+  summary,
+  score,
+  vault,
+  dungeonDetailsByName,
   region,
-  periods,
-  activeRaidInstanceIds,
   raiderIo,
   onRefreshIntegrations,
 }: {
   mythicPlus: MythicPlusPayload;
-  raidEncounters: RaidEncountersPayload;
+  summary: CharacterMythicPlusSummary | null;
+  score: number | null;
+  vault: VaultTrackerData;
+  dungeonDetailsByName: ReturnType<typeof useMythicDungeonDetails>;
   region?: string;
-  periods?: Array<Record<string, unknown>>;
-  activeRaidInstanceIds?: number[];
-  realm: string;
-  name: string;
   raiderIo: CharacterIntegrationState<RaiderIoData> | null;
   onRefreshIntegrations?: () => void;
 }) {
-  const [activeTab, setActiveTab] = useState<'overview' | 'runs'>('overview');
-  const vaultTrackerData = useVaultTrackerData({
-    mythicPlus,
-    raidEncounters,
-    region,
-    periods,
-    activeRaidInstanceIds,
-  });
-  const mplusDungeonDetailsByName = useMythicDungeonDetails('us');
+  const [view, setView] = useState<'best' | 'recent'>('best');
   const [seasonDungeons, setSeasonDungeons] = useState<
     Array<Pick<DungeonInfo, 'name' | 'image_url'>>
   >([]);
@@ -374,307 +394,179 @@ function MythicPlusCard({
       cancelled = true;
     };
   }, []);
-  const dungeonBests = useMemo(
-    () => getMythicDungeonBests(mythicPlus, seasonDungeons, mplusDungeonDetailsByName),
-    [mythicPlus, seasonDungeons, mplusDungeonDetailsByName]
-  );
-
-  const summary = useMemo(
-    () => summarizeMythicPlus(mythicPlus, region, periods, mplusDungeonDetailsByName),
-    [mplusDungeonDetailsByName, mythicPlus, periods, region]
-  );
   const raiderIoData = raiderIo?.snapshot?.status === 'ok' ? raiderIo.snapshot.data : null;
-  const display = mergeMythicPlusDisplay(summary, raiderIoData);
-  const hasMythicPlusData = Boolean(summary || raiderIoData);
+  const dungeonBests = useMemo(() => {
+    const normalize = (dungeon: string) => dungeon.toLowerCase().replace(/[^a-z0-9]/g, '');
+    return getMythicDungeonBests(mythicPlus, seasonDungeons, dungeonDetailsByName).map((best) => {
+      if (best.level) return best;
+      // Raider.IO can know a run that Blizzard has not sent.
+      const run = raiderIoData?.best_runs.find(
+        ({ dungeon }) => normalize(dungeon) === normalize(best.dungeon)
+      );
+      return run?.level
+        ? { ...best, level: run.level, score: run.score === null ? null : Math.round(run.score) }
+        : best;
+    });
+  }, [mythicPlus, seasonDungeons, dungeonDetailsByName, raiderIoData]);
+  const seasonLoaded = Array.isArray(mythicPlus?.season_best_runs);
+  const weakest = sortByRoomToImprove(dungeonBests)[0];
+  const recentRuns = summary?.recentRuns ?? [];
 
-  const formatRelative = (timestamp: number) => {
-    if (!timestamp || timestamp <= 0) return 'Unknown time';
-    const deltaMs = Date.now() - timestamp;
-    if (deltaMs <= 0) return 'Just now';
-    const hours = Math.floor(deltaMs / (60 * 60 * 1000));
-    if (hours < 24) return `${hours || 1}h ago`;
-    const days = Math.floor(hours / 24);
-    return `${days}d ago`;
-  };
-  useMemo(() => {
-    const out: Record<string, number> = {};
-    for (const detail of Object.values(mplusDungeonDetailsByName || {})) {
-      const name = String(detail?.name || '')
-        .trim()
-        .toLowerCase()
-        .replace(/[\s_]+/g, ' ')
-        .replace(/[^a-z0-9 ]+/g, '')
-        .replace(/\s+/g, ' ');
-      const timerMs = detail?.keystone_upgrades?.find(
-        (upgrade) => Number(upgrade?.upgrade_level) === 1
-      )?.qualifying_duration;
-      if (name && Number(timerMs) > 0) out[name] = Math.round(Number(timerMs) / 1000);
-    }
-    return out;
-  }, [mplusDungeonDetailsByName]);
   return (
-    <div className="space-y-3">
-      <div className="flex items-center justify-between gap-3 px-1">
-        <h3 className="section-title">Mythic+</h3>
-        <div className="flex items-center gap-2">
-          {raiderIo?.enabled && raiderIo.refreshing && (
-            <span className="text-2xs text-zinc-400">Updating Raider.IO…</span>
-          )}
-          {raiderIo?.enabled && onRefreshIntegrations && (
+    <SplitLayout
+      main={
+        <>
+          <div className="mb-5 flex flex-wrap items-baseline justify-between gap-3">
+            <h2 className="section-title">
+              {view === 'best' ? 'Best run in each dungeon' : 'Recent runs'}
+            </h2>
             <button
               type="button"
-              onClick={onRefreshIntegrations}
-              disabled={raiderIo.loading || raiderIo.refreshing}
-              className="rounded border border-white/10 bg-black/20 p-1.5 text-zinc-400 transition-colors hover:text-white disabled:opacity-50"
-              aria-label="Refresh Raider.IO"
-              title="Refresh Raider.IO"
+              onClick={() => setView(view === 'best' ? 'recent' : 'best')}
+              className="text-gold text-sm font-semibold hover:underline"
             >
-              <RefreshCw className={`h-3.5 w-3.5 ${raiderIo.refreshing ? 'animate-spin' : ''}`} />
-            </button>
-          )}
-          <div className="inline-flex rounded-md border border-white/10 bg-black/20 p-0.5">
-            <button
-              type="button"
-              onClick={() => setActiveTab('overview')}
-              className={`rounded px-2 py-1 text-2xs font-bold ${
-                activeTab === 'overview'
-                  ? 'bg-gold/20 text-gold'
-                  : 'text-zinc-400 hover:text-zinc-200'
-              }`}
-            >
-              Overview
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveTab('runs')}
-              className={`rounded px-2 py-1 text-2xs font-bold ${
-                activeTab === 'runs'
-                  ? 'bg-gold/20 text-gold'
-                  : 'text-zinc-400 hover:text-zinc-200'
-              }`}
-            >
-              Recent Runs
+              {view === 'best' ? 'Recent runs' : 'Best runs'}
             </button>
           </div>
-        </div>
-      </div>
-      {hasMythicPlusData ? (
-        activeTab === 'overview' ? (
-          <div className="grid min-w-0 grid-cols-1 gap-4 lg:grid-cols-12">
-            <section className="card min-w-0 self-start p-4 lg:col-span-4">
-              <h4 className="mb-3 text-2xs font-bold text-zinc-400">
-                Mythic+ summary
-              </h4>
-              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-1">
-                <StatRow
-                  label="Current Score"
-                  value={display.score ? display.score.toLocaleString() : '-'}
-                />
-                <StatRow label="Best Runs (Period)" value={display.runs.toString()} />
-                <StatRow
-                  label="Highest Key"
-                  value={display.bestLevel ? `+${display.bestLevel}` : '-'}
-                />
-                <StatRow label="Top Dungeon" value={display.bestDungeonName || '-'} />
-              </div>
-            </section>
-
-            <section className="card min-w-0 p-4 lg:col-span-8">
-              <MythicDungeonBests
-                dungeons={dungeonBests}
-                seasonLoaded={Array.isArray(mythicPlus?.season_best_runs)}
-              />
-            </section>
-
-            {summary && (
-              <VaultTrack
-                kind="mythic"
-                data={vaultTrackerData}
-                className={`card min-w-0 p-4 ${raiderIo?.enabled ? 'lg:col-span-7' : 'lg:col-span-12'}`}
-              />
-            )}
-
-            {raiderIo?.enabled && (
-              <section
-                className={`card min-w-0 self-start p-4 ${summary ? 'lg:col-span-5' : 'lg:col-span-12'}`}
-              >
-                <h4 className="mb-3 text-2xs font-bold text-zinc-400">
-                  Raider.IO
-                </h4>
-                {raiderIoData ? (
-                  <RaiderIoMythicPlusDetails data={raiderIoData} />
-                ) : (
-                  <p className="text-2xs text-zinc-400" role="status">
-                    {raiderIo.loading && !raiderIo.snapshot
-                      ? 'Loading Raider.IO details…'
-                      : raiderIo.snapshot?.status === 'not_found'
-                        ? 'Raider.IO character profile not found.'
-                        : 'Raider.IO details unavailable.'}
-                  </p>
-                )}
-                {raiderIo.error && raiderIoData && (
-                  <p className="mt-3 text-2xs text-amber-300" role="status">
-                    Refresh failed; showing the last successful Raider.IO snapshot.
-                  </p>
-                )}
-              </section>
-            )}
-          </div>
-        ) : summary ? (
-          <div className="card min-w-0 p-4">
-            <div className="space-y-2">
-              <div className="flex items-center justify-between text-2xs text-zinc-400">
-                <span>Showing {summary.recentRuns.length} recent runs</span>
-                {summary.hasTimedStatusData ? (
-                  <span>
-                    <span className="text-emerald-300">{summary.timedRuns} timed</span> ·{' '}
-                    <span className="text-red-300">{summary.depletedRuns} depleted</span>
-                  </span>
-                ) : null}
-              </div>
-              <div className="max-h-80 space-y-2 overflow-y-auto pr-1">
-                {summary.recentRuns.map((run) => {
-                  const runStatus =
-                    run.timed === true ? 'Timed' : run.timed === false ? 'Depleted' : null;
-                  const statusOrDelta = run.clockDelta || runStatus;
-                  return (
-                    <div
-                      key={run.id}
-                      className="rounded-md border border-white/5 bg-white/[0.02] p-2.5"
+          {view === 'best' ? (
+            <MythicDungeonBests dungeons={dungeonBests} seasonLoaded={seasonLoaded} />
+          ) : recentRuns.length > 0 ? (
+            <ul>
+              {recentRuns.map((run) => (
+                <li
+                  key={run.id}
+                  className="border-border flex items-start justify-between gap-6 border-t py-3 text-sm"
+                >
+                  <div className="min-w-0">
+                    <p className="font-medium text-white">
+                      {run.dungeon} <span className="font-semibold tabular-nums">+{run.level}</span>
+                    </p>
+                    <RunMembers members={run.members} region={region} />
+                  </div>
+                  <div className="shrink-0 text-right tabular-nums">
+                    <p
+                      className={`font-semibold ${runTimeClass(run.timed)}`}
+                      title={runTimeTitle(run.timed)}
                     >
-                      <div className="flex items-center gap-2">
-                        {run.timed !== null ? (
-                          <span
-                            className={`h-7 w-1.5 shrink-0 rounded-full ${
-                              run.timed
-                                ? 'bg-emerald-400 shadow-[0_0_10px_rgba(52,211,153,0.6)]'
-                                : 'bg-red-400 shadow-[0_0_10px_rgba(248,113,113,0.6)]'
-                            }`}
-                          />
-                        ) : null}
-                        <div className="min-w-0 flex-1">
-                          <p className="truncate text-2xs font-semibold text-zinc-100">
-                            {run.dungeon} <span className="text-gold tabular-nums">+{run.level}</span>
-                          </p>
-                          <p className="text-2xs text-zinc-400">
-                            {formatRelative(run.timestamp)}
-                          </p>
-                        </div>
-                        <div className="text-right">
-                          <p className="tabular-nums text-2xs text-zinc-200">{run.duration}</p>
-                          {statusOrDelta ? (
-                            <p
-                              className={`text-2xs font-bold ${
-                                run.timed === true
-                                  ? 'text-emerald-300'
-                                  : run.timed === false
-                                    ? 'text-red-300'
-                                    : run.clockDelta?.startsWith('+')
-                                      ? 'text-emerald-300'
-                                      : run.clockDelta?.startsWith('-')
-                                        ? 'text-red-300'
-                                        : 'text-zinc-400'
-                              }`}
-                            >
-                              {statusOrDelta}
-                            </p>
-                          ) : null}
-                        </div>
-                      </div>
-                      {run.members.length > 0 && (
-                        <div className="mt-2 flex flex-wrap gap-1">
-                          {run.members
-                            .slice(0, 5)
-                            .map((member: CharacterRunMember, idx: number) => {
-                              const memberName =
-                                member?.profile?.name ||
-                                member?.character?.name ||
-                                member?.character_name ||
-                                member?.name ||
-                                'Player';
-                              const memberRealm =
-                                member?.profile?.realm?.slug ||
-                                member?.profile?.realm?.name ||
-                                member?.character?.realm?.slug ||
-                                member?.character?.realm?.name ||
-                                member?.realm ||
-                                '';
-                              const memberClass =
-                                member?.profile?.character_class?.name ||
-                                member?.specialization?.name ||
-                                member?.character_class?.name ||
-                                (typeof member?.class === 'object'
-                                  ? member.class?.name
-                                  : member?.class) ||
-                                '';
-                              const memberProfile = getMemberProfileHref(member, region);
-                              const memberLabel = `${memberName}${memberClass ? ` (${memberClass})` : ''}`;
-                              return memberProfile ? (
-                                memberProfile.external ? (
-                                  <a
-                                    key={`${memberName}-${idx}`}
-                                    href={memberProfile.href}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    className="hover:border-gold/40 hover:text-gold rounded border border-white/10 bg-black/30 px-1.5 py-0.5 text-2xs text-zinc-300 transition-colors"
-                                    title={`Open ${memberName} profile`}
-                                  >
-                                    {memberLabel}
-                                    {memberRealm ? ` - ${memberRealm}` : ''}
-                                  </a>
-                                ) : (
-                                  <Link
-                                    key={`${memberName}-${idx}`}
-                                    href={memberProfile.href}
-                                    className="hover:border-gold/40 hover:text-gold rounded border border-white/10 bg-black/30 px-1.5 py-0.5 text-2xs text-zinc-300 transition-colors"
-                                    title={`Open ${memberName} profile`}
-                                  >
-                                    {memberLabel}
-                                    {memberRealm ? ` - ${memberRealm}` : ''}
-                                  </Link>
-                                )
-                              ) : (
-                                <span
-                                  key={`${memberName}-${idx}`}
-                                  className="rounded border border-white/10 bg-black/30 px-1.5 py-0.5 text-2xs text-zinc-300"
-                                >
-                                  {memberLabel}
-                                  {memberRealm ? ` - ${memberRealm}` : ''}
-                                </span>
-                              );
-                            })}
-                          {run.members.length > 5 && (
-                            <span className="rounded border border-white/10 bg-black/30 px-1.5 py-0.5 text-2xs text-zinc-400">
-                              +{run.members.length - 5} more
-                            </span>
-                          )}
-                        </div>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          </div>
-        ) : (
-          <div className="card p-4">
-            <p className="text-2xs text-zinc-400" role="status">
-              Blizzard recent run data unavailable.
+                      {run.duration}
+                      {run.clockDelta ? ` (${run.clockDelta})` : ''}
+                    </p>
+                    <p className="text-xs text-zinc-400">{formatRelative(run.timestamp)}</p>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="text-sm text-zinc-300">Blizzard has no recent runs for this character.</p>
+          )}
+        </>
+      }
+      side={
+        <div className="card space-y-7 p-5 sm:p-6">
+          <PanelSection title="Season score">
+            <p className="text-gold mb-2 text-4xl leading-tight font-semibold tabular-nums">
+              {score ? Math.round(score).toLocaleString() : 'None yet'}
             </p>
-          </div>
-        )
-      ) : (
-        <div className="card p-4">
-          <p className="text-2xs text-zinc-400 italic">Mythic+ data unavailable.</p>
+            <RaiderIoRanks ranks={raiderIoData?.ranks ?? null} />
+          </PanelSection>
+          <PanelSection title="Mythic+ vault this week">
+            <VaultSlotList kind="mythic" data={vault} />
+          </PanelSection>
+          {weakest && seasonLoaded && (
+            <PanelSection title="Most room to improve">
+              <p className="text-sm text-zinc-300">
+                {weakest.level
+                  ? `${weakest.dungeon}${weakest.score ? `, ${weakest.score} rating` : ''}.${weakest.timed === false ? ' Your best run there was over time.' : ''}`
+                  : `${weakest.dungeon}. You have no run there this season.`}
+              </p>
+            </PanelSection>
+          )}
+          <RaiderIoStatus state={raiderIo} onRefresh={onRefreshIntegrations} />
         </div>
-      )}
-    </div>
+      }
+    />
+  );
+}
+
+function RunMembers({ members, region }: { members: CharacterRunMember[]; region?: string }) {
+  if (members.length === 0) return null;
+  return (
+    <p className="mt-0.5 flex flex-wrap gap-x-3 text-xs text-zinc-400">
+      {members.slice(0, 5).map((member, index) => {
+        const memberName =
+          member?.profile?.name ||
+          member?.character?.name ||
+          member?.character_name ||
+          member?.name ||
+          'Player';
+        const memberRealm =
+          member?.profile?.realm?.name ||
+          member?.profile?.realm?.slug ||
+          member?.character?.realm?.name ||
+          member?.character?.realm?.slug ||
+          member?.realm ||
+          '';
+        const memberClass =
+          member?.profile?.character_class?.name ||
+          member?.specialization?.name ||
+          member?.character_class?.name ||
+          (typeof member?.class === 'object' ? member.class?.name : member?.class) ||
+          '';
+        const title = [memberName, memberRealm, memberClass].filter(Boolean).join(', ');
+        const link = getMemberProfileHref(member, region);
+        const key = `${memberName}-${index}`;
+        if (!link) {
+          return (
+            <span key={key} title={title}>
+              {memberName}
+            </span>
+          );
+        }
+        return link.external ? (
+          <a
+            key={key}
+            href={link.href}
+            target="_blank"
+            rel="noopener noreferrer"
+            title={title}
+            className="hover:text-gold hover:underline"
+          >
+            {memberName}
+          </a>
+        ) : (
+          <Link
+            key={key}
+            href={link.href}
+            title={title}
+            className="hover:text-gold hover:underline"
+          >
+            {memberName}
+          </Link>
+        );
+      })}
+    </p>
+  );
+}
+
+const SEASON_RAIDS = 'season';
+const ALL_RAIDS = 'all';
+
+/** Every raid once. Blizzard also repeats current raids under a generic "Current Season" group. */
+function listRaids(raidEncounters: RaidEncountersPayload): CharacterRaidProgression[] {
+  const { raids } = parseRaidProgressionData(raidEncounters);
+  const named = new Set(
+    raids
+      .filter((raid) => !isCurrentExpansionPlaceholder(raid.expansionLabel))
+      .map((raid) => raid.name)
+  );
+  return raids.filter(
+    (raid) => !isCurrentExpansionPlaceholder(raid.expansionLabel) || !named.has(raid.name)
   );
 }
 
 function RaidSectionCard({
-  mythicPlus,
   raidEncounters,
+  vault,
   region,
   periods,
   activeRaidInstanceIds,
@@ -682,8 +574,8 @@ function RaidSectionCard({
   warcraftLogs,
   onRefreshIntegrations,
 }: {
-  mythicPlus: MythicPlusPayload;
   raidEncounters: RaidEncountersPayload;
+  vault: VaultTrackerData;
   region: string;
   periods?: Array<Record<string, unknown>>;
   activeRaidInstanceIds?: number[];
@@ -691,406 +583,204 @@ function RaidSectionCard({
   warcraftLogs: CharacterIntegrationState<WarcraftLogsData> | null;
   onRefreshIntegrations?: () => void;
 }) {
-  const [selectedExpansion, setSelectedExpansion] = useState<string>('all');
-  const [hasInitializedExpansion, setHasInitializedExpansion] = useState(false);
+  const [expansionChoice, setExpansionChoice] = useState<string | null>(null);
+  const [raidChoice, setRaidChoice] = useState<string | null>(null);
+  const [viewMode, setViewMode] = useState<RaidViewMode>('overall');
 
-  const expansionOptions = useMemo(() => getRaidExpansionOptions(raidEncounters), [raidEncounters]);
+  const raids = useMemo(() => listRaids(raidEncounters), [raidEncounters]);
+  const seasonRaids = useMemo(() => {
+    const ids = new Set(activeRaidInstanceIds ?? []);
+    return raids.filter(
+      (raid) =>
+        (raid.id !== null && ids.has(raid.id)) ||
+        raid.bosses.some((boss) => boss.id !== null && ids.has(boss.id))
+    );
+  }, [activeRaidInstanceIds, raids]);
+  const expansionOptions = useMemo(
+    () =>
+      getRaidExpansionOptions(raidEncounters).filter(
+        ({ key }) => key === 'all' || raids.some((raid) => raid.expansionKey === key)
+      ),
+    [raidEncounters, raids]
+  );
 
-  const currentRaidNames = useMemo(() => {
-    const parsed = parseRaidProgressionData(raidEncounters, activeRaidInstanceIds);
-    const hasActiveRaidIds = (activeRaidInstanceIds?.length ?? 0) > 0;
-    const latestExpansionKey = [...parsed.expansionOrder]
-      .reverse()
-      .find((key) => parsed.raids.some((raid) => raid.expansionKey === key));
+  // The options run from newest to oldest, so the first real one is the current expansion.
+  const expansion =
+    expansionChoice ?? expansionOptions.find((option) => option.key !== 'all')?.key ?? 'all';
+  const expansionRaids = raids.filter(
+    (raid) => expansion === 'all' || raid.expansionKey === expansion
+  );
+  const expansionSeasonRaids = expansionRaids.filter((raid) => seasonRaids.includes(raid));
+  const raidFilter = raidChoice ?? (expansionSeasonRaids.length > 0 ? SEASON_RAIDS : ALL_RAIDS);
+  const visibleRaids =
+    raidFilter === SEASON_RAIDS
+      ? expansionSeasonRaids
+      : raidFilter === ALL_RAIDS
+        ? expansionRaids
+        : expansionRaids.filter((raid) => raid.key === raidFilter);
 
-    return parsed.raids
-      .filter((raid) => hasActiveRaidIds || raid.expansionKey === latestExpansionKey)
-      .map((raid) => raid.name)
-      .filter(Boolean);
-  }, [activeRaidInstanceIds, raidEncounters]);
-
-  useEffect(() => {
-    const latestExpansion = [...expansionOptions].reverse().find((opt) => opt.key !== 'all');
-    if (!latestExpansion) {
-      setSelectedExpansion('all');
-      return;
-    }
-    if (
-      !hasInitializedExpansion ||
-      !expansionOptions.some((opt) => opt.key === selectedExpansion)
-    ) {
-      setSelectedExpansion(latestExpansion.key);
-    }
-    setHasInitializedExpansion(true);
-  }, [expansionOptions, hasInitializedExpansion, selectedExpansion]);
-
-  const hasWarcraftLogs = warcraftLogs?.enabled === true;
+  const nextSteps = describeNextBosses(expansionSeasonRaids);
+  const raiderIoData = raiderIo?.snapshot?.status === 'ok' ? raiderIo.snapshot.data : null;
 
   return (
-    <div className="grid min-w-0 grid-cols-1 gap-3 lg:grid-cols-12">
-      <section
-        className={`card min-w-0 p-3 ${hasWarcraftLogs ? 'lg:col-span-7' : 'lg:col-span-12'}`}
-      >
-        <div className="mb-3 flex items-start justify-between gap-3">
-          <h3 className="section-title">Raid</h3>
-          <div className="flex items-center gap-2">
+    <SplitLayout
+      main={
+        <>
+          <div className="mb-5 flex flex-wrap items-center gap-3">
             <select
               aria-label="Raid expansion"
-              value={selectedExpansion}
-              onChange={(e) => setSelectedExpansion(e.target.value)}
+              value={expansion}
+              onChange={(event) => {
+                setExpansionChoice(event.target.value);
+                setRaidChoice(null);
+              }}
               className="field-sm w-full sm:w-[180px]"
               style={{ colorScheme: 'dark' }}
             >
-              {expansionOptions.map((opt) => (
-                <option key={opt.key} value={opt.key}>
-                  {opt.label}
+              {expansionOptions.map((option) => (
+                <option key={option.key} value={option.key}>
+                  {option.label}
                 </option>
               ))}
             </select>
+            <select
+              aria-label="Raid"
+              value={raidFilter}
+              onChange={(event) => setRaidChoice(event.target.value)}
+              className="field-sm w-full sm:w-[220px]"
+              style={{ colorScheme: 'dark' }}
+            >
+              {expansionSeasonRaids.length > 0 && (
+                <option value={SEASON_RAIDS}>This season&apos;s raids</option>
+              )}
+              <option value={ALL_RAIDS}>All raids</option>
+              {expansionRaids.map((raid) => (
+                <option key={raid.key} value={raid.key}>
+                  {raid.name}
+                </option>
+              ))}
+            </select>
+            <div className="flex gap-1 sm:ml-auto" role="group" aria-label="Kills to count">
+              {(
+                [
+                  ['overall', 'All time'],
+                  ['weekly', 'This week'],
+                ] as Array<[RaidViewMode, string]>
+              ).map(([mode, label]) => (
+                <button
+                  key={mode}
+                  type="button"
+                  aria-pressed={viewMode === mode}
+                  onClick={() => setViewMode(mode)}
+                  className={`rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${
+                    viewMode === mode ? 'bg-gold/15 text-gold' : 'text-zinc-300 hover:bg-white/5'
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
           </div>
-        </div>
-        <RaiderIoRaidAttribution
-          state={raiderIo}
-          currentRaidNames={currentRaidNames}
-          onRefresh={onRefreshIntegrations}
-        />
-        <RaidProgressCard
-          mythicPlus={mythicPlus}
-          raidEncounters={raidEncounters}
-          embedded
-          region={region}
-          periods={periods}
-          activeRaidInstanceIds={activeRaidInstanceIds}
-          selectedExpansion={selectedExpansion}
-          selectedRaidName="all"
-          warcraftLogs={
-            warcraftLogs?.snapshot?.status === 'ok' ? warcraftLogs.snapshot.data : null
-          }
-        />
-      </section>
-      {hasWarcraftLogs && (
-        <div className="min-w-0 self-start lg:col-span-5">
+          <RaidProgressionGrid
+            raids={visibleRaids}
+            viewMode={viewMode}
+            weekStart={getWeeklyResetStartMs(region, new Date(), periods)}
+            warcraftLogs={
+              warcraftLogs?.snapshot?.status === 'ok' ? warcraftLogs.snapshot.data : null
+            }
+          />
+        </>
+      }
+      side={
+        <>
+          <div className="card space-y-7 p-5 sm:p-6">
+            <PanelSection title="Raid vault this week">
+              <VaultSlotList kind="raid" data={vault} />
+            </PanelSection>
+            {nextSteps.length > 0 && (
+              <PanelSection title="Next up">
+                <div className="space-y-2 text-sm text-zinc-300">
+                  {nextSteps.map((step) => (
+                    <p key={step}>{step}</p>
+                  ))}
+                </div>
+              </PanelSection>
+            )}
+            {raiderIoData && (
+              <RaiderIoAchievements
+                achievements={raiderIoData.raid_achievements}
+                raidNames={(expansionSeasonRaids.length > 0
+                  ? expansionSeasonRaids
+                  : expansionRaids
+                ).map((raid) => raid.name)}
+              />
+            )}
+            <RaiderIoStatus state={raiderIo} onRefresh={onRefreshIntegrations} />
+          </div>
           <WarcraftLogsRaidCard warcraftLogs={warcraftLogs} onRefresh={onRefreshIntegrations} />
-        </div>
-      )}
-    </div>
-  );
-}
-
-function RaidProgressCard({
-  mythicPlus,
-  raidEncounters,
-  embedded = false,
-  region,
-  periods,
-  activeRaidInstanceIds,
-  selectedExpansion = 'all',
-  selectedRaidName = 'all',
-  onActiveRaidNameChange,
-  warcraftLogs,
-}: {
-  mythicPlus?: MythicPlusPayload;
-  raidEncounters: RaidEncountersPayload;
-  embedded?: boolean;
-  region?: string;
-  periods?: Array<Record<string, unknown>>;
-  activeRaidInstanceIds?: number[];
-  selectedExpansion?: string;
-  selectedRaidName?: string;
-  onActiveRaidNameChange?: (raidName: string | null) => void;
-  warcraftLogs?: WarcraftLogsData | null;
-}) {
-  const raids = useMemo(() => {
-    if (!raidEncounters || typeof raidEncounters !== 'object') return [];
-    const expansions = Array.isArray(raidEncounters.expansions) ? raidEncounters.expansions : [];
-    const byName = new Map<
-      string,
-      {
-        name: string;
-        expansionKey: string;
-        expansionLabel: string;
-        placeholderExpansion?: boolean;
-        normal: string;
-        heroic: string;
-        mythic: string;
-        lfr: string;
+        </>
       }
-    >();
-
-    const mergeProgress = (a: string, b: string) => {
-      const parse = (v: string) => {
-        const m = /^(\d+)\/(\d+)$/.exec(v || '');
-        if (!m) return null;
-        return { k: Number(m[1]), t: Number(m[2]) };
-      };
-      const pa = parse(a);
-      const pb = parse(b);
-      if (!pa) return b;
-      if (!pb) return a;
-      if (pb.t > pa.t) return b;
-      if (pb.t < pa.t) return a;
-      return pb.k > pa.k ? b : a;
-    };
-
-    const flattened: Array<{
-      name: string;
-      expansionKey: string;
-      expansionLabel: string;
-      placeholderExpansion?: boolean;
-      normal: string;
-      heroic: string;
-      mythic: string;
-      lfr: string;
-    }> = [];
-
-    const normalize = (value: unknown) =>
-      String(value ?? '')
-        .trim()
-        .toLowerCase()
-        .replace(/[\s_]+/g, '-');
-
-    const canonicalExpansionKey = (value: string | null) => {
-      if (isCurrentExpansionPlaceholder(value || '')) return 'current-expansion';
-      return normalize(value);
-    };
-
-    const canonicalExpansionLabel = (value: string | null) => {
-      const raw = (value || '').trim();
-      if (!raw) return 'Unknown expansion';
-      if (isCurrentExpansionPlaceholder(raw)) return 'Current expansion';
-      return raw;
-    };
-
-    const isPlaceholderExpansion = (value: string | null) => {
-      return isCurrentExpansionPlaceholder(value || '');
-    };
-
-    for (const exp of expansions) {
-      const rawExpansionLabel =
-        exp?.expansion?.name || exp?.expansion_name || exp?.label || exp?.name || null;
-      const expansionLabel = canonicalExpansionLabel(rawExpansionLabel);
-      // Keep filtering stable even when backend keys/slugs are inconsistent:
-      // use the same canonical label for both display and grouping/filter keys.
-      const expansionKey = normalize(expansionLabel) || canonicalExpansionKey(rawExpansionLabel);
-      const instances = Array.isArray(exp?.instances) ? exp.instances : [];
-      for (const inst of instances) {
-        if (!raidMatchesActiveIds(inst, activeRaidInstanceIds)) continue;
-        const modes = Array.isArray(inst?.modes) ? inst.modes : [];
-        const getMode = (modeName: string) =>
-          modes.find((mode: RaidMode) => {
-            const difficulty =
-              mode?.difficulty && typeof mode.difficulty === 'object'
-                ? mode.difficulty.type || mode.difficulty.name
-                : mode?.difficulty;
-            return String(difficulty || '').toLowerCase() === modeName;
-          });
-        const fmtProgress = (mode: RaidMode | undefined) => {
-          const p = mode?.progress;
-          const k = Number(p?.encounters_defeated ?? p?.completed_count ?? 0);
-          const t = Number(p?.total_encounters ?? p?.total_count ?? 0);
-          return t > 0 ? `${k}/${t}` : '-';
-        };
-
-        flattened.push({
-          name: inst?.instance?.name || inst?.name || 'Raid',
-          expansionKey: expansionKey || 'unknown-expansion',
-          expansionLabel: expansionLabel || 'Unknown expansion',
-          // Track whether this row came from a generic "current season/expansion" bucket.
-          placeholderExpansion: isPlaceholderExpansion(rawExpansionLabel),
-          normal: fmtProgress(getMode('normal')),
-          heroic: fmtProgress(getMode('heroic')),
-          mythic: fmtProgress(getMode('mythic')),
-          lfr: fmtProgress(getMode('lfr')),
-        });
-      }
-    }
-    const byRaidNameHasConcrete = new Set(
-      flattened
-        .filter((row) => !row.placeholderExpansion && row.expansionKey !== 'unknown-expansion')
-        .map((row) => row.name.trim().toLowerCase().replace(/\s+/g, ' '))
-    );
-
-    for (const raid of flattened) {
-      const normalizedRaidName = raid.name.trim().toLowerCase().replace(/\s+/g, ' ');
-      if (raid.placeholderExpansion && byRaidNameHasConcrete.has(normalizedRaidName)) {
-        // Prefer concrete expansion labels over generic current-season placeholders.
-        continue;
-      }
-      const key = `${raid.expansionKey}::${normalizedRaidName}`;
-      const existing = byName.get(key);
-      if (!existing) {
-        byName.set(key, raid);
-        continue;
-      }
-      existing.lfr = mergeProgress(existing.lfr, raid.lfr);
-      existing.normal = mergeProgress(existing.normal, raid.normal);
-      existing.heroic = mergeProgress(existing.heroic, raid.heroic);
-      existing.mythic = mergeProgress(existing.mythic, raid.mythic);
-    }
-
-    return Array.from(byName.values());
-  }, [activeRaidInstanceIds, raidEncounters]);
-
-  const visibleRaids = useMemo(
-    () =>
-      raids.filter(
-        (raid) => selectedExpansion === 'all' || raid.expansionKey === selectedExpansion
-      ),
-    [raids, selectedExpansion]
-  );
-
-  const content = (
-    <>
-      {!embedded && (
-        <div className="mb-4 flex items-center justify-between gap-3">
-          {!embedded && (
-            <h3 className="section-title">
-              Raid Progress
-            </h3>
-          )}
-        </div>
-      )}
-      {visibleRaids.length > 0 ? (
-        <RaidProgressionGrid
-          mythicPlus={mythicPlus}
-          raidEncounters={raidEncounters}
-          region={region}
-          periods={periods}
-          activeRaidInstanceIds={activeRaidInstanceIds}
-          selectedExpansion={selectedExpansion}
-          selectedRaidName={selectedRaidName}
-          onActiveRaidNameChange={onActiveRaidNameChange}
-          warcraftLogs={warcraftLogs}
-          embedded={embedded}
-        />
-      ) : (
-        <p className="text-2xs text-zinc-400 italic">
-          Raid progression data unavailable for the selected filter.
-        </p>
-      )}
-    </>
-  );
-
-  if (embedded) return content;
-  return <div className="card p-5">{content}</div>;
-}
-
-function StatRow({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="flex justify-between text-xs">
-      <span className="text-zinc-400">{label}</span>
-      <span className="tabular-nums font-bold text-zinc-200">{value}</span>
-    </div>
+    />
   );
 }
 
 export function StatsCard({ statistics }: { statistics: CharacterStatisticsPayload }) {
-  const stats = useMemo(() => {
-    if (!statistics) return [];
-    const statsObj = statistics as Record<string, unknown>;
-    type StatValue =
-      | number
-      | {
-          effective?: number;
-          value?: number;
-          percent?: number;
-          rating_bonus?: number;
-          rating_normalized?: number;
-          rating?: number;
-        };
-
-    const getEffectiveValue = (stat?: StatValue) => {
-      if (typeof stat === 'number') return stat.toLocaleString();
-      if (typeof stat?.effective === 'number') return Math.round(stat.effective).toLocaleString();
-      if (typeof stat?.value === 'number') return Math.round(stat.value).toLocaleString();
-      return '0';
-    };
-
-    const getPercentValue = (stat?: StatValue, rating?: StatValue) => {
-      const statObj =
-        stat && typeof stat === 'object' ? (stat as Exclude<StatValue, number>) : null;
-      const ratingObj =
-        rating && typeof rating === 'object' ? (rating as Exclude<StatValue, number>) : null;
-      const p =
-        (typeof stat === 'number' ? stat : null) ??
-        (typeof statObj?.value === 'number' ? statObj.value : null) ??
-        (typeof statObj?.percent === 'number' ? statObj.percent : null) ??
-        (typeof statObj?.rating_bonus === 'number' ? statObj.rating_bonus : null) ??
-        (typeof stat === 'number' ? stat : null);
-
-      const r =
-        (typeof ratingObj?.rating_normalized === 'number' ? ratingObj.rating_normalized : null) ??
-        (typeof ratingObj?.rating === 'number' ? ratingObj.rating : null) ??
-        (typeof rating === 'number' ? rating : null);
-      if (p === null) return r === null ? null : String(Math.round(r));
-      const percStr = p.toFixed(2) + '%';
-      return r !== null ? `${Math.round(r)} (${percStr})` : percStr;
-    };
-
-    // Blizzard sends all three primary stats for every spec. The highest is the one in use.
-    const primary = normalizeLiveCharacterStats(statistics)?.primary;
-
-    // Find the relevant crit/haste/mastery (they are usually mirrored in modern WoW, but we pick the best one)
-    const crit =
-      (statsObj.melee_crit as StatValue | undefined) ||
-      (statsObj.spell_crit as StatValue | undefined) ||
-      (statsObj.ranged_crit as StatValue | undefined) ||
-      (statsObj.crit as StatValue | undefined);
-    const haste =
-      // Melee haste can include attack speed bonuses, so it overstates Haste.
-      (statsObj.spell_haste as StatValue | undefined) ||
-      (statsObj.melee_haste as StatValue | undefined) ||
-      (statsObj.ranged_haste as StatValue | undefined) ||
-      (statsObj.haste as StatValue | undefined);
-    const mastery = statsObj.mastery as StatValue | undefined;
-    // `versatility` is the rating. Only the bonus field is a percent.
-    const versatility = statsObj.versatility_damage_done_bonus as StatValue | undefined;
-
-    return [
-      {
-        label: primary?.label ?? 'Main Stat',
-        value: primary ? Math.round(primary.value).toLocaleString() : '-',
-      },
-      { label: 'Stamina', value: getEffectiveValue(statsObj.stamina as StatValue | undefined) },
-      null,
-      { label: 'Crit', value: getPercentValue(crit, crit) ?? '0.0%' },
-      { label: 'Haste', value: getPercentValue(haste, haste) ?? '0.0%' },
-      { label: 'Mastery', value: getPercentValue(mastery, mastery) ?? '0.0%' },
-      {
-        label: 'Versatility',
-        value:
-          getPercentValue(versatility, statsObj.versatility as StatValue | undefined) ?? '0.0%',
-      },
-    ];
-  }, [statistics]);
-
-  if (!statistics) {
+  const stats = useMemo(() => normalizeLiveCharacterStats(statistics), [statistics]);
+  if (!stats) {
     return (
-      <div className="card p-5 opacity-40">
-        <h1 className="mb-2 text-xs font-bold text-zinc-400">
-          Attributes
-        </h1>
-        <p className="text-2xs text-zinc-400 italic">Loading attributes...</p>
-      </div>
+      <PanelSection title="Stats">
+        <p className="text-sm text-zinc-400">Blizzard has no stats for this character right now.</p>
+      </PanelSection>
     );
   }
 
+  const ratings: Array<[string, SnapshotSecondaryStat | null]> = [
+    ['Crit', stats.crit],
+    ['Haste', stats.haste],
+    ['Mastery', stats.mastery],
+    ['Versatility', stats.versatility],
+  ];
+
   return (
-    <div className="card p-5">
-      <h3 className="section-title mb-4">Attributes</h3>
-      <div className="space-y-2">
-        {stats.map((s, i) =>
-          s === null ? (
-            <div key={`sep-${i}`} className="my-3 h-px bg-white/5" />
-          ) : (
-            <div key={s.label} className="flex justify-between text-xs">
-              <span className="text-zinc-400">{s.label}</span>
-              <span className="tabular-nums font-bold text-zinc-200">{s.value}</span>
-            </div>
-          )
-        )}
-      </div>
-    </div>
+    <PanelSection title="Stats">
+      {stats.primary && (
+        <DetailRow
+          label={stats.primary.label}
+          value={Math.round(stats.primary.value).toLocaleString()}
+        />
+      )}
+      {stats.stamina && <DetailRow label="Stamina" value={stats.stamina.value.toLocaleString()} />}
+      <table className="mt-3 w-full text-sm tabular-nums">
+        <thead className="text-xs text-zinc-400">
+          <tr>
+            <th scope="col" className="pb-1.5 text-left font-medium">
+              <span className="sr-only">Stat</span>
+            </th>
+            <th scope="col" className="pb-1.5 text-right font-medium">
+              Rating
+            </th>
+            <th scope="col" className="w-24 pb-1.5 text-right font-medium">
+              Percent
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {ratings.map(([label, stat]) => (
+            <tr key={label} className="border-border border-t">
+              <th scope="row" className="py-2 text-left font-normal text-zinc-300">
+                {label}
+              </th>
+              <td className="py-2 text-right text-zinc-300">
+                {stat?.rating?.toLocaleString() ?? '-'}
+              </td>
+              <td className="py-2 text-right font-semibold text-white">
+                {stat?.percent == null ? '-' : `${stat.percent.toFixed(2)}%`}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </PanelSection>
   );
 }
 
@@ -1110,7 +800,6 @@ function TalentsCard({
   latestSimcInput?: string | null;
 }) {
   const loading = specId !== null && !tree;
-  const [collapsed, setCollapsed] = useState(false);
   const simcLoadouts = useMemo(() => {
     if (!latestSimcInput) return [] as TalentLoadoutParsed[];
     const parsed = parseTalentLoadouts(latestSimcInput);
@@ -1138,10 +827,10 @@ function TalentsCard({
 
   if (!activeSpec) {
     return (
-      <div className="card p-5 opacity-40">
-        <h1 className="mb-2 text-xs font-bold text-zinc-400">Talents</h1>
-        <p className="text-2xs text-zinc-400 italic">
-          Talent data unavailable for this character (Privacy settings or 404).
+      <div className="card p-5">
+        <h2 className="section-title mb-2">Talents</h2>
+        <p className="text-sm text-zinc-300">
+          Blizzard has no talents for this character right now.
         </p>
       </div>
     );
@@ -1157,82 +846,47 @@ function TalentsCard({
     .filter((name): name is string => Boolean(name));
 
   return (
-    <div className="card overflow-hidden">
-      <div className="border-b border-white/5 bg-white/[0.01] p-5">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <h1 className="text-xs font-bold text-zinc-400">
-              Specialization:{' '}
-              <span className="text-gold">{activeSpec.specialization?.name || 'Unknown'}</span>
-            </h1>
-            {simcLoadouts.length > 1 && (
-              <select
-                value={selectedSimcTalent}
-                onChange={(e) => setSelectedSimcTalent(e.target.value)}
-                className="field-sm w-full min-w-0 sm:w-auto sm:min-w-[180px]"
-                style={{ colorScheme: 'dark' }}
-              >
-                {simcLoadouts.map((loadout, idx) => (
-                  <option key={`${loadout.name}-${idx}`} value={loadout.talentString}>
-                    {loadout.name}
-                    {loadout.isActive ? ' (active)' : ''}
-                  </option>
-                ))}
-              </select>
-            )}
-          </div>
-          <div className="flex items-center gap-2">
-            {loading && (
-              <div className="border-gold h-3 w-3 animate-spin rounded-full border-2 border-t-transparent" />
-            )}
-            {displayedTalentString && (
-              <Link
-                href={`/talent-playground?talent=${encodeURIComponent(displayedTalentString)}&name=${encodeURIComponent('Character Build')}`}
-                className="rounded border border-white/10 bg-black/20 px-2 py-1 text-2xs font-bold text-zinc-300 hover:bg-white/10 hover:text-white"
-              >
-                Playground
-              </Link>
-            )}
-            <button
-              type="button"
-              onClick={() => setCollapsed((v) => !v)}
-              className="rounded border border-white/10 bg-black/20 px-2 py-1 text-2xs font-bold text-zinc-300 hover:bg-white/10 hover:text-white"
-            >
-              {collapsed ? 'Expand' : 'Collapse'}
-            </button>
-          </div>
-        </div>
+    <div className="card p-5">
+      <div className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-2">
+        <h2 className="section-title">Talents</h2>
+        {simcLoadouts.length > 1 && (
+          <select
+            aria-label="Talent build"
+            value={selectedSimcTalent}
+            onChange={(e) => setSelectedSimcTalent(e.target.value)}
+            className="field-sm w-full min-w-0 sm:w-auto sm:min-w-[180px]"
+            style={{ colorScheme: 'dark' }}
+          >
+            {simcLoadouts.map((loadout, idx) => (
+              <option key={`${loadout.name}-${idx}`} value={loadout.talentString}>
+                {loadout.name}
+                {loadout.isActive && loadout.name.toLowerCase() !== 'active' ? ' (active)' : ''}
+              </option>
+            ))}
+          </select>
+        )}
+        {displayedTalentString && (
+          <Link
+            href={`/talent-playground?talent=${encodeURIComponent(displayedTalentString)}&name=${encodeURIComponent('Character Build')}`}
+            className="text-gold ml-auto text-sm font-semibold hover:underline"
+          >
+            Open in Playground
+          </Link>
+        )}
       </div>
 
-      {!collapsed ? (
-        displayedTalentString ? (
-          <div className="bg-black/20 p-2 lg:max-h-[620px] lg:overflow-y-auto">
-            <div
-              className="origin-top scale-100 transform transition-opacity duration-500"
-              style={{ opacity: loading ? 0.3 : 1 }}
-            >
-              <TalentTree talentString={displayedTalentString} specId={specId ?? undefined} bare />
-            </div>
-          </div>
-        ) : (
-          <div className="p-5">
-            <div className="flex flex-wrap gap-1.5">
-              {talentNames.length > 0 ? (
-                talentNames.map((name: string, i: number) => (
-                  <span
-                    key={`${name}-${i}`}
-                    className="rounded-md bg-white/[0.03] px-2 py-1 text-2xs font-bold text-zinc-400 ring-1 ring-white/5 ring-inset"
-                  >
-                    {name}
-                  </span>
-                ))
-              ) : (
-                <p className="text-2xs text-zinc-400 italic">No talent data available</p>
-              )}
-            </div>
-          </div>
-        )
-      ) : null}
+      {displayedTalentString ? (
+        <div
+          className="transition-opacity duration-500 motion-reduce:transition-none"
+          style={{ opacity: loading ? 0.3 : 1 }}
+        >
+          <TalentTree talentString={displayedTalentString} specId={specId ?? undefined} bare />
+        </div>
+      ) : (
+        <p className="text-sm text-zinc-300">
+          {talentNames.length > 0 ? talentNames.join(', ') : 'No talents to show.'}
+        </p>
+      )}
     </div>
   );
 }

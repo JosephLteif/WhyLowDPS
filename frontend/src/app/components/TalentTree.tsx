@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import type { NodeSelection } from '../lib/talentDecode';
 import {
   decodeHeader,
@@ -25,6 +25,7 @@ import type { TalentNode, TalentTreeData } from '../lib/useTalentTree';
 import { useTalentTree } from '../lib/useTalentTree';
 import { useWowheadTooltips } from '../lib/useWowheadTooltips';
 import { useSpellIcons } from '../lib/useWowheadIcons';
+import { specTalentArtUrl } from '../lib/spec-artwork';
 
 interface TalentTreeProps {
   talentString?: string;
@@ -38,14 +39,23 @@ interface TalentTreeProps {
 }
 
 // Node dimensions in SVG units (posX/posY use ~600 unit spacing)
-const NODE_SIZE = 440;
-const ICON_SIZE = 360;
-const PADDING = 280;
+const NODE_SIZE = 460;
+const ICON_SIZE = 432;
+// Room around the outer nodes for their border, the "can pick" ring and the rank badge.
+const PADDING_X = 60;
+const PADDING_Y = 110;
+// Hero trees are only three nodes wide, but their name and picker need more space than that.
+const MIN_VIEW_WIDTH = 2600;
+// Larger icons make the trees dominate the page on big windows.
+const MAX_SCALE = 37 / ICON_SIZE;
+// How far the trees may spread out, compared with standing right next to each other.
+const TREE_SPREAD = 1.3;
+// Game icons have a dark bevel around them. Drawing them larger than their clip shape cuts it off.
+const ICON_IMAGE_SIZE = ICON_SIZE * 1.12;
 
-const GOLD = '#C8992A';
+const GOLD = '#D4A843';
 const DIM = 'rgba(255,255,255,0.15)';
-const DIM_ICON = 0.3;
-const LOCKED_ICON = 0.15;
+const DIM_ICON = 0.4;
 
 function talentIconUrl(icon?: string): string {
   if (!icon) return '';
@@ -59,10 +69,31 @@ function talentIconUrlFromSpellIconName(iconName?: string): string {
   return `https://wow.zamimg.com/images/wow/icons/large/${normalized}.jpg`;
 }
 
-function resolveTalentIconUrl(iconToken: string | undefined, spellId: number | undefined, spellIcons: Map<number, string>): string {
+function resolveTalentIconUrl(
+  iconToken: string | undefined,
+  spellId: number | undefined,
+  spellIcons: Map<number, string>
+): string {
   const bySpell = spellId ? talentIconUrlFromSpellIconName(spellIcons.get(spellId)) : '';
   if (bySpell) return bySpell;
   return talentIconUrl(iconToken);
+}
+
+/** The area a tree needs, in node position units, and its centre. */
+function getViewSize(nodes: TalentNode[]) {
+  const xs = nodes.map((node) => node.posX);
+  const ys = nodes.map((node) => node.posY);
+  if (nodes.length === 0) return { centerX: 0, centerY: 0, width: 1, height: 1 };
+  const minX = Math.min(...xs);
+  const maxX = Math.max(...xs);
+  const minY = Math.min(...ys);
+  const maxY = Math.max(...ys);
+  return {
+    centerX: (minX + maxX) / 2,
+    centerY: (minY + maxY) / 2,
+    width: Math.max(maxX - minX + NODE_SIZE + PADDING_X * 2, MIN_VIEW_WIDTH),
+    height: maxY - minY + NODE_SIZE + PADDING_Y * 2,
+  };
 }
 
 function filterRenderableNodes(
@@ -233,7 +264,12 @@ export default function TalentTree({
     (nodeId: number, choiceIndex: number) => {
       if (!editable || !tree) return;
       const node = nodeMap.get(nodeId);
-      if (!node || node.type !== 'choice' || choiceIndex < 0 || choiceIndex >= node.entries.length) {
+      if (
+        !node ||
+        node.type !== 'choice' ||
+        choiceIndex < 0 ||
+        choiceIndex >= node.entries.length
+      ) {
         return;
       }
       setEditSelections((prev) => {
@@ -280,15 +316,18 @@ export default function TalentTree({
     if (mini) return null;
     return (
       <div className="card flex items-center justify-center p-5">
-        <div className="h-6 w-6 animate-spin rounded-full border-2 border-zinc-800 border-t-gold" />
+        <div className="border-t-gold h-6 w-6 animate-spin rounded-full border-2 border-zinc-800" />
       </div>
     );
   }
 
   const selectedSubTreeId = getActiveSubTreeId(selections, tree);
-  const heroSubTreeControllers = (tree.subTreeNodes ?? []).filter((node) => node.entries.length > 1);
+  const heroSubTreeControllers = (tree.subTreeNodes ?? []).filter(
+    (node) => node.entries.length > 1
+  );
   const heroSubTreeOptions = (() => {
-    const out: { nodeId: number; entryIndex: number; label: string; traitSubTreeId?: number }[] = [];
+    const out: { nodeId: number; entryIndex: number; label: string; traitSubTreeId?: number }[] =
+      [];
     for (const controller of heroSubTreeControllers) {
       controller.entries.forEach((entry, entryIndex) => {
         out.push({
@@ -379,27 +418,10 @@ export default function TalentTree({
   const groups = [classNodesForRender, specNodesForRender, heroNodesForRender].filter(
     (g) => g.length > 0
   );
-  let sharedViewportWidth = 1;
-  let sharedViewportHeight = 1;
-  for (const group of groups) {
-    let minX = Infinity;
-    let maxX = -Infinity;
-    let minY = Infinity;
-    let maxY = -Infinity;
-
-    for (const node of group) {
-      minX = Math.min(minX, node.posX);
-      maxX = Math.max(maxX, node.posX);
-      minY = Math.min(minY, node.posY);
-      maxY = Math.max(maxY, node.posY);
-    }
-
-    const groupWidth = maxX - minX + NODE_SIZE + PADDING * 2;
-    const groupHeight = maxY - minY + NODE_SIZE + PADDING * 2;
-    sharedViewportWidth = Math.max(sharedViewportWidth, groupWidth);
-    sharedViewportHeight = Math.max(sharedViewportHeight, groupHeight);
-  }
-  const sharedViewport = { width: sharedViewportWidth, height: sharedViewportHeight };
+  // Every tree is drawn to the same height, so icons are the same size in all three.
+  const viewHeight = Math.max(...groups.map((group) => getViewSize(group).height), 1);
+  const widestView = Math.max(...groups.map((group) => getViewSize(group).width), 1);
+  const totalWidth = groups.reduce((sum, group) => sum + getViewSize(group).width, 0);
 
   if (mini) {
     return (
@@ -424,7 +446,11 @@ export default function TalentTree({
   }
 
   return (
-    <div className={bare ? 'space-y-3' : 'card space-y-3 p-4'}>
+    <div
+      className={`relative isolate space-y-3 ${bare ? 'bg-surface rounded-lg px-2 py-3' : 'card p-4'}`}
+    >
+      <SharpenFilter />
+      <SpecArt key={tree.specId} url={specTalentArtUrl(tree.className, tree.specName)} />
       {!bare && <p className="section-title">Talents</p>}
       {isOutdatedBuild && (
         <p
@@ -435,7 +461,14 @@ export default function TalentTree({
           may be wrong. Export it again from the game.
         </p>
       )}
-      <div className="flex flex-col gap-4 lg:flex-row lg:gap-5">
+      <div
+        className="mx-auto flex flex-col gap-6 lg:max-w-[var(--trees-width)] lg:flex-row lg:gap-4"
+        style={
+          {
+            '--trees-width': `${Math.round(totalWidth * MAX_SCALE * TREE_SPREAD)}px`,
+          } as CSSProperties
+        }
+      >
         <TreeSection
           label={tree.className}
           nodes={classNodesForRender}
@@ -453,12 +486,11 @@ export default function TalentTree({
           spellIcons={spellIcons}
           pointsSpent={classSpent}
           pointsTotal={CLASS_POINTS}
-          reqLevel={10}
-          viewport={sharedViewport}
+          viewHeight={viewHeight}
+          widestView={widestView}
         />
         {heroNodesForRender.length > 0 && (
           <>
-            <div className="hidden h-auto w-px bg-border lg:block" />
             <TreeSection
               label={selectedSubTree?.name ?? 'Hero'}
               nodes={heroNodesForRender}
@@ -482,12 +514,11 @@ export default function TalentTree({
               onHeroTreeChange={handleHeroTreeChange}
               pointsSpent={heroSpent}
               pointsTotal={HERO_POINTS}
-              reqLevel={71}
-              viewport={sharedViewport}
+              viewHeight={viewHeight}
+              widestView={widestView}
             />
           </>
         )}
-        <div className="hidden h-auto w-px bg-border lg:block" />
         <TreeSection
           label={tree.specName}
           nodes={specNodesForRender}
@@ -505,10 +536,52 @@ export default function TalentTree({
           spellIcons={spellIcons}
           pointsSpent={specSpent}
           pointsTotal={SPEC_POINTS}
-          reqLevel={11}
-          viewport={sharedViewport}
+          viewHeight={viewHeight}
+          widestView={widestView}
         />
       </div>
+    </div>
+  );
+}
+
+const SHARPEN_ID = 'talent-icon-sharpen';
+
+/** Browsers blur images when they shrink them. This brings back the detail of the small icons. */
+function SharpenFilter() {
+  return (
+    <svg aria-hidden="true" width="0" height="0" className="absolute">
+      <filter id={SHARPEN_ID} x="0" y="0" width="1" height="1" colorInterpolationFilters="sRGB">
+        <feConvolveMatrix
+          order="3"
+          kernelMatrix="0 -0.1 0 -0.1 1.4 -0.1 0 -0.1 0"
+          edgeMode="duplicate"
+          preserveAlpha="true"
+        />
+      </filter>
+    </svg>
+  );
+}
+
+/** Blended with `lighten`, so the art can never make the card darker than it is. */
+function SpecArt({ url }: { url: string }) {
+  const [failed, setFailed] = useState(false);
+  if (failed) return null;
+  return (
+    <div
+      aria-hidden="true"
+      className="pointer-events-none absolute inset-0 -z-10 overflow-hidden rounded-[inherit] mix-blend-lighten"
+    >
+      <img
+        src={url}
+        alt=""
+        onError={() => setFailed(true)}
+        className="h-[420px] w-full object-cover object-right-top opacity-50 lg:h-full"
+        style={{
+          maskImage:
+            'linear-gradient(to bottom, black 65%, transparent), linear-gradient(to right, transparent, black 12%)',
+          maskComposite: 'intersect',
+        }}
+      />
     </div>
   );
 }
@@ -518,7 +591,6 @@ interface TreeSectionProps {
   nodes: TalentNode[];
   selections: Map<number, NodeSelection>;
   allNodes: TalentNode[];
-  compact?: boolean;
   editable?: boolean;
   tree?: TalentTreeData;
   nodeMap?: Map<number, TalentNode>;
@@ -529,13 +601,18 @@ interface TreeSectionProps {
   onChoiceOpen?: (nodeId: number) => void;
   openChoiceNodeId?: number | null;
   spellIcons: Map<number, string>;
-  heroTreeOptions?: { nodeId: number; entryIndex: number; label: string; traitSubTreeId?: number }[];
+  heroTreeOptions?: {
+    nodeId: number;
+    entryIndex: number;
+    label: string;
+    traitSubTreeId?: number;
+  }[];
   selectedHeroTreeKey?: string;
   onHeroTreeChange?: (value: string) => void;
   pointsSpent?: number;
   pointsTotal?: number;
-  reqLevel?: number;
-  viewport?: { width: number; height: number };
+  viewHeight: number;
+  widestView: number;
 }
 
 function TreeSection({
@@ -543,7 +620,6 @@ function TreeSection({
   nodes,
   selections,
   allNodes,
-  compact,
   editable,
   tree,
   nodeMap,
@@ -559,78 +635,40 @@ function TreeSection({
   onHeroTreeChange,
   pointsSpent,
   pointsTotal,
-  reqLevel,
-  viewport,
+  viewHeight,
+  widestView,
 }: TreeSectionProps) {
   const nodeById = useMemo(() => new Map(allNodes.map((n) => [n.id, n])), [allNodes]);
-
-  const bounds = useMemo(() => {
-    if (nodes.length === 0) return { minX: 0, maxX: 1, minY: 0, maxY: 1 };
-    let minX = Infinity,
-      maxX = -Infinity,
-      minY = Infinity,
-      maxY = -Infinity;
-    for (const n of nodes) {
-      minX = Math.min(minX, n.posX);
-      maxX = Math.max(maxX, n.posX);
-      minY = Math.min(minY, n.posY);
-      maxY = Math.max(maxY, n.posY);
-    }
-    return { minX, maxX, minY, maxY };
-  }, [nodes]);
 
   const openChoiceNode = useMemo(
     () => nodes.find((node) => node.id === openChoiceNodeId),
     [nodes, openChoiceNodeId]
   );
-  const centerX = (bounds.minX + bounds.maxX) / 2;
-  const centerY = (bounds.minY + bounds.maxY) / 2;
-  const neededVbW = bounds.maxX - bounds.minX + NODE_SIZE + PADDING * 2;
-  const neededVbH = bounds.maxY - bounds.minY + NODE_SIZE + PADDING * 2;
-  const vbW = viewport ? Math.max(viewport.width, neededVbW) : neededVbW;
-  const vbH = viewport ? Math.max(viewport.height, neededVbH) : neededVbH;
-  const vbX = centerX - vbW / 2;
-  const vbY = centerY - vbH / 2;
+  const { centerX, centerY, width: viewWidth } = useMemo(() => getViewSize(nodes), [nodes]);
 
   const sectionNodeIds = useMemo(() => new Set(nodes.map((n) => n.id)), [nodes]);
 
   return (
-    <div className={`${compact ? 'w-[260px] shrink-0' : 'min-w-0 flex-1'} relative`}>
-      <div className="mb-1 flex items-center justify-center gap-2">
-        <p className="text-center text-2xs font-medium text-muted">
-          {label}
-        </p>
+    <div
+      className="relative mx-auto w-[var(--tree-share)] min-w-0 lg:mx-0 lg:w-auto lg:shrink lg:grow-[var(--tree-width)] lg:basis-0"
+      style={
+        {
+          '--tree-width': viewWidth,
+          '--tree-share': `${(viewWidth / widestView) * 100}%`,
+        } as CSSProperties
+      }
+    >
+      <h3 className="mb-2 text-center text-sm font-semibold text-white">
+        {label}
         {typeof pointsSpent === 'number' && typeof pointsTotal === 'number' && (
-          <span className="rounded bg-surface-2 px-1.5 py-0.5 text-2xs font-bold tabular-nums text-muted">
-            {pointsSpent}/{pointsTotal}
+          <span className="ml-2 font-medium whitespace-nowrap text-zinc-300 tabular-nums">
+            {pointsSpent} of {pointsTotal}
           </span>
         )}
-      </div>
-      {typeof pointsSpent === 'number' && typeof pointsTotal === 'number' && (
-        <div className="mb-2 flex items-center justify-center gap-3 text-2xs text-zinc-300">
-          <span>
-            Spent <span className="font-bold text-zinc-100">{pointsSpent}</span>
-            /{pointsTotal}
-          </span>
-          <span>
-            Available{' '}
-            <span className="font-bold text-emerald-300">{Math.max(0, pointsTotal - pointsSpent)}</span>
-          </span>
-          {typeof reqLevel === 'number' && (
-            <span>
-              Req Lv <span className="font-bold text-zinc-100">{reqLevel}</span>
-            </span>
-          )}
-          {typeof reqLevel === 'number' && (
-            <span>
-              Est Lv <span className="font-bold text-zinc-100">{reqLevel + pointsSpent}</span>
-            </span>
-          )}
-        </div>
-      )}
+      </h3>
       {heroTreeOptions && heroTreeOptions.length > 1 && onHeroTreeChange && (
         <div className="mb-2 flex justify-center">
-          <div className="inline-flex items-center gap-1 rounded-lg border border-white/15 bg-white/[0.03] p-1">
+          <div className="flex flex-wrap items-center justify-center gap-1">
             {heroTreeOptions.map((option) => {
               const key = `${option.nodeId}:${option.entryIndex}`;
               const active = selectedHeroTreeKey === key;
@@ -639,9 +677,9 @@ function TreeSection({
                   key={key}
                   type="button"
                   onClick={() => onHeroTreeChange(key)}
-                  className={`rounded-lg px-2.5 py-1 text-2xs font-bold transition-colors ${
+                  className={`text-2xs rounded-lg px-2.5 py-1 font-bold transition-colors ${
                     active
-                      ? 'bg-gold/20 text-gold ring-1 ring-inset ring-gold/50'
+                      ? 'bg-gold/20 text-gold ring-gold/50 ring-1 ring-inset'
                       : 'text-zinc-300 hover:bg-white/10 hover:text-white'
                   }`}
                 >
@@ -653,8 +691,12 @@ function TreeSection({
         </div>
       )}
       <svg
-        viewBox={`${vbX} ${vbY} ${vbW} ${vbH}`}
-        className={`w-full ${compact ? 'max-h-[540px]' : 'max-h-[760px]'}`}
+        viewBox={`${centerX - viewWidth / 2} ${centerY - viewHeight / 2} ${viewWidth} ${viewHeight}`}
+        className="w-full"
+        // Fits the window so the whole tree is visible at once, but never too small to read.
+        style={{
+          maxHeight: `max(460px, min(100dvh - 210px, ${Math.round(viewHeight * MAX_SCALE)}px))`,
+        }}
         preserveAspectRatio="xMidYMid meet"
         onContextMenu={editable ? (e) => e.preventDefault() : undefined}
       >
@@ -676,7 +718,7 @@ function TreeSection({
                   x2={target.posX}
                   y2={target.posY}
                   stroke={active ? GOLD : DIM}
-                  strokeWidth={active ? 16 : 10}
+                  strokeWidth={active ? 22 : 12}
                   strokeLinecap="round"
                 />
               );
@@ -710,63 +752,65 @@ function TreeSection({
         })}
       </svg>
       {editable && openChoiceNode && openChoiceNode.entries.length > 1 && (
-        <div className="pointer-events-none absolute inset-x-0 bottom-3 z-20 px-2">
+        <div className="pointer-events-none absolute bottom-3 left-1/2 z-20 w-max max-w-[min(90vw,560px)] min-w-full -translate-x-1/2 px-2">
           <div className="pointer-events-auto">
-          <div
-            className="grid gap-3"
-            style={{
-              gridTemplateColumns: `repeat(${Math.max(2, openChoiceNode.entries.length)}, minmax(0, 1fr))`,
-            }}
-          >
-          {openChoiceNode.entries.map((choice, index) => {
-            const activeChoice = selections.get(openChoiceNode.id)?.choiceIndex === index;
-            const choiceIconUrl = resolveTalentIconUrl(choice.icon, choice.spellId, spellIcons);
-            return (
-              <a
-                key={`${openChoiceNode.id}-${choice.id}-${index}`}
-                href={choice.spellId ? `https://www.wowhead.com/spell=${choice.spellId}` : '#'}
-                data-wowhead={choice.spellId ? `spell=${choice.spellId}` : undefined}
-                onPointerDownCapture={(e) => {
-                  e.preventDefault();
-                  e.stopPropagation();
-                }}
-                onMouseDownCapture={(e) => {
-                  e.preventDefault();
-                  e.stopPropagation();
-                }}
-                onClick={(e) => {
-                  e.preventDefault();
-                  e.stopPropagation();
-                  onChoiceSelect?.(openChoiceNode.id, index);
-                }}
-                className={`flex min-w-0 items-center gap-3 rounded-lg border px-3 py-3 text-left transition ${
-                  activeChoice
-                    ? 'border-gold/80 bg-gold/20 text-zinc-100'
-                    : 'border-white/20 bg-surface-2/80 text-zinc-200 hover:border-white/40 hover:bg-surface-2'
-                }`}
-              >
-                {choiceIconUrl ? (
-                  <img
-                    src={choiceIconUrl}
-                    alt=""
-                    width={54}
-                    height={54}
-                    className="h-[54px] w-[54px] rounded-md border border-white/15 object-cover"
-                  />
-                ) : (
-                  <div className="h-[54px] w-[54px] rounded-md border border-white/15 bg-black/40" />
-                )}
-                <div className="min-w-0">
-                  <div className="truncate text-sm font-bold">{choice.name || `Option ${index + 1}`}</div>
-                  <div className={`text-2xs ${activeChoice ? 'text-gold' : 'text-zinc-400'}`}>
-                    {activeChoice ? 'Selected' : 'Click to choose'}
-                  </div>
-                </div>
-              </a>
-            );
-          })}
+            <div
+              className="grid gap-3"
+              style={{
+                gridTemplateColumns: `repeat(${Math.max(2, openChoiceNode.entries.length)}, minmax(0, 1fr))`,
+              }}
+            >
+              {openChoiceNode.entries.map((choice, index) => {
+                const activeChoice = selections.get(openChoiceNode.id)?.choiceIndex === index;
+                const choiceIconUrl = resolveTalentIconUrl(choice.icon, choice.spellId, spellIcons);
+                return (
+                  <a
+                    key={`${openChoiceNode.id}-${choice.id}-${index}`}
+                    href={choice.spellId ? `https://www.wowhead.com/spell=${choice.spellId}` : '#'}
+                    data-wowhead={choice.spellId ? `spell=${choice.spellId}` : undefined}
+                    onPointerDownCapture={(e) => {
+                      e.preventDefault();
+                      e.stopPropagation();
+                    }}
+                    onMouseDownCapture={(e) => {
+                      e.preventDefault();
+                      e.stopPropagation();
+                    }}
+                    onClick={(e) => {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      onChoiceSelect?.(openChoiceNode.id, index);
+                    }}
+                    className={`flex min-w-0 items-center gap-3 rounded-lg border px-3 py-3 text-left transition ${
+                      activeChoice
+                        ? 'border-gold/80 bg-gold/20 text-zinc-100'
+                        : 'bg-surface-2/80 hover:bg-surface-2 border-white/20 text-zinc-200 hover:border-white/40'
+                    }`}
+                  >
+                    {choiceIconUrl ? (
+                      <img
+                        src={choiceIconUrl}
+                        alt=""
+                        width={54}
+                        height={54}
+                        className="h-[54px] w-[54px] rounded-md border border-white/15 object-cover"
+                      />
+                    ) : (
+                      <div className="h-[54px] w-[54px] rounded-md border border-white/15 bg-black/40" />
+                    )}
+                    <div className="min-w-0">
+                      <div className="truncate text-sm font-bold">
+                        {choice.name || `Option ${index + 1}`}
+                      </div>
+                      <div className={`text-2xs ${activeChoice ? 'text-gold' : 'text-zinc-400'}`}>
+                        {activeChoice ? 'Selected' : 'Click to choose'}
+                      </div>
+                    </div>
+                  </a>
+                );
+              })}
+            </div>
           </div>
-        </div>
         </div>
       )}
     </div>
@@ -816,14 +860,10 @@ function TalentNodeSvg({
   const half = NODE_SIZE / 2;
   const iconHalf = ICON_SIZE / 2;
 
-  const borderColor = isSelected
-    ? GOLD
-    : editable && selectable
-      ? 'rgba(34,255,112,1)'
-      : 'rgba(255,255,255,0.14)';
-  const borderWidth = isSelected ? 14 : 8;
-
-  const opacity = isSelected ? 1 : editable ? (selectable ? 0.85 : LOCKED_ICON) : DIM_ICON;
+  const borderColor = isSelected ? GOLD : editable && selectable ? 'rgba(34,255,112,1)' : '#52525b';
+  const borderWidth = isSelected ? 28 : 14;
+  // Talents that are not picked lose their colour, so the build stands out.
+  const dimmed = !isSelected && !(editable && selectable);
 
   const handleClick = () => {
     if (!editable) return;
@@ -842,7 +882,6 @@ function TalentNodeSvg({
 
   return (
     <g
-      opacity={opacity}
       className={isInteractable ? 'cursor-pointer' : ''}
       data-wowhead={spellId ? `spell=${spellId}` : undefined}
       onClick={editable ? handleClick : undefined}
@@ -863,14 +902,16 @@ function TalentNodeSvg({
           y={node.posY - half}
           width={NODE_SIZE}
           height={NODE_SIZE}
-          rx={isActive ? 8 : half}
+          rx={isActive ? 50 : half}
           fill="#0a0a0a"
           stroke={borderColor}
           strokeWidth={borderWidth}
         />
       )}
-      {editable && selectable && !isSelected && (
-        isChoice ? (
+      {editable &&
+        selectable &&
+        !isSelected &&
+        (isChoice ? (
           <OctagonShape
             cx={node.posX}
             cy={node.posY}
@@ -885,13 +926,12 @@ function TalentNodeSvg({
             y={node.posY - half - 24}
             width={NODE_SIZE + 48}
             height={NODE_SIZE + 48}
-            rx={isActive ? 14 : half + 24}
+            rx={isActive ? 70 : half + 24}
             fill="none"
             stroke="rgba(34,255,112,0.9)"
             strokeWidth={10}
           />
-        )
-      )}
+        ))}
       {/* Clip icon to shape */}
       <clipPath id={`clip-${node.id}`}>
         {isChoice ? (
@@ -902,41 +942,47 @@ function TalentNodeSvg({
             y={node.posY - iconHalf}
             width={ICON_SIZE}
             height={ICON_SIZE}
-            rx={isActive ? 4 : iconHalf}
+            rx={isActive ? 40 : iconHalf}
           />
         )}
       </clipPath>
       {resolvedIconUrl && (
         <image
           href={resolvedIconUrl}
-          x={node.posX - iconHalf}
-          y={node.posY - iconHalf}
-          width={ICON_SIZE}
-          height={ICON_SIZE}
+          x={node.posX - ICON_IMAGE_SIZE / 2}
+          y={node.posY - ICON_IMAGE_SIZE / 2}
+          width={ICON_IMAGE_SIZE}
+          height={ICON_IMAGE_SIZE}
           clipPath={`url(#clip-${node.id})`}
+          style={
+            dimmed
+              ? { filter: 'grayscale(1)', opacity: DIM_ICON }
+              : { filter: `url(#${SHARPEN_ID})` }
+          }
         />
       )}
-      {/* Rank badge for multi-rank nodes */}
-      {node.maxRanks > 0 && (
+      {/* Only talents with several ranks need a number. */}
+      {node.maxRanks > 1 && (
         <g>
           <rect
-            x={node.posX + half - 204}
-            y={node.posY + half - 132}
-            width={286}
-            height={140}
-            rx={18}
-            fill="rgba(0,0,0,0.92)"
-            stroke={isSelected ? borderColor : 'rgba(255,255,255,0.18)'}
-            strokeWidth={5}
+            x={node.posX - 165}
+            y={node.posY + half - 105}
+            width={330}
+            height={200}
+            rx={60}
+            fill="#0a0a0a"
+            stroke={borderColor}
+            strokeWidth={14}
           />
           <text
-            x={node.posX + half - 61}
-            y={node.posY + half - 50}
+            x={node.posX}
+            y={node.posY + half - 5}
+            dy="0.35em"
             textAnchor="middle"
-            fill={isSelected ? '#ffffff' : 'rgba(222,226,235,0.95)'}
-            fontSize={76}
-            fontFamily="system-ui, sans-serif"
-            fontWeight="800"
+            fill={isSelected ? '#ffffff' : '#d4d4d8'}
+            fontSize={150}
+            fontFamily="inherit"
+            fontWeight="700"
           >
             {Math.min(selection?.ranks ?? 0, node.maxRanks)}/{node.maxRanks}
           </text>

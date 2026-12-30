@@ -3,7 +3,7 @@
 import { useParams, useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { AlertTriangle, ChevronDown, Copy, Star, Trash2 } from 'lucide-react';
+import { AlertTriangle, Check, ChevronDown, Trash2 } from 'lucide-react';
 import {
   API_URL,
   deleteCharacterProfile,
@@ -24,14 +24,18 @@ import type {
   MythicPlusPayload,
   RaidEncountersPayload,
 } from '@/app/lib/character-domain-types';
-import { getCharacterValueLabel, normalizeCharacterSlug } from '@/app/lib/character-panel-utils';
+import {
+  buildCharacterExternalLinks,
+  getCharacterValueLabel,
+  normalizeCharacterSlug,
+} from '@/app/lib/character-panel-utils';
 import { CHARACTER_DATA_TTL_MS, isCharacterDataStale } from '@/app/lib/character-refresh';
 import { buildWishlistHref } from '@/app/lib/wishlist';
 import { buildCharacterBackgroundUrl } from '@/app/lib/profile-format';
 import { useAuth } from '../../../../components/AuthContext';
 import CharacterPanel from '../../../../components/CharacterPanel';
 import ConfirmModal from '../../../../components/ConfirmModal';
-import ToggleOptionCard from '../../../../components/shared/ToggleOptionCard';
+import CharacterQuickLinks from '../../../../components/character/CharacterQuickLinks';
 import type { CharacterIntegrationState } from '../../../../components/character/ExternalIntegrationCards';
 
 const LOCAL_TRACKED_CHARACTERS_KEY = 'whylowdps_tracked_characters';
@@ -112,10 +116,6 @@ function objectSlug(value: unknown): string | null {
   return typeof slug === 'string' && slug.trim() ? normalizeCharacterSlug(slug) : null;
 }
 
-function CopyIcon() {
-  return <Copy className="h-4 w-4" strokeWidth={2} />;
-}
-
 export default function CharacterClient() {
   const params = useParams();
   const searchParams = useSearchParams();
@@ -175,10 +175,10 @@ export default function CharacterClient() {
   const [deleteModalOpen, setDeleteModalOpen] = useState(false);
   const [trackedCharacterKeys, setTrackedCharacterKeys] = useState<string[]>([]);
   const [rosterCharacters, setRosterCharacters] = useState<RosterCharacter[]>([]);
-  const [trackSaving, setTrackSaving] = useState(false);
   const [trackError, setTrackError] = useState<string | null>(null);
   const [lastRefreshedAt, setLastRefreshedAt] = useState<number | null>(null);
   const [simcMenuOpen, setSimcMenuOpen] = useState(false);
+  const [simcCopied, setSimcCopied] = useState(false);
   const simcMenuRef = useRef<HTMLDivElement | null>(null);
   const dataRef = useRef<CharacterPageData | null>(null);
   const lastRefreshRef = useRef<number | null>(null);
@@ -316,9 +316,7 @@ export default function CharacterClient() {
               loading: false,
               refreshing: false,
               snapshot:
-                hasFreshData || previous.snapshot?.status !== 'ok'
-                  ? response
-                  : previous.snapshot,
+                hasFreshData || previous.snapshot?.status !== 'ok' ? response : previous.snapshot,
               error:
                 hasFreshData || previous.snapshot?.status !== 'ok'
                   ? null
@@ -346,9 +344,7 @@ export default function CharacterClient() {
               loading: false,
               refreshing: false,
               snapshot:
-                hasFreshData || previous.snapshot?.status !== 'ok'
-                  ? response
-                  : previous.snapshot,
+                hasFreshData || previous.snapshot?.status !== 'ok' ? response : previous.snapshot,
               error:
                 hasFreshData || previous.snapshot?.status !== 'ok'
                   ? null
@@ -542,8 +538,6 @@ export default function CharacterClient() {
   const profileClassName = getCharacterValueLabel(profile.character_class);
   const profileRaceName = getCharacterValueLabel(profile.race);
   const profileLevel = numberOrNull(profile.level);
-  const equippedItemLevel = numberOrNull(profile.equipped_item_level);
-  const averageItemLevel = numberOrNull(profile.average_item_level);
   const canonicalRegion = region.toLowerCase();
   const canonicalRealm = profileRealmSlug || normalizeCharacterSlug(realm);
   const canonicalName = profileName.toLowerCase();
@@ -576,75 +570,100 @@ export default function CharacterClient() {
   const characterMediaUrl = `${API_URL}/api/blizzard/character/${realm}/${name}/media/main?region=${region}`;
   const characterBackgroundUrl = buildCharacterBackgroundUrl(profileClassName);
 
+  const specName =
+    getCharacterValueLabel(data.specializations?.active_specialization) ||
+    getCharacterValueLabel(profile.active_spec);
+  const summaryLine = [
+    [
+      profileLevel !== null ? `Level ${profileLevel}` : null,
+      profileRaceName,
+      specName,
+      profileClassName,
+    ]
+      .filter(Boolean)
+      .join(' '),
+    `${profileRealmName} ${region.toUpperCase()}`,
+  ]
+    .filter(Boolean)
+    .join(', ');
+
+  const toggleTracked = () => {
+    setTrackError(null);
+    try {
+      const next = isTrackedCharacter
+        ? trackedCharacterKeys.filter((key) => key !== currentKey)
+        : [...trackedCharacterKeys, currentKey];
+      localStorage.setItem(LOCAL_TRACKED_CHARACTERS_KEY, JSON.stringify(next));
+      setTrackedCharacterKeys(next);
+    } catch (err) {
+      setTrackError(err instanceof Error ? err.message : 'your browser storage is not available');
+    }
+  };
+
+  const copySimc = async () => {
+    await navigator.clipboard.writeText(savedProfiles[0].simc_input);
+    setSimcCopied(true);
+    window.setTimeout(() => setSimcCopied(false), 2000);
+  };
+
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col items-start justify-between gap-4 md:flex-row md:items-center">
-        <div>
-          <div className="flex items-center gap-3">
+    <div className="space-y-6 pb-6">
+      <div>
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
+          <div className="flex min-w-0 flex-wrap items-baseline gap-x-4 gap-y-1">
             <h1 className="page-title">{profileName}</h1>
-            <span className="rounded-full bg-zinc-800 px-3 py-1 text-xs font-bold text-zinc-400">
-              {[
-                profileLevel !== null ? `Lv ${profileLevel}` : null,
-                profileRaceName,
-                profileClassName,
-              ]
-                .filter(Boolean)
-                .join(' ') || 'Profile details unavailable'}
-            </span>
-            <div className="bg-gold/10 ring-gold/20 flex items-center gap-2 rounded-lg px-3 py-1 ring-1">
-              <span className="text-gold/70 text-2xs font-bold">
-                iLvl
-              </span>
-              <span className="text-gold text-sm font-black">{equippedItemLevel ?? '—'}</span>
-              {averageItemLevel !== null && averageItemLevel !== equippedItemLevel && (
-                <span className="text-gold/40 text-2xs font-bold">({averageItemLevel})</span>
-              )}
-            </div>
+            <p className="text-sm text-zinc-300">{summaryLine}</p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2 lg:ml-auto">
+            <CharacterQuickLinks
+              {...buildCharacterExternalLinks(region, profileRealmName, profileName)}
+              characterLabel={`${profileName} - ${profileRealmName}`}
+              variant="plain"
+            />
             <button
-              onClick={() => fetchCharacterData(true)}
-              disabled={loading || refreshing}
-              className="ml-2 rounded border border-white/10 bg-black/20 px-3 py-1 text-xs font-bold text-zinc-200 backdrop-blur-sm hover:bg-white/10 active:scale-95 disabled:opacity-50"
+              type="button"
+              aria-pressed={isTrackedCharacter}
+              onClick={toggleTracked}
+              title={
+                isTrackedCharacter
+                  ? 'Shown on your dashboard. Click to stop tracking.'
+                  : 'Show this character on your dashboard'
+              }
+              className={isTrackedCharacter ? 'btn-sm-accent' : 'btn-sm'}
             >
-              {loading || refreshing ? 'Refreshing...' : 'Refresh'}
+              {isTrackedCharacter ? (
+                <Check className="h-3.5 w-3.5" strokeWidth={2.5} aria-hidden="true" />
+              ) : null}
+              {isTrackedCharacter ? 'Tracked' : 'Track'}
             </button>
             {rosterWishlistHref ? (
-              <Link
-                href={rosterWishlistHref}
-                className="ml-2 flex items-center gap-1.5 rounded border border-gold/35 bg-gold/15 px-3 py-1 text-xs font-bold text-gold backdrop-blur-sm hover:bg-gold/25 active:scale-95"
-              >
-                <Star className="h-4 w-4" strokeWidth={2} />
-                Open wishlist
+              <Link href={rosterWishlistHref} className="btn-sm">
+                Wishlist
               </Link>
             ) : null}
             {savedProfiles.length > 0 && (
-              <div ref={simcMenuRef} className="relative ml-2">
+              <div ref={simcMenuRef} className="relative flex">
+                <button
+                  type="button"
+                  onClick={() => void copySimc()}
+                  className="btn-sm rounded-r-none"
+                >
+                  {simcCopied ? 'Copied' : 'Copy SimC'}
+                </button>
                 <button
                   type="button"
                   onClick={() => setSimcMenuOpen((prev) => !prev)}
                   aria-expanded={simcMenuOpen}
-                  className="flex items-center gap-1.5 rounded border border-white/10 bg-black/20 px-3 py-1 text-xs font-bold text-zinc-200 backdrop-blur-sm hover:bg-white/10 active:scale-95"
+                  aria-label="More SimC options"
+                  className="btn-sm -ml-px rounded-l-none px-1.5"
                 >
-                  <CopyIcon />
-                  SimC
                   <ChevronDown
                     className={`h-3.5 w-3.5 transition-transform ${simcMenuOpen ? 'rotate-180' : ''}`}
                     strokeWidth={2}
                   />
                 </button>
                 {simcMenuOpen ? (
-                  <div className="absolute top-8 right-0 z-40 min-w-[150px] rounded-md border border-white/15 bg-[#111317] p-1 shadow-xl">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const latestProfile = savedProfiles[0];
-                        navigator.clipboard.writeText(latestProfile.simc_input);
-                        setSimcMenuOpen(false);
-                      }}
-                      className="flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-xs text-zinc-200 hover:bg-white/10"
-                    >
-                      <Copy className="h-3.5 w-3.5" strokeWidth={2} />
-                      Copy SimC
-                    </button>
+                  <div className="border-border bg-surface-3 absolute top-full right-0 z-40 mt-1 min-w-[150px] rounded-md border p-1 shadow-xl">
                     <button
                       type="button"
                       onClick={() => {
@@ -660,65 +679,32 @@ export default function CharacterClient() {
                 ) : null}
               </div>
             )}
-            <div className="ml-2">
-              <ToggleOptionCard
-                checked={isTrackedCharacter}
-                onToggle={() => {
-                  if (trackSaving) return;
-                  void (async () => {
-                    setTrackSaving(true);
-                    setTrackError(null);
-                    try {
-                      const next = isTrackedCharacter
-                        ? trackedCharacterKeys.filter((k) => k !== currentKey)
-                        : [...trackedCharacterKeys, currentKey];
-                      if (typeof window !== 'undefined') {
-                        localStorage.setItem(LOCAL_TRACKED_CHARACTERS_KEY, JSON.stringify(next));
-                      }
-                      setTrackedCharacterKeys(next);
-                    } catch (err) {
-                      setTrackError(
-                        err instanceof Error ? err.message : 'Failed to update tracked characters'
-                      );
-                    } finally {
-                      setTrackSaving(false);
-                    }
-                  })();
-                }}
-                title={trackSaving ? 'Track Character (Saving...)' : 'Track Character'}
-                description="Add this character to your tracked characters on the dashboard."
-                titleClassName="text-xs font-bold text-zinc-200"
-                descriptionClassName="text-2xs text-zinc-400"
-              />
-            </div>
+            <button
+              type="button"
+              onClick={() => fetchCharacterData(true)}
+              disabled={loading || refreshing}
+              title={
+                lastRefreshedAt
+                  ? `Last refreshed ${new Date(lastRefreshedAt).toLocaleString()}`
+                  : undefined
+              }
+              className="btn-sm"
+            >
+              {loading || refreshing ? 'Refreshing...' : 'Refresh'}
+            </button>
           </div>
-          {trackError && (
-            <p className="mt-1 text-xs text-red-400">Track Character failed: {trackError}</p>
-          )}
-          <p className="mt-1 font-medium text-zinc-400">
-            {profileRealmName} - {region.toUpperCase()}
-          </p>
-          {lastRefreshedAt ? (
-            <p className="mt-1 text-xs text-zinc-400">
-              Last refreshed at {new Date(lastRefreshedAt).toLocaleString()}
-            </p>
-          ) : null}
-          {refreshing ? (
-            <p className="mt-1 text-xs text-zinc-400" role="status">
-              Refreshing character data…
-            </p>
-          ) : null}
-          {dataWarning ? (
-            <p className="mt-1 text-xs text-amber-300" role="status">
-              {dataWarning}
-            </p>
-          ) : null}
         </div>
+        {trackError && (
+          <p className="mt-2 text-xs text-red-400">Could not change tracking: {trackError}</p>
+        )}
+        {dataWarning ? (
+          <p className="mt-2 text-xs text-amber-300" role="status">
+            {dataWarning}
+          </p>
+        ) : null}
       </div>
 
       <CharacterPanel
-        name={profileName}
-        realm={profileRealmName}
         region={region}
         profile={profile}
         characterClass={profileClassName || 'Unavailable'}

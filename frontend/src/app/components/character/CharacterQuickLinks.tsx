@@ -3,6 +3,8 @@ type CharacterQuickLinksProps = {
   warcraftLogsUrl: string;
   raiderIoUrl: string;
   characterLabel?: string;
+  /** `plain` is three quiet text links, for a header that already has buttons. */
+  variant?: 'buttons' | 'plain';
 };
 
 export default function CharacterQuickLinks({
@@ -10,8 +12,37 @@ export default function CharacterQuickLinks({
   warcraftLogsUrl,
   raiderIoUrl,
   characterLabel,
+  variant = 'buttons',
 }: CharacterQuickLinksProps) {
   const labelSuffix = characterLabel ? ` for ${characterLabel}` : '';
+
+  if (variant === 'plain') {
+    return (
+      <div className="mr-2 flex flex-wrap items-center gap-x-4">
+        {[
+          { href: armoryUrl, label: 'Armory', title: `Open Official Armory${labelSuffix}` },
+          {
+            href: warcraftLogsUrl,
+            label: 'Warcraft Logs',
+            title: `Open Warcraft Logs profile${labelSuffix}`,
+          },
+          { href: raiderIoUrl, label: 'Raider.IO', title: `Open Raider.IO profile${labelSuffix}` },
+        ].map((link) => (
+          <a
+            key={link.label}
+            href={link.href}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label={link.title}
+            title={link.title}
+            className="hover:text-gold py-1 text-sm font-medium text-zinc-300 hover:underline"
+          >
+            {link.label}
+          </a>
+        ))}
+      </div>
+    );
+  }
 
   return (
     <div className="flex flex-wrap items-center gap-3">

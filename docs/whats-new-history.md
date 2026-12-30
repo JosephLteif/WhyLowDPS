@@ -8,6 +8,19 @@ Add new work under the `Unreleased` section. Stable bump and `promote-dev` relea
 
 ### Improvements
 
+#### A redesigned character page
+
+The character page is easier to read, with fewer boxes and clearer titles. Each tab now shows its key number, such as your item level, raid progress, Mythic+ score or open vault slots.
+
+- Raiding shows how far you are in each raid on every difficulty, your best kill of each boss and what is left. You can now look back at older raids too, newest expansion first.
+- Mythic+ lists your weakest dungeon first. Times are green when in time and red when over time.
+- Vault shows three equal slots per row, like the Great Vault, and the quickest way to open the next one.
+- Hover a vault slot to see your best runs or raid kills this week. The tooltip always fits in the window.
+
+#### Talent trees that fit your screen
+
+The whole talent tree now fits in the window for every class, with sharper icons and your spec's art from the game behind it. Talents you did not pick lose their colour, and only talents with several ranks show a number.
+
 #### A clearer website and setup guide
 
 The website, README and setup guide now match the current app.
@@ -15,6 +28,10 @@ The website, README and setup guide now match the current app.
 - The setup guide now explains how to run your first sim.
 
 ### Bug fixes
+
+#### Click anywhere to pick a character
+
+In the profile list, clicking a character's class or the empty space in its row now selects it, and the selected character is highlighted. Before, only the name worked.
 
 #### No consumables now means no consumables
 

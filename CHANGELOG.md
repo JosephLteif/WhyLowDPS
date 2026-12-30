@@ -6,7 +6,16 @@ The format is based on Keep a Changelog and this project uses semantic versionin
 
 ## [Unreleased]
 
-No unreleased changes yet.
+### Changed
+
+- Drop Finder no longer offers consumable multi-select, as its sim always ignored those choices.
+
+### Fixed
+
+- Drop Finder, Quick Weights, Stat Plot, Tier Slot Matrix, Trinket Upgrades and Upgrade Compare now sim without a
+  consumable when it is set to None. They used SimulationCraft's defaults, which made DPS too high.
+- Upgrade Compare now uses the consumables and raid buffs you choose. It ignored them before.
+- Getting the stats of a Top Gear setup now keeps that setup's consumables when you compare several.
 
 ## [6.3.2] - 2026-12-30
 

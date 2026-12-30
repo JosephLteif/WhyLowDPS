@@ -914,7 +914,6 @@ export default function TopGearPage() {
 
   const { submit, submitting, error, buttonLabel } = useSimSubmit({
     endpoint: '/api/top-gear/sim',
-    consumablesCustomized: true,
     buildPayload,
     validate,
     simAgain: {

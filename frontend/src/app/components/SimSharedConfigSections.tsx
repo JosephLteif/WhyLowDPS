@@ -476,9 +476,7 @@ export function FightSetupOptions() {
 export function ConsumablesAndRaidBuffsOptions() {
   const pathname = usePathname();
   const multiSelectAllowed =
-    pathname.startsWith('/top-gear') ||
-    pathname.startsWith('/analysis/consumable-matrix') ||
-    pathname.startsWith('/drop-finder');
+    pathname.startsWith('/top-gear') || pathname.startsWith('/analysis/consumable-matrix');
   const {
     simcInput,
     simcFooter,

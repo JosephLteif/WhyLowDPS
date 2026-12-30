@@ -1,6 +1,23 @@
 {
-  "contentRevision": "v6.3.2-23176a2e6dd4",
+  "contentRevision": "Unreleased-0fa7aa5e5af8",
   "releases": [
+    {
+      "version": "Unreleased",
+      "date": "",
+      "title": "Upcoming changes",
+      "entries": [
+        {
+          "category": "fix",
+          "title": "No consumables now means no consumables",
+          "summary": "Drop Finder, the analysis pages, Trinket Upgrades and Upgrade Compare still used a default flask, food, potion, rune and weapon buff when you chose none. Their DPS was too high, and now it matches Quick Sim and Top Gear.",
+          "items": [
+            "Upgrade Compare also ignored the consumables and raid buffs you chose. It now uses them.",
+            "Drop Finder no longer offers multi-select for consumables, because its sim never used those choices.",
+            "Getting the stats of a Top Gear setup keeps that setup's consumables."
+          ]
+        }
+      ]
+    },
     {
       "version": "v6.3.2",
       "date": "2026-12-30",

@@ -144,6 +144,28 @@ describe('TopGearResults', () => {
       expect(button()).toBeEnabled();
     });
 
+    it('keeps the consumables of the chosen setup in the extra sim', async () => {
+      show(false, {
+        simulatedStats: stats,
+        generatedInput: `${generatedInput}\nprofileset."Combo 2"+=flask=flask_b`.replace(
+          '### Combo 1',
+          'flask=disabled\n### Combo 1'
+        ),
+        results: named,
+        parentSimId: 'consumables',
+        simOptions: { consumables_customized: true, consumable_flask: '' },
+      });
+      vi.mocked(fetchJson).mockClear();
+      vi.mocked(fetchJson).mockRejectedValueOnce(new Error('offline'));
+      fireEvent.click(button()!);
+      await screen.findByRole('alert');
+      const body = JSON.parse(String(vi.mocked(fetchJson).mock.calls[0][1]?.body));
+      // The generated input already holds the final consumables. With this flag the server would
+      // strip them again and disable the flask of this setup.
+      expect(body.consumables_customized).toBe(false);
+      expect(body.simc_input.split('\n').at(-1)).toBe('flask=flask_b');
+    });
+
     it('replaces the values and shows the change when the extra sim is done', async () => {
       show(false, { simulatedStats: stats, generatedInput, results: named, parentSimId: 'done' });
       vi.mocked(fetchJson).mockImplementation(async (url: string) =>

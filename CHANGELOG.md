@@ -9,6 +9,7 @@ The format is based on Keep a Changelog and this project uses semantic versionin
 ### Changed
 
 - Drop Finder no longer offers consumable multi-select, as its sim always ignored those choices.
+- The README, website and setup guides now show the current app, and the setup guide explains how to run your first sim.
 
 ### Fixed
 

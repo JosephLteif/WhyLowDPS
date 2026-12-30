@@ -139,7 +139,7 @@ function renderTable(rows) {
   const cells = (row) => row.trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map((cell) => cell.trim());
   const renderCell = (cell) =>
     /^v\d+\.\d+\.\d+$/.test(cell)
-      ? `<a href="https://github.com/JosephLteif/simcraft/releases/tag/${cell}" rel="noopener noreferrer" target="_blank">${cell}</a>`
+      ? `<a href="https://github.com/JosephLteif/WhyLowDPS/releases/tag/${cell}" rel="noopener noreferrer" target="_blank">${cell}</a>`
       : renderInline(cell);
   const header = cells(rows[0]);
   const body = rows.slice(2).map(cells);
@@ -211,7 +211,7 @@ function renderMarkdown(markdown) {
           `<section class="history-release" data-release-version="${escapeHtml(release.version)}">`
         );
         output.push(
-          `<h2 id="${releaseId}"><a class="history-release-link" href="https://github.com/JosephLteif/simcraft/releases/tag/${release.version}" rel="noopener noreferrer" target="_blank">${escapeHtml(release.version)}</a>${release.suffix ? ` — ${renderInline(release.suffix)}` : ''}</h2>`
+          `<h2 id="${releaseId}"><a class="history-release-link" href="https://github.com/JosephLteif/WhyLowDPS/releases/tag/${release.version}" rel="noopener noreferrer" target="_blank">${escapeHtml(release.version)}</a>${release.suffix ? ` — ${renderInline(release.suffix)}` : ''}</h2>`
         );
         releaseSectionOpen = true;
         continue;
@@ -285,10 +285,10 @@ function buildChangelogPage(markdown) {
     <a href="./">Home</a>
     <a href="./#ways-to-run">Ways to run</a>
     <a href="./changelog.html" aria-current="page">Changelog</a>
-    <a href="https://github.com/JosephLteif/simcraft" rel="noopener noreferrer" target="_blank">GitHub</a>
+    <a href="https://github.com/JosephLteif/WhyLowDPS" rel="noopener noreferrer" target="_blank">GitHub</a>
   </nav>
   <a class="button button-primary header-download"
-     href="https://github.com/JosephLteif/simcraft/releases/latest"
+     href="https://github.com/JosephLteif/WhyLowDPS/releases/latest"
      rel="noopener noreferrer"
      target="_blank">Download</a>
 </header>
@@ -313,7 +313,7 @@ ${releaseOptions}
     <article class="history-content">
 ${body}
     </article>
-    <p class="history-source">Release tags and downloads are available on <a href="https://github.com/JosephLteif/simcraft/releases" rel="noopener noreferrer" target="_blank">GitHub Releases</a>.</p>
+    <p class="history-source">Release tags and downloads are available on <a href="https://github.com/JosephLteif/WhyLowDPS/releases" rel="noopener noreferrer" target="_blank">GitHub Releases</a>.</p>
   </div>
 </main>
 
@@ -329,7 +329,7 @@ ${body}
     <nav aria-label="Footer navigation" class="footer-links">
       <a href="./">Home</a>
       <a href="./changelog.html" aria-current="page">Changelog</a>
-      <a href="https://github.com/JosephLteif/simcraft/releases" rel="noopener noreferrer" target="_blank">Releases</a>
+      <a href="https://github.com/JosephLteif/WhyLowDPS/releases" rel="noopener noreferrer" target="_blank">Releases</a>
       <a href="https://discord.com/invite/ZjxQv5kFxe" rel="noopener noreferrer" target="_blank">Discord</a>
     </nav>
   </div>

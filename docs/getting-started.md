@@ -6,7 +6,7 @@ the installed desktop app from a phone, see [Desktop LAN sharing](lan-sharing.md
 
 ## Install the Windows app
 
-1. Open the [WhyLowDPS releases page](https://github.com/JosephLteif/simcraft/releases/latest).
+1. Open the [WhyLowDPS releases page](https://github.com/JosephLteif/WhyLowDPS/releases/latest).
 2. Download the Windows x64 setup executable from the latest completed release.
    Use the checksum file in that release if you want to verify the download.
 3. Run the installer and open WhyLowDPS.
@@ -14,6 +14,20 @@ the installed desktop app from a phone, see [Desktop LAN sharing](lan-sharing.md
 Windows SmartScreen may show a reputation warning because the app is not yet
 widely installed or code-signed. Download only from the repository's release
 page and verify the release checksum before choosing to continue.
+
+## Run your first sim
+
+You don't need a Battle.net account for this.
+
+1. Open WhyLowDPS and select **Continue without Battle.net**.
+2. Leave the app open while it prepares game data and SimulationCraft.
+3. In the game, install the free Simulationcraft addon, type `/simc`, and copy
+   the text.
+4. In WhyLowDPS, open **Quick Sim** and paste the text.
+5. Select **Run Simulation**.
+
+To find your best gear, open **Top Gear** next. It reads the items in your bags
+from the same text.
 
 ## Choose the first-launch mode
 
@@ -23,11 +37,10 @@ WhyLowDPS can start in either mode:
   local simulations, shared game-data catalogs, simulation results, wishlists,
   and settings kept on this device. Battle.net characters, Great Vault data,
   integrations, and other account-scoped features are unavailable.
-- **Save & Login with Battle.net** enables the account-aware features. It
+- **Save and sign in with Battle.net** enables the account-aware features. It
   requires a personal Battle.net API client as described below.
 
-You can start without Battle.net and select **Login with Battle.net** from the
-app header later.
+You can start without Battle.net and connect it from the app later.
 
 ## Create Battle.net API credentials
 
@@ -63,7 +76,7 @@ On first launch:
    fields.
 2. Leave **Save these credentials securely on this device** enabled if this is
    your PC.
-3. Select **Save & Login with Battle.net**.
+3. Select **Save and sign in with Battle.net**.
 4. Complete Battle.net authorization in the window that opens, then return to
    WhyLowDPS.
 
@@ -86,68 +99,15 @@ Secret and save that profile again. This can happen after moving app data to a
 different Windows account or machine because the protected value cannot be
 decrypted there.
 
-## Configure a Docker-hosted app
-
-The Docker administrator has two options:
-
-### Environment configuration
-
-Uncomment and set these variables in `.env.docker`:
-
-```dotenv
-BLIZZARD_CLIENT_ID=your-client-id
-BLIZZARD_CLIENT_SECRET=your-client-secret
-# Optional shared Warcraft Logs public API credentials.
-WARCRAFT_LOGS_CLIENT_ID=your-warcraft-logs-client-id
-WARCRAFT_LOGS_CLIENT_SECRET=your-warcraft-logs-client-secret
-```
-
-Then recreate the service so the environment is applied:
-
-```shell
-docker compose --env-file .env.docker up -d
-```
-
-Do not use `docker compose restart app`; restart does not load changed
-environment values.
-
-The Warcraft Logs variables are optional. They provide a shared public-data
-fallback for hosted users; users may instead enter personal credentials under
-**Settings > Integrations**. Recreate the service after changing them.
-
-### First-launch configuration
-
-If the variables are not set, the hosted app's initial setup screen can save a
-credential profile before the first Battle.net login. Login tokens are signed
-with `JWT_SECRET`. OAuth access tokens and saved Blizzard client secrets are
-encrypted using `SESSION_ENCRYPTION_KEY`. These variables are optional: if
-omitted, the server generates both keys and stores them in `/data/.jwt-secret`
-and `/data/.session-encryption-key`. Keep the generated files in the persistent
-`/data` volume, or keep supplied keys stable across updates and restore them
-with the data backup.
-
-For either option, register the exact callback shown by the hosted app. A direct
-LAN example is:
-
-```text
-http://192.168.1.20:8000/api/auth/bnet/callback
-```
-
-Every browser must open the app through that same registered origin. If the
-host address, port, or HTTPS hostname changes, update the portal redirect and
-recreate the service as needed.
-
 ## Finish first-time setup
 
-1. Leave the app open while it prepares game data and the SimulationCraft
-   runtime.
-2. If WhyLowDPS reports missing required files, use **Repair Missing Files** and
+1. If WhyLowDPS reports missing required files, use **Repair Missing Files** and
    let the repair complete.
-3. Review CPU threads and other simulation defaults in **Settings >
+2. Review CPU threads and other simulation defaults in **Settings >
    Simulation**.
-4. Review the application and SimulationCraft update channels in **Settings >
-   Updates**.
-5. Run a small Quick Sim before starting a large matrix or route simulation.
+3. Review the application and SimulationCraft update channels in **Settings >
+   App Updates**.
+4. Run a small Quick Sim before starting a large matrix or route simulation.
 
 ## Common Battle.net setup problems
 
@@ -163,13 +123,7 @@ Copy the value labeled **Client ID**, not an identifier from the portal page
 URL. Re-copy the Client Secret without surrounding spaces, then use **Test
 Blizzard Connection** under **Settings > Integrations**.
 
-### Docker redirects to localhost
-
-Open the hosted app through its registered IP-and-port or HTTPS origin. Always
-run Compose with `--env-file .env.docker`, recreate the service after changing
-configuration, and confirm that the browser did not reuse an old login tab.
-
 ### Account features are unavailable
 
-Using the app without Battle.net intentionally disables account-scoped features. Select **Login with
-Battle.net** and complete authorization with a working credential profile.
+Using the app without Battle.net intentionally disables account-scoped features. Connect
+Battle.net and complete authorization with a working credential profile.

@@ -1,6 +1,18 @@
 {
-  "contentRevision": "v6.4.0-476e5ae76449",
+  "contentRevision": "Unreleased-fa95bf12f56f",
   "releases": [
+    {
+      "version": "Unreleased",
+      "date": "",
+      "title": "Upcoming changes",
+      "entries": [
+        {
+          "category": "fix",
+          "title": "Stay signed in when the app starts",
+          "summary": "After a launch or an update, the app could ask you to sign in again until you pressed F5. It now waits until it has finished starting, then signs you in."
+        }
+      ]
+    },
     {
       "version": "v6.4.0",
       "date": "2026-12-30",

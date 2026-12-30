@@ -26,6 +26,8 @@ export type AuthUser = {
 interface AuthContextType {
   user: AuthUser | null;
   loading: boolean;
+  /** True while the first session check is retrying because the backend is not answering yet. */
+  waitingForBackend: boolean;
   lanAccessRequired: boolean;
   lightMode: boolean;
   enableLightMode: () => void;
@@ -44,6 +46,7 @@ interface AuthContextType {
 const AuthContext = createContext<AuthContextType>({
   user: null,
   loading: true,
+  waitingForBackend: false,
   lanAccessRequired: false,
   lightMode: false,
   enableLightMode: () => {},
@@ -58,6 +61,7 @@ let authCheckInFlight: Promise<AuthUser | null> | null = null;
 const LIGHT_MODE_KEY = 'whylowdps_light_mode';
 const FULL_MODE_KEY = 'whylowdps_full_mode';
 const DESKTOP_SESSION_TIMEOUT_MS = 250;
+const BACKEND_RETRY_DELAY_MS = 1000;
 
 function isTransientAuthError(error: unknown): boolean {
   if (isNetworkUnavailableError(error)) return true;
@@ -95,26 +99,24 @@ async function persistDesktopLightModePreference(lightMode: boolean): Promise<vo
   }
 }
 
-async function fetchCurrentUserOnce(): Promise<AuthUser | null> {
-  if (!authCheckInFlight) {
-    authCheckInFlight = (async () => {
-      try {
-        const data = await fetchJson<AuthUser>(`${API_URL}/api/auth/me`);
-        if (data?.battletag) {
-          return data;
-        }
-        return null;
-      } finally {
-        authCheckInFlight = null;
-      }
-    })();
+async function fetchCurrentUser(): Promise<AuthUser | null> {
+  if (authCheckInFlight) return authCheckInFlight;
+  const request = fetchJson<AuthUser>(`${API_URL}/api/auth/me`).then((data) =>
+    data?.battletag ? data : null
+  );
+  authCheckInFlight = request;
+  try {
+    return await request;
+  } finally {
+    // A check sent with a newer token may have replaced this one.
+    if (authCheckInFlight === request) authCheckInFlight = null;
   }
-  return authCheckInFlight;
 }
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [loading, setLoading] = useState(true);
+  const [waitingForBackend, setWaitingForBackend] = useState(false);
   const [lanAccessRequired, setLanAccessRequired] = useState(false);
   const [lightMode, setLightMode] = useState(false);
   const [modeInitialized, setModeInitialized] = useState(!isDesktop);
@@ -217,41 +219,75 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     if (!modeInitialized) return;
+    let cancelled = false;
+    let latestCheck = 0;
+
+    // `tokenPending` means the saved token has not loaded yet, so a guest answer is not final.
+    const resolveSession = async (tokenPending: boolean) => {
+      const check = ++latestCheck;
+      const isStale = () => cancelled || check !== latestCheck;
+
+      while (!isStale()) {
+        try {
+          const data = await fetchCurrentUser();
+          if (isStale()) return;
+          if (data) await switchBrowserUserScope(data.id);
+          if (isStale()) return;
+          const fullModeRequested = localStorage.getItem(FULL_MODE_KEY) === '1';
+          if (data && !data.guest) localStorage.removeItem(FULL_MODE_KEY);
+          setUser(data?.guest ? null : data);
+          if (data?.guest && !fullModeRequested && !tokenPending) {
+            localStorage.setItem(LIGHT_MODE_KEY, '1');
+            setLightMode(true);
+          }
+          localStorage.removeItem(LAN_ACCESS_REQUIRED_STORAGE_KEY);
+          setLanAccessRequired(false);
+        } catch (err: any) {
+          if (isStale()) return;
+          if (isTransientAuthError(err)) {
+            // The desktop window opens before its backend is listening. Keep waiting, because
+            // giving up here would show the login screen to someone who is signed in.
+            setWaitingForBackend(true);
+            await new Promise((resolve) => setTimeout(resolve, BACKEND_RETRY_DELAY_MS));
+            continue;
+          }
+          if (err.status !== 401) console.error('Auth check failed:', err);
+          // A real 401 means the session is no longer valid.
+          setSessionToken(null);
+          setUser(null);
+          const pairingRequired =
+            !isDesktop && err?.status === 401 && err?.code === 'LAN_ACCESS_REQUIRED';
+          if (pairingRequired) localStorage.setItem(LAN_ACCESS_REQUIRED_STORAGE_KEY, '1');
+          setLanAccessRequired((current) => current || pairingRequired);
+        }
+        setWaitingForBackend(false);
+        setLoading(false);
+        return;
+      }
+    };
+
     const checkAuth = async () => {
+      let pendingToken: Promise<string | null> | null = null;
       if (isDesktop) {
         try {
           const restore = await loadDesktopSessionToken();
+          if (cancelled) return;
           if (restore.token) setSessionToken(restore.token);
-          if (restore.pending) {
-            void restore.pending
-              .then(async (lateToken) => {
-                if (!lateToken) return;
-                setSessionToken(lateToken);
-                try {
-                  const lateUser = await fetchCurrentUserOnce();
-                  if (lateUser) await switchBrowserUserScope(lateUser.id);
-                  setUser(lateUser?.guest ? null : lateUser);
-                } catch (lateError) {
-                  if (!isTransientAuthError(lateError)) {
-                    console.error('Failed to complete delayed desktop session restore:', lateError);
-                  }
-                }
-              })
-              .catch((lateError) => {
-                console.error('Failed to restore desktop session:', lateError);
-              });
-          }
+          pendingToken = restore.pending;
         } catch (err) {
           console.error('Failed to restore desktop session:', err);
         }
       }
+      if (cancelled) return;
       const lanBrowser = isLanBrowser();
       const storedLanAccessRequired = localStorage.getItem(LAN_ACCESS_REQUIRED_STORAGE_KEY) === '1';
       if (lightMode && !lanBrowser && !storedLanAccessRequired) {
         await switchBrowserUserScope('local-guest');
+        if (cancelled) return;
         setSessionToken(null);
         setUser(null);
         setLanAccessRequired(false);
+        setWaitingForBackend(false);
         setLoading(false);
         return;
       }
@@ -259,40 +295,28 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         localStorage.removeItem(LIGHT_MODE_KEY);
         setLightMode(false);
       }
-      try {
-        const data = await fetchCurrentUserOnce();
-        if (data) await switchBrowserUserScope(data.id);
-        const fullModeRequested = localStorage.getItem(FULL_MODE_KEY) === '1';
-        if (data && !data.guest) localStorage.removeItem(FULL_MODE_KEY);
-        setUser(data?.guest ? null : data);
-        if (data?.guest && !fullModeRequested) {
-          localStorage.setItem(LIGHT_MODE_KEY, '1');
-          setLightMode(true);
-        }
-        localStorage.removeItem(LAN_ACCESS_REQUIRED_STORAGE_KEY);
-        setLanAccessRequired(false);
-      } catch (err: any) {
-        if (!isTransientAuthError(err) && err.status !== 401) {
-          console.error('Auth check failed:', err);
-        }
-        if (isTransientAuthError(err)) {
-          // A temporary backend outage must not turn an otherwise valid session
-          // into a logout. The next auth-triggering refresh can retry it.
-          return;
-        }
-        // A real 401 means the session is no longer valid.
-        setSessionToken(null);
-        setUser(null);
-        const pairingRequired =
-          !isDesktop && err?.status === 401 && err?.code === 'LAN_ACCESS_REQUIRED';
-        if (pairingRequired) localStorage.setItem(LAN_ACCESS_REQUIRED_STORAGE_KEY, '1');
-        setLanAccessRequired((current) => current || pairingRequired);
-      } finally {
-        setLoading(false);
+
+      if (pendingToken) {
+        void pendingToken
+          .catch((lateError) => {
+            console.error('Failed to restore desktop session:', lateError);
+            return null;
+          })
+          .then((lateToken) => {
+            if (cancelled) return;
+            if (lateToken) setSessionToken(lateToken);
+            // Replaces the check that was sent without the token.
+            authCheckInFlight = null;
+            void resolveSession(false);
+          });
       }
+      await resolveSession(pendingToken !== null);
     };
 
-    checkAuth();
+    void checkAuth();
+    return () => {
+      cancelled = true;
+    };
   }, [lightMode, modeInitialized]);
 
   const checkCredentialsStatus = useCallback(async () => {
@@ -464,6 +488,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       value={{
         user,
         loading,
+        waitingForBackend,
         lanAccessRequired,
         lightMode,
         enableLightMode,

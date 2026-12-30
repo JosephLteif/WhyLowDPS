@@ -166,6 +166,33 @@ describe('DataGuard auth gating', () => {
     );
   });
 
+  it('shows startup progress, then checks credentials once the backend is up', async () => {
+    const checkCredentialsStatus = vi.fn().mockResolvedValue({ globally_configured: true });
+    const auth = { user: null, lightMode: false, lanAccessRequired: false, checkCredentialsStatus };
+    mocks.useAuth.mockReturnValue({ ...auth, loading: true, waitingForBackend: true });
+
+    const tree = (
+      <DataGuard>
+        <div>App content</div>
+      </DataGuard>
+    );
+    const { rerender } = render(tree);
+
+    expect(screen.getByTestId('splash')).toHaveTextContent('syncing');
+    expect(checkCredentialsStatus).not.toHaveBeenCalled();
+
+    mocks.useAuth.mockReturnValue({ ...auth, loading: false, waitingForBackend: false });
+    rerender(
+      <DataGuard>
+        <div>App content</div>
+      </DataGuard>
+    );
+
+    await waitFor(() => expect(screen.getByTestId('splash').textContent).toBe('unauthenticated'));
+    expect(checkCredentialsStatus).toHaveBeenCalledOnce();
+    expect(mocks.splashStatus).not.toHaveBeenCalledWith('unauthenticated_needs_keys');
+  });
+
   it('offers to connect Battle.net on pages that need it', async () => {
     mocks.pathname = '/characters';
     const disableLightMode = vi.fn();

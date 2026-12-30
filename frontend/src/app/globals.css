@@ -186,6 +186,22 @@
   padding-bottom: max(1rem, env(safe-area-inset-bottom, 0px));
 }
 
+/* Pages with a bar at the bottom bring their own, larger space. */
+.main-scroll-shell:not(:has(.mobile-page-bottom)) {
+  padding-bottom: max(2.5rem, calc(1.5rem + env(safe-area-inset-bottom, 0px)));
+}
+
+/* For loading signs: most requests are done before this shows, so nothing flashes. */
+.appear-late {
+  animation: appear-late 150ms ease-out 250ms both;
+}
+
+@keyframes appear-late {
+  from {
+    opacity: 0;
+  }
+}
+
 .mobile-page-bottom {
   padding-bottom: max(7rem, calc(6rem + env(safe-area-inset-bottom, 0px)));
 }

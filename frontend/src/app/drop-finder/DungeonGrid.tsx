@@ -1,6 +1,7 @@
 import { Check } from 'lucide-react';
-import { useState, type ReactNode } from 'react';
-import { getInstanceImageSources, instanceImageStyle } from '../lib/instance-artwork';
+import type { ReactNode } from 'react';
+import InstanceImage from '../components/shared/InstanceImage';
+import { getInstanceImageSources } from '../lib/instance-artwork';
 import type { Instance } from './types';
 
 interface DungeonGridProps {
@@ -17,23 +18,21 @@ interface DungeonGridProps {
 }
 
 function ImageLayer({ sources }: { sources: string[] }) {
-  const [sourceIndex, setSourceIndex] = useState(0);
-  const src = sources[sourceIndex];
-
-  if (!src) return null;
-
   return (
-    <img
-      src={src}
-      alt=""
-      loading="lazy"
-      decoding="async"
-      style={instanceImageStyle(src)}
-      onError={() => {
-        setSourceIndex((index) => index + 1);
-      }}
-      className="absolute inset-0 h-full w-full object-cover transition-all duration-300"
-    />
+    <InstanceImage sources={sources} className="absolute inset-0 h-full w-full object-cover" />
+  );
+}
+
+const GRID_CLASS = 'grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4';
+
+/** Holds the place of the grid until the instances are known. */
+export function DungeonGridPlaceholder() {
+  return (
+    <div aria-hidden className={GRID_CLASS}>
+      {[0, 1, 2, 3].map((index) => (
+        <div key={index} className="bg-surface-2 aspect-[16/9] rounded-lg" />
+      ))}
+    </div>
   );
 }
 
@@ -119,10 +118,7 @@ export default function DungeonGrid({
     .slice(0, 4);
 
   return (
-    <div
-      data-tour="drop-finder-selection"
-      className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4"
-    >
+    <div data-tour="drop-finder-selection" className={GRID_CLASS}>
       <Tile
         label={allLabel}
         selected={isAllActive}

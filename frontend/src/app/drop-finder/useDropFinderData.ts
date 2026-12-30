@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { API_URL, fetchJson } from '../lib/api';
 import type { GameContext } from '../lib/api';
+import { fetchRemembered, lastRemembered } from '../lib/remembered-json';
 import type { SeasonConfigResponse, DungeonCategory } from '../lib/types';
 import { getCurrentRaidInstances } from '../lib/raid-catalog';
 import { parseCharacterInfo } from '../../lib/simc-parser';
@@ -15,24 +16,34 @@ import {
 import { buildDropSources, isWorldBossInstance } from './drop-sources';
 import { coerceDropsResponse, FALLBACK_SEASON_CONFIG, parseInstanceSelectionIds } from './utils';
 
+const SEASON_URL = `${API_URL}/api/season-config`;
+const TRACKS_URL = `${API_URL}/api/upgrade-tracks`;
+const INSTANCES_URL = `${API_URL}/api/instances`;
+const CONTEXT_URL = `${API_URL}/api/game-context`;
+
 function errorMessage(error: unknown, fallback: string): string {
   if (typeof error === 'string' && error.trim()) return error;
   return error instanceof Error && error.message ? error.message : fallback;
 }
 
 export function useDropFinderData(simcInput: string, activeSpecs: Set<string>) {
-  const [instances, setInstances] = useState<Instance[]>([]);
-  const [seasonConfig, setSeasonConfig] = useState<SeasonConfigResponse | null>(
-    FALLBACK_SEASON_CONFIG
+  // Start with what the last visit loaded, so the page does not start empty every time.
+  const [instances, setInstances] = useState<Instance[]>(
+    () => lastRemembered<Instance[]>(INSTANCES_URL) ?? []
   );
-  const [upgradeTracks, setUpgradeTracks] = useState<UpgradeTracks>({});
-  const [gameContext, setGameContext] = useState<GameContext | null>(null);
+  const [seasonConfig, setSeasonConfig] = useState<SeasonConfigResponse | null>(
+    () => lastRemembered<SeasonConfigResponse>(SEASON_URL) ?? FALLBACK_SEASON_CONFIG
+  );
+  const [upgradeTracks, setUpgradeTracks] = useState<UpgradeTracks>(() =>
+    normalizeUpgradeTracks(lastRemembered(TRACKS_URL) ?? {})
+  );
+  const [gameContext, setGameContext] = useState<GameContext | null>(
+    () => lastRemembered<GameContext>(CONTEXT_URL) ?? null
+  );
   const [selectedId, setSelectedId] = useState('');
   const [drops, setDrops] = useState<Record<string, DropItem[]> | null>(null);
-  const [loading, setLoading] = useState(false);
-  const [dropState, setDropState] = useState<'idle' | 'loading' | 'ready' | 'empty' | 'error'>(
-    'idle'
-  );
+  const [settledRequest, setSettledRequest] = useState('');
+  const [dropState, setDropState] = useState<'idle' | 'ready' | 'empty' | 'error'>('idle');
   const [dropError, setDropError] = useState<string | null>(null);
   const [catalogLoading, setCatalogLoading] = useState(true);
   const [catalogError, setCatalogError] = useState<string | null>(null);
@@ -70,7 +81,7 @@ export function useDropFinderData(simcInput: string, activeSpecs: Set<string>) {
       let lastError: unknown = new Error('Request failed');
       for (let attempt = 0; attempt < attempts; attempt += 1) {
         try {
-          return await fetchJson<T>(url);
+          return await fetchRemembered<T>(url);
         } catch (error) {
           lastError = error;
           if (attempt + 1 < attempts) {
@@ -87,16 +98,16 @@ export function useDropFinderData(simcInput: string, activeSpecs: Set<string>) {
     const loadCatalog = async () => {
       const [seasonResult, tracksResult, instancesResult, contextResult] = await Promise.allSettled(
         [
-          fetchWithRetries<SeasonConfigResponse>(`${API_URL}/api/season-config`, 3, 400),
-          fetchWithRetries<unknown>(`${API_URL}/api/upgrade-tracks`, 5, 350).then((data) => {
+          fetchWithRetries<SeasonConfigResponse>(SEASON_URL, 3, 400),
+          fetchWithRetries<unknown>(TRACKS_URL, 5, 350).then((data) => {
             const normalized = normalizeUpgradeTracks(data);
             if (Object.keys(normalized).length === 0) {
               throw new Error('Upgrade-track data was empty.');
             }
             return normalized;
           }),
-          fetchWithRetries<Instance[]>(`${API_URL}/api/instances`, 3, 400),
-          fetchWithRetries<GameContext>(`${API_URL}/api/game-context`, 2, 400),
+          fetchWithRetries<Instance[]>(INSTANCES_URL, 3, 400),
+          fetchWithRetries<GameContext>(CONTEXT_URL, 2, 400),
         ]
       );
 
@@ -188,13 +199,17 @@ export function useDropFinderData(simcInput: string, activeSpecs: Set<string>) {
     };
   }, [gameContext, instances, seasonConfig, upgradeTracks]);
 
+  const requestKey = [selectedId, className, specParam].join('|');
+  // True from the first render with a new selection, so its options never meet the old loot.
+  const loading = selectedId !== '' && settledRequest !== requestKey;
+
   useEffect(() => {
     const requestId = ++dropRequestIdRef.current;
     const isCurrentRequest = () => dropRequestIdRef.current === requestId;
 
     if (!selectedId) {
       setDrops(null);
-      setLoading(false);
+      setSettledRequest('');
       setDropState('idle');
       setDropError(null);
       return () => {
@@ -202,8 +217,6 @@ export function useDropFinderData(simcInput: string, activeSpecs: Set<string>) {
       };
     }
 
-    setLoading(true);
-    setDropState('loading');
     setDropError(null);
     const params = new URLSearchParams();
     if (className) params.set('class_name', className);
@@ -218,7 +231,7 @@ export function useDropFinderData(simcInput: string, activeSpecs: Set<string>) {
         .join(',');
       if (!ids) {
         setDrops(null);
-        setLoading(false);
+        setSettledRequest(requestKey);
         setDropState('empty');
         setDropError(null);
         return () => {
@@ -250,13 +263,13 @@ export function useDropFinderData(simcInput: string, activeSpecs: Set<string>) {
         setDropError(errorMessage(error, 'Could not load drops for this selection.'));
       })
       .finally(() => {
-        if (isCurrentRequest()) setLoading(false);
+        if (isCurrentRequest()) setSettledRequest(requestKey);
       });
 
     return () => {
       if (isCurrentRequest()) dropRequestIdRef.current += 1;
     };
-  }, [selectedId, className, specParam]);
+  }, [selectedId, className, specParam, requestKey]);
 
   const retryCatalog = useCallback(() => {
     setCatalogReloadKey((key) => key + 1);
@@ -268,9 +281,9 @@ export function useDropFinderData(simcInput: string, activeSpecs: Set<string>) {
     upgradeTracks,
     selectedId,
     setSelectedId,
-    drops,
+    drops: selectedId ? drops : null,
     loading,
-    dropState,
+    dropState: loading ? ('loading' as const) : dropState,
     dropError,
     catalogLoading,
     catalogError,

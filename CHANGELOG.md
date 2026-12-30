@@ -6,8 +6,17 @@ The format is based on Keep a Changelog and this project uses semantic versionin
 
 ## [Unreleased]
 
+### Changed
+
+- Drop Finder now opens with Raids selected.
+
 ### Fixed
 
+- Fixed the Raids, Dungeons and Drop Finder pages loading from scratch on every visit.
+- Fixed the pictures for World Bosses, Khaz Algar and Dragon Isles loading late every time.
+- Fixed encounters on the Dungeons page moving while the page loads.
+- Fixed the lower part of Drop Finder jumping when you choose a raid, dungeon or loot source.
+- Fixed pages such as Raids and Dungeons ending right at the edge of the window.
 - Fixed the app asking you to sign in again after a launch or an update, until you pressed F5.
 
 ## [6.4.0] - 2026-12-30

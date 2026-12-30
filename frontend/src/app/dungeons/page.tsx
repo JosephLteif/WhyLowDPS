@@ -3,19 +3,19 @@
 import { useEffect, useMemo, useState } from 'react';
 import { AlertTriangle } from 'lucide-react';
 import {
-  getDungeonData,
-  getGameContext,
-  getMythicKeystoneDungeonDetail,
-  listInstances,
+  API_URL,
   type DungeonSeasonData,
   type DungeonInfo,
   type GameContext,
   type MythicKeystoneDungeonDetail,
 } from '../lib/api';
+import { fetchRemembered, lastRemembered } from '../lib/remembered-json';
 import type { Instance } from '../drop-finder/types';
 import {
+  getLastRuntimeWowSeasonContent,
   getRuntimeWowSeasonContent,
   getStaticWowSeasonContent,
+  type RuntimeWowSeasonContent,
   wowExpansions,
   type WowExpansion,
   type WowInstance,
@@ -28,6 +28,12 @@ import { AffixCard, type DisplayAffix, DungeonCard } from './shared';
 type DungeonDataResponse = DungeonSeasonData & { error?: string };
 
 const initialSeasonContent = getStaticWowSeasonContent().content;
+
+const DUNGEONS_URL = `${API_URL}/api/dungeons`;
+const INSTANCES_URL = `${API_URL}/api/instances`;
+const CONTEXT_URL = `${API_URL}/api/game-context`;
+const keystoneDetailUrl = (dungeonId: number) =>
+  `${API_URL}/api/blizzard/mythic-keystone/dungeon/${dungeonId}?region=us`;
 
 function toCatalogDungeons(content: WowSeasonContent): DungeonInfo[] {
   return content.dungeons.map((dungeon) => {
@@ -141,6 +147,19 @@ function synthesizeCurrentSeasonContent(
   ]);
 }
 
+function buildSeasonContent(
+  runtimeWow: RuntimeWowSeasonContent | undefined,
+  context: GameContext | null,
+  instances: Instance[],
+): WowSeasonContent[] {
+  if (!runtimeWow || runtimeWow.result.content.length === 0) return initialSeasonContent;
+  return synthesizeCurrentSeasonContent(
+    [...runtimeWow.result.content, ...initialSeasonContent],
+    context,
+    instances,
+  );
+}
+
 function uniqueSeasonContent(content: WowSeasonContent[]): WowSeasonContent[] {
   const seen = new Set<string>();
   return content.filter((entry) => {
@@ -199,53 +218,61 @@ function DungeonsPageSkeleton() {
 }
 
 export default function DungeonsPage() {
-  const [data, setData] = useState<DungeonDataResponse | null>(null);
-  const [apiInstances, setApiInstances] = useState<Instance[]>([]);
-  const [seasonContent, setSeasonContent] = useState<WowSeasonContent[]>(initialSeasonContent);
-  const [expansions, setExpansions] = useState<WowExpansion[]>(wowExpansions);
+  // Start with what the last visit loaded, so the page does not start empty every time.
+  const [data, setData] = useState<DungeonDataResponse | null>(
+    () => lastRemembered<DungeonDataResponse>(DUNGEONS_URL) ?? null,
+  );
+  const [apiInstances, setApiInstances] = useState<Instance[]>(
+    () => lastRemembered<Instance[]>(INSTANCES_URL) ?? [],
+  );
+  const [seasonContent, setSeasonContent] = useState<WowSeasonContent[]>(() =>
+    buildSeasonContent(
+      getLastRuntimeWowSeasonContent(),
+      lastRemembered<GameContext>(CONTEXT_URL) ?? null,
+      lastRemembered<Instance[]>(INSTANCES_URL) ?? [],
+    ),
+  );
+  const [expansions, setExpansions] = useState<WowExpansion[]>(() => {
+    const last = getLastRuntimeWowSeasonContent()?.expansions;
+    return last?.length ? last : wowExpansions;
+  });
   const [selectedExpansionId, setSelectedExpansionId] = useState<number | null>(null);
   const [selectedSeasonSlug, setSelectedSeasonSlug] = useState('');
   const [mplusDetailsById, setMplusDetailsById] = useState<
     Record<number, MythicKeystoneDungeonDetail>
   >({});
-  const [mplusDetailsLoaded, setMplusDetailsLoaded] = useState(false);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(() => !data || apiInstances.length === 0);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
-    Promise.all([
+    const catalogRequest = Promise.all([
       getRuntimeWowSeasonContent(),
-      listInstances().catch(() => []),
-      getGameContext().catch(() => null),
+      fetchRemembered<Instance[]>(INSTANCES_URL).catch(() => []),
+      fetchRemembered<GameContext>(CONTEXT_URL).catch(() => null),
     ])
       .then(([runtimeWow, instances, context]) => {
-        if (cancelled) return;
+        // A failed refresh must not empty a page that already shows dungeons.
+        if (cancelled || instances.length === 0) return;
         setApiInstances(instances);
         if (runtimeWow.expansions.length > 0) setExpansions(runtimeWow.expansions);
-        if (runtimeWow.result.content.length > 0) {
-          setSeasonContent(
-            synthesizeCurrentSeasonContent(
-              [...runtimeWow.result.content, ...initialSeasonContent],
-              context,
-              instances,
-            ),
-          );
-        }
+        setSeasonContent(buildSeasonContent(runtimeWow, context, instances));
       })
       .catch(() => {});
 
-    getDungeonData()
+    const dungeonRequest = fetchRemembered<DungeonDataResponse>(DUNGEONS_URL)
       .then((response) => {
-        if (!cancelled) setData(response as DungeonDataResponse);
+        if (!cancelled) setData(response);
       })
       .catch((err) => {
         if (!cancelled)
           setError(err instanceof Error ? err.message : 'Failed to load dungeon data.');
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
       });
+
+    // The dungeon list comes from the catalog, so showing the page earlier would make it jump.
+    void Promise.all([catalogRequest, dungeonRequest]).then(() => {
+      if (!cancelled) setLoading(false);
+    });
 
     return () => {
       cancelled = true;
@@ -343,16 +370,14 @@ export default function DungeonsPage() {
     const dungeons = isCurrentSeason ? currentDungeons : [];
     if (dungeons.length === 0) {
       setMplusDetailsById({});
-      setMplusDetailsLoaded(true);
       return () => {
         cancelled = true;
       };
     }
 
-    setMplusDetailsLoaded(false);
     Promise.all(
       dungeons.map((dungeon) =>
-        getMythicKeystoneDungeonDetail(dungeon.id, 'us')
+        fetchRemembered<MythicKeystoneDungeonDetail>(keystoneDetailUrl(dungeon.id))
           .then((detail) => [dungeon.id, detail] as const)
           .catch(() => null)
       )
@@ -363,7 +388,6 @@ export default function DungeonsPage() {
         if (entry) byId[entry[0]] = entry[1];
       }
       setMplusDetailsById(byId);
-      setMplusDetailsLoaded(true);
     });
 
     return () => {
@@ -373,7 +397,7 @@ export default function DungeonsPage() {
 
   if (loading) return <DungeonsPageSkeleton />;
 
-  if (error || !data) {
+  if (!data) {
     return (
       <div className="mx-auto max-w-lg py-20 text-center">
         <div className="mb-4 inline-flex h-16 w-16 items-center justify-center rounded-full bg-red-500/10 text-red-500">
@@ -521,9 +545,8 @@ export default function DungeonsPage() {
                 showDetails={isCurrentSeason || Boolean(dungeon.encounters?.length)}
                 mplusDetail={
                   isCurrentSeason
-                    ? mplusDetailsLoaded
-                      ? mplusDetailsById[dungeon.id] || null
-                      : undefined
+                    ? (mplusDetailsById[dungeon.id] ??
+                      lastRemembered<MythicKeystoneDungeonDetail>(keystoneDetailUrl(dungeon.id)))
                     : null
                 }
               />

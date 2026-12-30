@@ -6,7 +6,21 @@ Add new work under the `Unreleased` section. Stable bump and `promote-dev` relea
 
 ## Unreleased
 
+### Improvements
+
+#### Drop Finder starts on Raids
+
+Drop Finder now opens with the Raids section selected, so you can pick a raid right away.
+
 ### Bug fixes
+
+#### Pages that stay still
+
+Raids, Dungeons and Drop Finder show their content right away when you come back to them, and no longer jump around while loading.
+
+- The loot in Drop Finder stays in place while you choose raids, dungeons or another loot source.
+- Pictures for World Bosses, Khaz Algar and Dragon Isles no longer load late every time.
+- Pages have some space at the bottom.
 
 #### Stay signed in when the app starts
 

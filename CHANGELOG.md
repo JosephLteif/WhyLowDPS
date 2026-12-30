@@ -16,6 +16,9 @@ The format is based on Keep a Changelog and this project uses semantic versionin
   consumable when it is set to None. They used SimulationCraft's defaults, which made DPS too high.
 - Upgrade Compare now uses the consumables and raid buffs you choose. It ignored them before.
 - Getting the stats of a Top Gear setup now keeps that setup's consumables when you compare several.
+- Fixed Versatility showing its rating as a percent on the character page and in the stat changes of sim results.
+- Fixed the DPS Timeline showing times out of order at the end, cooldown markers in the wrong place, and the wrong time
+  and DPS on hover.
 
 ## [6.3.2] - 2026-12-30
 

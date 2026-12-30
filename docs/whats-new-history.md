@@ -16,6 +16,14 @@ Drop Finder, the analysis pages, Trinket Upgrades and Upgrade Compare still used
 - Drop Finder no longer offers multi-select for consumables, because its sim never used those choices.
 - Getting the stats of a Top Gear setup keeps that setup's consumables.
 
+#### Correct Versatility percent
+
+The character page and new sim results now show your real Versatility percent. Before, they showed the rating as a percent, such as 429%.
+
+#### DPS Timeline in the right order
+
+Times on the DPS Timeline no longer jump back at the end, and each cooldown marker now sits at the time it was used. Hovering shows the time and DPS under your cursor.
+
 ## v6.3.2 — 2026-12-30 — Release notes for v6.3.2
 
 ### New features

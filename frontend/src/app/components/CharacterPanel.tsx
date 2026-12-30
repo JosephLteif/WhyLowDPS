@@ -983,7 +983,7 @@ function StatRow({ label, value }: { label: string; value: string }) {
   );
 }
 
-function StatsCard({ statistics }: { statistics: CharacterStatisticsPayload }) {
+export function StatsCard({ statistics }: { statistics: CharacterStatisticsPayload }) {
   const stats = useMemo(() => {
     if (!statistics) return [];
     const statsObj = statistics as Record<string, unknown>;
@@ -1016,12 +1016,12 @@ function StatsCard({ statistics }: { statistics: CharacterStatisticsPayload }) {
         (typeof statObj?.percent === 'number' ? statObj.percent : null) ??
         (typeof statObj?.rating_bonus === 'number' ? statObj.rating_bonus : null) ??
         (typeof stat === 'number' ? stat : null);
-      if (p === null) return null;
 
       const r =
         (typeof ratingObj?.rating_normalized === 'number' ? ratingObj.rating_normalized : null) ??
         (typeof ratingObj?.rating === 'number' ? ratingObj.rating : null) ??
         (typeof rating === 'number' ? rating : null);
+      if (p === null) return r === null ? null : String(Math.round(r));
       const percStr = p.toFixed(2) + '%';
       return r !== null ? `${Math.round(r)} (${percStr})` : percStr;
     };
@@ -1044,9 +1044,8 @@ function StatsCard({ statistics }: { statistics: CharacterStatisticsPayload }) {
       (statsObj.ranged_haste as StatValue | undefined) ||
       (statsObj.haste as StatValue | undefined);
     const mastery = statsObj.mastery as StatValue | undefined;
-    const versatility =
-      (statsObj.versatility_offensive_modifier as StatValue | undefined) ||
-      (statsObj.versatility as StatValue | undefined);
+    // `versatility` is the rating. Only the bonus field is a percent.
+    const versatility = statsObj.versatility_damage_done_bonus as StatValue | undefined;
 
     return [
       { label: 'Main Stat', value: getEffectiveValue(mainStat) },

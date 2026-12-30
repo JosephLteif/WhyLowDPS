@@ -123,9 +123,6 @@ export function normalizeLiveCharacterStats(
     (statsObj.ranged_haste as StatValue | undefined) ||
     (statsObj.haste as StatValue | undefined);
   const mastery = statsObj.mastery as StatValue | undefined;
-  const versatility =
-    (statsObj.versatility_offensive_modifier as StatValue | undefined) ||
-    (statsObj.versatility as StatValue | undefined);
 
   const staminaValue = getEffectiveNumber(statsObj.stamina as StatValue | undefined);
 
@@ -137,7 +134,8 @@ export function normalizeLiveCharacterStats(
     haste: getSecondaryStat(haste, haste),
     mastery: getSecondaryStat(mastery, mastery),
     versatility: getSecondaryStat(
-      versatility,
+      // `versatility` is the rating. Only the bonus field is a percent.
+      statsObj.versatility_damage_done_bonus as StatValue | undefined,
       statsObj.versatility as StatValue | undefined
     ),
   };

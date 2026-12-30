@@ -20,6 +20,7 @@ Drop Finder, the analysis pages, Trinket Upgrades and Upgrade Compare still used
 
 The character page and new sim results now show your real Versatility percent. Before, they showed the rating as a percent, such as 429%.
 
+- The character page shows your real main stat. It always showed Intellect before.
 - Haste no longer includes melee attack speed bonuses, which made it far too high for some classes.
 - Sim results no longer compare your stats with a spec that uses another main stat.
 

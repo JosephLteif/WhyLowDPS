@@ -44,6 +44,7 @@ import {
 import { parseTalentLoadouts, type TalentLoadoutParsed } from '../lib/types';
 import { useMythicDungeonDetails } from '../lib/useMythicDungeonDetails';
 import { useGameContext } from '../lib/useGameContext';
+import { normalizeLiveCharacterStats } from '../lib/stat-snapshot';
 import {
   getDungeonData,
   listInstances,
@@ -1026,11 +1027,8 @@ export function StatsCard({ statistics }: { statistics: CharacterStatisticsPaylo
       return r !== null ? `${Math.round(r)} (${percStr})` : percStr;
     };
 
-    // Find the relevant primary stat (Int/Agi/Str)
-    const mainStat =
-      (statsObj.intellect as StatValue | undefined) ||
-      (statsObj.agility as StatValue | undefined) ||
-      (statsObj.strength as StatValue | undefined);
+    // Blizzard sends all three primary stats for every spec. The highest is the one in use.
+    const primary = normalizeLiveCharacterStats(statistics)?.primary;
 
     // Find the relevant crit/haste/mastery (they are usually mirrored in modern WoW, but we pick the best one)
     const crit =
@@ -1049,7 +1047,10 @@ export function StatsCard({ statistics }: { statistics: CharacterStatisticsPaylo
     const versatility = statsObj.versatility_damage_done_bonus as StatValue | undefined;
 
     return [
-      { label: 'Main Stat', value: getEffectiveValue(mainStat) },
+      {
+        label: primary?.label ?? 'Main Stat',
+        value: primary ? Math.round(primary.value).toLocaleString() : '-',
+      },
       { label: 'Stamina', value: getEffectiveValue(statsObj.stamina as StatValue | undefined) },
       null,
       { label: 'Crit', value: getPercentValue(crit, crit) ?? '0.0%' },

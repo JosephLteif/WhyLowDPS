@@ -17,6 +17,20 @@ describe('StatsCard', () => {
     expect(row('Versatility')).toHaveTextContent(/^Versatility429$/);
   });
 
+  it('shows the main stat the character uses, by name', () => {
+    render(
+      <StatsCard
+        statistics={{
+          strength: { effective: 265 },
+          agility: { effective: 2217 },
+          intellect: { effective: 620 },
+        }}
+      />
+    );
+    expect(row('Agility')).toHaveTextContent(/^Agility2,217$/);
+    expect(screen.queryByText('620')).not.toBeInTheDocument();
+  });
+
   it('shows real Haste instead of melee attack speed', () => {
     render(
       <StatsCard

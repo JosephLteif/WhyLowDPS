@@ -1039,8 +1039,9 @@ export function StatsCard({ statistics }: { statistics: CharacterStatisticsPaylo
       (statsObj.ranged_crit as StatValue | undefined) ||
       (statsObj.crit as StatValue | undefined);
     const haste =
-      (statsObj.melee_haste as StatValue | undefined) ||
+      // Melee haste can include attack speed bonuses, so it overstates Haste.
       (statsObj.spell_haste as StatValue | undefined) ||
+      (statsObj.melee_haste as StatValue | undefined) ||
       (statsObj.ranged_haste as StatValue | undefined) ||
       (statsObj.haste as StatValue | undefined);
     const mastery = statsObj.mastery as StatValue | undefined;

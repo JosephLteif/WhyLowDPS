@@ -17,6 +17,7 @@ The format is based on Keep a Changelog and this project uses semantic versionin
 - Upgrade Compare now uses the consumables and raid buffs you choose. It ignored them before.
 - Getting the stats of a Top Gear setup now keeps that setup's consumables when you compare several.
 - Fixed Versatility showing its rating as a percent on the character page and in the stat changes of sim results.
+- Fixed Haste showing melee attack speed for some classes, such as 57.97% instead of 21.51%.
 - Fixed the DPS Timeline showing times out of order at the end, cooldown markers in the wrong place, and the wrong time
   and DPS on hover.
 

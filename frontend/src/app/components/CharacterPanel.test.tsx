@@ -16,4 +16,17 @@ describe('StatsCard', () => {
     render(<StatsCard statistics={{ versatility: 429 }} />);
     expect(row('Versatility')).toHaveTextContent(/^Versatility429$/);
   });
+
+  it('shows real Haste instead of melee attack speed', () => {
+    render(
+      <StatsCard
+        statistics={{
+          melee_haste: { rating_normalized: 692, value: 57.967712 },
+          spell_haste: { rating_normalized: 692, value: 21.51363 },
+        }}
+      />
+    );
+    expect(row('Haste')).toHaveTextContent('21.51%');
+    expect(row('Haste')).not.toHaveTextContent('57.97%');
+  });
 });

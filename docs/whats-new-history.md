@@ -16,9 +16,11 @@ Drop Finder, the analysis pages, Trinket Upgrades and Upgrade Compare still used
 - Drop Finder no longer offers multi-select for consumables, because its sim never used those choices.
 - Getting the stats of a Top Gear setup keeps that setup's consumables.
 
-#### Correct Versatility percent
+#### Correct Haste and Versatility
 
 The character page and new sim results now show your real Versatility percent. Before, they showed the rating as a percent, such as 429%.
+
+- Haste no longer includes melee attack speed bonuses, which made it far too high for some classes.
 
 #### DPS Timeline in the right order
 

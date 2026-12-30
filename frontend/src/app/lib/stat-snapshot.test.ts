@@ -22,4 +22,19 @@ describe('normalizeLiveCharacterStats', () => {
     const snapshot = normalizeLiveCharacterStats({ versatility: 429 });
     expect(snapshot?.versatility).toEqual({ rating: 429, percent: null });
   });
+
+  it('uses spell haste, because melee haste can include attack speed bonuses', () => {
+    const snapshot = normalizeLiveCharacterStats({
+      melee_haste: { rating_normalized: 692, value: 57.967712 },
+      spell_haste: { rating_normalized: 692, value: 21.51363 },
+    });
+    expect(snapshot?.haste).toEqual({ rating: 692, percent: 21.51 });
+  });
+
+  it('falls back to melee haste when spell haste is missing', () => {
+    const snapshot = normalizeLiveCharacterStats({
+      melee_haste: { rating_normalized: 293, value: 6.66 },
+    });
+    expect(snapshot?.haste).toEqual({ rating: 293, percent: 6.66 });
+  });
 });

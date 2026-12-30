@@ -17,6 +17,7 @@ The format is based on Keep a Changelog and this project uses semantic versionin
 - Fixed encounters on the Dungeons page moving while the page loads.
 - Fixed the lower part of Drop Finder jumping when you choose a raid, dungeon or loot source.
 - Fixed pages such as Raids and Dungeons ending right at the edge of the window.
+- Fixed the app asking you to sign in again after a launch or an update, until you pressed F5.
 
 ## [6.4.0] - 2026-12-30
 

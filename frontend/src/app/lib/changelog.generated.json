@@ -1,5 +1,5 @@
 {
-  "contentRevision": "Unreleased-b8bcd7375d45",
+  "contentRevision": "Unreleased-8079ced43e09",
   "releases": [
     {
       "version": "Unreleased",
@@ -20,6 +20,11 @@
             "Pictures for World Bosses, Khaz Algar and Dragon Isles no longer load late every time.",
             "Pages have some space at the bottom."
           ]
+        },
+        {
+          "category": "fix",
+          "title": "Stay signed in when the app starts",
+          "summary": "After a launch or an update, the app could ask you to sign in again until you pressed F5. It now waits until it has finished starting, then signs you in."
         }
       ]
     },

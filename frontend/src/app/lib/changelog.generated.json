@@ -1,10 +1,10 @@
 {
-  "contentRevision": "Unreleased-31d13d7a1f56",
+  "contentRevision": "v6.3.2-23176a2e6dd4",
   "releases": [
     {
-      "version": "Unreleased",
-      "date": "",
-      "title": "Upcoming changes",
+      "version": "v6.3.2",
+      "date": "2026-12-30",
+      "title": "Release notes for v6.3.2",
       "entries": [
         {
           "category": "feature",

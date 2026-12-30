@@ -6,6 +6,10 @@ The format is based on Keep a Changelog and this project uses semantic versionin
 
 ## [Unreleased]
 
+No unreleased changes yet.
+
+## [6.3.2] - 2026-12-30
+
 ### Changed
 
 - The window now fits your screen on first launch, and reopens at the size and position you left it.

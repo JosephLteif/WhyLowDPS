@@ -803,7 +803,7 @@ export default function TalentPlaygroundPage() {
             </div>
             {notice && <div className="mt-2 text-xs text-emerald-300">{notice}</div>}
           </div>
-          <div className="bg-black/20 p-3">
+          <div className="p-3">
             {activeBuild ? (
               <TalentTree
                 key={activeBuild.id}

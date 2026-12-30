@@ -12,7 +12,8 @@ The format is based on Keep a Changelog and this project uses semantic versionin
   bosses you have left, dungeons sorted by lowest rating, and vault slots laid out like the Great Vault.
 - The Raiding tab can now show raids from past seasons and expansions, and lists the newest expansion first.
 - Talent trees now fit in the window for every class, with larger icons, greyed-out unpicked talents and rank numbers
-  only on talents with several ranks. This also applies to sim results, the talent picker and the Talent Playground.
+  only on talents with several ranks. The game's art for your spec now shows behind the trees. This also applies to sim
+  results, the talent picker and the Talent Playground.
 - Drop Finder no longer offers consumable multi-select, as its sim always ignored those choices.
 - The README, website and setup guides now show the current app, and the setup guide explains how to run your first sim.
 

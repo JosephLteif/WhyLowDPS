@@ -25,6 +25,7 @@ import type { TalentNode, TalentTreeData } from '../lib/useTalentTree';
 import { useTalentTree } from '../lib/useTalentTree';
 import { useWowheadTooltips } from '../lib/useWowheadTooltips';
 import { useSpellIcons } from '../lib/useWowheadIcons';
+import { specTalentArtUrl } from '../lib/spec-artwork';
 
 interface TalentTreeProps {
   talentString?: string;
@@ -45,8 +46,10 @@ const PADDING_X = 60;
 const PADDING_Y = 110;
 // Hero trees are only three nodes wide, but their name and picker need more space than that.
 const MIN_VIEW_WIDTH = 2600;
-// Icons are 56px images, so drawing them much larger than that only makes them blurry.
-const MAX_SCALE = 62 / ICON_SIZE;
+// Larger icons make the trees dominate the page on big windows.
+const MAX_SCALE = 44 / ICON_SIZE;
+// How far the trees may spread out, compared with standing right next to each other.
+const TREE_SPREAD = 1.2;
 
 const GOLD = '#D4A843';
 const DIM = 'rgba(255,255,255,0.15)';
@@ -416,6 +419,7 @@ export default function TalentTree({
   // Every tree is drawn to the same height, so icons are the same size in all three.
   const viewHeight = Math.max(...groups.map((group) => getViewSize(group).height), 1);
   const widestView = Math.max(...groups.map((group) => getViewSize(group).width), 1);
+  const totalWidth = groups.reduce((sum, group) => sum + getViewSize(group).width, 0);
 
   if (mini) {
     return (
@@ -440,7 +444,10 @@ export default function TalentTree({
   }
 
   return (
-    <div className={bare ? 'space-y-3' : 'card space-y-3 p-4'}>
+    <div
+      className={`relative isolate space-y-3 ${bare ? 'bg-surface rounded-lg px-2 py-3' : 'card p-4'}`}
+    >
+      <SpecArt key={tree.specId} url={specTalentArtUrl(tree.className, tree.specName)} />
       {!bare && <p className="section-title">Talents</p>}
       {isOutdatedBuild && (
         <p
@@ -451,7 +458,14 @@ export default function TalentTree({
           may be wrong. Export it again from the game.
         </p>
       )}
-      <div className="flex flex-col gap-6 lg:flex-row lg:gap-4">
+      <div
+        className="mx-auto flex flex-col gap-6 lg:max-w-[var(--trees-width)] lg:flex-row lg:gap-4"
+        style={
+          {
+            '--trees-width': `${Math.round(totalWidth * MAX_SCALE * TREE_SPREAD)}px`,
+          } as CSSProperties
+        }
+      >
         <TreeSection
           label={tree.className}
           nodes={classNodesForRender}
@@ -523,6 +537,30 @@ export default function TalentTree({
           widestView={widestView}
         />
       </div>
+    </div>
+  );
+}
+
+/** Blended with `lighten`, so the art can never make the card darker than it is. */
+function SpecArt({ url }: { url: string }) {
+  const [failed, setFailed] = useState(false);
+  if (failed) return null;
+  return (
+    <div
+      aria-hidden="true"
+      className="pointer-events-none absolute inset-0 -z-10 overflow-hidden rounded-[inherit] mix-blend-lighten"
+    >
+      <img
+        src={url}
+        alt=""
+        onError={() => setFailed(true)}
+        className="h-[420px] w-full object-cover object-right-top opacity-50 lg:h-full"
+        style={{
+          maskImage:
+            'linear-gradient(to bottom, black 65%, transparent), linear-gradient(to right, transparent, black 12%)',
+          maskComposite: 'intersect',
+        }}
+      />
     </div>
   );
 }

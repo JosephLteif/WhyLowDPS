@@ -272,7 +272,7 @@ function DropItemCard({
             upgradeLabel,
           });
         }}
-        className={`absolute right-1.5 top-1.5 inline-flex h-9 w-9 items-center justify-center rounded p-1 transition-colors ${
+        className={`absolute right-1.5 top-1.5 inline-flex h-7 w-7 items-center justify-center rounded transition-colors ${
           isWishlisted
             ? 'text-gold hover:bg-gold/15'
             : 'text-zinc-400 hover:bg-white/10 hover:text-zinc-200'
@@ -314,18 +314,12 @@ function DropItemCard({
         )}
       </div>
       <div className={`min-w-0 ${isOffSpec ? 'opacity-70' : ''}`}>
-        <a
-          href={`https://www.wowhead.com/item=${item.item_id}`}
-          data-wowhead={wowheadData}
-          target="_blank"
-          rel="noreferrer"
-          tabIndex={-1}
-          onClick={(e) => e.preventDefault()}
+        <span
           className="block text-sm font-semibold leading-tight"
           style={{ color: QUALITY_COLORS[resolved.quality] || '#ffffff' }}
         >
           {item.name}
-        </a>
+        </span>
         {item.encounter && <span className="text-sm text-zinc-300">{item.encounter}</span>}
       </div>
       <div className="ml-1 shrink-0">

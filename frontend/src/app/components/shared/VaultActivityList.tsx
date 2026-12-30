@@ -3,7 +3,10 @@ import type { ReactNode } from 'react';
 import { useEffect, useRef, useState } from 'react';
 import type { WeeklyVaultMythicRun, WeeklyVaultRaidBoss } from '../../lib/character-panel-utils';
 
-type VaultActivityListProps =
+type VaultActivityListProps = {
+  /** `end` keeps the panel on screen when this sits at the right edge of the page. */
+  align?: 'center' | 'end';
+} & (
   | {
       kind: 'mythic';
       items: WeeklyVaultMythicRun[];
@@ -20,7 +23,8 @@ type VaultActivityListProps =
       children: ReactNode;
       className?: string;
       label?: string;
-    };
+    }
+);
 
 function formatDifficulty(value: string): string {
   const normalized = value.trim().toLowerCase();
@@ -29,7 +33,7 @@ function formatDifficulty(value: string): string {
 }
 
 export default function VaultActivityList(props: VaultActivityListProps) {
-  const { kind, items, children, className = '', label } = props;
+  const { kind, items, children, className = '', label, align = 'center' } = props;
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement | null>(null);
   const isMythic = kind === 'mythic';
@@ -97,7 +101,7 @@ export default function VaultActivityList(props: VaultActivityListProps) {
       <div
         data-vault-activity-panel
         role="tooltip"
-        className={`${open ? 'pointer-events-auto visible opacity-100' : 'pointer-events-none invisible opacity-0 group-focus-within:pointer-events-auto group-focus-within:visible group-focus-within:opacity-100 group-hover:pointer-events-auto group-hover:visible group-hover:opacity-100'} absolute bottom-[calc(100%+0.5rem)] left-1/2 z-30 w-[min(26rem,calc(100vw-2rem))] -translate-x-1/2 rounded-lg border p-3 shadow-2xl transition-all duration-150 ${isMythic ? 'border-gold/30 bg-[#17130c]' : 'border-emerald-400/30 bg-[#0b1715]'}`}
+        className={`${open ? 'pointer-events-auto visible opacity-100' : 'pointer-events-none invisible opacity-0 group-focus-within:pointer-events-auto group-focus-within:visible group-focus-within:opacity-100 group-hover:pointer-events-auto group-hover:visible group-hover:opacity-100'} absolute bottom-[calc(100%+0.5rem)] ${align === 'end' ? 'right-0' : 'left-1/2 -translate-x-1/2'} z-30 w-[min(26rem,calc(100vw-2rem))] rounded-lg border p-3 shadow-2xl transition-all duration-150 ${isMythic ? 'border-gold/30 bg-[#17130c]' : 'border-emerald-400/30 bg-[#0b1715]'}`}
       >
         <div className="mb-2 flex items-center justify-between gap-2">
           <p className="text-2xs font-semibold text-zinc-100">

@@ -1,6 +1,7 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { Check } from 'lucide-react';
 import { RAID_VAULT_THRESHOLDS } from '../../lib/game-rules';
 import type { MythicPlusPayload, RaidEncountersPayload } from '../../lib/character-domain-types';
 import {
@@ -14,7 +15,6 @@ import {
   type WeeklyVaultActivity,
 } from '../../lib/character-panel-utils';
 import { API_URL, fetchJson } from '../../lib/api';
-import ProgressSlotCard from './ProgressSlotCard';
 import VaultActivityList from './VaultActivityList';
 
 export type VaultTrackerData = {
@@ -145,84 +145,176 @@ export function useVaultTrackerData({
   };
 }
 
-export default function VaultTrack({
+type VaultKind = 'mythic' | 'raid';
+
+const VAULT_UNIT: Record<VaultKind, [one: string, many: string]> = {
+  mythic: ['dungeon', 'dungeons'],
+  raid: ['boss', 'bosses'],
+};
+
+function countLabel(kind: VaultKind, count: number): string {
+  return `${count} ${VAULT_UNIT[kind][count === 1 ? 0 : 1]}`;
+}
+
+function remainingLabel(kind: VaultKind, slot: VaultSlot): string {
+  return `${slot.remaining} more ${VAULT_UNIT[kind][slot.remaining === 1 ? 0 : 1]}`;
+}
+
+function slotsFor(kind: VaultKind, data: VaultTrackerData): VaultSlot[] {
+  return kind === 'mythic' ? data.mythicSlots : data.raidSlots;
+}
+
+export function countVaultSlots(data: VaultTrackerData): { open: number; total: number } {
+  const slots = [...data.raidSlots, ...data.mythicSlots];
+  return { open: slots.filter((slot) => slot.unlocked).length, total: slots.length };
+}
+
+/** The least work that opens another slot. Dungeons win a tie. */
+export function describeNextVaultStep(
+  data: VaultTrackerData,
+  kinds: VaultKind[] = ['mythic', 'raid']
+): string {
+  const next = kinds
+    .flatMap((kind) => {
+      const slot = slotsFor(kind, data).find((entry) => !entry.unlocked);
+      return slot ? [{ kind, slot }] : [];
+    })
+    .sort((a, b) => a.slot.remaining - b.slot.remaining)[0];
+  if (!next) return 'Every slot is open.';
+
+  const anyOpen = kinds.some((kind) => slotsFor(kind, data).some((slot) => slot.unlocked));
+  const verb = next.kind === 'mythic' ? 'Finish' : 'Kill';
+  const amount = anyOpen
+    ? remainingLabel(next.kind, next.slot)
+    : countLabel(next.kind, next.slot.remaining);
+  return `${verb} ${amount} to open your ${anyOpen ? 'next' : 'first'} slot.`;
+}
+
+function SlotActivity({
   kind,
   data,
-  className = '',
-  showHeader = true,
+  slot,
+  align,
+  className,
+  children,
 }: {
-  kind: 'mythic' | 'raid';
+  kind: VaultKind;
   data: VaultTrackerData;
+  slot: VaultSlot;
+  align?: 'center' | 'end';
   className?: string;
-  showHeader?: boolean;
+  children: ReactNode;
 }) {
-  const isMythic = kind === 'mythic';
-  const slots = isMythic ? data.mythicSlots : data.raidSlots;
-  const count = isMythic ? data.mythicRunsForVault : data.raidBossesThisWeek;
+  return kind === 'mythic' ? (
+    <VaultActivityList
+      kind="mythic"
+      label={`Mythic+ Slot ${slot.slot}`}
+      items={data.vaultActivity.mythicRuns}
+      maxItems={slot.threshold}
+      align={align}
+      className={className}
+    >
+      {children}
+    </VaultActivityList>
+  ) : (
+    <VaultActivityList
+      kind="raid"
+      label={`Raid Slot ${slot.slot}`}
+      items={data.vaultActivity.raidBosses}
+      displayItems={data.vaultActivity.raidBossesForDisplay}
+      align={align}
+      className={className}
+    >
+      {children}
+    </VaultActivityList>
+  );
+}
 
-  const renderSlot = (slot: VaultSlot) => {
-    const progressCard = (
-      <ProgressSlotCard
-        slotLabel={`Slot ${slot.slot}`}
-        statusLabel={slot.unlocked ? 'Unlocked' : isMythic ? 'Locked' : `${slot.remaining} more`}
-        tone={slot.unlocked ? 'success' : 'neutral'}
-        description={
-          isMythic
-            ? slot.unlocked
-              ? `Based on ${count} runs`
-              : `${slot.remaining} more runs`
-            : slot.unlocked
-              ? `Based on ${count} boss kills`
-              : `Requires ${slot.threshold} boss kills`
-        }
-        progress={slot.progress}
-        footerRight={slot.rewardIlvl ? `iLvl ${slot.rewardIlvl}` : undefined}
-        className="h-full"
-      />
-    );
+function OpenLabel() {
+  return (
+    <span className="inline-flex items-center gap-1 text-emerald-300">
+      <Check className="h-3.5 w-3.5" strokeWidth={3} aria-hidden="true" />
+      Open
+    </span>
+  );
+}
 
-    if (isMythic) {
-      return (
-        <VaultActivityList
-          key={`mplus-${slot.slot}`}
-          kind="mythic"
-          label={`Mythic+ Slot ${slot.slot}`}
-          items={data.vaultActivity.mythicRuns}
-          maxItems={slot.threshold}
-          className="h-full"
-        >
-          {progressCard}
-        </VaultActivityList>
-      );
-    }
-
-    return (
-      <VaultActivityList
-        key={`raid-${slot.slot}`}
-        kind="raid"
-        label={`Raid Slot ${slot.slot}`}
-        items={data.vaultActivity.raidBosses}
-        displayItems={data.vaultActivity.raidBossesForDisplay}
-        className="h-full"
-      >
-        {progressCard}
-      </VaultActivityList>
-    );
-  };
+/** One row of the Great Vault: a name with three equal slots. */
+export function VaultSlotTiles({ kind, data }: { kind: VaultKind; data: VaultTrackerData }) {
+  const slots = slotsFor(kind, data);
+  const count = kind === 'mythic' ? data.mythicRunsForVault : data.raidBossesThisWeek;
+  const nextSlot = slots.find((slot) => !slot.unlocked)?.slot;
 
   return (
-    <div className={className.trim()}>
-      {showHeader ? (
-        <div className="mb-3 flex items-center justify-between gap-3">
-          <h4 className="text-2xs font-bold text-zinc-400">
-            Weekly Vault Tracker{isMythic ? '' : ' (Raid)'}
-          </h4>
-          <span className="text-2xs text-zinc-400">
-            {isMythic ? `${count} runs counted` : `${count} bosses this week`}
-          </span>
-        </div>
-      ) : null}
-      <div className="grid gap-2 sm:grid-cols-3">{slots.map(renderSlot)}</div>
+    <div className="grid items-center gap-3 lg:grid-cols-[200px_minmax(0,1fr)] lg:gap-8">
+      <div>
+        <h3 className="section-title">{kind === 'mythic' ? 'Mythic+' : 'Raid'}</h3>
+        <p className="text-sm text-zinc-400">{countLabel(kind, count)} this week</p>
+      </div>
+      <div className="grid gap-3 sm:grid-cols-3">
+        {slots.map((slot) => (
+          <SlotActivity
+            key={slot.slot}
+            kind={kind}
+            data={data}
+            slot={slot}
+            align={slot.slot === slots.length ? 'end' : 'center'}
+            className="h-full"
+          >
+            <div
+              className={`h-full rounded-lg px-4 py-4 sm:px-5 ${slot.unlocked ? 'bg-emerald-500/15' : 'bg-surface-2'}`}
+            >
+              <div className="flex justify-between gap-2 text-xs text-zinc-300 tabular-nums">
+                <span>Slot {slot.slot}</span>
+                {slot.unlocked ? (
+                  <OpenLabel />
+                ) : (
+                  <span>
+                    {count} of {slot.threshold}
+                  </span>
+                )}
+              </div>
+              <p
+                className={`mt-1.5 text-lg font-semibold tabular-nums xl:text-xl ${
+                  slot.unlocked || slot.slot === nextSlot ? 'text-white' : 'text-zinc-400'
+                }`}
+              >
+                {slot.unlocked
+                  ? slot.rewardIlvl
+                    ? `${slot.rewardIlvl} item level`
+                    : 'Ready to claim'
+                  : remainingLabel(kind, slot)}
+              </p>
+            </div>
+          </SlotActivity>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** The same three slots as a short list, for a side column. */
+export function VaultSlotList({ kind, data }: { kind: VaultKind; data: VaultTrackerData }) {
+  return (
+    <div>
+      <p className="mb-2 text-sm text-zinc-400">{describeNextVaultStep(data, [kind])}</p>
+      {slotsFor(kind, data).map((slot) => (
+        <SlotActivity key={slot.slot} kind={kind} data={data} slot={slot} align="end">
+          <div className="border-border flex justify-between gap-4 border-t py-2.5 text-sm tabular-nums">
+            <span className="text-zinc-300">Slot {slot.slot}</span>
+            <span className="font-semibold text-white">
+              {slot.unlocked ? (
+                <span className="flex items-center gap-3">
+                  {slot.rewardIlvl ? <span>{slot.rewardIlvl} item level</span> : null}
+                  <OpenLabel />
+                </span>
+              ) : (
+                remainingLabel(kind, slot)
+              )}
+            </span>
+          </div>
+        </SlotActivity>
+      ))}
     </div>
   );
 }

@@ -555,17 +555,56 @@ describe('character panel normalization', () => {
     });
   });
 
-  it('omits generic current-expansion options and preserves latest expansion order', () => {
+  it('reports raid progress on the hardest difficulty with a kill', () => {
+    const boss = (id: number, kills: number) => ({
+      id,
+      name: `Boss ${id}`,
+      completed_count: kills,
+    });
+    const raids = {
+      expansions: [
+        {
+          name: 'Midnight',
+          instances: [
+            {
+              id: 900,
+              name: 'Raid',
+              modes: [
+                { difficulty: 'normal', progress: { encounters: [boss(1, 4), boss(2, 3)] } },
+                { difficulty: 'heroic', progress: { encounters: [boss(1, 1), boss(2, 0)] } },
+                { difficulty: 'mythic', progress: { encounters: [boss(1, 0), boss(2, 0)] } },
+              ],
+            },
+          ],
+        },
+        { name: 'The War Within', instances: [{ id: 800, name: 'Old Raid', modes: [] }] },
+      ],
+    };
+
+    expect(parseRaidProgressionData(raids).expansionOrder).toEqual(['the-war-within', 'midnight']);
+    expect(summarizeCurrentRaidProgress(raids)?.topProgress).toEqual({
+      difficulty: 'heroic',
+      killed: 1,
+      total: 2,
+    });
+  });
+
+  it('omits generic current-expansion options and lists the newest expansion first', () => {
     const options = getRaidExpansionOptions({
-      expansions: [{ name: 'Current expansion' }, { name: 'Dragonflight' }, { name: 'Midnight' }],
+      expansions: [
+        { name: 'Current expansion' },
+        { name: 'Dragonflight' },
+        { name: 'Midnight' },
+        { name: 'The War Within' },
+      ],
     });
 
     expect(options).toEqual([
       { key: 'all', label: 'All expansions' },
-      { key: 'dragonflight', label: 'Dragonflight' },
       { key: 'midnight', label: 'Midnight' },
+      { key: 'the-war-within', label: 'The War Within' },
+      { key: 'dragonflight', label: 'Dragonflight' },
     ]);
-    expect(options.at(-1)?.label).toBe('Midnight');
   });
 
   it('summarizes the latest concrete expansion when a placeholder is present', () => {

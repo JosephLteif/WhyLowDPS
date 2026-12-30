@@ -1,33 +1,27 @@
-import SectionCard from '../shared/SectionCard';
+import PanelSection, { DetailRow } from '../shared/PanelSection';
+import { RAID_DIFFICULTY_LABELS } from '../shared/raid-difficulty';
 import type {
   CharacterProfilePayload,
   CharacterProfessionsPayload,
-  MythicPlusPayload,
-  RaidEncountersPayload,
 } from '../../lib/character-domain-types';
 import {
   getCharacterValueLabel,
   parseCharacterProfessions,
-  summarizeCurrentRaidProgress,
-  summarizeMythicPlus,
+  type CharacterMythicPlusSummary,
+  type RaidTopProgress,
 } from '../../lib/character-panel-utils';
 
 type CharacterOverviewCardProps = {
   profile: CharacterProfilePayload;
-  activeSpecName?: string | null;
   professions: CharacterProfessionsPayload;
-  mythicPlus: MythicPlusPayload;
-  raidEncounters: RaidEncountersPayload;
-  region: string;
-  periods?: Array<Record<string, unknown>>;
-  activeRaidInstanceIds?: number[];
-  layout?: 'grid' | 'stacked';
+  mythicPlus: Pick<CharacterMythicPlusSummary, 'score' | 'bestLevel' | 'bestDungeonName'>;
+  raidProgress: RaidTopProgress | null;
+  vaultSlotsOpen: number;
+  vaultSlotsTotal: number;
 };
 
 function numberOrNull(value: unknown): number | null {
   if (
-    value === null ||
-    value === undefined ||
     (typeof value !== 'number' && typeof value !== 'string') ||
     (typeof value === 'string' && value.trim() === '')
   ) {
@@ -37,133 +31,75 @@ function numberOrNull(value: unknown): number | null {
   return Number.isFinite(parsed) && parsed >= 0 ? parsed : null;
 }
 
-function formatNumber(value: number | null): string {
-  return value === null ? 'Unavailable' : value.toLocaleString();
+export function formatRaidTopProgress(progress: RaidTopProgress | null): string {
+  if (!progress) return 'No kills yet';
+  return `${progress.killed} of ${progress.total} ${RAID_DIFFICULTY_LABELS[progress.difficulty]}`;
 }
 
-function OverviewRow({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="flex justify-between gap-4 text-xs">
-      <span className="text-zinc-400">{label}</span>
-      <span className="text-right font-bold text-zinc-200 tabular-nums">{value}</span>
-    </div>
-  );
+function professionList(
+  professions: CharacterProfessionsPayload,
+  category: 'primaries' | 'secondaries'
+): string {
+  return parseCharacterProfessions(professions, category)
+    .map(({ name, skillPoints, maxSkillPoints }) => {
+      if (skillPoints === null) return name;
+      return maxSkillPoints === null
+        ? `${name} ${skillPoints}`
+        : `${name} ${skillPoints}/${maxSkillPoints}`;
+    })
+    .join(', ');
 }
 
-function professionValue(profession: ReturnType<typeof parseCharacterProfessions>[number]): string {
-  if (profession.skillPoints === null) return 'Unavailable';
-  if (profession.maxSkillPoints === null) return profession.skillPoints.toLocaleString();
-  return `${profession.skillPoints.toLocaleString()}/${profession.maxSkillPoints.toLocaleString()}`;
-}
-
+/** The groups under Stats on the Profile tab. Details Blizzard does not send are left out. */
 export default function CharacterOverviewCard({
   profile,
-  activeSpecName,
   professions,
   mythicPlus,
-  raidEncounters,
-  region,
-  periods,
-  activeRaidInstanceIds,
-  layout = 'grid',
+  raidProgress,
+  vaultSlotsOpen,
+  vaultSlotsTotal,
 }: CharacterOverviewCardProps) {
-  const mythicSummary = summarizeMythicPlus(mythicPlus, region, periods);
-  const raidSummary = summarizeCurrentRaidProgress(
-    raidEncounters,
-    region,
-    periods,
-    activeRaidInstanceIds
-  );
-  const primaryProfessions = parseCharacterProfessions(professions, 'primaries');
-  const secondaryProfessions = parseCharacterProfessions(professions, 'secondaries');
-  const profileDetails = [
-    {
-      label: 'Specialization',
-      value: activeSpecName || getCharacterValueLabel(profile.active_spec),
-    },
-    { label: 'Faction', value: getCharacterValueLabel(profile.faction) },
+  const equipped = numberOrNull(profile.equipped_item_level);
+  const average = numberOrNull(profile.average_item_level);
+  const details = [
     { label: 'Guild', value: getCharacterValueLabel(profile.guild) },
     {
-      label: 'Achievement points',
-      value: numberOrNull(profile.achievement_points)?.toLocaleString() || null,
+      label: 'Average item level',
+      value: average !== null && average !== equipped ? average.toLocaleString() : null,
     },
-  ].filter((detail): detail is { label: string; value: string } => Boolean(detail.value));
-
-  const equippedItemLevel = numberOrNull(profile.equipped_item_level);
-  const averageItemLevel = numberOrNull(profile.average_item_level);
-  const vaultSlots = mythicSummary?.vaultSlots || [];
-  const unlockedVaultSlots = vaultSlots.filter((slot) => slot.unlocked).length;
-  const raidProgress = raidSummary
-    ? `${raidSummary.clearedBosses}/${raidSummary.totalBosses} bosses cleared`
-    : 'Unavailable';
-  const weeklyVault = mythicSummary
-    ? `${mythicSummary.vaultProgressCount} runs · ${unlockedVaultSlots}/${vaultSlots.length} slots`
-    : 'Unavailable';
+    {
+      label: 'Achievement points',
+      value: numberOrNull(profile.achievement_points)?.toLocaleString(),
+    },
+    { label: 'Professions', value: professionList(professions, 'primaries') },
+    { label: 'Secondary professions', value: professionList(professions, 'secondaries') },
+  ].filter((detail) => detail.value);
 
   return (
-    <div className={`grid grid-cols-1 gap-4 ${layout === 'grid' ? 'lg:grid-cols-3' : ''}`}>
-      <SectionCard title="Character overview" variant="card" className="lg:col-span-1">
-        <div className="space-y-2">
-          {profileDetails.length > 0 ? (
-            profileDetails.map((detail) => (
-              <OverviewRow key={detail.label} label={detail.label} value={detail.value} />
-            ))
-          ) : (
-            <p className="text-2xs text-zinc-400 italic">Additional profile details unavailable.</p>
-          )}
-          <div className="my-3 h-px bg-white/5" />
-          <OverviewRow label="Equipped item level" value={formatNumber(equippedItemLevel)} />
-          <OverviewRow label="Average item level" value={formatNumber(averageItemLevel)} />
-        </div>
-      </SectionCard>
-
-      <SectionCard title="Activity" variant="card" className="lg:col-span-1">
-        <div className="space-y-2">
-          <OverviewRow
-            label="Mythic+ score"
-            value={mythicSummary?.score?.toLocaleString() || 'Unavailable'}
-          />
-          <OverviewRow
-            label="Highest key"
-            value={mythicSummary?.bestLevel ? `+${mythicSummary.bestLevel}` : 'Unavailable'}
-          />
-          <OverviewRow
-            label="Top dungeon"
-            value={mythicSummary?.bestDungeonName || 'Unavailable'}
-          />
-          <OverviewRow label="Weekly vault" value={weeklyVault} />
-          <div className="my-3 h-px bg-white/5" />
-          <OverviewRow
-            label={raidSummary?.expansionLabel || 'Current-season raid'}
-            value={raidProgress}
-          />
-          {raidSummary ? (
-            <OverviewRow label="Raid kills this week" value={String(raidSummary.weeklyBossKills)} />
-          ) : null}
-        </div>
-      </SectionCard>
-
-      <SectionCard title="Professions" variant="card" className="lg:col-span-1">
-        <div className="space-y-2">
-          {primaryProfessions.map((profession) => (
-            <OverviewRow
-              key={`primary-${profession.name}`}
-              label={`Primary · ${profession.name}`}
-              value={professionValue(profession)}
-            />
+    <>
+      <PanelSection title="This season">
+        <DetailRow label="Mythic+ score" value={mythicPlus.score?.toLocaleString() || 'None yet'} />
+        <DetailRow
+          label="Highest key"
+          value={
+            mythicPlus.bestLevel
+              ? `+${mythicPlus.bestLevel} ${mythicPlus.bestDungeonName ?? ''}`.trim()
+              : 'None yet'
+          }
+        />
+        <DetailRow label="Raid progress" value={formatRaidTopProgress(raidProgress)} />
+        <DetailRow
+          label="Vault this week"
+          value={`${vaultSlotsOpen} of ${vaultSlotsTotal} slots`}
+        />
+      </PanelSection>
+      {details.length > 0 && (
+        <PanelSection title="Character">
+          {details.map((detail) => (
+            <DetailRow key={detail.label} label={detail.label} value={detail.value} />
           ))}
-          {secondaryProfessions.map((profession) => (
-            <OverviewRow
-              key={`secondary-${profession.name}`}
-              label={`Secondary · ${profession.name}`}
-              value={professionValue(profession)}
-            />
-          ))}
-          {primaryProfessions.length === 0 && secondaryProfessions.length === 0 ? (
-            <p className="text-2xs text-zinc-400 italic">Profession data unavailable.</p>
-          ) : null}
-        </div>
-      </SectionCard>
-    </div>
+        </PanelSection>
+      )}
+    </>
   );
 }

@@ -1,17 +1,23 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { getWarcraftLogsGuideUrl, normalizeEncounterName } from '../lib/warcraft-logs-guides';
-import type { MythicPlusPayload, RaidEncountersPayload } from '../lib/character-domain-types';
 import type { WarcraftLogsBossRanking, WarcraftLogsData } from '../lib/api';
 import {
-  getWeeklyResetStartMs,
-  parseRaidProgressionData,
+  getRaidTopProgress,
   RAID_DIFFICULTIES as DIFFICULTIES,
-  raidAcronym,
+  type CharacterRaidBossProgress,
+  type CharacterRaidProgression,
+  type RaidDifficultyKey as DifficultyKey,
 } from '../lib/character-panel-utils';
-import type { RaidDifficultyKey as DifficultyKey } from '../lib/character-panel-utils';
-import VaultTrack, { useVaultTrackerData } from './shared/VaultTracker';
+import { getInstanceImageSources, instanceImageStyle } from '../lib/instance-artwork';
+import {
+  RAID_DIFFICULTY_FILL,
+  RAID_DIFFICULTY_LABELS,
+  RAID_DIFFICULTY_TEXT,
+} from './shared/raid-difficulty';
+
+export type RaidViewMode = 'overall' | 'weekly';
 
 type RaidParseMode = 'needed' | 'all' | 'custom';
 
@@ -24,12 +30,6 @@ const RAID_PARSE_PREFERENCES_STORAGE_KEY = 'whylowdps_raid_parse_preferences';
 const DEFAULT_RAID_PARSE_PREFERENCES: RaidParsePreferences = {
   mode: 'needed',
   difficulties: [],
-};
-const RAID_DIFFICULTY_LABELS: Record<DifficultyKey, string> = {
-  lfr: 'LFR',
-  normal: 'Normal',
-  heroic: 'Heroic',
-  mythic: 'Mythic',
 };
 const RAID_DIFFICULTY_BADGE_CLASSES: Record<DifficultyKey, string> = {
   lfr: 'border-emerald-300/30 bg-emerald-400/10 text-emerald-200',
@@ -63,42 +63,119 @@ function readRaidParsePreferences(): RaidParsePreferences {
   return { ...DEFAULT_RAID_PARSE_PREFERENCES };
 }
 
-export default function RaidProgressionGrid({
-  mythicPlus,
-  raidEncounters,
-  region,
-  periods,
-  activeRaidInstanceIds,
-  selectedExpansion,
-  selectedRaidName,
-  onActiveRaidNameChange,
-  warcraftLogs,
-  embedded = false,
-}: {
-  mythicPlus?: MythicPlusPayload;
-  raidEncounters: RaidEncountersPayload;
-  region?: string;
-  periods?: Array<Record<string, unknown>>;
-  activeRaidInstanceIds?: number[];
-  selectedExpansion: string;
-  selectedRaidName?: string;
-  onActiveRaidNameChange?: (raidName: string | null) => void;
-  warcraftLogs?: WarcraftLogsData | null;
-  embedded?: boolean;
-}) {
-  const vaultTrackerData = useVaultTrackerData({
-    mythicPlus,
-    raidEncounters,
-    region,
-    periods,
-    activeRaidInstanceIds,
-  });
-  const parsed = useMemo(
-    () => parseRaidProgressionData(raidEncounters, activeRaidInstanceIds),
-    [activeRaidInstanceIds, raidEncounters]
+function RaidArtwork({ raid }: { raid: CharacterRaidProgression }) {
+  const sources = getInstanceImageSources({ id: raid.id ?? 0, name: raid.name });
+  const [sourceIndex, setSourceIndex] = useState(0);
+  const url = sources[sourceIndex];
+  if (!url) return null;
+
+  return (
+    <div className="absolute inset-0 overflow-hidden" aria-hidden="true">
+      <img
+        src={url}
+        alt=""
+        className="h-full w-full object-cover object-[50%_35%]"
+        style={instanceImageStyle(url)}
+        onError={() => setSourceIndex((index) => index + 1)}
+      />
+      <div className="from-surface via-surface/75 to-surface/60 absolute inset-0 bg-gradient-to-r" />
+    </div>
   );
-  const [selectedRaidGroup, setSelectedRaidGroup] = useState<string>('all');
-  const [viewMode, setViewMode] = useState<'overall' | 'weekly'>('overall');
+}
+
+function RaidBanner({
+  raid,
+  isKilled,
+}: {
+  raid: CharacterRaidProgression;
+  isKilled: (boss: CharacterRaidBossProgress, difficulty: DifficultyKey) => boolean;
+}) {
+  const total = raid.bosses.length;
+  const killedOn = (difficulty: DifficultyKey) =>
+    raid.bosses.filter((boss) => isKilled(boss, difficulty)).length;
+  const top = [...DIFFICULTIES].reverse().find((difficulty) => killedOn(difficulty) > 0);
+
+  return (
+    <div className="bg-surface-2 relative isolate grid items-center gap-5 overflow-hidden rounded-lg px-5 py-5 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] md:gap-8">
+      <RaidArtwork key={raid.key} raid={raid} />
+      <div className="relative min-w-0">
+        <h3 className="text-lg font-semibold text-white sm:text-xl">{raid.name}</h3>
+        <p
+          className={`text-2xl leading-tight font-bold tabular-nums sm:text-3xl ${top ? RAID_DIFFICULTY_TEXT[top] : 'text-zinc-300'}`}
+        >
+          {top ? `${killedOn(top)}/${total} ${RAID_DIFFICULTY_LABELS[top]}` : 'No kills'}
+        </p>
+      </div>
+      <dl className="relative space-y-1.5">
+        {DIFFICULTIES.map((difficulty) => {
+          const killed = killedOn(difficulty);
+          const tone = killed > 0 ? 'text-white' : 'text-zinc-300';
+          return (
+            <div
+              key={difficulty}
+              className="grid grid-cols-[5.25rem_minmax(0,1fr)_2.25rem] items-center gap-3 text-xs"
+            >
+              <dt className={tone}>{RAID_DIFFICULTY_LABELS[difficulty]}</dt>
+              <dd className="contents">
+                <span className="flex gap-[3px]" aria-hidden="true">
+                  {raid.bosses.map((boss) => (
+                    <span
+                      key={boss.key}
+                      title={boss.name}
+                      className={`h-2.5 flex-1 rounded-[2px] ${
+                        isKilled(boss, difficulty)
+                          ? RAID_DIFFICULTY_FILL[difficulty]
+                          : 'bg-white/20'
+                      }`}
+                    />
+                  ))}
+                </span>
+                <span className={`text-right font-semibold tabular-nums ${tone}`}>
+                  {killed}/{total}
+                </span>
+              </dd>
+            </div>
+          );
+        })}
+      </dl>
+    </div>
+  );
+}
+
+/** What each raid has left on the hardest difficulty the character has started. */
+export function describeNextBosses(raids: CharacterRaidProgression[]): string[] {
+  const names = new Intl.ListFormat('en', { type: 'conjunction' });
+  return raids.flatMap((raid) => {
+    const top = getRaidTopProgress(raid.bosses);
+    if (!top) return [];
+    const label = RAID_DIFFICULTY_LABELS[top.difficulty];
+    const left = raid.bosses.filter((boss) => boss.byDifficulty[top.difficulty].kills === 0);
+    if (left.length > 0) {
+      const shown = left.slice(0, 3).map((boss) => boss.name);
+      if (left.length > shown.length) shown.push(`${left.length - shown.length} more`);
+      return [
+        `${left.length} ${label} ${left.length === 1 ? 'boss' : 'bosses'} left in ${raid.name}: ${names.format(shown)}.`,
+      ];
+    }
+    const next = DIFFICULTIES[DIFFICULTIES.indexOf(top.difficulty) + 1];
+    return next
+      ? [`${raid.name} is cleared on ${label}. ${RAID_DIFFICULTY_LABELS[next]} is next.`]
+      : [];
+  });
+}
+
+export default function RaidProgressionGrid({
+  raids,
+  viewMode = 'overall',
+  weekStart = 0,
+  warcraftLogs,
+}: {
+  raids: CharacterRaidProgression[];
+  /** `weekly` only counts kills since the last weekly reset. */
+  viewMode?: RaidViewMode;
+  weekStart?: number;
+  warcraftLogs?: WarcraftLogsData | null;
+}) {
   const [parsePreferences, setParsePreferences] = useState<RaidParsePreferences>(
     DEFAULT_RAID_PARSE_PREFERENCES
   );
@@ -121,80 +198,15 @@ export default function RaidProgressionGrid({
     }
   }, [parsePreferences, parsePreferencesLoaded]);
 
-  const visibleRaids = useMemo(() => {
-    if (selectedExpansion === 'all') return parsed.raids;
-    return parsed.raids.filter((raid) => raid.expansionKey === selectedExpansion);
-  }, [parsed.raids, selectedExpansion]);
-
-  const groupOptions = useMemo(() => {
-    const raidCodes = Array.from(
-      new Set(visibleRaids.map((r) => raidAcronym(r.name)).filter(Boolean))
-    );
-    const currentExpansionKey = parsed.expansionOrder[0];
-    const currentExpansion = visibleRaids.find((raid) => raid.expansionKey === currentExpansionKey);
-    const hasCurrentTier =
-      visibleRaids.filter((raid) => raid.expansionKey === currentExpansionKey).length > 1;
-    const currentGroupKey = currentExpansion ? `expansion:${currentExpansionKey}` : null;
-    const options = [
-      'all',
-      ...(hasCurrentTier && currentGroupKey ? [currentGroupKey] : []),
-      ...raidCodes,
-    ].filter((value, index, values) => values.indexOf(value) === index);
-    return options;
-  }, [parsed.expansionOrder, visibleRaids]);
-
-  useEffect(() => {
-    if (selectedRaidGroup === 'all') return;
-    if (!groupOptions.includes(selectedRaidGroup)) {
-      setSelectedRaidGroup('all');
-    }
-  }, [groupOptions, selectedRaidGroup]);
-
-  const groupedRaids = useMemo(() => {
-    if (selectedRaidGroup === 'all') return visibleRaids;
-    if (selectedRaidGroup.startsWith('expansion:')) {
-      return visibleRaids.filter((raid) => `expansion:${raid.expansionKey}` === selectedRaidGroup);
-    }
-    return visibleRaids.filter((raid) => raidAcronym(raid.name) === selectedRaidGroup);
-  }, [visibleRaids, selectedRaidGroup]);
-
-  const weekCutoffTs = getWeeklyResetStartMs(region, new Date(), periods);
-
-  useEffect(() => {
-    if (!onActiveRaidNameChange) return;
-    if (selectedRaidName && selectedRaidName !== 'all') {
-      onActiveRaidNameChange(selectedRaidName);
-      return;
-    }
-    onActiveRaidNameChange(null);
-  }, [onActiveRaidNameChange, selectedRaidName]);
-
-  const groupedRaidsWithViewBosses = useMemo(() => {
-    return groupedRaids.map((raid) => ({ ...raid, bosses: raid.bosses }));
-  }, [groupedRaids]);
-
-  const bossProgressSummary = useMemo(() => {
-    const allBosses = groupedRaidsWithViewBosses.flatMap((raid) => raid.bosses);
-    const totalBosses = allBosses.length;
-    const fullyCleared = allBosses.filter((boss) => {
-      if (viewMode === 'overall') {
-        return DIFFICULTIES.some((diff) => boss.byDifficulty[diff].kills > 0);
-      }
-      return DIFFICULTIES.some((diff) => boss.byDifficulty[diff].lastKillTs >= weekCutoffTs);
-    }).length;
-    return { totalBosses, fullyCleared };
-  }, [groupedRaidsWithViewBosses, viewMode, weekCutoffTs]);
-
-  if (groupedRaidsWithViewBosses.length === 0) {
-    return (
-      <div className="rounded-md border border-white/5 bg-white/[0.02] p-3">
-        <p className="text-2xs text-zinc-400 italic">
-          No per-boss raid progression available yet.
-        </p>
-      </div>
-    );
+  const raidsWithBosses = raids.filter((raid) => raid.bosses.length > 0);
+  if (raidsWithBosses.length === 0) {
+    return <p className="text-sm text-zinc-300">No boss kills recorded for these raids.</p>;
   }
 
+  const isKilled = (boss: CharacterRaidBossProgress, difficulty: DifficultyKey) =>
+    viewMode === 'overall'
+      ? boss.byDifficulty[difficulty].kills > 0
+      : boss.byDifficulty[difficulty].lastKillTs >= weekStart;
   const hasWarcraftLogs = (warcraftLogs?.boss_rankings.length ?? 0) > 0;
   const parseFilterButtonClass = (active: boolean) =>
     `rounded px-2 py-1 text-2xs font-semibold transition-colors ${
@@ -202,225 +214,161 @@ export default function RaidProgressionGrid({
     }`;
 
   return (
-    <div className={embedded ? 'space-y-3' : 'space-y-4'}>
-      <div className="space-y-2">
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-1 rounded-md border border-white/10 bg-black/20 p-1">
-            <button
-              type="button"
-              onClick={() => setViewMode('overall')}
-              className={parseFilterButtonClass(viewMode === 'overall')}
-            >
-              Overall
-            </button>
-            <button
-              type="button"
-              onClick={() => setViewMode('weekly')}
-              className={parseFilterButtonClass(viewMode === 'weekly')}
-            >
-              Weekly kills
-            </button>
-          </div>
-          <select
-            aria-label="Raid group"
-            value={selectedRaidGroup}
-            onChange={(e) => setSelectedRaidGroup(e.target.value)}
-            className="field-sm w-full sm:w-[180px]"
-            style={{ colorScheme: 'dark' }}
+    <div className="space-y-8">
+      {hasWarcraftLogs ? (
+        <div
+          className="flex flex-wrap items-center gap-1"
+          role="group"
+          aria-label="Warcraft Logs parse difficulty filter"
+        >
+          <span className="pr-1.5 text-xs font-medium text-zinc-400">Parses</span>
+          <button
+            type="button"
+            aria-pressed={parsePreferences.mode === 'needed'}
+            title="Show parses for difficulties where this character has killed the boss"
+            onClick={() => setParsePreferences({ mode: 'needed', difficulties: [] })}
+            className={parseFilterButtonClass(parsePreferences.mode === 'needed')}
           >
-            {groupOptions.map((group) => (
-              <option key={group} value={group}>
-                {group === 'all'
-                  ? 'All raid groups'
-                  : group.startsWith('expansion:')
-                    ? visibleRaids.find((raid) => `expansion:${raid.expansionKey}` === group)
-                        ?.expansionLabel || group
-                    : group}
-              </option>
-            ))}
-          </select>
-        </div>
-        {hasWarcraftLogs ? (
-          <div
-            className="flex flex-wrap items-center gap-1 rounded-md border border-white/10 bg-black/20 p-1"
-            role="group"
-            aria-label="Warcraft Logs parse difficulty filter"
+            Needed difficulties
+          </button>
+          <button
+            type="button"
+            aria-pressed={parsePreferences.mode === 'all'}
+            title="Show parses for every available raid difficulty"
+            onClick={() => setParsePreferences({ mode: 'all', difficulties: [] })}
+            className={parseFilterButtonClass(parsePreferences.mode === 'all')}
           >
-            <span className="px-1.5 text-2xs font-bold text-zinc-400">
-              Parses
-            </span>
+            All difficulties
+          </button>
+          {DIFFICULTIES.map((difficulty) => (
             <button
+              key={difficulty}
               type="button"
-              aria-pressed={parsePreferences.mode === 'needed'}
-              title="Show parses for difficulties where this character has killed the boss"
-              onClick={() => setParsePreferences({ mode: 'needed', difficulties: [] })}
-              className={parseFilterButtonClass(parsePreferences.mode === 'needed')}
-            >
-              Needed difficulties
-            </button>
-            <button
-              type="button"
-              aria-pressed={parsePreferences.mode === 'all'}
-              title="Show parses for every available raid difficulty"
-              onClick={() => setParsePreferences({ mode: 'all', difficulties: [] })}
-              className={parseFilterButtonClass(parsePreferences.mode === 'all')}
-            >
-              All difficulties
-            </button>
-            {DIFFICULTIES.map((difficulty) => (
-              <button
-                key={difficulty}
-                type="button"
-                aria-pressed={
-                  parsePreferences.mode === 'custom' &&
-                  parsePreferences.difficulties.includes(difficulty)
-                }
-                title={`Show ${RAID_DIFFICULTY_LABELS[difficulty]} parses`}
-                onClick={() =>
-                  setParsePreferences((previous) => {
-                    const selected =
-                      previous.mode === 'custom' ? previous.difficulties : ([] as DifficultyKey[]);
-                    if (selected.includes(difficulty)) {
-                      if (selected.length === 1) return previous;
-                      return {
-                        mode: 'custom',
-                        difficulties: selected.filter((item) => item !== difficulty),
-                      };
-                    }
+              aria-pressed={
+                parsePreferences.mode === 'custom' &&
+                parsePreferences.difficulties.includes(difficulty)
+              }
+              title={`Show ${RAID_DIFFICULTY_LABELS[difficulty]} parses`}
+              onClick={() =>
+                setParsePreferences((previous) => {
+                  const selected =
+                    previous.mode === 'custom' ? previous.difficulties : ([] as DifficultyKey[]);
+                  if (selected.includes(difficulty)) {
+                    if (selected.length === 1) return previous;
                     return {
                       mode: 'custom',
-                      difficulties: [...selected, difficulty],
+                      difficulties: selected.filter((item) => item !== difficulty),
                     };
-                  })
-                }
-                className={parseFilterButtonClass(
-                  parsePreferences.mode === 'custom' &&
-                    parsePreferences.difficulties.includes(difficulty)
-                )}
-              >
-                {RAID_DIFFICULTY_LABELS[difficulty]}
-              </button>
-            ))}
-            <span className="basis-full px-1 text-2xs text-zinc-400">
-              Needed follows this character&apos;s cleared difficulty for each boss.
-            </span>
-          </div>
-        ) : null}
-      </div>
-
-      <div className={embedded ? 'space-y-3' : 'rounded-md border border-white/5 bg-white/[0.02] p-3'}>
-        <div className={embedded ? 'mb-3' : 'mb-3 rounded-md border border-white/10 bg-black/20 p-3'}>
-          <VaultTrack kind="raid" data={vaultTrackerData} />
+                  }
+                  return {
+                    mode: 'custom',
+                    difficulties: [...selected, difficulty],
+                  };
+                })
+              }
+              className={parseFilterButtonClass(
+                parsePreferences.mode === 'custom' &&
+                  parsePreferences.difficulties.includes(difficulty)
+              )}
+            >
+              {RAID_DIFFICULTY_LABELS[difficulty]}
+            </button>
+          ))}
         </div>
-        <p className="mb-2 text-2xs font-bold text-zinc-400">
-          Bosses by raid
-        </p>
-        <div className="mb-2 flex items-center justify-between text-2xs text-zinc-400">
-          <span>{`${bossProgressSummary.fullyCleared}/${bossProgressSummary.totalBosses} fully cleared`}</span>
-          <span className="tabular-nums text-zinc-300">{`${bossProgressSummary.totalBosses} total`}</span>
-        </div>
-        <div className="mb-2 grid grid-cols-[minmax(240px,1fr)_repeat(4,36px)_60px] items-center gap-2 border-b border-white/10 pb-1 text-2xs font-bold text-zinc-400">
-          <span>Boss</span>
-          <span className="text-center">LFR</span>
-          <span className="text-center">N</span>
-          <span className="text-center">H</span>
-          <span className="text-center">M</span>
-          <span className="text-right">Kills</span>
-        </div>
-        <div className="space-y-4">
-          {groupedRaidsWithViewBosses.map((raid) => (
-            <div key={raid.key} className="space-y-2">
-              <div className="rounded-md border border-white/10 bg-black/25 px-2.5 py-1 text-2xs font-bold text-zinc-300">
-                {raid.name}
-              </div>
+      ) : null}
+      {raidsWithBosses.map((raid) => (
+        <section key={raid.key} aria-label={raid.name}>
+          <RaidBanner raid={raid} isKilled={isKilled} />
+          <table className="mt-3 w-full text-left text-sm">
+            <thead className="text-xs text-zinc-400">
+              <tr>
+                <th scope="col" className="w-1/2 pb-2 font-medium">
+                  Boss
+                </th>
+                <th scope="col" colSpan={2} className="pb-2 font-medium">
+                  {viewMode === 'weekly' ? 'Best kill this week' : 'Best kill'}
+                </th>
+                <th scope="col" className="w-14 pb-2 text-right font-medium">
+                  Kills
+                </th>
+              </tr>
+            </thead>
+            <tbody>
               {raid.bosses.map((boss) => {
-                const totalKills = DIFFICULTIES.reduce(
-                  (sum, diff) => sum + boss.byDifficulty[diff].kills,
-                  0
-                );
-                const weeklyKills = DIFFICULTIES.reduce(
-                  (sum, diff) => sum + (boss.byDifficulty[diff].lastKillTs >= weekCutoffTs ? 1 : 0),
-                  0
-                );
+                const killedDifficulties = DIFFICULTIES.filter((diff) => isKilled(boss, diff));
+                const best = killedDifficulties.at(-1);
+                const kills =
+                  viewMode === 'weekly'
+                    ? killedDifficulties.length
+                    : DIFFICULTIES.reduce((sum, diff) => sum + boss.byDifficulty[diff].kills, 0);
                 const guideUrl = getWarcraftLogsGuideUrl(boss.name);
-                const warcraftLogsRankings = findWarcraftLogsBossRanking(
-                  boss.name,
-                  warcraftLogs?.boss_rankings ?? []
-                );
                 const requestedParseDifficulties =
                   parsePreferences.mode === 'all'
                     ? DIFFICULTIES
                     : parsePreferences.mode === 'custom'
                       ? parsePreferences.difficulties
                       : DIFFICULTIES.filter((diff) => boss.byDifficulty[diff].kills > 0);
-                const visibleWarcraftLogsRankings = warcraftLogsRankings.filter(
+                const visibleWarcraftLogsRankings = findWarcraftLogsBossRanking(
+                  boss.name,
+                  warcraftLogs?.boss_rankings ?? []
+                ).filter(
                   (ranking) =>
                     ranking.difficulty !== null &&
                     ranking.difficulty !== undefined &&
                     requestedParseDifficulties.includes(ranking.difficulty)
                 );
-                const dotClass = (active: boolean, diff: DifficultyKey) => {
-                  if (!active) return 'bg-zinc-700/60 ring-white/10';
-                  if (diff === 'mythic') return 'bg-violet-400 ring-violet-300/60';
-                  if (diff === 'heroic') return 'bg-amber-400 ring-amber-300/60';
-                  if (diff === 'normal') return 'bg-sky-400 ring-sky-300/60';
-                  return 'bg-emerald-400 ring-emerald-300/60';
-                };
                 return (
-                  <div
+                  <tr
                     key={boss.key}
-                    className="rounded-md border border-white/10 bg-black/20 px-3 py-2"
+                    className="border-border border-t align-middle hover:bg-white/[0.03]"
                   >
-                    <div className="grid grid-cols-[minmax(240px,1fr)_repeat(4,36px)_60px] items-center gap-2">
-                      <div className="min-w-0">
-                        <div className="flex min-w-0 items-center gap-2">
-                          <p className="truncate text-sm font-semibold text-zinc-100">
-                            {boss.name}
-                          </p>
-                          {guideUrl ? (
-                            <a
-                              href={guideUrl}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="text-gold hover:text-gold/80 shrink-0 text-xs font-semibold"
-                              aria-label={`Warcraft Logs guide for ${boss.name}`}
-                            >
-                              Guide
-                            </a>
-                          ) : null}
-                        </div>
-                        {visibleWarcraftLogsRankings.map((ranking, index) => (
-                          <WarcraftLogsBossParse
-                            key={`${boss.key}-${ranking.difficulty ?? 'unknown'}-${index}`}
-                            ranking={ranking}
-                          />
-                        ))}
-                      </div>
-                      {DIFFICULTIES.map((diff) => {
-                        const killed =
-                          viewMode === 'overall'
-                            ? boss.byDifficulty[diff].kills > 0
-                            : boss.byDifficulty[diff].lastKillTs >= weekCutoffTs;
-                        return (
-                          <span key={`${boss.key}-${diff}`} className="flex justify-center">
+                    <th scope="row" className="py-2.5 pr-3 font-medium text-white">
+                      {boss.name}
+                      {guideUrl ? (
+                        <a
+                          href={guideUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="text-gold ml-2 text-xs font-semibold hover:underline"
+                          aria-label={`Warcraft Logs guide for ${boss.name}`}
+                        >
+                          Guide
+                        </a>
+                      ) : null}
+                      {visibleWarcraftLogsRankings.map((ranking, index) => (
+                        <WarcraftLogsBossParse
+                          key={`${boss.key}-${ranking.difficulty ?? 'unknown'}-${index}`}
+                          ranking={ranking}
+                        />
+                      ))}
+                    </th>
+                    <td className="hidden w-[8.5rem] py-2.5 sm:table-cell">
+                      <span className="flex gap-1">
+                        {DIFFICULTIES.map((diff) => {
+                          const killed = killedDifficulties.includes(diff);
+                          return (
                             <span
-                              className={`h-3 w-3 rounded-full ring-1 ${dotClass(killed, diff)}`}
-                              title={killed ? `${diff} cleared` : `${diff} not cleared`}
+                              key={diff}
+                              title={`${RAID_DIFFICULTY_LABELS[diff]}: ${killed ? 'killed' : 'not killed'}`}
+                              className={`h-2.5 w-7 rounded-[2px] ${killed ? RAID_DIFFICULTY_FILL[diff] : 'bg-white/10'}`}
                             />
-                          </span>
-                        );
-                      })}
-                      <span className="justify-self-end rounded border border-white/10 bg-black/30 px-1.5 py-0.5 text-2xs font-bold text-zinc-300">
-                        {viewMode === 'weekly' ? weeklyKills : totalKills}x
+                          );
+                        })}
                       </span>
-                    </div>
-                  </div>
+                    </td>
+                    <td
+                      className={`w-28 py-2.5 font-semibold ${best ? RAID_DIFFICULTY_TEXT[best] : 'text-zinc-400'}`}
+                    >
+                      {best ? RAID_DIFFICULTY_LABELS[best] : 'None'}
+                    </td>
+                    <td className="py-2.5 text-right text-zinc-300 tabular-nums">{kills}</td>
+                  </tr>
                 );
               })}
-            </div>
-          ))}
-        </div>
-      </div>
+            </tbody>
+          </table>
+        </section>
+      ))}
     </div>
   );
 }
@@ -456,14 +404,14 @@ function WarcraftLogsBossParse({ ranking }: { ranking: WarcraftLogsBossRanking }
 
   return (
     <p
-      className="mt-1 flex flex-wrap items-center gap-1.5 text-2xs text-zinc-300"
+      className="text-2xs mt-1 flex flex-wrap items-center gap-1.5 text-zinc-300"
       aria-label={`Warcraft Logs ${difficultyLabel} parses for ${ranking.encounter_name}`}
     >
-      <span className="rounded bg-sky-400/15 px-1.5 py-0.5 text-2xs font-bold tracking-wide text-sky-200">
+      <span className="text-2xs rounded bg-sky-400/15 px-1.5 py-0.5 font-bold tracking-wide text-sky-200">
         WCL
       </span>
       <span
-        className={`rounded border px-1.5 py-0.5 text-2xs font-bold tracking-wide ${difficultyBadgeClass}`}
+        className={`text-2xs rounded border px-1.5 py-0.5 font-bold tracking-wide ${difficultyBadgeClass}`}
       >
         {difficultyLabel}
       </span>

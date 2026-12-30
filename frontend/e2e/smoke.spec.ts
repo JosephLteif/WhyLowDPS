@@ -277,14 +277,13 @@ test('mythic overview lists season dungeon bests on desktop and mobile', async (
     await page.setViewportSize(viewport);
     await page.goto('/character/us/Illidan/Alice?tab=mythic');
     await dismissOptionalPrompts(page);
-    const section = page.getByRole('region', { name: 'Season dungeon bests' });
+    const section = page.getByRole('region', { name: 'Best run in each dungeon' });
     await expect(section.getByRole('row')).toHaveCount(9);
     await expect(section.getByRole('row', { name: /Altar of Fangs/ })).toContainText('+10');
     await expect(section.getByRole('row', { name: /Den of Nalorakk/ })).toContainText('+8');
     await expect(section.getByRole('row', { name: /Murder Row/ })).toHaveText(
       /Murder Row\s*0\s*0\s*-/
     );
-    await expect(page.getByText('Completed runs counted:')).toContainText('1');
     const bounds = await section.boundingBox();
     expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(viewport.width);
     expect(await section.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(
@@ -379,7 +378,7 @@ test('character vault reveals weekly activity on hover', async ({ page }) => {
   await page.goto('/character/us/Illidan/Alice?tab=vault');
   await dismissOptionalPrompts(page);
 
-  await expect(page.getByText('Overall Vault Progress', { exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /of 6 slots open/ })).toBeVisible();
   const mythicActivities = page.locator('[data-vault-activity="mythic"]');
   const raidActivities = page.locator('[data-vault-activity="raid"]');
   const mythicActivity = mythicActivities.first();

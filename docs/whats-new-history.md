@@ -8,6 +8,18 @@ Add new work under the `Unreleased` section. Stable bump and `promote-dev` relea
 
 ### Improvements
 
+#### A redesigned character page
+
+The character page is easier to read, with fewer boxes and clearer titles. Each tab now shows its key number, such as your item level, raid progress, Mythic+ score or open vault slots.
+
+- Raiding shows how far you are in each raid on every difficulty, your best kill of each boss and what is left. You can now look back at older raids too, newest expansion first.
+- Mythic+ lists your weakest dungeon first. Times are green when in time and red when over time.
+- Vault shows three equal slots per row, like the Great Vault, and the quickest way to open the next one.
+
+#### Talent trees that fit your screen
+
+The whole talent tree now fits in the window for every class, with larger icons. Talents you did not pick lose their colour, and only talents with several ranks show a number.
+
 #### A clearer website and setup guide
 
 The website, README and setup guide now match the current app.

@@ -9,12 +9,12 @@ describe('StatsCard', () => {
     render(
       <StatsCard statistics={{ versatility: 429, versatility_damage_done_bonus: 7.9444447 }} />
     );
-    expect(row('Versatility')).toHaveTextContent(/^Versatility429 \(7\.94%\)$/);
+    expect(row('Versatility')).toHaveTextContent(/^Versatility4297\.94%$/);
   });
 
   it('shows only the Versatility rating when the bonus is missing', () => {
     render(<StatsCard statistics={{ versatility: 429 }} />);
-    expect(row('Versatility')).toHaveTextContent(/^Versatility429$/);
+    expect(row('Versatility')).toHaveTextContent(/^Versatility429-$/);
   });
 
   it('shows the main stat the character uses, by name', () => {

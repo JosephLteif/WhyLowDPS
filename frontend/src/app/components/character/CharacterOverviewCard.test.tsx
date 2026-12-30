@@ -2,120 +2,58 @@ import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import CharacterOverviewCard from './CharacterOverviewCard';
 
-const baseProps = {
-  region: 'us',
-  periods: undefined,
-  activeRaidInstanceIds: undefined,
-};
+const row = (label: string) => screen.getByText(label).parentElement!;
 
 describe('CharacterOverviewCard', () => {
-  it('renders profile, activity, raid, and profession summaries', () => {
+  it('shows the season and character details', () => {
     render(
       <CharacterOverviewCard
-        {...baseProps}
         profile={{
-          active_spec: { name: 'Frost' },
-          faction: { name: 'Alliance' },
           guild: { name: 'Chill Squad' },
           achievement_points: 12345,
           equipped_item_level: 720,
-          average_item_level: 718,
+          average_item_level: 723,
         }}
-        activeSpecName="Frost"
         professions={{
-          primaries: [{ profession: { name: 'Alchemy' }, skill_points: 80, max_skill_points: 100 }],
+          primaries: [
+            { profession: { name: 'Alchemy' }, skill_points: 80, max_skill_points: 100 },
+            { profession: { name: 'Herbalism' } },
+          ],
           secondaries: [{ profession: { name: 'Cooking' }, skill_points: 75 }],
         }}
-        mythicPlus={{
-          current_mythic_rating: { rating: 1450 },
-          current_period: {
-            best_runs: [
-              {
-                keystone_level: 10,
-                dungeon: { name: 'Halls of Valor' },
-                completed_timestamp: Date.now(),
-              },
-              {
-                keystone_level: 8,
-                dungeon: { name: 'Halls of Valor' },
-                completed_timestamp: Date.now() - 1,
-              },
-              {
-                keystone_level: 7,
-                dungeon: { name: 'Ara-Kara' },
-                completed_timestamp: Date.now() - 2,
-              },
-              {
-                keystone_level: 5,
-                dungeon: { name: 'City of Threads' },
-                completed_timestamp: Date.now() - 3,
-              },
-            ],
-          },
-        }}
-        raidEncounters={{
-          expansions: [
-            {
-              expansion: { name: 'Current Season' },
-              instances: [
-                {
-                  id: 100,
-                  name: 'The Current Raid',
-                  modes: [
-                    {
-                      difficulty: { type: 'NORMAL' },
-                      progress: {
-                        encounters_defeated: 2,
-                        encounters: [
-                          {
-                            id: 1,
-                            name: 'First Boss',
-                            completed_count: 1,
-                            last_kill_timestamp: Math.floor(Date.now() / 1000),
-                          },
-                          { id: 2, name: 'Second Boss', completed_count: 1 },
-                          { id: 3, name: 'Final Boss', completed_count: 0 },
-                        ],
-                      },
-                    },
-                  ],
-                },
-              ],
-            },
-          ],
-        }}
+        mythicPlus={{ score: 1450, bestLevel: 10, bestDungeonName: 'Halls of Valor' }}
+        raidProgress={{ difficulty: 'heroic', killed: 7, total: 9 }}
+        vaultSlotsOpen={2}
+        vaultSlotsTotal={6}
       />
     );
 
-    expect(screen.getByText('Frost')).toBeInTheDocument();
-    expect(screen.getByText('Alliance')).toBeInTheDocument();
-    expect(screen.getByText('Chill Squad')).toBeInTheDocument();
-    expect(screen.getByText('12,345')).toBeInTheDocument();
-    expect(screen.getByText('720')).toBeInTheDocument();
-    expect(screen.getByText('1,450')).toBeInTheDocument();
-    expect(screen.getByText('+10')).toBeInTheDocument();
-    expect(screen.getByText('Halls of Valor')).toBeInTheDocument();
-    expect(screen.getByText('4 runs · 2/3 slots')).toBeInTheDocument();
-    expect(screen.getByText('2/3 bosses cleared')).toBeInTheDocument();
-    expect(screen.getByText('Primary · Alchemy')).toBeInTheDocument();
-    expect(screen.getByText('80/100')).toBeInTheDocument();
+    expect(row('Mythic+ score')).toHaveTextContent('1,450');
+    expect(row('Highest key')).toHaveTextContent('+10 Halls of Valor');
+    expect(row('Raid progress')).toHaveTextContent('7 of 9 Heroic');
+    expect(row('Vault this week')).toHaveTextContent('2 of 6 slots');
+    expect(row('Guild')).toHaveTextContent('Chill Squad');
+    expect(row('Average item level')).toHaveTextContent('723');
+    expect(row('Achievement points')).toHaveTextContent('12,345');
+    expect(row('Professions')).toHaveTextContent('Alchemy 80/100, Herbalism');
+    expect(row('Secondary professions')).toHaveTextContent('Cooking 75');
   });
 
-  it('labels missing optional data as unavailable without fabricated zeroes', () => {
+  it('leaves out details Blizzard does not send', () => {
     render(
       <CharacterOverviewCard
-        {...baseProps}
         profile={{ equipped_item_level: null, average_item_level: null, achievement_points: null }}
-        activeSpecName={null}
         professions={null}
-        mythicPlus={null}
-        raidEncounters={null}
+        mythicPlus={{ score: null, bestLevel: null, bestDungeonName: null }}
+        raidProgress={null}
+        vaultSlotsOpen={0}
+        vaultSlotsTotal={6}
       />
     );
 
-    expect(screen.getByText('Additional profile details unavailable.')).toBeInTheDocument();
-    expect(screen.getByText('Profession data unavailable.')).toBeInTheDocument();
-    expect(screen.getAllByText('Unavailable').length).toBeGreaterThan(4);
-    expect(screen.queryByText('0')).not.toBeInTheDocument();
+    expect(row('Mythic+ score')).toHaveTextContent('None yet');
+    expect(row('Raid progress')).toHaveTextContent('No kills yet');
+    expect(screen.queryByText('Character')).not.toBeInTheDocument();
+    expect(screen.queryByText('Unavailable')).not.toBeInTheDocument();
   });
 });

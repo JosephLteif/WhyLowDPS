@@ -1,81 +1,95 @@
 import type { getMythicDungeonBests } from '../../lib/character-panel-utils';
 
+type DungeonBest = ReturnType<typeof getMythicDungeonBests>[number];
+
+/** Lowest rating first, with dungeons that have no run at the top. */
+export function sortByRoomToImprove(dungeons: DungeonBest[]): DungeonBest[] {
+  const rank = ({ score, level }: DungeonBest) => score ?? (level ? Infinity : -1);
+  return [...dungeons].sort((a, b) => {
+    const left = rank(a);
+    const right = rank(b);
+    return left === right ? 0 : left - right;
+  });
+}
+
+export function runTimeClass(timed: boolean | null): string {
+  if (timed === null) return 'text-zinc-300';
+  return timed ? 'text-emerald-400' : 'text-red-400';
+}
+
+export function runTimeTitle(timed: boolean | null): string | undefined {
+  if (timed === null) return undefined;
+  return timed ? 'In time' : 'Over time';
+}
+
 export default function MythicDungeonBests({
   dungeons,
   seasonLoaded,
 }: {
-  dungeons: ReturnType<typeof getMythicDungeonBests>;
+  dungeons: DungeonBest[];
   seasonLoaded: boolean;
 }) {
+  if (dungeons.length === 0) {
+    return <p className="text-sm text-zinc-300">No dungeon runs yet.</p>;
+  }
+
   return (
-    <section aria-label="Season dungeon bests" className="min-w-0">
-      <h4 className="text-xs font-bold text-zinc-400">Season dungeon bests</h4>
-      <p className="text-2xs mt-1 mb-3 text-zinc-400">
-        {seasonLoaded
-          ? 'Highest completed key per dungeon this season. Fastest run breaks ties.'
-          : 'Season records unavailable. Showing available runs.'}
-      </p>
-      {dungeons.length ? (
-        <table className="w-full table-fixed text-left text-xs">
-          <thead className="text-2xs text-zinc-400">
-            <tr>
-              <th scope="col" className="pb-2 font-medium">
-                Dungeon
-              </th>
-              <th scope="col" className="w-12 pb-2 text-right font-medium sm:w-16">
-                Key
-              </th>
-              <th scope="col" className="w-14 pb-2 text-right font-medium sm:w-20">
-                Rating
-              </th>
-              <th scope="col" className="w-16 pb-2 text-right font-medium sm:w-24">
-                Best time
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {dungeons.map((dungeon) => (
-              <tr key={dungeon.dungeon} className="border-t border-white/5 odd:bg-white/[0.02]">
-                <th scope="row" className="py-2 pr-2 pl-2 font-medium text-zinc-200">
-                  <div className="flex items-center gap-2">
-                    {dungeon.imageUrl && (
-                      <img
-                        src={dungeon.imageUrl}
-                        alt=""
-                        className="hidden h-8 w-8 shrink-0 rounded object-cover sm:block"
-                      />
-                    )}
-                    <span className="min-w-0 break-words">{dungeon.dungeon}</span>
-                  </div>
-                </th>
-                <td className="py-2 text-right font-bold text-zinc-100 tabular-nums">
-                  {dungeon.level ? `+${dungeon.level}` : seasonLoaded ? '0' : '-'}
-                </td>
-                <td className="text-gold py-2 text-right tabular-nums">
-                  {dungeon.score ?? (seasonLoaded && !dungeon.level ? '0' : '-')}
-                </td>
-                <td
-                  className={`py-2 text-right tabular-nums ${dungeon.timed === true ? 'text-emerald-300' : dungeon.timed === false ? 'text-amber-300' : 'text-zinc-400'}`}
-                >
-                  <span
-                    title={
-                      dungeon.timed === true
-                        ? 'Timed'
-                        : dungeon.timed === false
-                          ? 'Over time'
-                          : undefined
-                    }
-                  >
-                    {dungeon.duration}
-                  </span>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      ) : (
-        <p className="text-xs text-zinc-400">No dungeon runs available.</p>
+    <section aria-label="Best run in each dungeon" className="min-w-0">
+      {!seasonLoaded && (
+        <p className="mb-3 text-xs text-zinc-400">
+          Season records are not available right now, so this only shows recent runs.
+        </p>
       )}
+      <table className="w-full table-fixed text-left text-sm tabular-nums">
+        <thead className="text-xs text-zinc-400">
+          <tr>
+            <th scope="col" className="pb-2 font-medium sm:w-2/5">
+              Dungeon
+            </th>
+            <th scope="col" className="w-12 pb-2 text-right font-medium sm:w-1/5">
+              Key
+            </th>
+            <th scope="col" className="w-16 pb-2 text-right font-medium sm:w-1/5">
+              Rating
+            </th>
+            <th scope="col" className="w-16 pb-2 text-right font-medium sm:w-1/5">
+              Time
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {sortByRoomToImprove(dungeons).map((dungeon) => (
+            <tr key={dungeon.dungeon} className="border-border border-t hover:bg-white/[0.03]">
+              <th scope="row" className="py-2.5 pr-2 font-medium text-white">
+                <div className="flex items-center gap-3">
+                  {dungeon.imageUrl && (
+                    <img
+                      src={dungeon.imageUrl}
+                      alt=""
+                      className="hidden h-8 w-8 shrink-0 rounded object-cover sm:block"
+                    />
+                  )}
+                  <span className="min-w-0 break-words">{dungeon.dungeon}</span>
+                </div>
+              </th>
+              <td className="py-2.5 text-right text-base font-semibold text-white">
+                {dungeon.level ? `+${dungeon.level}` : seasonLoaded ? '0' : '-'}
+              </td>
+              <td className="py-2.5 text-right text-zinc-200">
+                {dungeon.score ?? (seasonLoaded && !dungeon.level ? '0' : '-')}
+              </td>
+              <td className={`py-2.5 text-right font-semibold ${runTimeClass(dungeon.timed)}`}>
+                <span title={runTimeTitle(dungeon.timed)}>
+                  {dungeon.duration}
+                  {dungeon.timed !== null && (
+                    <span className="sr-only"> {runTimeTitle(dungeon.timed)}</span>
+                  )}
+                </span>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
     </section>
   );
 }

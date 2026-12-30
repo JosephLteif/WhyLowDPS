@@ -845,6 +845,32 @@ export function isLikelyCurrentExpansionLabel(value: unknown): boolean {
   return lower === 'current season' || lower === 'current expansion';
 }
 
+/** Oldest first. Blizzard does not send expansions in release order. */
+const EXPANSION_RELEASE_ORDER = [
+  'classic',
+  'burning-crusade',
+  'the-burning-crusade',
+  'wrath-of-the-lich-king',
+  'cataclysm',
+  'mists-of-pandaria',
+  'warlords-of-draenor',
+  'legion',
+  'battle-for-azeroth',
+  'shadowlands',
+  'dragonflight',
+  'the-war-within',
+  'war-within',
+  'midnight',
+  'the-last-titan',
+  'last-titan',
+];
+
+/** Expansions this app does not know yet are treated as the newest. */
+function expansionReleaseRank(key: string): number {
+  const index = EXPANSION_RELEASE_ORDER.indexOf(key);
+  return index === -1 ? EXPANSION_RELEASE_ORDER.length : index;
+}
+
 export type CharacterRaidExpansionOption = {
   key: string;
   label: string;
@@ -870,7 +896,9 @@ export function getRaidExpansionOptions(
 
   return [
     { key: 'all', label: 'All expansions' },
-    ...Array.from(options.entries()).map(([key, label]) => ({ key, label })),
+    ...Array.from(options.entries())
+      .map(([key, label]) => ({ key, label }))
+      .sort((a, b) => expansionReleaseRank(b.key) - expansionReleaseRank(a.key)),
   ];
 }
 
@@ -1197,6 +1225,8 @@ export type CharacterRaidBossProgress = {
 
 export type CharacterRaidProgression = {
   key: string;
+  /** Blizzard's journal instance id. */
+  id: number | null;
   name: string;
   expansionKey: string;
   expansionLabel: string;
@@ -1300,6 +1330,7 @@ export function parseRaidProgressionData(
       if (!raids.has(raidKey)) {
         raids.set(raidKey, {
           key: raidKey,
+          id: parseRaidNumber(instance?.instance?.id ?? instance?.id) || null,
           name: raidName,
           expansionKey,
           expansionLabel,
@@ -1400,12 +1431,30 @@ export function parseRaidProgressionData(
   return {
     raids: Array.from(raids.values()).sort((a, b) => b.lastKillTs - a.lastKillTs),
     totalsByExpansion,
-    expansionOrder,
+    expansionOrder: expansionOrder.sort(
+      (a, b) => expansionReleaseRank(a) - expansionReleaseRank(b)
+    ),
   };
+}
+
+export type RaidTopProgress = {
+  difficulty: RaidDifficultyKey;
+  killed: number;
+  total: number;
+};
+
+/** Progress on the hardest difficulty with at least one kill. */
+export function getRaidTopProgress(bosses: CharacterRaidBossProgress[]): RaidTopProgress | null {
+  for (const difficulty of [...RAID_DIFFICULTIES].reverse()) {
+    const killed = bosses.filter((boss) => boss.byDifficulty[difficulty].kills > 0).length;
+    if (killed > 0) return { difficulty, killed, total: bosses.length };
+  }
+  return null;
 }
 
 export type CharacterRaidOverview = {
   expansionLabel: string;
+  topProgress: RaidTopProgress | null;
   clearedBosses: number;
   totalBosses: number;
   weeklyBossKills: number;
@@ -1434,6 +1483,7 @@ export function summarizeCurrentRaidProgress(
   const weekStart = getWeeklyResetStartMs(region, new Date(), periods);
   return {
     expansionLabel: currentRaids[0]?.expansionLabel || 'Current expansion',
+    topProgress: getRaidTopProgress(bosses),
     clearedBosses: bosses.filter((boss) =>
       RAID_DIFFICULTIES.some((difficulty) => boss.byDifficulty[difficulty].kills > 0)
     ).length,

@@ -1,3 +1,4 @@
+import type { CSSProperties } from 'react';
 import { API_URL } from './api';
 import { wowInstances } from './wow-season-content';
 import type { Instance } from '../drop-finder/types';
@@ -9,7 +10,23 @@ const FALLBACK_INSTANCE_IMAGES: Record<string, string> = {
     'https://bnetcmsus-a.akamaihd.net/cms/blog_header/7t/7TRTKV368HRY1785353626933.jpg',
   'the venomous abyss':
     'https://bnetcmsus-a.akamaihd.net/cms/content_entry_media/SSA6NR4LD1VX1785170429186.png',
+  'khaz algar':
+    'https://www.raidbots.com/static/images/EncounterJournal/orig/ui-ej-lorebg-khazalgar.png',
+  'dragon isles':
+    'https://www.raidbots.com/static/images/EncounterJournal/orig/ui-ej-lorebg-dragonislescontinent.png',
 };
+
+/** Journal lore art has a painted frame and empty space on the right, so zoom in past both. */
+const LORE_ART_STYLE: CSSProperties = {
+  objectPosition: '50% 26%',
+  transform: 'scale(1.68)',
+  transformOrigin: '21.7% 50%',
+};
+
+/** The parent element must hide overflow. */
+export function instanceImageStyle(url: string): CSSProperties | undefined {
+  return url.includes('/ui-ej-lorebg-') ? LORE_ART_STYLE : undefined;
+}
 
 function normalizeName(value: string): string {
   return value.trim().toLocaleLowerCase();

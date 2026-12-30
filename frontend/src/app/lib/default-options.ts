@@ -93,15 +93,15 @@ export const APP_DEFAULTS_REGISTRY = {
   },
   'dropfinder.upgradeMode': {
     key: 'dropfinder.upgradeMode',
-    label: 'Upgrade Simulation Mode',
-    description: 'Default upgrade simulation mode in Drop Finder.',
+    label: 'Item level to sim',
+    description: 'Sim drops as they drop, fully upgraded, or both.',
     group: 'Drop Finder',
     type: 'select',
     defaultValue: 'current',
     options: [
-      { value: 'current', label: 'Current only' },
-      { value: 'highest', label: 'Highest only' },
-      { value: 'both', label: 'Current + Highest' },
+      { value: 'current', label: 'As dropped' },
+      { value: 'highest', label: 'Fully upgraded' },
+      { value: 'both', label: 'Both' },
     ],
   },
   'fight.fightStyle': {

@@ -30,9 +30,17 @@ The format is based on Keep a Changelog and this project uses semantic versionin
 - Updated the Windows system library used for saved credentials and SimC installs, and removed an unused 7z library.
 - Updated the app updater. It checks the signature again right before installing, and no longer uses a zip library with
   known security flaws.
+- Drop Finder now shows the item level to sim as three buttons with the real item levels, instead of a menu. Settings
+  has the same buttons.
+- Selected raids and dungeons in Drop Finder now have a solid outline and a check mark, and their names stay readable on
+  any picture.
+- The difficulty buttons in Drop Finder are now all the same size, and the wishlist star no longer crowds the item level.
 
 ### Fixed
 
+- Fixed the missing pictures for Khaz Algar and Dragon Isles on the Raids page.
+- Fixed a thin gap at the edge of the "All" tile in Drop Finder.
+- Item names in Drop Finder are no longer links. The Wowhead link and tooltip are on the icon.
 - Fixed the damage breakdown showing only a tick for each part of an ability. Each part now has a bar sized as its
   share of the ability, and names are easier to read.
 - Buff and ability names in results can now be selected. The Wowhead link and tooltip are on the icon.

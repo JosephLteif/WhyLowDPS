@@ -1,92 +1,94 @@
-import { useRef, useState } from 'react';
-import { ChevronDown } from 'lucide-react';
-import { useDismissOnOutside } from '../lib/useDismissOnOutside';
+import { useId, type ReactNode } from 'react';
 
 export type UpgradeSimulationMode = 'current' | 'highest' | 'both';
 
-export const UPGRADE_SIMULATION_MODE_OPTIONS: Array<{
-  value: UpgradeSimulationMode;
+export interface SimLevel {
+  /** Track and step, such as "Hero 1/6". */
   label: string;
-  desc: string;
-}> = [
-  {
-    value: 'current',
-    label: 'Current only',
-    desc: 'Sim drops at the selected difficulty level only.',
-  },
-  {
-    value: 'highest',
-    label: 'Highest only',
-    desc: 'Sim drops at the max level of the selected track.',
-  },
-  {
-    value: 'both',
-    label: 'Current + Highest',
-    desc: 'Sim both current and max-track versions together.',
-  },
-];
+  ilvl: string;
+}
 
 export default function UpgradeSimulationModeSelector({
   value,
   onChange,
-  showDescription = true,
+  current,
+  highest,
+  currentLabel = 'As dropped',
+  legend = 'Item level to sim',
+  action,
 }: {
   value: UpgradeSimulationMode;
   onChange: (value: UpgradeSimulationMode) => void;
-  showDescription?: boolean;
+  /** Left out where no drop is picked yet, such as in Settings. */
+  current?: SimLevel;
+  highest?: SimLevel;
+  currentLabel?: string;
+  legend?: ReactNode;
+  action?: ReactNode;
 }) {
-  const [open, setOpen] = useState(false);
-  const rootRef = useRef<HTMLDivElement | null>(null);
-  const activeMode = UPGRADE_SIMULATION_MODE_OPTIONS.find((mode) => mode.value === value);
-  const activeLabel = activeMode?.label ?? 'Current only';
-  const activeDescription = activeMode?.desc ?? '';
-
-  useDismissOnOutside(rootRef, open, () => setOpen(false));
+  const id = useId();
+  const options = [
+    {
+      value: 'current',
+      label: currentLabel,
+      ilvl: current?.ilvl,
+      detail: current?.label ?? 'The level the item drops at',
+    },
+    {
+      value: 'highest',
+      label: 'Fully upgraded',
+      ilvl: highest?.ilvl,
+      detail: highest?.label ?? 'The top level of its upgrade track',
+    },
+    {
+      value: 'both',
+      label: 'Both',
+      ilvl: current && highest ? `${current.ilvl} and ${highest.ilvl}` : undefined,
+      detail: 'Sims each item twice',
+    },
+  ] as const;
 
   return (
-    <div className="space-y-1.5">
-      <div ref={rootRef} className="relative">
-        <button
-          type="button"
-          onClick={() => setOpen(!open)}
-          className="input-field flex w-full items-center justify-between text-base font-medium"
-        >
-          <span>{activeLabel}</span>
-          <ChevronDown
-            className={`h-4 w-4 text-zinc-300 transition-transform duration-150 ${open ? 'rotate-180' : ''}`}
-            strokeWidth={2}
-          />
-        </button>
-        {open && (
-          <div className="absolute z-50 mt-1 max-h-72 w-full overflow-y-auto overflow-x-hidden rounded-lg border border-border bg-surface-2 py-1 shadow-lg shadow-black/40">
-            {UPGRADE_SIMULATION_MODE_OPTIONS.map((mode) => (
-              <button
-                key={mode.value}
-                type="button"
-                onMouseDown={() => {
-                  onChange(mode.value);
-                  setOpen(false);
-                }}
-                className={`flex w-full flex-col px-3.5 py-2 text-left transition-colors ${
-                  mode.value === value
-                    ? 'bg-gold/[0.08] text-gold'
-                    : 'text-zinc-200 hover:bg-white/[0.04] hover:text-white'
-                }`}
-              >
-                <span className="text-base">{mode.label}</span>
+    <fieldset className="relative">
+      <legend className="label-text">{legend}</legend>
+      {action && <div className="absolute top-0 right-0">{action}</div>}
+      <div className="grid gap-2 sm:grid-cols-3">
+        {options.map((option) => {
+          const active = option.value === value;
+          return (
+            <label
+              key={option.value}
+              className={`has-[:focus-visible]:ring-gold/60 flex cursor-pointer items-center justify-between gap-3 rounded-lg border px-3.5 py-2.5 transition-colors has-[:focus-visible]:ring-2 ${
+                active
+                  ? 'border-gold/40 bg-gold/[0.08]'
+                  : 'border-border bg-surface-2 hover:border-zinc-600'
+              }`}
+            >
+              <input
+                type="radio"
+                name={id}
+                value={option.value}
+                checked={active}
+                onChange={() => onChange(option.value)}
+                className="sr-only"
+              />
+              <span className="min-w-0">
                 <span
-                  className={`mt-0.5 text-xs ${
-                    mode.value === value ? 'text-gold/90' : 'text-zinc-300'
-                  }`}
+                  className={`block text-base leading-tight font-semibold ${active ? 'text-gold' : 'text-zinc-100'}`}
                 >
-                  {mode.desc}
+                  {option.label}
                 </span>
-              </button>
-            ))}
-          </div>
-        )}
+                <span className="mt-0.5 block text-xs text-zinc-300">{option.detail}</span>
+              </span>
+              {option.ilvl && (
+                <span className="shrink-0 text-sm font-semibold text-zinc-100 tabular-nums">
+                  ilvl {option.ilvl}
+                </span>
+              )}
+            </label>
+          );
+        })}
       </div>
-      {showDescription && activeDescription && <p className="text-xs text-zinc-300">{activeDescription}</p>}
-    </div>
+    </fieldset>
   );
 }

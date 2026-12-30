@@ -12,6 +12,9 @@ import { useAuth } from './AuthContext';
 import ConsumableSelect, { buildQualityMaxByFamily } from './shared/ConsumableSelect';
 import RaidBuffGrid from './shared/RaidBuffGrid';
 import ToggleOptionCard from './shared/ToggleOptionCard';
+import UpgradeSimulationModeSelector, {
+  type UpgradeSimulationMode,
+} from '../drop-finder/UpgradeSimulationModeSelector';
 import {
   buildCharacterDefaultsKey,
   clearCharacterDefaultOption,
@@ -432,33 +435,24 @@ export default function DefaultOptionsSettingsCard() {
             <p className="text-[14px] text-zinc-300">Configure default behavior for Drop Finder options.</p>
           </div>
 
-          <div className="grid gap-4 lg:grid-cols-3">
-            <div className="space-y-2">
-              <div className="flex items-center justify-between gap-2">
-                <label className="label-text">
-                  {optionTitle('dropfinder.upgradeMode', 'Upgrade Simulation Mode')}
-                </label>
-                {scope === 'character' && !isInherited('dropfinder.upgradeMode') && (
-                  <button
-                    type="button"
-                    onClick={() => clearCharacterOverride('dropfinder.upgradeMode')}
-                    className="text-2xs font-semibold text-gold hover:text-gold/80"
-                  >
-                    Use Global
-                  </button>
-                )}
-              </div>
-              <select
-                value={defaults['dropfinder.upgradeMode']}
-                onChange={(e) => updateDefault('dropfinder.upgradeMode', e.target.value)}
-                className="input-field w-full"
-              >
-                <option value="current">Current only</option>
-                <option value="highest">Highest only</option>
-                <option value="both">Current + Highest</option>
-              </select>
-            </div>
+          <UpgradeSimulationModeSelector
+            value={defaults['dropfinder.upgradeMode'] as UpgradeSimulationMode}
+            onChange={(mode) => updateDefault('dropfinder.upgradeMode', mode)}
+            legend={optionTitle('dropfinder.upgradeMode', 'Item level to sim')}
+            action={
+              scope === 'character' && !isInherited('dropfinder.upgradeMode') ? (
+                <button
+                  type="button"
+                  onClick={() => clearCharacterOverride('dropfinder.upgradeMode')}
+                  className="text-2xs font-semibold text-gold hover:text-gold/80"
+                >
+                  Use Global
+                </button>
+              ) : null
+            }
+          />
 
+          <div className="grid gap-4 border-t border-border pt-4 lg:grid-cols-2">
             {(
               [
                 [

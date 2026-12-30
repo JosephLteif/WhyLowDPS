@@ -1,5 +1,6 @@
-import { useState } from 'react';
-import { getInstanceImageSources } from '../lib/instance-artwork';
+import { Check } from 'lucide-react';
+import { useState, type ReactNode } from 'react';
+import { getInstanceImageSources, instanceImageStyle } from '../lib/instance-artwork';
 import type { Instance } from './types';
 
 interface DungeonGridProps {
@@ -27,6 +28,7 @@ function ImageLayer({ sources }: { sources: string[] }) {
       alt=""
       loading="lazy"
       decoding="async"
+      style={instanceImageStyle(src)}
       onError={() => {
         setSourceIndex((index) => index + 1);
       }}
@@ -40,10 +42,57 @@ function MissingImageFallback() {
     <div className="absolute inset-0 flex items-center justify-center bg-black p-3">
       <img
         src="/wow-logo.png"
-        alt="WoW"
+        alt=""
         className="h-[72%] max-h-36 w-[72%] max-w-36 -translate-y-2 object-contain opacity-95"
       />
     </div>
+  );
+}
+
+function Tile({
+  label,
+  selected,
+  onClick,
+  children,
+}: {
+  label: string;
+  selected: boolean;
+  onClick: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      aria-pressed={selected}
+      onClick={onClick}
+      className="group focus-visible:ring-gold/60 focus-visible:ring-offset-bg relative flex aspect-[16/9] items-end rounded-lg focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none"
+    >
+      {/* When selected, sits just inside the outline so no picture shows past its corners. */}
+      <div
+        className={`absolute overflow-hidden bg-black ${
+          selected ? 'inset-px rounded-[7px]' : 'inset-0 rounded-lg'
+        }`}
+      >
+        <MissingImageFallback />
+        {/* Runs 1px past the tile, so uneven widths never leave a gap at the edge. */}
+        <div className={`absolute ${selected ? '-inset-0.5' : '-inset-px'}`}>{children}</div>
+        <div className="absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-black/85 to-transparent" />
+      </div>
+      <div
+        aria-hidden
+        className={`pointer-events-none absolute inset-0 rounded-lg transition-colors duration-150 ${
+          selected ? 'border-gold border-2' : 'group-hover:border-gold/50 border border-white/15'
+        }`}
+      />
+      {selected && (
+        <span className="bg-gold absolute top-2.5 right-2.5 flex h-6 w-6 items-center justify-center rounded-full text-black shadow-md">
+          <Check className="h-3.5 w-3.5" strokeWidth={3.5} aria-hidden />
+        </span>
+      )}
+      <p className="relative w-full px-3 pt-1 pb-3 text-base leading-snug font-bold text-white drop-shadow-[0_1px_3px_rgba(0,0,0,0.8)]">
+        {label}
+      </p>
+    </button>
   );
 }
 
@@ -74,76 +123,42 @@ export default function DungeonGrid({
       data-tour="drop-finder-selection"
       className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4"
     >
-      {/* "All" tile */}
-      <button
+      <Tile
+        label={allLabel}
+        selected={isAllActive}
         onClick={() => {
           if (multi) onToggleAll?.();
           else onChange?.(allKey);
         }}
-        className={`group relative flex aspect-[16/9] items-end overflow-hidden rounded-lg border transition-all duration-150 ${
-          isAllActive
-            ? 'border-gold/60 ring-gold/30 shadow-[0_0_12px_rgba(200,153,42,0.14)] ring-1'
-            : 'border-border hover:border-gold/20'
-        }`}
       >
-        <div className="absolute inset-0 bg-black" />
-        <MissingImageFallback />
-        <div
-          className="absolute inset-0 grid"
-          style={{
-            gridTemplateColumns: `repeat(${Math.max(allTileImages.length, 1)}, minmax(0, 1fr))`,
+        {allTileImages.map(({ inst, sources }, index) => (
+          <div
+            key={inst.id}
+            className="absolute inset-y-0 overflow-hidden"
+            style={{
+              left: `${(index * 100) / allTileImages.length}%`,
+              // Overlap slightly so rounding never leaves a gap between slices.
+              width: `calc(${100 / allTileImages.length}% + 2px)`,
+            }}
+          >
+            <ImageLayer sources={sources} />
+          </div>
+        ))}
+      </Tile>
+
+      {instances.map((inst) => (
+        <Tile
+          key={inst.id}
+          label={inst.name}
+          selected={isTileActive(String(inst.id))}
+          onClick={() => {
+            if (multi) onToggleValue?.(String(inst.id));
+            else onChange?.(String(inst.id));
           }}
         >
-          {allTileImages.map(({ inst, sources }) => (
-            <div key={inst.id} className="relative h-full w-full overflow-hidden">
-              <ImageLayer sources={sources} />
-            </div>
-          ))}
-        </div>
-        <div className="relative w-full px-3 pt-1 pb-3">
-          <p
-            className={`text-base leading-snug font-bold drop-shadow-[0_1px_3px_rgba(0,0,0,0.8)] ${isAllActive ? 'text-gold' : 'text-white'}`}
-          >
-            {allLabel}
-          </p>
-        </div>
-      </button>
-
-      {/* Individual dungeon tiles */}
-      {instances.map((inst) => {
-        const sources = getInstanceImageSources(inst);
-        return (
-          <button
-            key={inst.id}
-            onClick={() => {
-              if (multi) onToggleValue?.(String(inst.id));
-              else onChange?.(String(inst.id));
-            }}
-            className={`group relative flex aspect-[16/9] items-end overflow-hidden rounded-lg border transition-all duration-150 ${
-              isTileActive(String(inst.id))
-                ? 'border-gold/60 ring-gold/30 shadow-[0_0_10px_rgba(200,153,42,0.14)] ring-1'
-                : 'border-border hover:border-gold/20'
-            }`}
-          >
-            <div className="absolute inset-0 bg-black" />
-            <MissingImageFallback />
-            {sources.length > 0 && (
-              <div className="absolute inset-0 overflow-hidden">
-                <ImageLayer sources={sources} />
-              </div>
-            )}
-            <div className="relative w-full px-3 pt-1 pb-3">
-              <p
-                className={`text-base leading-snug font-bold drop-shadow-[0_1px_3px_rgba(0,0,0,0.8)] ${
-                  isTileActive(String(inst.id)) ? 'text-gold' : 'text-white'
-                }`}
-              >
-                {inst.name}
-              </p>
-            </div>
-          </button>
-        );
-      })}
+          <ImageLayer sources={getInstanceImageSources(inst)} />
+        </Tile>
+      ))}
     </div>
   );
 }

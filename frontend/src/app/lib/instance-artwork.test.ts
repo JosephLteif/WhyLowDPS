@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { blizzardZoneArtUrl, getInstanceImageSources } from './instance-artwork';
+import {
+  blizzardZoneArtUrl,
+  getInstanceImageSources,
+  instanceImageStyle,
+} from './instance-artwork';
 import { wowInstances } from './wow-season-content';
 
 describe('instance artwork', () => {
@@ -22,6 +26,18 @@ describe('instance artwork', () => {
     for (const instance of known) {
       expect(blizzardZoneArtUrl(instance.name)).toBe(instance.imageUrl);
     }
+  });
+
+  it.each(['Khaz Algar', 'Dragon Isles'])('crops the framed lore art used for %s', (name) => {
+    const loreArt = getInstanceImageSources({ id: 1278, name }).find((url) =>
+      url.includes('/ui-ej-lorebg-')
+    );
+    expect(loreArt).toBeDefined();
+    expect(instanceImageStyle(loreArt!)?.transform).toBe('scale(1.68)');
+  });
+
+  it('leaves other art uncropped', () => {
+    expect(instanceImageStyle(blizzardZoneArtUrl('Sporefall'))).toBeUndefined();
   });
 
   it('gives the combined "All" tiles no art of their own', () => {

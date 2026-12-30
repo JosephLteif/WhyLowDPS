@@ -51,11 +51,23 @@ The loot browser has fewer boxes and keeps older expansions together. The Wishli
 
 The Windows library behind saved credentials and SimC installs is up to date, and an unused library is gone.
 
+#### Clearer choices in Drop Finder
+
+You can see which raids and dungeons are selected, and which item level you are about to sim.
+
+- Choose items as dropped, fully upgraded, or both. Each choice shows its item level.
+- Selected raids and dungeons have a solid outline and a check mark.
+- Difficulty buttons are all the same size.
+
 #### Safer app updates
 
 The updater now checks an update's signature a second time, right before installing it.
 
 ### Bug fixes
+
+#### Missing raid pictures
+
+Khaz Algar and Dragon Isles now have a picture on the Raids page.
 
 #### Get app updates on the login screen
 

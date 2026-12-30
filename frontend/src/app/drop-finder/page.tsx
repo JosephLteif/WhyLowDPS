@@ -27,7 +27,6 @@ import { defaultSourceSelection, repairSelection } from './drop-sources';
 import DropSlotList from './DropSlotList';
 import DungeonGrid from './DungeonGrid';
 import UpgradeSimulationModeSelector, {
-  UPGRADE_SIMULATION_MODE_OPTIONS,
   type UpgradeSimulationMode,
 } from './UpgradeSimulationModeSelector';
 import { useDropFinderData } from './useDropFinderData';
@@ -458,6 +457,9 @@ export default function DropFinderPage() {
     if (!currentTrackInfo || upgradeLevelOptions.length === 0) return null;
     return upgradeLevelOptions.reduce((max, opt) => Math.max(max, Number(opt.key)), 0);
   }, [currentTrackInfo, upgradeLevelOptions]);
+
+  const currentSimLevel = upgradeLevelOptions.find((option) => option.key === upgradeLevel);
+  const highestSimLevel = upgradeLevelOptions.find((option) => option.key === highestUpgradeLevel);
 
   const simulationUpgradeLevels = useMemo(() => {
     const levels = new Set<number>();
@@ -1049,7 +1051,7 @@ export default function DropFinderPage() {
         <div data-tour="drop-finder-settings" className="card space-y-4 p-4 sm:p-6">
           <div>
             <label className="label-text">{activeSource ? 'Reward' : 'Difficulty'}</label>
-            <div className="flex flex-wrap gap-2">
+            <div className="grid grid-cols-[repeat(auto-fill,minmax(9rem,1fr))] gap-2">
               {activeDifficulties.map((d) => {
                 const isActive = currentDiffKey === d.key;
                 const trackLevels = d.track ? getTrackLevels(d.track, upgradeTracks) : null;
@@ -1063,6 +1065,8 @@ export default function DropFinderPage() {
                 return (
                   <button
                     key={d.key}
+                    type="button"
+                    aria-pressed={isActive}
                     onClick={() => {
                       if (isRaid) setDifficulty(d.key);
                       else if (activeSource)
@@ -1073,7 +1077,7 @@ export default function DropFinderPage() {
                       else setDungeonDiff(d.key);
                       setUpgradeLevel(Math.max(1, d.level || 1));
                     }}
-                    className={`flex min-w-[5rem] flex-col items-center rounded-lg border px-2.5 py-2.5 text-center transition-all duration-150 sm:min-w-[5.25rem] sm:px-3.5 ${
+                    className={`flex flex-col items-center rounded-lg border px-3 py-3.5 text-center transition-all duration-150 ${
                       isActive && tc
                         ? `${tc.border} ${tc.bg}`
                         : isActive
@@ -1156,30 +1160,18 @@ export default function DropFinderPage() {
 
       {(isRaid || isDungeon) && selectedId && (activeDifficulties.length > 0 || activeSource) && (
         <div className="card p-5">
-          <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
-            <div className={activeSource && !currentTrackInfo ? 'hidden' : 'flex-1'}>
-              <div className="flex min-h-[72px] flex-col justify-center">
-                <div className="min-w-0 flex-1">
-                  <UpgradeSimulationModeSelector
-                    value={upgradeSimulationMode}
-                    onChange={setUpgradeSimulationMode}
-                    showDescription={false}
-                  />
-                </div>
-                <div className="mt-1.5 flex flex-col gap-1 text-xs sm:flex-row sm:items-center sm:justify-between sm:gap-3">
-                  <p className="truncate text-zinc-300">
-                    {
-                      UPGRADE_SIMULATION_MODE_OPTIONS.find(
-                        (mode) => mode.value === upgradeSimulationMode
-                      )?.desc
-                    }
-                  </p>
-                  {currentTrackInfo?.name && (
-                    <p className="text-zinc-300 sm:whitespace-nowrap">{`Track: ${currentTrackInfo.name}`}</p>
-                  )}
-                </div>
-              </div>
+          {currentSimLevel && highestSimLevel && upgradeLevelOptions.length > 1 && (
+            <div className="border-border mb-4 border-b pb-4">
+              <UpgradeSimulationModeSelector
+                value={upgradeSimulationMode}
+                onChange={setUpgradeSimulationMode}
+                current={{ label: currentSimLevel.label, ilvl: currentSimLevel.sublabel }}
+                highest={{ label: highestSimLevel.label, ilvl: highestSimLevel.sublabel }}
+                currentLabel={activeSource ? 'Chosen level' : 'As dropped'}
+              />
             </div>
+          )}
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
             {activeSource?.kind !== 'crafted' && (
               <ToggleOptionCard
                 checked={autoCatalyze}

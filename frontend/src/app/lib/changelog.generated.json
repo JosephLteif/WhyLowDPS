@@ -1,5 +1,5 @@
 {
-  "contentRevision": "Unreleased-bdf9459336f9",
+  "contentRevision": "Unreleased-31d13d7a1f56",
   "releases": [
     {
       "version": "Unreleased",
@@ -60,8 +60,23 @@
         },
         {
           "category": "improvement",
+          "title": "Clearer choices in Drop Finder",
+          "summary": "You can see which raids and dungeons are selected, and which item level you are about to sim.",
+          "items": [
+            "Choose items as dropped, fully upgraded, or both. Each choice shows its item level.",
+            "Selected raids and dungeons have a solid outline and a check mark.",
+            "Difficulty buttons are all the same size."
+          ]
+        },
+        {
+          "category": "improvement",
           "title": "Safer app updates",
           "summary": "The updater now checks an update's signature a second time, right before installing it."
+        },
+        {
+          "category": "fix",
+          "title": "Missing raid pictures",
+          "summary": "Khaz Algar and Dragon Isles now have a picture on the Raids page."
         },
         {
           "category": "fix",

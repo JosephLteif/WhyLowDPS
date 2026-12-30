@@ -11,7 +11,7 @@ import {
 } from '../lib/wow-season-content';
 import { getCurrentRaidInstances, getRaidCatalog } from '../lib/raid-catalog';
 import { pluralize } from '../lib/result-summary';
-import { getInstanceImageSources } from '../lib/instance-artwork';
+import { getInstanceImageSources, instanceImageStyle } from '../lib/instance-artwork';
 import type { Instance } from '../drop-finder/types';
 
 type RaidEncounter = {
@@ -57,15 +57,18 @@ function RaidArtwork({ raid }: { raid: Instance }) {
   const imageUrl = imageSources[sourceIndex];
 
   return imageUrl ? (
-    <img
-      src={imageUrl}
-      alt=""
-      className="h-40 w-full object-cover"
-      loading="lazy"
-      onError={() => {
-        setSourceIndex((index) => index + 1);
-      }}
-    />
+    <div className="h-40 overflow-hidden">
+      <img
+        src={imageUrl}
+        alt=""
+        className="h-full w-full object-cover"
+        style={instanceImageStyle(imageUrl)}
+        loading="lazy"
+        onError={() => {
+          setSourceIndex((index) => index + 1);
+        }}
+      />
+    </div>
   ) : (
     <div className="h-40 bg-zinc-800" aria-hidden="true" />
   );

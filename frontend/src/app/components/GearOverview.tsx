@@ -1,11 +1,10 @@
 'use client';
 
+import WowIcon from './shared/WowIcon';
 import { useEffect, useMemo, useState } from 'react';
-import { useRouter } from 'next/navigation';
 import type { EmbellishmentOption, EnchantInfo, GemInfo, ItemInfo, ItemQuery } from '../lib/useItemInfo';
 import {
   enchantAvailabilityItemKey,
-  getIconUrl,
   getWowheadData,
   getWowheadUrl,
   QUALITY_COLORS,
@@ -18,14 +17,14 @@ import {
 import { API_URL, fetchJson } from '../lib/api';
 import { useWowheadTooltips } from '../lib/useWowheadTooltips';
 import type { Instance } from '../drop-finder/types';
-import { buildSourceTagLinks } from '../lib/source-navigation';
+import { visibleSourceTagLinks } from '../lib/source-navigation';
 import { getItemExtraEffects, useItemExtraEffects } from '../lib/itemExtraEffect';
 import {
   formatUpgradePreviewLabel,
-  labelsEqual,
   normalizeUpgradeLabel,
 } from '../lib/upgrade-preview';
 import GearItemRow from './GearItemRow';
+import ItemFactBadges from './shared/ItemFactBadges';
 import { boostDelta, boostWowheadUrl, findAppliedBoost } from '../lib/itemBoosts';
 import { useItemBoosts } from '../lib/useGameContext';
 import { EMBELLISHMENT_BADGE_CLASS, ITEM_BOOST_BADGE_CLASS } from './shared/itemBadgeClasses';
@@ -116,91 +115,6 @@ function normalizeEmbellishmentName(value?: string | null): string {
     .replace(/[^a-z0-9]/g, '');
 }
 
-function upgradeTierClass(label: string): string {
-  const targetTier = label.split('->').pop()?.trim().toLowerCase() || label.toLowerCase();
-
-  if (targetTier.includes('myth')) {
-    return 'border-orange-400/55 bg-orange-500/15 text-orange-200';
-  }
-  if (targetTier.includes('hero')) {
-    return 'border-teal-400/45 bg-teal-500/12 text-teal-200';
-  }
-  if (targetTier.includes('champion')) {
-    return 'border-emerald-400/45 bg-emerald-500/12 text-emerald-200';
-  }
-  if (targetTier.includes('veteran')) {
-    return 'border-sky-400/45 bg-sky-500/12 text-sky-200';
-  }
-  if (targetTier.includes('adventurer')) {
-    return 'border-lime-400/45 bg-lime-500/12 text-lime-200';
-  }
-  if (targetTier.includes('explorer')) {
-    return 'border-zinc-400/45 bg-zinc-500/12 text-zinc-200';
-  }
-
-  return 'border-teal-400/40 bg-teal-500/10 text-teal-200';
-}
-
-function tierPalette(label: string): { border: string; bg: string; text: string } {
-  const tier = label.trim().toLowerCase();
-  if (tier.includes('myth')) return { border: 'border-orange-400/55', bg: 'bg-orange-500/15', text: 'text-orange-200' };
-  if (tier.includes('hero')) return { border: 'border-sky-400/45', bg: 'bg-sky-500/12', text: 'text-sky-200' };
-  if (tier.includes('champion')) return { border: 'border-emerald-400/45', bg: 'bg-emerald-500/12', text: 'text-emerald-200' };
-  if (tier.includes('veteran')) return { border: 'border-cyan-400/45', bg: 'bg-cyan-500/12', text: 'text-cyan-200' };
-  if (tier.includes('adventurer')) return { border: 'border-lime-400/45', bg: 'bg-lime-500/12', text: 'text-lime-200' };
-  if (tier.includes('explorer')) return { border: 'border-zinc-400/45', bg: 'bg-zinc-500/12', text: 'text-zinc-200' };
-  return { border: 'border-teal-400/40', bg: 'bg-teal-500/10', text: 'text-teal-200' };
-}
-
-function tierColorHex(label: string): string {
-  const tier = label.trim().toLowerCase();
-  if (tier.includes('myth')) return 'rgba(249, 115, 22, 0.35)';
-  if (tier.includes('hero')) return 'rgba(56, 189, 248, 0.32)';
-  if (tier.includes('champion')) return 'rgba(16, 185, 129, 0.32)';
-  if (tier.includes('veteran')) return 'rgba(34, 211, 238, 0.30)';
-  if (tier.includes('adventurer')) return 'rgba(132, 204, 22, 0.30)';
-  if (tier.includes('explorer')) return 'rgba(113, 113, 122, 0.30)';
-  return 'rgba(20, 184, 166, 0.28)';
-}
-
-function splitTierTransition(label: string): { from: string; to: string } | null {
-  const segments = label
-    .split('->')
-    .map((s) => s.trim())
-    .filter(Boolean);
-  const to = segments[segments.length - 1] || '';
-  const from = segments.length > 1 ? segments[segments.length - 2] : '';
-  if (!from || !to || labelsEqual(from, to)) return null;
-  return { from, to };
-}
-
-function tierTransitionClass(label: string): string {
-  const segments = label
-    .split('->')
-    .map((s) => s.trim())
-    .filter(Boolean);
-  const to = segments[segments.length - 1] || '';
-  const from = segments.length > 1 ? segments[segments.length - 2] : '';
-  if (!from || !to || labelsEqual(from, to)) return upgradeTierClass(label);
-  const fromPalette = tierPalette(from);
-  const toPalette = tierPalette(to);
-  const fromKey = from.toLowerCase();
-  const toKey = to.toLowerCase();
-  const gradientByPair: Array<[string, string, string]> = [
-    ['myth', 'hero', 'from-orange-500/15 to-sky-500/12'],
-    ['myth', 'champion', 'from-orange-500/15 to-emerald-500/12'],
-    ['hero', 'champion', 'from-sky-500/12 to-emerald-500/12'],
-    ['champion', 'hero', 'from-emerald-500/12 to-sky-500/12'],
-    ['hero', 'veteran', 'from-sky-500/12 to-cyan-500/12'],
-    ['champion', 'veteran', 'from-emerald-500/12 to-cyan-500/12'],
-    ['veteran', 'adventurer', 'from-cyan-500/12 to-lime-500/12'],
-    ['adventurer', 'explorer', 'from-lime-500/12 to-zinc-500/12'],
-  ];
-  const explicit = gradientByPair.find(([a, b]) => fromKey.includes(a) && toKey.includes(b))?.[2];
-  const fallback = `${fromPalette.bg.replace('bg-', 'from-')} ${toPalette.bg.replace('bg-', 'to-')}`;
-  return `${toPalette.border} ${toPalette.text} bg-gradient-to-r ${explicit || fallback}`;
-}
-
 interface GearOverviewProps {
   gear: Record<string, GearItem>;
   title?: string;
@@ -217,6 +131,8 @@ interface GearOverviewProps {
   fullWidth?: boolean;
   comparisonMode?: 'result' | 'provenance';
   sourceInstances?: Instance[];
+  /** For Mythic+, where any boss can be the source. */
+  hideDungeonBosses?: boolean;
 }
 
 export default function GearOverview({
@@ -235,6 +151,7 @@ export default function GearOverview({
   fullWidth = false,
   comparisonMode = 'provenance',
   sourceInstances,
+  hideDungeonBosses = false,
 }: GearOverviewProps) {
   const [loadedSourceInstances, setLoadedSourceInstances] = useState<Instance[]>([]);
   const effectiveSourceInstances = sourceInstances ?? loadedSourceInstances;
@@ -353,8 +270,8 @@ export default function GearOverview({
                 rel="noopener noreferrer"
                 onClick={(e) => e.preventDefault()}
               >
-                <img
-                  src={getIconUrl(meta.icon)}
+                <WowIcon
+                  icon={meta.icon}
                   alt={meta.name}
                   className="h-5 w-5 rounded-sm border border-gold/30 shadow-sm"
                 />
@@ -430,6 +347,7 @@ export default function GearOverview({
               embellishmentOptionsByItemId={embellishmentOptionsByItemId}
               extraEffectsByKey={extraEffectsByKey}
               sourceInstances={effectiveSourceInstances}
+              hideDungeonBosses={hideDungeonBosses}
             />
           ))}
         </div>
@@ -456,6 +374,7 @@ export default function GearOverview({
                 embellishmentOptionsByItemId={embellishmentOptionsByItemId}
                 extraEffectsByKey={extraEffectsByKey}
                 sourceInstances={effectiveSourceInstances}
+                hideDungeonBosses={hideDungeonBosses}
               />
             ))}
           </div>
@@ -480,6 +399,7 @@ export default function GearOverview({
                 extraEffectsByKey={extraEffectsByKey}
                 reverse
                 sourceInstances={effectiveSourceInstances}
+                hideDungeonBosses={hideDungeonBosses}
               />
             ))}
           </div>
@@ -505,6 +425,7 @@ export default function GearOverview({
                 extraEffectsByKey={extraEffectsByKey}
                 reverse
                 sourceInstances={effectiveSourceInstances}
+                hideDungeonBosses={hideDungeonBosses}
               />
             </div>
             <div className="w-full max-w-md justify-self-start">
@@ -524,6 +445,7 @@ export default function GearOverview({
                 embellishmentOptionsByItemId={embellishmentOptionsByItemId}
                 extraEffectsByKey={extraEffectsByKey}
                 sourceInstances={effectiveSourceInstances}
+                hideDungeonBosses={hideDungeonBosses}
               />
             </div>
           </div>
@@ -550,6 +472,7 @@ export function GearSlotRow({
   extraEffectsByKey,
   reverse = false,
   sourceInstances = [],
+  hideDungeonBosses = false,
 }: {
   slot: string;
   item?: GearItem;
@@ -567,8 +490,8 @@ export function GearSlotRow({
   extraEffectsByKey: Record<string, Array<'Leech' | 'Speed' | 'Avoidance' | 'Indestructible'>>;
   reverse?: boolean;
   sourceInstances?: Instance[];
+  hideDungeonBosses?: boolean;
 }) {
-  const router = useRouter();
   const itemBoosts = useItemBoosts();
   if (!item || item.item_id <= 0) {
     return (
@@ -602,7 +525,7 @@ export function GearSlotRow({
   const equippedUpgradeLabel = normalizeUpgradeLabel(
     equippedItem?.upgrade || equippedInfo?.upgrade
   );
-  const displayedUpgradeLabel = upgradeLabel
+  const trackSteps = upgradeLabel
     ? formatUpgradePreviewLabel({
         upgradeLabel,
         equippedUpgradeLabel,
@@ -612,6 +535,11 @@ export function GearSlotRow({
         boostIlevelDelta: boostDelta(boost),
       })
     : '';
+  // Only an upgrade of the item you wear has a real step before it. For other items the first step
+  // can be a guess from the item levels.
+  const replacesOtherItem =
+    !!equippedItem && Number(equippedItem.item_id) !== Number(item.item_id);
+  const track = replacesOtherItem ? trackSteps.split('->').pop()?.trim() || '' : trackSteps;
   const whData =
     item.item_id > 0
       ? getWowheadData(item.bonus_ids, item.ilevel, item.enchant_id, gemIds)
@@ -624,18 +552,6 @@ export function GearSlotRow({
   const levelChanged =
     Number(equippedItem?.ilevel || 0) > 0 &&
     Number(equippedItem?.ilevel || 0) !== Number(item.ilevel || 0);
-  const ilevelTagText =
-    Number(item.ilevel || 0) > 0
-      ? levelChanged
-        ? `iLvl ${Number(equippedItem?.ilevel || 0)} -> ${Number(item.ilevel || 0)}`
-        : `iLvl ${Number(item.ilevel || 0)}`
-      : '';
-  const ilevelTagClass =
-    levelChanged && Number(item.ilevel || 0) < Number(equippedItem?.ilevel || 0)
-      ? 'bg-red-500/12 border-red-400/45 text-red-200'
-      : levelChanged && Number(item.ilevel || 0) > Number(equippedItem?.ilevel || 0)
-        ? 'bg-emerald-500/12 border-emerald-400/45 text-emerald-200'
-        : 'border-zinc-500/40 bg-zinc-500/10 text-zinc-200';
   const comparisonState: 'upgrade' | 'downgrade' | null = isDowngrade
     ? 'downgrade'
     : isUpgrade
@@ -695,7 +611,10 @@ export function GearSlotRow({
     href?: string;
     wowheadData?: string;
   }> = [];
-  const sourceTags = buildSourceTagLinks(item, sourceInstances);
+  // Items you already wear need no directions.
+  const sourceTags = upgradeState
+    ? visibleSourceTagLinks(item, sourceInstances, hideDungeonBosses)
+    : [];
   for (const gem of gems) {
     details.push({
       text: gem.name,
@@ -793,9 +712,9 @@ export function GearSlotRow({
 
   return (
     <div
-      className={`rounded-lg ${
+      className={`w-fit max-w-full rounded-lg ${reverse ? 'ml-auto' : ''} ${
         upgradeState === 'upgrade'
-          ? 'bg-emerald-500/[0.08] ring-2 ring-inset ring-emerald-400/45'
+          ? 'bg-emerald-500/[0.08] ring-1 ring-inset ring-emerald-400/45'
           : upgradeState === 'downgrade'
             ? 'bg-red-500/[0.08] ring-1 ring-inset ring-red-500/25'
             : ''
@@ -803,60 +722,20 @@ export function GearSlotRow({
     >
       <GearItemRow
         icon={icon}
-        overline={
-          <>
-            {upgradeState === 'upgrade'
-              ? sourceTags.map((tag) => (
-                  <button
-                    key={`${tag.path}:${tag.text}`}
-                    type="button"
-                    onClick={(event) => {
-                      event.stopPropagation();
-                      router.push(tag.path);
-                    }}
-                    className="rounded border border-amber-400/45 bg-amber-500/10 px-2 py-0.5 text-2xs font-semibold leading-none text-amber-200 transition-colors hover:bg-amber-500/20"
-                  >
-                    {tag.text}
-                  </button>
-                ))
-              : null}
-            {ilevelTagText ? (
-              <span
-                className={`rounded border px-2 py-0.5 text-2xs font-semibold leading-none ${ilevelTagClass}`}
-                title={
-                  levelChanged
-                    ? `${slot}: ${Number(equippedItem?.ilevel || 0)} -> ${item.ilevel}`
-                    : undefined
-                }
-              >
-                {ilevelTagText}
-              </span>
-            ) : null}
-            {displayedUpgradeLabel ? (
-              (() => {
-                const split = splitTierTransition(displayedUpgradeLabel);
-                if (!split) {
-                  return (
-                    <span
-                      className={`rounded border px-2 py-0.5 text-2xs font-semibold leading-none ${tierTransitionClass(displayedUpgradeLabel)}`}
-                    >
-                      {displayedUpgradeLabel}
-                    </span>
-                  );
-                }
-                return (
-                  <span
-                    className={`rounded border px-2 py-0.5 text-2xs font-semibold leading-none ${tierPalette(split.to).border} ${tierPalette(split.to).text}`}
-                    style={{
-                      backgroundImage: `linear-gradient(90deg, ${tierColorHex(split.from)} 0%, ${tierColorHex(split.from)} 50%, ${tierColorHex(split.to)} 50%, ${tierColorHex(split.to)} 100%)`,
-                    }}
-                  >
-                    {displayedUpgradeLabel}
-                  </span>
-                );
-              })()
-            ) : null}
-          </>
+        badges={
+          <ItemFactBadges
+            ilevel={Number(item.ilevel || 0)}
+            ilevelChange={
+              levelChanged ? Number(item.ilevel || 0) - Number(equippedItem?.ilevel || 0) : 0
+            }
+            ilevelTooltip={
+              levelChanged ? `${slot}: ${equippedItem?.ilevel} -> ${item.ilevel}` : undefined
+            }
+            track={track}
+            sourceTags={sourceTags}
+            fromVault={!!upgradeState && item.origin === 'vault'}
+            reverse={reverse}
+          />
         }
         name={name}
         nameColor={qc}

@@ -5,6 +5,7 @@ import { ChevronDown } from 'lucide-react';
 import { API_URL, fetchJson } from '../lib/api';
 import { useDismissOnOutside } from '../lib/useDismissOnOutside';
 import { getPresetThreads, SIMULATION_PERFORMANCE_PRESETS } from '../lib/sim-performance';
+import { registerBottomBar } from './shared/NotificationDock';
 
 type SimulationLaunchButtonProps = {
   children: ReactNode;
@@ -76,6 +77,7 @@ export default function SimulationLaunchButton({
 
       {open && (
         <div
+          ref={registerBottomBar}
           role="menu"
           aria-label="Simulation performance overrides"
           className="border-border bg-surface-2 absolute right-0 bottom-full z-50 mb-2 w-[min(18rem,calc(100vw-2rem))] rounded-xl border p-2 shadow-xl"

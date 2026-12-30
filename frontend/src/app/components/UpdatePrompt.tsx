@@ -1,5 +1,6 @@
 'use client';
 
+import { Download } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { isDesktopRuntime } from '../lib/api';
 import { normalizeInvokeError } from '../lib/error-utils';
@@ -19,6 +20,8 @@ import {
   isRemoteNewerForSelectedChannel,
   resolveCurrentVersion,
 } from '../lib/updater-release';
+import NoticeCard from './shared/NoticeCard';
+import { NotificationDockItem } from './shared/NotificationDock';
 import { useNotifications } from './shared/NotificationSystem';
 
 type UpdateState =
@@ -136,6 +139,18 @@ async function listenToSimcRuntimeProgress(
     ) => Promise<() => void>;
   };
   return eventModule.listen(SIMC_RUNTIME_PROGRESS_EVENT, (event) => callback(event.payload || {}));
+}
+
+const downloadIcon = <Download className="h-4 w-4" strokeWidth={2} />;
+const DOWNLOAD_STATES = new Set<string>(['available', 'downloading']);
+
+async function saveWindowLayout() {
+  try {
+    const { invoke } = await import('@tauri-apps/api/core');
+    await invoke('plugin:window-state|save_window_state');
+  } catch {
+    // Only the window size is at stake, so the update goes ahead.
+  }
 }
 
 export default function UpdatePrompt() {
@@ -308,6 +323,8 @@ export default function UpdatePrompt() {
             setState('idle');
             return;
           }
+          // On Windows the installer ends the app before it can save the window itself.
+          await saveWindowLayout();
           let downloaded = 0;
           await update.downloadAndInstall((event: TauriDownloadEvent) => {
             if (event.event === 'Started') {
@@ -864,397 +881,259 @@ export default function UpdatePrompt() {
     };
   }, []);
 
+  const transferDetails = [
+    `${formatTransferSpeed(progress.speedBytesPerSec)}, ${formatEta(progress.etaSeconds)} left`,
+    `${formatBytesDecimal(progress.downloadedBytes)} of ${formatBytesDecimal(progress.totalBytes)}`,
+  ];
+  const isSimcBusy = simcState === 'checking' || simcState === 'downloading';
+  const closeCacheCard = () => {
+    setCacheBackgroundMode(false);
+    setCacheState('idle');
+  };
+
   return (
     <>
-      {isUpdateToastVisible && (
-        <div className="fixed bottom-4 right-4 z-[86] w-80 rounded-lg border border-border bg-surface px-4 py-3 shadow-xl">
-          <div className="flex items-start justify-between gap-3">
-            <div>
-              <p className="text-sm font-semibold text-white">
-                {state === 'error'
-                  ? 'Update Failed'
-                  : state === 'downloaded'
-                    ? 'Update Ready'
-                    : 'App Update'}
-              </p>
-              {details && (
-                <p className="mt-1 text-xs text-zinc-300">
-                  {details.channel
-                    ? `${details.channel[0].toUpperCase()}${details.channel.slice(1)} `
-                    : ''}
-                  version <span className="font-semibold text-gold">{details.version}</span> is
-                  available.
-                </p>
-              )}
-            </div>
-            {state !== 'downloading' && (
-              <button
-                onClick={dismissUpdatePrompt}
-                className="rounded-md px-2 py-1 text-zinc-400 transition-colors hover:bg-surface-2 hover:text-zinc-200"
-                aria-label="Dismiss update prompt"
-              >
-                x
-              </button>
-            )}
-          </div>
-
-          {details?.notes && state === 'available' && (
-            <p className="mt-2 max-h-20 overflow-auto rounded-md border border-border bg-surface-2 p-2 text-xs text-zinc-300">
-              {details.notes}
-            </p>
-          )}
-
-          {state === 'downloading' && (
-            <div className="mt-3 space-y-2">
-              <p className="text-xs text-zinc-300">
-                Downloading update{progressPercent != null ? `... ${progressPercent}%` : '...'}
-              </p>
-              <p className="text-2xs text-zinc-400">
-                Speed: {formatTransferSpeed(progress.speedBytesPerSec)} | ETA:{' '}
-                {formatEta(progress.etaSeconds)}
-              </p>
-              <p className="text-2xs text-zinc-400">
-                {formatBytesDecimal(progress.downloadedBytes)} /{' '}
-                {formatBytesDecimal(progress.totalBytes)}
-              </p>
-              <div className="h-1.5 overflow-hidden rounded-full bg-surface-2">
-                {progressPercent != null ? (
-                  <div
-                    className="h-full bg-gold transition-all duration-200"
-                    style={{ width: `${progressPercent}%` }}
-                  />
-                ) : (
-                  <div className="h-full w-1/3 animate-pulse bg-gold" />
-                )}
-              </div>
-            </div>
-          )}
-
-          {state === 'downloaded' && (
-            <p className="mt-2 text-xs text-emerald-300">
-              Update installed. Restart the app to apply it.
-            </p>
-          )}
-
-          {state === 'handoff' && (
-            <p className="mt-2 text-xs text-emerald-300">
-              Installer launched. Complete setup, then open WhyLowDps again.
-            </p>
-          )}
-
-          {state === 'error' && (
-            <p className="mt-2 text-xs text-red-300">
-              {errorText || 'Could not complete the update. Please try again later.'}
-            </p>
-          )}
-
-          <div className="mt-3 flex justify-end gap-2">
-            {state === 'available' && (
-              <>
-                <button onClick={dismissUpdatePrompt} className="btn-outline px-3 py-1.5 text-xs">
-                  Later
-                </button>
+      <NotificationDockItem kind="prompt" aboveLogin>
+        {isUpdateToastVisible && (
+          <NoticeCard
+            title={
+              state === 'error'
+                ? 'Update failed'
+                : state === 'downloaded'
+                  ? 'Update ready'
+                  : state === 'handoff'
+                    ? 'Installer opened'
+                    : state === 'downloading'
+                      ? 'Downloading update'
+                      : 'App update'
+            }
+            variant={
+              state === 'error'
+                ? 'error'
+                : state === 'downloaded' || state === 'handoff'
+                  ? 'success'
+                  : 'default'
+            }
+            icon={DOWNLOAD_STATES.has(state) ? downloadIcon : undefined}
+            description={
+              state === 'error'
+                ? errorText || 'Could not complete the update. Please try again later.'
+                : state === 'downloaded'
+                  ? 'Restart the app to use the new version.'
+                  : state === 'handoff'
+                    ? 'Finish the setup, then open WhyLowDps again.'
+                    : details && (
+                        <>
+                          {details.channel
+                            ? `${details.channel[0].toUpperCase()}${details.channel.slice(1)} version `
+                            : 'Version '}
+                          <span className="font-semibold text-zinc-200">{details.version}</span>
+                          {state === 'downloading' ? '' : ' is available.'}
+                          {details.notes && state === 'available' && (
+                            <span className="border-border bg-surface-2 mt-2 block max-h-20 overflow-auto rounded-md border p-2 whitespace-pre-line text-zinc-300">
+                              {details.notes}
+                            </span>
+                          )}
+                        </>
+                      )
+            }
+            progress={state === 'downloading' ? (progressPercent ?? null) : undefined}
+            details={state === 'downloading' ? transferDetails : undefined}
+            onDismiss={state === 'downloading' ? undefined : dismissUpdatePrompt}
+            dismissLabel="Dismiss update prompt"
+            actions={
+              state === 'downloading' ? (
                 <button
-                  onClick={() => void startInstallFromDetails(details)}
-                  className="btn-primary px-3 py-1.5 text-xs"
+                  type="button"
+                  onClick={() => {
+                    setBackgroundMode(true);
+                    setDismissed(true);
+                  }}
+                  className="btn-sm"
                 >
-                  Download & Install
+                  Run in background
                 </button>
-              </>
-            )}
+              ) : state === 'available' ? (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => void startInstallFromDetails(details)}
+                    className="btn-sm-accent"
+                  >
+                    Download and install
+                  </button>
+                  <button type="button" onClick={dismissUpdatePrompt} className="btn-sm">
+                    Later
+                  </button>
+                </>
+              ) : state === 'downloaded' ? (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => void handleRestart()}
+                    className="btn-sm-accent"
+                  >
+                    Restart app
+                  </button>
+                  <button type="button" onClick={dismissUpdatePrompt} className="btn-sm">
+                    Later
+                  </button>
+                </>
+              ) : null
+            }
+          />
+        )}
 
-            {state === 'downloading' && (
+        {backgroundMode && state === 'downloading' && (
+          <NoticeCard
+            title="Downloading update"
+            icon={downloadIcon}
+            progress={progressPercent ?? null}
+            details={transferDetails}
+            actions={
               <button
+                type="button"
                 onClick={() => {
-                  setBackgroundMode(true);
-                  setDismissed(true);
+                  setBackgroundMode(false);
+                  setDismissed(false);
                 }}
-                className="btn-outline px-3 py-1.5 text-xs"
+                className="btn-sm"
               >
-                Run in Background
+                Open updater
               </button>
-            )}
+            }
+          />
+        )}
 
-            {state === 'downloaded' && (
+        {backgroundMode && state === 'downloaded' && (
+          <NoticeCard
+            variant="success"
+            title="Update ready"
+            description="Restart the app to use the new version."
+            actions={
               <>
-                <button onClick={dismissUpdatePrompt} className="btn-outline px-3 py-1.5 text-xs">
-                  Later
+                <button
+                  type="button"
+                  onClick={() => void handleRestart()}
+                  className="btn-sm-accent"
+                >
+                  Restart app
                 </button>
                 <button
-                  onClick={() => void handleRestart()}
-                  className="btn-primary px-3 py-1.5 text-xs"
+                  type="button"
+                  onClick={() => {
+                    setBackgroundMode(false);
+                    setDismissed(true);
+                  }}
+                  className="btn-sm"
                 >
-                  Restart App
+                  Later
                 </button>
               </>
-            )}
+            }
+          />
+        )}
 
-            {state === 'handoff' && (
-              <button onClick={dismissUpdatePrompt} className="btn-outline px-3 py-1.5 text-xs">
-                Close
-              </button>
-            )}
-
-            {state === 'error' && (
-              <button onClick={dismissUpdatePrompt} className="btn-outline px-3 py-1.5 text-xs">
-                Close
-              </button>
-            )}
-          </div>
-        </div>
-      )}
-
-      {backgroundMode && state === 'downloading' && (
-        <div className="fixed bottom-4 right-4 z-[85] w-72 rounded-lg border border-border bg-surface px-4 py-3 shadow-xl">
-          <p className="text-sm font-semibold text-white">Downloading update</p>
-          <p className="mt-1 text-xs text-zinc-400">
-            {progressPercent != null ? `${progressPercent}% complete` : 'Running in background...'}
-          </p>
-          <p className="mt-1 text-2xs text-zinc-400">
-            {formatTransferSpeed(progress.speedBytesPerSec)} | ETA {formatEta(progress.etaSeconds)}
-          </p>
-          <p className="mt-1 text-2xs text-zinc-400">
-            {formatBytesDecimal(progress.downloadedBytes)} /{' '}
-            {formatBytesDecimal(progress.totalBytes)}
-          </p>
-          <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-surface-2">
-            {progressPercent != null ? (
-              <div
-                className="h-full bg-gold transition-all duration-200"
-                style={{ width: `${progressPercent}%` }}
-              />
-            ) : (
-              <div className="h-full w-1/3 animate-pulse bg-gold" />
-            )}
-          </div>
-          <button
-            onClick={() => {
+        {backgroundMode && state === 'handoff' && (
+          <NoticeCard
+            variant="success"
+            title="Installer opened"
+            description="Finish the setup, then open WhyLowDps again."
+            onDismiss={() => {
               setBackgroundMode(false);
-              setDismissed(false);
+              setDismissed(true);
             }}
-            className="mt-3 rounded-md border border-white/10 px-3 py-1.5 text-xs text-zinc-200 hover:bg-white/[0.06]"
-          >
-            Open Updater
-          </button>
-        </div>
-      )}
+          />
+        )}
+      </NotificationDockItem>
 
-      {backgroundMode && state === 'downloaded' && (
-        <div className="fixed bottom-4 right-4 z-[85] w-80 rounded-lg border border-emerald-500/20 bg-surface px-4 py-3 shadow-xl">
-          <p className="text-sm font-semibold text-white">Update Ready</p>
-          <p className="mt-1 text-xs text-zinc-300">
-            The update installed in the background. Restart the app to apply it.
-          </p>
-          <div className="mt-3 flex justify-end gap-2">
-            <button
-              onClick={() => {
-                setBackgroundMode(false);
-                setDismissed(true);
-              }}
-              className="rounded-md border border-white/10 px-3 py-1.5 text-xs text-zinc-200 hover:bg-white/[0.06]"
-            >
-              Later
-            </button>
-            <button
-              onClick={() => void handleRestart()}
-              className="btn-primary px-3 py-1.5 text-xs"
-            >
-              Restart App
-            </button>
-          </div>
-        </div>
-      )}
+      <NotificationDockItem kind="prompt">
+        {!simcDismissed && simcState !== 'idle' && (
+          <NoticeCard
+            title={
+              simcState === 'error'
+                ? 'SimC download failed'
+                : simcState === 'downloaded'
+                  ? 'SimC is ready'
+                  : simcState === 'checking'
+                    ? 'Checking SimC'
+                    : 'Downloading SimC'
+            }
+            variant={
+              simcState === 'error' ? 'error' : simcState === 'downloaded' ? 'success' : 'default'
+            }
+            icon={isSimcBusy ? downloadIcon : undefined}
+            description={
+              simcState === 'error'
+                ? simcErrorText || 'Could not update SimC. Please try again later.'
+                : simcDetails ||
+                  (isSimcBusy ? `Preparing the ${simcProgress.channel} version.` : '')
+            }
+            progress={isSimcBusy ? (simcProgressPercent ?? null) : undefined}
+            details={
+              simcState === 'downloading'
+                ? [
+                    `${formatTransferSpeed(simcProgress.speedBytesPerSec)}, ${formatEta(simcProgress.etaSeconds)} left`,
+                    ...(simcProgress.downloadedBytes > 0 || simcProgress.totalBytes
+                      ? [
+                          `${formatBytesDecimal(simcProgress.downloadedBytes)} of ${formatBytesDecimal(simcProgress.totalBytes)}`,
+                        ]
+                      : []),
+                  ]
+                : undefined
+            }
+            onDismiss={isSimcBusy ? undefined : () => setSimcDismissed(true)}
+            dismissLabel="Dismiss SimC runtime prompt"
+            actions={
+              isSimcBusy && (
+                <button type="button" onClick={() => setSimcDismissed(true)} className="btn-sm">
+                  Run in background
+                </button>
+              )
+            }
+          />
+        )}
 
-      {backgroundMode && state === 'handoff' && (
-        <div className="fixed bottom-4 right-4 z-[85] w-80 rounded-lg border border-emerald-500/20 bg-surface px-4 py-3 shadow-xl">
-          <p className="text-sm font-semibold text-white">Installer Launched</p>
-          <p className="mt-1 text-xs text-zinc-300">Finish setup, then reopen WhyLowDps.</p>
-          <div className="mt-3 flex justify-end gap-2">
-            <button
-              onClick={() => {
-                setBackgroundMode(false);
-                setDismissed(true);
-              }}
-              className="rounded-md border border-white/10 px-3 py-1.5 text-xs text-zinc-200 hover:bg-white/[0.06]"
-            >
-              Close
-            </button>
-          </div>
-        </div>
-      )}
+        {cacheBackgroundMode && cacheState === 'downloading' && (
+          <NoticeCard
+            title="Refreshing game data"
+            icon={downloadIcon}
+            description={cacheProgress.details || cacheDetails}
+            progress={cacheProgressPercent ?? null}
+            details={
+              cacheProgress.totalBytes > 0
+                ? [
+                    `${formatBytesDecimal(cacheProgress.downloadedBytes)} of ${formatBytesDecimal(cacheProgress.totalBytes)}${
+                      cacheFileProgressPercent != null ? ` (${cacheFileProgressPercent}%)` : ''
+                    }`,
+                    `${formatTransferSpeed(cacheProgress.speedBytesPerSec)}, ${formatElapsedCompact(cacheProgress.elapsedSeconds)} so far`,
+                  ]
+                : undefined
+            }
+            onDismiss={closeCacheCard}
+          />
+        )}
 
-      {!simcDismissed && simcState !== 'idle' && (
-        <div className="fixed bottom-4 right-4 z-[84] w-80 rounded-lg border border-border bg-surface px-4 py-3 shadow-xl">
-          <div className="flex items-start justify-between gap-3">
-            <div>
-              <p className="text-sm font-semibold text-white">
-                {simcState === 'error'
-                  ? 'SimC Download Failed'
-                  : simcState === 'downloaded'
-                    ? 'SimC Runtime Ready'
-                    : 'SimC Runtime'}
-              </p>
-              <p className="mt-1 text-xs text-zinc-300">
-                {simcDetails || `Preparing ${simcProgress.channel} SimC runtime...`}
-              </p>
-            </div>
-            {simcState !== 'downloading' && simcState !== 'checking' && (
-              <button
-                onClick={() => setSimcDismissed(true)}
-                className="rounded-md px-2 py-1 text-zinc-400 transition-colors hover:bg-surface-2 hover:text-zinc-200"
-                aria-label="Dismiss SimC runtime prompt"
-              >
-                x
-              </button>
-            )}
-          </div>
+        {cacheBackgroundMode && cacheState === 'downloaded' && (
+          <NoticeCard
+            variant="success"
+            title="Game data refreshed"
+            description={cacheDetails}
+            onDismiss={closeCacheCard}
+          />
+        )}
 
-          {(simcState === 'checking' || simcState === 'downloading') && (
-            <div className="mt-3 space-y-2">
-              <p className="text-xs text-zinc-300">
-                {simcState === 'checking'
-                  ? 'Checking runtime...'
-                  : `Downloading runtime${simcProgressPercent != null ? `... ${simcProgressPercent}%` : '...'}`}
-              </p>
-              <p className="text-2xs text-zinc-400">
-                Speed: {formatTransferSpeed(simcProgress.speedBytesPerSec)} | ETA:{' '}
-                {formatEta(simcProgress.etaSeconds)}
-              </p>
-              <p className="text-2xs text-zinc-400">
-                Duration: {formatElapsedCompact(simcProgress.elapsedSeconds)}
-              </p>
-              {simcProgress.downloadedBytes > 0 || simcProgress.totalBytes ? (
-                <p className="text-2xs text-zinc-400">
-                  {formatBytesDecimal(simcProgress.downloadedBytes)} /{' '}
-                  {formatBytesDecimal(simcProgress.totalBytes)}
-                </p>
-              ) : null}
-              <div className="h-1.5 overflow-hidden rounded-full bg-surface-2">
-                {simcProgressPercent != null ? (
-                  <div
-                    className="h-full bg-gold transition-all duration-200"
-                    style={{ width: `${simcProgressPercent}%` }}
-                  />
-                ) : (
-                  <div className="h-full w-1/3 animate-pulse bg-gold" />
-                )}
-              </div>
-            </div>
-          )}
-
-          {simcState === 'downloaded' && (
-            <p className="mt-2 text-xs text-emerald-300">
-              {simcDetails || 'SimC runtime is ready.'}
-            </p>
-          )}
-
-          {simcState === 'error' && (
-            <p className="mt-2 text-xs text-red-300">
-              {simcErrorText || 'Could not update the SimC runtime.'}
-            </p>
-          )}
-
-          <div className="mt-3 flex justify-end">
-            {simcState === 'downloading' || simcState === 'checking' ? (
-              <button
-                onClick={() => setSimcDismissed(true)}
-                className="btn-outline px-3 py-1.5 text-xs"
-              >
-                Run in Background
-              </button>
-            ) : (
-              <button
-                onClick={() => setSimcDismissed(true)}
-                className="btn-outline px-3 py-1.5 text-xs"
-              >
-                Close
-              </button>
-            )}
-          </div>
-        </div>
-      )}
-
-      {cacheBackgroundMode && cacheState === 'downloading' && (
-        <div className="fixed bottom-4 right-4 z-[85] w-72 rounded-lg border border-border bg-surface px-4 py-3 shadow-xl">
-          <p className="text-sm font-semibold text-white">Refreshing game data cache</p>
-          <p className="mt-1 text-xs text-zinc-400">
-            {cacheProgressPercent != null
-              ? `${cacheProgressPercent}% complete`
-              : cacheDetails || 'Running in background...'}
-          </p>
-          {cacheProgress.details && (
-            <p className="mt-1 truncate text-2xs text-zinc-400">{cacheProgress.details}</p>
-          )}
-          {cacheProgress.totalBytes > 0 && (
-            <>
-              <p className="mt-1 text-2xs text-zinc-400">
-                {formatBytesDecimal(cacheProgress.downloadedBytes)} /{' '}
-                {formatBytesDecimal(cacheProgress.totalBytes)}
-                {cacheFileProgressPercent != null ? ` (${cacheFileProgressPercent}%)` : ''}
-              </p>
-              <p className="mt-1 text-2xs text-zinc-400">
-                {formatTransferSpeed(cacheProgress.speedBytesPerSec)} |{' '}
-                {formatElapsedCompact(cacheProgress.elapsedSeconds)}
-              </p>
-            </>
-          )}
-          <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-surface-2">
-            {cacheProgressPercent != null ? (
-              <div
-                className="h-full bg-gold transition-all duration-200"
-                style={{ width: `${cacheProgressPercent}%` }}
-              />
-            ) : (
-              <div className="h-full w-1/3 animate-pulse bg-gold" />
-            )}
-          </div>
-          <button
-            onClick={() => {
-              setCacheBackgroundMode(false);
-              setCacheState('idle');
-            }}
-            className="mt-3 rounded-md border border-white/10 px-3 py-1.5 text-xs text-zinc-200 hover:bg-white/[0.06]"
-          >
-            Dismiss
-          </button>
-        </div>
-      )}
-
-      {cacheBackgroundMode && cacheState === 'downloaded' && (
-        <div className="fixed bottom-4 right-4 z-[85] w-72 rounded-lg border border-emerald-500/20 bg-surface px-4 py-3 shadow-xl">
-          <p className="text-sm font-semibold text-white">Game data cache refreshed</p>
-          <p className="mt-1 text-xs text-zinc-400">
-            {cacheDetails || 'Refresh completed successfully.'}
-          </p>
-          <button
-            onClick={() => {
-              setCacheBackgroundMode(false);
-              setCacheState('idle');
-            }}
-            className="mt-3 rounded-md border border-white/10 px-3 py-1.5 text-xs text-zinc-200 hover:bg-white/[0.06]"
-          >
-            Close
-          </button>
-        </div>
-      )}
-
-      {cacheBackgroundMode && cacheState === 'error' && (
-        <div className="fixed bottom-4 right-4 z-[85] w-72 rounded-lg border border-red-500/20 bg-surface px-4 py-3 shadow-xl">
-          <p className="text-sm font-semibold text-white">Cache refresh failed</p>
-          <p className="mt-1 text-xs text-zinc-400">
-            {cacheErrorText || 'Could not complete the cache refresh.'}
-          </p>
-          <button
-            onClick={() => {
-              setCacheBackgroundMode(false);
-              setCacheState('idle');
-            }}
-            className="mt-3 rounded-md border border-white/10 px-3 py-1.5 text-xs text-zinc-200 hover:bg-white/[0.06]"
-          >
-            Close
-          </button>
-        </div>
-      )}
+        {cacheBackgroundMode && cacheState === 'error' && (
+          <NoticeCard
+            variant="error"
+            title="Game data refresh failed"
+            description={
+              cacheErrorText || 'Could not refresh the game data. Please try again later.'
+            }
+            onDismiss={closeCacheCard}
+          />
+        )}
+      </NotificationDockItem>
     </>
   );
 }

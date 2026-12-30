@@ -15,6 +15,8 @@ import { usePathname, useRouter } from 'next/navigation';
 import { invoke } from '@tauri-apps/api/core';
 import { readinessDataMessage } from '../lib/readiness';
 import BattleNetIcon from './shared/BattleNetIcon';
+import NoticeCard from './shared/NoticeCard';
+import { NotificationDockItem } from './shared/NotificationDock';
 
 const AUTO_RETRY_DELAYS_MS = [2000, 5000, 10000] as const;
 
@@ -34,6 +36,7 @@ function isSyncRefusedError(error: unknown): boolean {
 }
 
 export default function DataGuard({ children }: { children: ReactNode }) {
+  const [degradedDismissed, setDegradedDismissed] = useState(false);
   const [dataStatus, setDataStatus] = useState<any>({ status: 'syncing', progress: '' });
   const [syncError, setSyncError] = useState<string | null>(null);
   const [isReady, setIsReady] = useState(false);
@@ -663,11 +666,15 @@ export default function DataGuard({ children }: { children: ReactNode }) {
   return (
     <>
       {content}
-      {dataStatus?.degraded && !isSettingsPage && !isSharedResultPage && (
-        <div className="mobile-fixed-bottom fixed left-1/2 z-[180] w-[min(92vw,760px)] -translate-x-1/2 rounded-lg border border-amber-400/30 bg-amber-950/90 px-3 py-2 text-xs text-amber-100 shadow-xl backdrop-blur">
-          Using the last validated game-data snapshot. New seasonal data is temporarily degraded;
-          simulations and unrelated browsing remain available.
-        </div>
+      {dataStatus?.degraded && !degradedDismissed && !isSettingsPage && !isSharedResultPage && (
+        <NotificationDockItem kind="prompt" live>
+          <NoticeCard
+            variant="warning"
+            title="Using older game data"
+            description="The newest seasonal data is not available right now. Sims still work."
+            onDismiss={() => setDegradedDismissed(true)}
+          />
+        </NotificationDockItem>
       )}
       {shouldShowMissingFilesPopup && !isSharedResultPage && (
         <div className="fixed inset-0 z-[200] flex items-center justify-center bg-black/80 p-4">

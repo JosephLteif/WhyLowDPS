@@ -74,7 +74,6 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
                 <DataGuard>
                   <SimProvider>
                     <TopHeader />
-                    <UpdatePrompt />
                     <PwaRegistration />
                     <PwaUpdatePrompt />
                     <PwaInstallPrompt />
@@ -95,6 +94,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
                     </MainScrollShell>
                   </SimProvider>
                 </DataGuard>
+                {/* Outside DataGuard so updates are also offered on the login and sync screens. */}
+                <UpdatePrompt />
               </ActiveCharacterProvider>
             </AuthProvider>
           </NotificationProvider>

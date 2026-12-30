@@ -5,6 +5,7 @@ import ErrorAlert from '../components/ErrorAlert';
 import SimulationLaunchButton from '../components/SimulationLaunchButton';
 import { useSimContext } from '../components/SimContext';
 import { useSimSubmit } from '../lib/useSimSubmit';
+import { registerBottomBar } from '../components/shared/NotificationDock';
 
 export default function QuickSimPage() {
   const { simcInput } = useSimContext();
@@ -94,13 +95,13 @@ export default function QuickSimPage() {
             }}
           >
             <div className="pointer-events-auto bg-gradient-to-t from-[#111] via-[#111] to-transparent pt-6">
-              <SimulationLaunchButton
+              <div ref={registerBottomBar}><SimulationLaunchButton
                 onSubmit={handleSubmit}
                 submitting={submitting}
                 disabled={!canSubmit}
               >
                 {submitting ? 'Running...' : buttonLabel('Run Simulation')}
-              </SimulationLaunchButton>
+              </SimulationLaunchButton></div>
             </div>
           </div>
         </div>

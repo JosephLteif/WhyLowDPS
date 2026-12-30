@@ -107,12 +107,12 @@ export default function RaidBuffGrid({ entries, onSelectAll, onClear }: RaidBuff
               onClick={(e) => e.stopPropagation()}
             >
               <img
-                src={`https://wow.zamimg.com/images/wow/icons/small/${spellIcons.get(entry.spellId) || entry.icon}.jpg`}
+                src={`https://wow.zamimg.com/images/wow/icons/large/${spellIcons.get(entry.spellId) || entry.icon}.jpg`}
                 onError={(e) => {
                   const img = e.currentTarget;
                   if (img.dataset.fallbackApplied === '1') return;
                   img.dataset.fallbackApplied = '1';
-                  img.src = `https://wow.zamimg.com/images/wow/icons/small/${entry.icon}.jpg`;
+                  img.src = `https://wow.zamimg.com/images/wow/icons/large/${entry.icon}.jpg`;
                 }}
                 alt=""
                 className="h-[22px] w-[22px] shrink-0 rounded-[4px]"

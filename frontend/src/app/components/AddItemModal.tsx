@@ -5,7 +5,6 @@ import { Check, Minus, Plus, Search, X } from 'lucide-react';
 import { getCurrentRaidInstances } from '../lib/raid-catalog';
 import { API_URL } from '../lib/api';
 import { INVENTORY_TYPE_TO_SLOT } from '../lib/gear-utils';
-import { DEFAULT_TRACK_BADGE_CLASS, TRACK_COLORS } from '../lib/loot-track';
 import { useWowheadTooltips } from '../lib/useWowheadTooltips';
 import { getWowheadData, QUALITY_COLORS } from '../lib/useItemInfo';
 import { wowExpansions, wowMythicPlusDungeons, wowSeasons } from '../lib/wow-season-content';
@@ -229,7 +228,6 @@ function getFixedTracksForCategory(
 }
 
 /** Track colors – mirrors the Drop Finder page to keep the app consistent. */
-const DEFAULT_BADGE = DEFAULT_TRACK_BADGE_CLASS;
 
 function isWorldBossInstance(inst: { name?: string; type?: string }): boolean {
   const name = String(inst.name || '').toLowerCase();
@@ -1243,7 +1241,7 @@ export default function AddItemModal({
                         {pluralize(items.length, 'item')}
                       </span>
                     </h3>
-                    <div className="grid min-w-0 grid-cols-1 gap-2 2xl:grid-cols-2">
+                    <div className="min-w-0 space-y-1">
                       {items.map((item, index) => {
                         const canSelectIlvl = usesCurrentSeasonUpgradeValues(item);
                         const resolved = resolveItemTier(item);
@@ -1260,8 +1258,6 @@ export default function AddItemModal({
                           ? (appliedBoost?.item_level ?? (tier?.ilvl || item.ilevel))
                           : item.ilevel;
                         const trackName = tier?.track || '';
-                        const tc = trackName ? TRACK_COLORS[trackName] : null;
-                        const badgeClass = tc?.badge || DEFAULT_BADGE;
                         const displayQuality = getDisplayQuality(
                           item,
                           tier?.quality,
@@ -1334,10 +1330,10 @@ export default function AddItemModal({
                         return (
                           <div
                             key={`${item.item_id}-${item.encounter}-${item.instance_name}-${item.inventory_type}-${index}`}
-                            className="group border-border bg-surface hover:border-gold/60 cursor-pointer rounded-lg border px-3 py-2 transition-colors"
+                            className="cursor-pointer rounded-lg px-2 py-2 transition-colors hover:bg-white/[0.05]"
                             onClick={(event) => handleCardClick(item, version, event)}
                           >
-                            <div className="flex flex-wrap items-center gap-x-3 gap-y-2 lg:flex-nowrap">
+                            <div className="flex flex-wrap items-center gap-x-3 gap-y-2 lg:flex-nowrap lg:items-start">
                               <a
                                 href={`https://www.wowhead.com/item=${item.item_id}`}
                                 data-wowhead={`item=${item.item_id}&${whData}`}
@@ -1361,7 +1357,7 @@ export default function AddItemModal({
                                   {item.encounter}
                                 </div>
                               </div>
-                              <div className="flex w-full items-center justify-end gap-2 sm:w-auto sm:shrink-0">
+                              <div className="flex w-full items-center justify-end gap-2 sm:w-auto sm:shrink-0 lg:pt-1">
                                 {tier && tier.maxLevel > 1 ? (
                                   <select
                                     aria-label={`Upgrade level for ${item.name}`}
@@ -1393,9 +1389,10 @@ export default function AddItemModal({
                                   </span>
                                 ) : null}
                                 <span
-                                  className={`rounded-md border px-1.5 py-0.5 text-xs font-semibold tabular-nums ${badgeClass}`}
+                                  className="min-w-14 text-right text-xs font-semibold whitespace-nowrap text-zinc-100 tabular-nums"
                                   title={`Item level ${currentIlvl}`}
                                 >
+                                  <span className="font-normal text-zinc-400">iLvl</span>{' '}
                                   {currentIlvl}
                                 </span>
                                 {addedItem && maxCopies > 1 ? (
@@ -1404,7 +1401,7 @@ export default function AddItemModal({
                                     aria-label={`Copies of ${item.name}`}
                                     title="One copy is tried in either hand. Two are also tried together."
                                     data-stop-add="true"
-                                    className="flex h-8 w-20 items-center justify-between rounded-lg border border-emerald-400/35 bg-emerald-500/10 text-xs font-semibold text-emerald-300"
+                                    className="flex h-8 w-16 items-center justify-between rounded-lg border border-emerald-400/35 bg-emerald-500/10 text-xs font-semibold text-emerald-300"
                                   >
                                     <button
                                       type="button"
@@ -1430,7 +1427,7 @@ export default function AddItemModal({
                                     type="button"
                                     onClick={() => addVersion(item, version)}
                                     aria-label={`${isAdded ? 'Added' : 'Add'} ${item.name}`}
-                                    className={`flex h-8 w-20 items-center justify-center gap-1 rounded-lg border text-xs font-semibold transition-colors ${
+                                    className={`flex h-8 w-16 items-center justify-center gap-1 rounded-lg border text-xs font-semibold transition-colors ${
                                       isAdded
                                         ? 'border-emerald-400/35 bg-emerald-500/10 text-emerald-300'
                                         : 'border-gold/45 bg-gold/[0.12] text-gold hover:bg-gold/25'
@@ -1448,101 +1445,84 @@ export default function AddItemModal({
                                 )}
                               </div>
                             </div>
-                            {category === 'crafted' && (
+                            {(category === 'crafted' || availableMissives.length > 0) && (
                               <div
-                                className="mt-2 space-y-2 border-t border-white/5 pt-2"
+                                className="mt-2 flex flex-wrap gap-2 pl-[3.25rem]"
                                 data-stop-add="true"
                                 onClick={(e) => e.stopPropagation()}
                               >
-                                <div className="flex items-center justify-between gap-2">
-                                  <span className="text-xs font-medium text-zinc-300">
-                                    Embellishment
-                                  </span>
-                                </div>
-                                <CustomSelect
-                                  value={
-                                    itemEmbellishments[item.item_id]
-                                      ? String(itemEmbellishments[item.item_id]?.item_id || '')
-                                      : ''
-                                  }
-                                  placeholder="No Embellishment"
-                                  options={[
-                                    { value: '', label: 'No Embellishment' },
-                                    ...embellishmentOptions.map((opt) => ({
-                                      value: String(opt.item_id),
-                                      label: opt.name,
-                                      icon: opt.icon,
-                                      href: `https://www.wowhead.com/item=${opt.item_id}`,
-                                      wowheadData: `item=${opt.item_id}`,
-                                    })),
-                                  ]}
-                                  onChange={(val) => {
-                                    if (!val) {
+                                {category === 'crafted' && (
+                                  <CustomSelect
+                                    className="w-full sm:w-[12.5rem]"
+                                    ariaLabel={`Embellishment for ${item.name}`}
+                                    value={
+                                      itemEmbellishments[item.item_id]
+                                        ? String(itemEmbellishments[item.item_id]?.item_id || '')
+                                        : ''
+                                    }
+                                    placeholder="No Embellishment"
+                                    options={[
+                                      { value: '', label: 'No Embellishment' },
+                                      ...embellishmentOptions.map((opt) => ({
+                                        value: String(opt.item_id),
+                                        label: opt.name,
+                                        icon: opt.icon,
+                                        href: `https://www.wowhead.com/item=${opt.item_id}`,
+                                        wowheadData: `item=${opt.item_id}`,
+                                      })),
+                                    ]}
+                                    onChange={(val) => {
+                                      if (!val) {
+                                        setItemEmbellishments({
+                                          ...itemEmbellishments,
+                                          [item.item_id]: null,
+                                        });
+                                        return;
+                                      }
+                                      const selected =
+                                        embellishmentOptions.find(
+                                          (opt) => String(opt.item_id) === val
+                                        ) || null;
                                       setItemEmbellishments({
                                         ...itemEmbellishments,
-                                        [item.item_id]: null,
+                                        [item.item_id]: selected,
                                       });
-                                      return;
-                                    }
-                                    const selected =
-                                      embellishmentOptions.find(
-                                        (opt) => String(opt.item_id) === val
-                                      ) || null;
-                                    setItemEmbellishments({
-                                      ...itemEmbellishments,
-                                      [item.item_id]: selected,
-                                    });
-                                  }}
-                                />
-                              </div>
-                            )}
-                            {category === 'crafted' && canSocketItem && (
-                              <div
-                                className="mt-2 space-y-2 border-t border-white/5 pt-2"
-                                data-stop-add="true"
-                                onClick={(e) => e.stopPropagation()}
-                              >
-                                <div className="flex items-center justify-between gap-2">
-                                  <span className="text-xs font-medium text-zinc-300">Gem</span>
-                                </div>
-                                <CustomSelect
-                                  value={selectedGem ? String(selectedGem.gem_id) : ''}
-                                  placeholder="Empty Socket"
-                                  options={[
-                                    { value: '', label: 'Empty Socket' },
-                                    ...seasonalGems.map((gem) => ({
-                                      value: String(gem.gem_id),
-                                      label: gem.name,
-                                      icon: gem.icon,
-                                      href: `https://www.wowhead.com/item=${gem.gem_id}`,
-                                      wowheadData: `item=${gem.gem_id}`,
-                                    })),
-                                  ]}
-                                  onChange={(val) => {
-                                    if (!val) {
-                                      setItemGems({ ...itemGems, [item.item_id]: null });
-                                      return;
-                                    }
-                                    const gem =
-                                      seasonalGems.find(
-                                        (candidate) => String(candidate.gem_id) === val
-                                      ) || null;
-                                    setItemGems({ ...itemGems, [item.item_id]: gem });
-                                  }}
-                                />
-                              </div>
-                            )}
-                            {availableMissives.length > 0 && (
-                              <div
-                                className="mt-2 space-y-2 border-t border-white/5 pt-2"
-                                data-stop-add="true"
-                                onClick={(e) => e.stopPropagation()}
-                              >
-                                <div className="flex items-center justify-between gap-2">
-                                  <span className="text-xs font-medium text-zinc-300">Stats</span>
-                                </div>
-                                <div className="flex flex-col gap-1.5">
+                                    }}
+                                  />
+                                )}
+                                {category === 'crafted' && canSocketItem && (
                                   <CustomSelect
+                                    className="w-full sm:w-[12.5rem]"
+                                    ariaLabel={`Gem for ${item.name}`}
+                                    value={selectedGem ? String(selectedGem.gem_id) : ''}
+                                    placeholder="Empty Socket"
+                                    options={[
+                                      { value: '', label: 'Empty Socket' },
+                                      ...seasonalGems.map((gem) => ({
+                                        value: String(gem.gem_id),
+                                        label: gem.name,
+                                        icon: gem.icon,
+                                        href: `https://www.wowhead.com/item=${gem.gem_id}`,
+                                        wowheadData: `item=${gem.gem_id}`,
+                                      })),
+                                    ]}
+                                    onChange={(val) => {
+                                      if (!val) {
+                                        setItemGems({ ...itemGems, [item.item_id]: null });
+                                        return;
+                                      }
+                                      const gem =
+                                        seasonalGems.find(
+                                          (candidate) => String(candidate.gem_id) === val
+                                        ) || null;
+                                      setItemGems({ ...itemGems, [item.item_id]: gem });
+                                    }}
+                                  />
+                                )}
+                                {availableMissives.length > 0 && (
+                                  <CustomSelect
+                                    className="w-full sm:w-[12.5rem]"
+                                    ariaLabel={`Stats for ${item.name}`}
                                     value={effectiveMissiveTokens.join('/')}
                                     placeholder="Select Stats..."
                                     options={availableMissives.map((m) => ({
@@ -1554,7 +1534,7 @@ export default function AddItemModal({
                                       setItemMissives({ ...itemMissives, [item.item_id]: stats });
                                     }}
                                   />
-                                </div>
+                                )}
                               </div>
                             )}
                           </div>

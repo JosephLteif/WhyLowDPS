@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { DropItem } from '../drop-finder/types';
 import {
   buildDropPool,
+  isBosslessDungeonPool,
   parseCatalystOrigins,
   parseDropPool,
   parseSkippedItemIds,
@@ -81,5 +82,32 @@ describe('reading saved results', () => {
       'mage="A"\nhead=,id=1,redirected_base_stats=9\nprofileset."Combo 2"+=head=,id=5\nprofileset."Combo 3"+=head=,id=90,bonus_id=1/2,redirected_base_stats=5,ilevel=700';
     expect([...parseCatalystOrigins(input)]).toEqual([['Combo 3', 5]]);
     expect(parseCatalystOrigins(null).size).toBe(0);
+  });
+});
+
+describe('isBosslessDungeonPool', () => {
+  const pool = (dungeon_difficulty?: string) => parseDropPool([{ item_id: 7, dungeon_difficulty }]);
+
+  it('knows that only Mythic+ and vault loot has no boss', () => {
+    expect(isBosslessDungeonPool(pool('mythic+10'))).toBe(true);
+    expect(isBosslessDungeonPool(pool('vault+0'))).toBe(true);
+    expect(isBosslessDungeonPool(pool('mythic'))).toBe(false);
+    expect(isBosslessDungeonPool(pool('heroic'))).toBe(false);
+  });
+
+  it('reads back the difficulty that a new sim stores', () => {
+    const stored = buildDropPool({
+      drops: { Chest: [drop(7)] },
+      activeSpecIds: [],
+      classId: null,
+      ilevelsFor: () => [311],
+      dungeonDifficulty: 'mythic+10',
+    });
+    expect(isBosslessDungeonPool(parseDropPool(JSON.parse(JSON.stringify(stored))))).toBe(true);
+  });
+
+  it('keeps bosses for results saved before the difficulty was stored', () => {
+    expect(isBosslessDungeonPool(pool())).toBe(false);
+    expect(isBosslessDungeonPool(null)).toBe(false);
   });
 });

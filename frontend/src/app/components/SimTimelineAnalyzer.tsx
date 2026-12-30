@@ -1,5 +1,6 @@
 'use client';
 
+import WowIcon from './shared/WowIcon';
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   CartesianGrid,
@@ -10,7 +11,7 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
-import { useItemInfo, getIconUrl, getWowheadData, getWowheadUrl } from '../lib/useItemInfo';
+import { useItemInfo, getWowheadData, getWowheadUrl } from '../lib/useItemInfo';
 import { useSpellIcons } from '../lib/useWowheadIcons';
 import { useWowheadTooltips } from '../lib/useWowheadTooltips';
 
@@ -80,7 +81,7 @@ interface SimTimelineAnalyzerProps {
 function SpellIcon({ icon }: { icon: string }) {
   return (
     <img
-      src={`https://wow.zamimg.com/images/wow/icons/small/${icon}.jpg`}
+      src={`https://wow.zamimg.com/images/wow/icons/large/${icon}.jpg`}
       alt=""
       className="h-5 w-5 shrink-0 rounded-[3px]"
     />
@@ -689,8 +690,8 @@ export default function SimTimelineAnalyzer({
                           onClick={(e) => e.preventDefault()}
                         >
                           {resolved.item.icon ? (
-                            <img
-                              src={getIconUrl(resolved.item.icon)}
+                            <WowIcon
+                              icon={resolved.item.icon}
                               alt=""
                               className="h-5 w-5 shrink-0 rounded-[3px]"
                             />
@@ -933,8 +934,8 @@ export default function SimTimelineAnalyzer({
                         onClick={(e) => e.preventDefault()}
                       >
                         {lane.resolved.item.icon ? (
-                          <img
-                            src={getIconUrl(lane.resolved.item.icon)}
+                          <WowIcon
+                            icon={lane.resolved.item.icon}
                             alt=""
                             className="h-5 w-5 shrink-0 rounded-[3px]"
                           />
@@ -1010,8 +1011,8 @@ export default function SimTimelineAnalyzer({
                                   title={`${resolved.label} @ ${formatTime(event.t)}s`}
                                 >
                                   {resolved.item.icon ? (
-                                    <img
-                                      src={getIconUrl(resolved.item.icon)}
+                                    <WowIcon
+                                      icon={resolved.item.icon}
                                       alt=""
                                       className="h-full w-full"
                                     />
@@ -1036,7 +1037,7 @@ export default function SimTimelineAnalyzer({
                                   title={`${resolved.label} @ ${formatTime(event.t)}s`}
                                 >
                                   <img
-                                    src={`https://wow.zamimg.com/images/wow/icons/small/${icons.get(event.spell_id)!}.jpg`}
+                                    src={`https://wow.zamimg.com/images/wow/icons/large/${icons.get(event.spell_id)!}.jpg`}
                                     alt=""
                                     className="h-full w-full"
                                   />
@@ -1101,8 +1102,8 @@ export default function SimTimelineAnalyzer({
                                 onClick={(e) => e.preventDefault()}
                               >
                                 {resolved.item.icon ? (
-                                  <img
-                                    src={getIconUrl(resolved.item.icon)}
+                                  <WowIcon
+                                    icon={resolved.item.icon}
                                     alt=""
                                     className="h-5 w-5 shrink-0 rounded-[3px]"
                                   />

@@ -113,3 +113,21 @@ export function buildSourceTagLinks(
     return true;
   });
 }
+
+/**
+ * The place, then the boss. The word "dungeon" or "raid" adds nothing next to those names, and in
+ * Mythic+ any boss can be the source.
+ */
+export function visibleSourceTagLinks(
+  item: SourceNavigationItem,
+  instances: Instance[],
+  hideDungeonBosses = false
+): SourceTagLink[] {
+  const tags = buildSourceTagLinks(item, instances);
+  const named = tags.filter((tag) => !/^(raid|(expansion-)?dungeon)$/i.test(tag.text));
+  if (named.length === 0) return tags;
+  if (!hideDungeonBosses || !item.instance_name || !/dungeon/i.test(item.source_type || '')) {
+    return named;
+  }
+  return named.filter((tag) => tag.text !== item.encounter?.trim());
+}

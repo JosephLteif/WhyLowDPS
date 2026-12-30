@@ -28,7 +28,6 @@ function buildResults(count: number): TopGearResult[] {
 function renderResults(results: TopGearResult[]) {
   const props: ResultListProps = {
     results,
-    maxDps: 1000,
     baseDps: 990,
     baseAvgIlevel: 0,
     itemInfoMap: {},
@@ -71,7 +70,6 @@ describe('ranked result disclosure', () => {
     rerender(
       <RankedResults
         results={nextResults}
-        maxDps={1000}
         baseDps={990}
         baseAvgIlevel={0}
         itemInfoMap={{}}

@@ -6,7 +6,44 @@ The format is based on Keep a Changelog and this project uses semantic versionin
 
 ## [Unreleased]
 
-No unreleased changes yet.
+### Changed
+
+- The window now fits your screen on first launch, and reopens at the size and position you left it.
+- Blizzard credential fields are now marked up as a login for browser password managers, and Enter submits them on the
+  login screen.
+- Character search now starts on the region and realm of the character you last played in game.
+- History rows now show a spec icon and the name in its class color, and an icon for the simulation type.
+- History now shows how much DPS the best result gains, instead of how many results simmed higher.
+- Sims in History with a better set now open to show which items, talents or traits to change.
+- The simulation type filter in History now shows the same icons as the list.
+- Simplified the History filters, and number fields no longer show browser arrows.
+- The loot browser has fewer boxes and lines, labels the item level, and folds older expansions into one section.
+- The item menu in Top Gear now matches the other menus and marks the current track and level.
+- The Drop Finder and Top Gear rankings now show the item name first, the item level gain as one number, and your
+  current gear between gains and losses. New Mythic+ results leave out the boss, as loot comes from the end chest.
+- The gear panel and the Top Gear item list now show items the same way as the rankings.
+- The wishlist button is now a star everywhere in the app.
+- The Wishlist page now looks like the rest of the app and asks before it clears your drops.
+- Item icons that Wowhead does not have are now looked up in other places before a question mark is shown.
+- Notifications now share one look and stack in the corner. They only move up when a run button or selection bar is
+  below them.
+
+### Fixed
+
+- Fixed the damage breakdown showing only a tick for each part of an ability. Each part now has a bar sized as its
+  share of the ability, and names are easier to read.
+- Buff and ability names in results can now be selected. The Wowhead link and tooltip are on the icon.
+- Fixed blurry icons for raid buffs, consumables, the damage breakdown and the timeline.
+- Fixed the page scrollbar running up beside the top bar.
+- Fixed a white flash at the window edge while resizing the desktop app.
+- Fixed notifications covering each other, and the simulation progress card floating too high on most pages.
+- Fixed app updates not being offered while the login or synchronization screen is showing.
+- Fixed character search keeping a realm from the previous region after switching region.
+- Fixed uneven columns, raised checkboxes and two-tone hover in History.
+- Fixed failed and unfinished sims in History not showing their class and spec.
+- Fixed new dungeons and raids, such as Altar of Fangs, showing no picture until the next app update.
+- Fixed results showing a guessed upgrade track for the item you wear when a different item replaces it.
+- Fixed dungeon and boss badges in the Wishlist opening Drop Finder without picking the dungeon.
 
 ## [6.3.1] - 2026-12-29
 

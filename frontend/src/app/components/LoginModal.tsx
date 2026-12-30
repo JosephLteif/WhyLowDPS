@@ -102,8 +102,15 @@ export default function LoginModal({ isOpen, onClose, onConfirm }: LoginModalPro
           {!selectedCredentialId && (
             <>
               <div className="space-y-2">
-                <label className="text-xs font-medium text-zinc-300">Client ID</label>
+                <label htmlFor="login-client-id" className="text-xs font-medium text-zinc-300">
+                  Client ID
+                </label>
                 <input
+                  id="login-client-id"
+                  name="username"
+                  autoComplete="username"
+                  autoCapitalize="none"
+                  spellCheck={false}
                   type="text"
                   required
                   value={clientId}
@@ -114,8 +121,13 @@ export default function LoginModal({ isOpen, onClose, onConfirm }: LoginModalPro
               </div>
 
               <div className="space-y-2">
-                <label className="text-xs font-medium text-zinc-300">Client Secret</label>
+                <label htmlFor="login-client-secret" className="text-xs font-medium text-zinc-300">
+                  Client Secret
+                </label>
                 <input
+                  id="login-client-secret"
+                  name="password"
+                  autoComplete="current-password"
                   type="password"
                   required
                   value={clientSecret}

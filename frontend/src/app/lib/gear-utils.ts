@@ -1,3 +1,4 @@
+import { SLOT_LABELS } from './types';
 import { ResolvedItem } from './types';
 
 export type GearIdentityInput = {
@@ -33,7 +34,10 @@ export function buildGearItemIdentity(item: GearIdentityInput): string {
   const redirectedBaseStatsSegment = redirectedBaseStats ? `:r${redirectedBaseStats}` : '';
   const gemSegment =
     item.gem_ids && item.gem_ids.length > 0
-      ? `:g${[...item.gem_ids].filter((id) => id > 0).sort((a, b) => a - b).join('/')}`
+      ? `:g${[...item.gem_ids]
+          .filter((id) => id > 0)
+          .sort((a, b) => a - b)
+          .join('/')}`
       : `:g${item.gem_id || 0}`;
 
   const ilevelSegment = item.includeIlevel === false ? '' : `:i${item.ilevel || 0}`;
@@ -57,7 +61,10 @@ export function normalizeSlotFilter(slot: string | null | undefined): string | n
 }
 
 export function slotLabelToSimSlot(slot: string): string | null {
-  const normalized = slot.trim().toLowerCase().replace(/[\s-]+/g, '_');
+  const normalized = slot
+    .trim()
+    .toLowerCase()
+    .replace(/[\s-]+/g, '_');
   switch (normalized) {
     case 'head':
     case 'neck':
@@ -162,4 +169,17 @@ export function slotCandidatesFromWishlistSlot(fallbackSlot: string): string[] {
   if (fallback.includes('finger') || fallback.includes('ring')) return ['finger1', 'finger2'];
   if (fallback.includes('trinket')) return ['trinket1', 'trinket2'];
   return [];
+}
+
+/** The saved slot comes first: the inventory type calls every one-handed weapon a main hand. */
+export function wishlistSlotLabel(item: {
+  wishlist_slot?: string;
+  inventory_type?: number;
+}): string {
+  const saved = item.wishlist_slot || '';
+  const slot =
+    slotCandidatesFromWishlistSlot(saved)[0] ?? slotFromInventoryType(item.inventory_type);
+  // Rings and trinkets fit either slot, so leave out the number.
+  if (slot) return (SLOT_LABELS[slot] || slot).replace(/ \d$/, '');
+  return saved.replace(/[_-]+/g, ' ').trim() || 'Other';
 }

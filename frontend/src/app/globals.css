@@ -52,7 +52,8 @@
   .select-option {
     @apply flex w-full min-w-0 cursor-pointer items-center gap-2 rounded-md px-1.5 py-1.5 text-left font-medium transition-colors hover:bg-white/[0.07] hover:text-white focus-visible:bg-white/[0.07] focus-visible:text-white focus-visible:outline-none;
   }
-  .select-option[aria-selected='true'] {
+  .select-option[aria-selected='true'],
+  .select-option[aria-current='true'] {
     @apply bg-gold/10 text-gold;
   }
   .app-tooltip {
@@ -185,10 +186,6 @@
   padding-bottom: max(1rem, env(safe-area-inset-bottom, 0px));
 }
 
-.mobile-fixed-bottom {
-  bottom: max(0.75rem, env(safe-area-inset-bottom, 0px));
-}
-
 .mobile-page-bottom {
   padding-bottom: max(7rem, calc(6rem + env(safe-area-inset-bottom, 0px)));
 }
@@ -210,12 +207,38 @@
 ::-webkit-scrollbar-track {
   background: transparent;
 }
+/* The page scrolls behind the fixed header, so its scrollbar starts below the header. */
+body::-webkit-scrollbar-track {
+  margin-top: var(--app-header-height);
+}
+/* The header cannot cover the scrollbar's strip, so its lines are continued there. */
+body:has(.app-header-safe-area)::-webkit-scrollbar {
+  background: linear-gradient(rgb(255 255 255 / 0.05) 0 0) 0 calc(var(--app-header-height) - 1px) /
+    100% 1px no-repeat;
+}
+body:has(.app-header-safe-area .desktop-title-bar)::-webkit-scrollbar {
+  background:
+    linear-gradient(rgb(255 255 255 / 0.05) 0 0) 0 calc(var(--app-header-height) - 1px) / 100% 1px
+      no-repeat,
+    linear-gradient(rgb(255 255 255 / 0.05) 0 0) 0 31px / 100% 1px no-repeat,
+    linear-gradient(#0a0a0b 0 0) 0 0 / 100% 32px no-repeat;
+}
 ::-webkit-scrollbar-thumb {
   background: #27272a;
   border-radius: 3px;
 }
 ::-webkit-scrollbar-thumb:hover {
   background: #3f3f46;
+}
+
+/* Number fields: no browser arrows. Typing and the arrow keys still work. */
+input[type='number'] {
+  appearance: textfield;
+}
+input[type='number']::-webkit-inner-spin-button,
+input[type='number']::-webkit-outer-spin-button {
+  appearance: none;
+  margin: 0;
 }
 
 /* Dropdowns: one arrow everywhere, instead of the browser's own */

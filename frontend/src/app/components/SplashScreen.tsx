@@ -11,7 +11,7 @@ import {
 } from '../lib/api';
 import { useAuth } from './AuthContext';
 import { invoke } from '@tauri-apps/api/core';
-import { APP_VERSION, APP_VERSION_WITH_PREFIX } from '../lib/version';
+import { APP_VERSION_WITH_PREFIX } from '../lib/version';
 import { formatBytesDecimal, formatElapsedCompact, formatTransferSpeed } from '../lib/format';
 import DesktopWindowTitleBar from './DesktopWindowTitleBar';
 import LanPairingScanner from './LanPairingScanner';
@@ -366,7 +366,13 @@ export default function SplashScreen({
                 )}
               </div>
             ) : status === 'unauthenticated_needs_keys' ? (
-              <div className="w-full space-y-4 text-center">
+              <form
+                className="w-full space-y-4 text-center"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  void handleSaveAndLogin();
+                }}
+              >
                 <h2 className="text-base font-semibold text-zinc-100">
                   Add Blizzard API credentials
                 </h2>
@@ -432,15 +438,29 @@ export default function SplashScreen({
                   )}
                   {!selectedCredentialId && (
                     <>
+                      <label htmlFor="blizzard-client-id" className="sr-only">
+                        Client ID
+                      </label>
                       <input
+                        id="blizzard-client-id"
+                        name="username"
                         type="text"
+                        autoComplete="username"
+                        autoCapitalize="none"
+                        spellCheck={false}
                         placeholder="Client ID"
                         value={clientId}
                         onChange={(e) => setClientId(e.target.value)}
                         className="focus:border-gold/50 w-full rounded-xl border border-white/10 bg-white/5 px-4 py-2.5 text-sm text-white placeholder-zinc-500 transition-colors focus:outline-none"
                       />
+                      <label htmlFor="blizzard-client-secret" className="sr-only">
+                        Client Secret
+                      </label>
                       <input
+                        id="blizzard-client-secret"
+                        name="password"
                         type="password"
+                        autoComplete="current-password"
                         placeholder="Client Secret"
                         value={clientSecret}
                         onChange={(e) => setClientSecret(e.target.value)}
@@ -489,7 +509,7 @@ export default function SplashScreen({
                 </div>
 
                 <button
-                  onClick={handleSaveAndLogin}
+                  type="submit"
                   disabled={(!selectedCredentialId && (!clientId || !clientSecret)) || isSaving}
                   className="btn-battlenet w-full px-4 py-3 text-sm"
                 >
@@ -514,13 +534,14 @@ export default function SplashScreen({
                 )}
                 {!isHostedPrivate && (
                   <button
+                    type="button"
                     onClick={enableLightMode}
                     className="flex w-full items-center justify-center rounded-xl border border-white/10 bg-white/5 px-4 py-3 text-sm font-bold text-zinc-100 transition-all hover:bg-white/10 active:scale-95"
                   >
                     Continue without Battle.net
                   </button>
                 )}
-              </div>
+              </form>
             ) : isError ? (
               <div className="w-full text-left">
                 <div className="space-y-3 p-1">
@@ -598,29 +619,19 @@ export default function SplashScreen({
           </div>
         </div>
 
-        <div className="mt-12 flex flex-col items-center gap-4">
-          <div className="text-2xs hidden text-zinc-400">
-            Version 0.2.4-STABILITY-V2 • Production Ready
-          </div>
-
-          <div className="text-2xs text-zinc-400">
-            Version {APP_VERSION_WITH_PREFIX} • Production Ready
-          </div>
-
-          {showDebugButton && isDesktop && isDebugMode && (
-            <button
-              onClick={fetchDebugInfo}
-              className="hover:text-gold text-2xs font-semibold text-zinc-400 transition-colors"
-            >
-              Show System Info
-            </button>
-          )}
-        </div>
+        {showDebugButton && isDesktop && isDebugMode && (
+          <button
+            onClick={fetchDebugInfo}
+            className="hover:text-gold text-2xs mt-12 font-semibold text-zinc-400 transition-colors"
+          >
+            Show System Info
+          </button>
+        )}
       </div>
 
       <div className="fixed bottom-4 left-4 z-50">
         <span className="text-2xs rounded border border-white/5 bg-black/40 px-2 py-1 font-mono text-zinc-400">
-          Build: {APP_VERSION}
+          {APP_VERSION_WITH_PREFIX}
         </span>
       </div>
 

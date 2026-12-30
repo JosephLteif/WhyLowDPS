@@ -2,6 +2,7 @@
 
 mod app_logic;
 mod discord_presence;
+mod window_layout;
 
 use std::io::{Read, Seek, Write};
 use std::net::{IpAddr, UdpSocket};
@@ -790,6 +791,8 @@ fn apply_close_behavior_choice(
 
 #[tauri::command]
 fn restart_app(app: tauri::AppHandle) {
+    // A restart skips the exit event that normally saves the window.
+    window_layout::save_main_window(&app);
     app.restart();
 }
 
@@ -1138,6 +1141,7 @@ fn main() {
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_clipboard_manager::init())
         .plugin(tauri_plugin_notification::init())
+        .plugin(window_layout::remember_main_window())
         .invoke_handler(tauri::generate_handler![
             open_auth_window,
             load_session_token,
@@ -1301,11 +1305,11 @@ fn main() {
             // Force-apply bundled icon on startup so native window chrome does not keep
             // showing stale/cached icon resources.
             if let Some(window) = app.get_webview_window("main") {
-                let _ = window.set_decorations(false);
-
                 if let Some(icon) = app.default_window_icon().cloned() {
                     let _ = window.set_icon(icon);
                 }
+
+                window_layout::show_main_window(&window);
             }
 
             let (sim_watcher_tx_for_events, sim_watcher_rx) =

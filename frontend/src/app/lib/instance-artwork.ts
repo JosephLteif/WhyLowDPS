@@ -15,12 +15,28 @@ function normalizeName(value: string): string {
   return value.trim().toLocaleLowerCase();
 }
 
+/** Blizzard names its zone art after the instance, so new content is found without a list. */
+export function blizzardZoneArtUrl(name: string): string {
+  const slug = name
+    .normalize('NFKD')
+    .toLowerCase()
+    .replace(/[^a-z0-9 -]/g, '')
+    .trim()
+    .replace(/ /g, '-');
+  return `https://render.worldofwarcraft.com/us/zones/${slug}-small.jpg`;
+}
+
+/** The in-game journal art. Its name comes with the synced game data. */
+function journalArtUrl(imageButton: string): string {
+  return `https://www.raidbots.com/static/images/EncounterJournal/orig/${encodeURIComponent(imageButton)}.png`;
+}
+
 function resolveAssetUrl(url: string): string {
   return url.startsWith('/') ? `${API_URL}${url}` : url;
 }
 
 export function getInstanceImageSources(
-  instance: Pick<Instance, 'id' | 'name' | 'image_url'>
+  instance: Pick<Instance, 'id' | 'name' | 'image_url' | 'image_button'>
 ): string[] {
   if (instance.id <= 0) return [];
 
@@ -34,6 +50,8 @@ export function getInstanceImageSources(
         apiImageUrl && !apiImageUrl.includes('/api/data/images/') ? apiImageUrl : undefined,
         bundledImageUrl,
         fallbackImageUrl,
+        blizzardZoneArtUrl(instance.name),
+        instance.image_button ? journalArtUrl(instance.image_button) : undefined,
         apiImageUrl,
       ].filter((url): url is string => Boolean(url))
     ),

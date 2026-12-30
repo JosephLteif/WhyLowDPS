@@ -93,6 +93,148 @@ pub struct StageTiming {
     pub elapsed: f64,
 }
 
+/// An item the best result wears instead of the equipped one.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct GearChange {
+    pub slot: String,
+    pub item_id: u64,
+    pub name: String,
+    pub ilevel: u64,
+    pub bonus_ids: Vec<u64>,
+    pub enchant_id: u64,
+    pub gem_id: u64,
+    pub replaces: Option<ReplacedItem>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ReplacedItem {
+    pub name: String,
+    pub ilevel: u64,
+}
+
+/// The strongest alternative in a comparison, next to the gear it was compared with.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct BestResult {
+    pub dps: f64,
+    pub dps_error: Option<f64>,
+    pub base_dps: f64,
+    pub base_dps_error: Option<f64>,
+    pub changes: Vec<GearChange>,
+    /// Set when the result uses other talents or traits than the current setup.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub talent_build: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub expansion_traits: Option<String>,
+}
+
+/// Lists the items of a result that are not equipped, with the item each one takes the place of.
+/// An off hand that has to come off is listed without an item.
+fn gear_changes(result: &serde_json::Value, equipped: &serde_json::Value) -> Vec<GearChange> {
+    let number = |item: &serde_json::Value, key: &str| item[key].as_u64().unwrap_or(0);
+    let text = |item: &serde_json::Value, key: &str| item[key].as_str().unwrap_or("").to_string();
+    let is_kept = |item: &serde_json::Value| {
+        // Trinket heatmaps list the trinkets you wear as if they were new.
+        let is_worn_trinket = matches!(item["slot"].as_str(), Some("trinket1" | "trinket2"))
+            && ["trinket1", "trinket2"].iter().any(|slot| {
+                let worn = &equipped[*slot];
+                number(worn, "item_id") > 0
+                    && number(worn, "item_id") == number(item, "item_id")
+                    && number(worn, "ilevel") == number(item, "ilevel")
+            });
+        is_worn_trinket || item["is_kept"].as_bool().unwrap_or(false)
+    };
+    let has_off_hand = number(&equipped["off_hand"], "item_id") > 0;
+    let is_removed_off_hand = |item: &serde_json::Value| {
+        has_off_hand && item["slot"] == "off_hand" && number(item, "item_id") == 0
+    };
+    let Some(items) = result["items"].as_array() else {
+        return Vec::new();
+    };
+
+    let mut replaced_slots: Vec<&str> = Vec::new();
+    let mut changes: Vec<GearChange> = items
+        .iter()
+        .filter(|item| !is_kept(item) && (number(item, "item_id") > 0 || is_removed_off_hand(item)))
+        .map(|item| {
+            let slot = item["slot"].as_str().unwrap_or("");
+            // A new ring can push the old one to the other finger, so look there as well.
+            let other = match slot {
+                "finger1" => "finger2",
+                "finger2" => "finger1",
+                "trinket1" => "trinket2",
+                "trinket2" => "trinket1",
+                _ => "",
+            };
+            let replaced_slot = [slot, other].into_iter().find(|candidate| {
+                let old_id = number(&equipped[*candidate], "item_id");
+                old_id > 0
+                    && !replaced_slots.contains(candidate)
+                    && items.iter().any(|entry| entry["slot"] == **candidate)
+                    && !items
+                        .iter()
+                        .any(|entry| is_kept(entry) && number(entry, "item_id") == old_id)
+            });
+            replaced_slots.extend(replaced_slot);
+            GearChange {
+                slot: slot.to_string(),
+                item_id: number(item, "item_id"),
+                name: text(item, "name"),
+                ilevel: number(item, "ilevel"),
+                bonus_ids: item["bonus_ids"]
+                    .as_array()
+                    .map(|ids| ids.iter().filter_map(|id| id.as_u64()).collect())
+                    .unwrap_or_default(),
+                enchant_id: number(item, "enchant_id"),
+                gem_id: number(item, "gem_id"),
+                replaces: replaced_slot.map(|slot| ReplacedItem {
+                    name: text(&equipped[slot], "name"),
+                    ilevel: number(&equipped[slot], "ilevel"),
+                }),
+            }
+        })
+        .collect();
+
+    // Drop Finder results only list the drop itself.
+    if has_off_hand && items.iter().any(|item| item["removes_off_hand"] == true) {
+        changes.push(GearChange {
+            slot: "off_hand".to_string(),
+            item_id: 0,
+            name: String::new(),
+            ilevel: 0,
+            bonus_ids: Vec::new(),
+            enchant_id: 0,
+            gem_id: 0,
+            replaces: Some(ReplacedItem {
+                name: text(&equipped["off_hand"], "name"),
+                ilevel: number(&equipped["off_hand"], "ilevel"),
+            }),
+        });
+    }
+    changes
+}
+
+/// The names of the trait choices that differ from the current setup.
+fn changed_traits(result: &serde_json::Value) -> Option<String> {
+    let names: Vec<&str> = result["expansion_traits"]["choices"]
+        .as_array()?
+        .iter()
+        .filter(|choice| choice["changed"] == true)
+        .filter_map(|choice| choice["name"].as_str())
+        .collect();
+    (!names.is_empty()).then(|| names.join(", "))
+}
+
+/// The result's talent build, when the current setup uses another one.
+fn changed_talents(result: &serde_json::Value, results: &[serde_json::Value]) -> Option<String> {
+    let read = |entry: &serde_json::Value| entry["talent_build"].as_str().map(String::from);
+    let current = results.iter().find(|entry| {
+        entry["name"]
+            .as_str()
+            .is_some_and(|name| name.starts_with("Currently Equipped"))
+    });
+    read(result).filter(|build| current.and_then(read).as_ref() != Some(build))
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct JobSummary {
     pub id: String,
@@ -114,6 +256,7 @@ pub struct JobSummary {
     pub size_bytes: u64,
     pub upgrades: Option<u32>,
     pub downgrades: Option<u32>,
+    pub best_result: Option<BestResult>,
     pub linked_region: Option<String>,
     pub linked_realm: Option<String>,
     pub linked_name: Option<String>,
@@ -128,6 +271,62 @@ pub struct ResultSummary {
     pub realm: Option<String>,
     pub upgrades: Option<u32>,
     pub downgrades: Option<u32>,
+    pub best_result: Option<BestResult>,
+}
+
+/// Reads a label such as "Unholy Death Knight" from the first character in a SimC input.
+fn player_class_from_input(simc_input: &str) -> Option<String> {
+    const CLASSES: &[(&str, &str)] = &[
+        ("deathknight", "Death Knight"),
+        ("demonhunter", "Demon Hunter"),
+        ("druid", "Druid"),
+        ("evoker", "Evoker"),
+        ("hunter", "Hunter"),
+        ("mage", "Mage"),
+        ("monk", "Monk"),
+        ("paladin", "Paladin"),
+        ("priest", "Priest"),
+        ("rogue", "Rogue"),
+        ("shaman", "Shaman"),
+        ("warlock", "Warlock"),
+        ("warrior", "Warrior"),
+    ];
+    let class_name = |line: &str| {
+        let key = line
+            .split_once('=')?
+            .0
+            .trim()
+            .to_ascii_lowercase()
+            .replace('_', "");
+        CLASSES
+            .iter()
+            .find(|(class_key, _)| *class_key == key)
+            .map(|(_, name)| *name)
+    };
+
+    let mut lines = simc_input.lines();
+    let class = lines.by_ref().find_map(class_name)?;
+    let spec = lines
+        // The next character's spec is not this one's.
+        .take_while(|line| class_name(line).is_none())
+        .find_map(|line| line.trim().strip_prefix("spec="))
+        .map(|spec| {
+            spec.trim_matches(|c: char| c == '"' || c.is_whitespace())
+                .split('_')
+                .filter(|word| !word.is_empty())
+                .map(|word| {
+                    let (first, rest) =
+                        word.split_at(word.chars().next().map_or(0, char::len_utf8));
+                    first.to_uppercase() + rest
+                })
+                .collect::<Vec<_>>()
+                .join(" ")
+        })
+        .filter(|spec| !spec.is_empty());
+    Some(match spec {
+        Some(spec) => format!("{spec} {class}"),
+        None => class.to_string(),
+    })
 }
 
 pub fn extract_result_summary(result_json: &Option<String>, simc_input: &str) -> ResultSummary {
@@ -139,6 +338,7 @@ pub fn extract_result_summary(result_json: &Option<String>, simc_input: &str) ->
         realm: None,
         upgrades: None,
         downgrades: None,
+        best_result: None,
     };
 
     // Extract DPS, player name, class from parsed result
@@ -164,6 +364,7 @@ pub fn extract_result_summary(result_json: &Option<String>, simc_input: &str) ->
                         if let Some(results) = v.get("results").and_then(|r| r.as_array()) {
                             let mut upgrades = 0;
                             let mut downgrades = 0;
+                            let mut best: Option<BestResult> = None;
                             for r in results {
                                 let name = r.get("name").and_then(|n| n.as_str()).unwrap_or("");
                                 let delta = r.get("delta").and_then(|d| d.as_f64()).unwrap_or(0.0);
@@ -180,10 +381,24 @@ pub fn extract_result_summary(result_json: &Option<String>, simc_input: &str) ->
                                     } else {
                                         downgrades += 1;
                                     }
+                                    if best.as_ref().is_none_or(|best| dps > best.dps) {
+                                        best = Some(BestResult {
+                                            dps,
+                                            dps_error: r.get("dps_error").and_then(|e| e.as_f64()),
+                                            base_dps,
+                                            base_dps_error: v
+                                                .get("dps_error")
+                                                .and_then(|e| e.as_f64()),
+                                            changes: gear_changes(r, &v["equipped_gear"]),
+                                            talent_build: changed_talents(r, results),
+                                            expansion_traits: changed_traits(r),
+                                        });
+                                    }
                                 }
                             }
                             summary.upgrades = Some(upgrades);
                             summary.downgrades = Some(downgrades);
+                            summary.best_result = best;
                         }
                     }
                 }
@@ -200,6 +415,11 @@ pub fn extract_result_summary(result_json: &Option<String>, simc_input: &str) ->
             // This isn't in ResultSummary but we can use it to help get_history_characters if we added it to JobSummary
             // For now, we'll focus on names and realms
         }
+    }
+
+    // Sims that failed or have not finished have no result to read the class from.
+    if summary.player_class.is_none() {
+        summary.player_class = player_class_from_input(simc_input);
     }
 
     // If player_name not in result yet, extract from simc input
@@ -376,7 +596,7 @@ fn default_job_owner() -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::{extract_result_summary, Job, JobStatus};
+    use super::{extract_result_summary, BestResult, Job, JobStatus};
 
     #[test]
     fn user_history_summary_counts_upgrades_and_downgrades_for_topgear_results() {
@@ -428,10 +648,190 @@ mod tests {
 
         assert_eq!(summary.player_name.as_deref(), Some("Fallback"));
         assert_eq!(summary.realm.as_deref(), Some("area52"));
-        assert_eq!(summary.player_class, None);
+        assert_eq!(summary.player_class.as_deref(), Some("Priest"));
         assert_eq!(summary.dps, None);
         assert_eq!(summary.upgrades, None);
         assert_eq!(summary.downgrades, None);
+    }
+
+    #[test]
+    fn history_summary_keeps_the_best_alternative_and_its_baseline() {
+        let summary_of = |results: serde_json::Value| {
+            let result = serde_json::json!({
+                "type": "top_gear",
+                "base_dps": 1000.0,
+                "dps_error": 4.0,
+                "results": results,
+            });
+            extract_result_summary(&Some(result.to_string()), "").best_result
+        };
+        let equipped =
+            serde_json::json!({"name": "Currently Equipped", "dps": 1000.0, "delta": 0.0});
+
+        assert_eq!(
+            summary_of(serde_json::json!([
+                {"name": "Combo 2", "dps": 1010.0, "delta": 10.0},
+                {"name": "Combo 3", "dps": 1030.0, "delta": 30.0, "dps_error": 5.0},
+                equipped.clone(),
+            ])),
+            Some(BestResult {
+                dps: 1030.0,
+                dps_error: Some(5.0),
+                base_dps: 1000.0,
+                base_dps_error: Some(4.0),
+                changes: Vec::new(),
+                talent_build: None,
+                expansion_traits: None,
+            })
+        );
+        let behind = summary_of(serde_json::json!([
+            equipped.clone(),
+            {"name": "Combo 2", "dps": 990.0, "delta": -10.0},
+        ]));
+        assert_eq!(behind.map(|best| best.dps), Some(990.0));
+        assert_eq!(summary_of(serde_json::json!([equipped])), None);
+    }
+
+    #[test]
+    fn history_summary_lists_what_the_best_result_changes() {
+        let result = serde_json::json!({
+            "type": "top_gear",
+            "base_dps": 1000.0,
+            "equipped_gear": {
+                "finger1": {"item_id": 1, "name": "Old Ring", "ilevel": 280},
+                "finger2": {"item_id": 2, "name": "Good Ring", "ilevel": 290},
+                "waist": {"item_id": 3, "name": "Old Belt", "ilevel": 281},
+                "off_hand": null,
+            },
+            "results": [{"name": "Combo 2", "dps": 1030.0, "delta": 30.0, "items": [
+                {"slot": "finger1", "item_id": 2, "name": "Good Ring", "ilevel": 290, "is_kept": true},
+                {"slot": "finger2", "item_id": 4, "name": "New Ring", "ilevel": 300, "is_kept": false},
+                {"slot": "waist", "item_id": 3, "name": "Old Belt", "ilevel": 292,
+                 "bonus_ids": [7, 8], "is_kept": false},
+                {"slot": "off_hand", "item_id": 0, "name": "", "ilevel": 0, "is_kept": false},
+            ]}],
+        });
+        let changes = extract_result_summary(&Some(result.to_string()), "")
+            .best_result
+            .unwrap()
+            .changes;
+        let shown: Vec<_> = changes
+            .iter()
+            .map(|change| {
+                let old = change.replaces.as_ref().unwrap();
+                (
+                    change.slot.as_str(),
+                    change.name.as_str(),
+                    change.ilevel,
+                    old.name.as_str(),
+                    old.ilevel,
+                )
+            })
+            .collect();
+        assert_eq!(
+            shown,
+            [
+                // The kept ring moved to the first finger, so the new one replaces the old ring.
+                ("finger2", "New Ring", 300, "Old Ring", 280),
+                ("waist", "Old Belt", 292, "Old Belt", 281),
+            ]
+        );
+        assert_eq!(changes[1].bonus_ids, [7, 8]);
+    }
+
+    fn best_of(result: serde_json::Value) -> BestResult {
+        extract_result_summary(&Some(result.to_string()), "")
+            .best_result
+            .unwrap()
+    }
+
+    #[test]
+    fn history_summary_says_when_the_off_hand_comes_off() {
+        let equipped = serde_json::json!({
+            "main_hand": {"item_id": 1, "name": "Mace", "ilevel": 280},
+            "off_hand": {"item_id": 2, "name": "Shield", "ilevel": 281},
+        });
+        let staff = serde_json::json!({"slot": "main_hand", "item_id": 3, "name": "Staff"});
+        let mut dropped_staff = staff.clone();
+        dropped_staff["removes_off_hand"] = serde_json::json!(true);
+        let top_gear = serde_json::json!([staff, {"slot": "off_hand", "item_id": 0}]);
+
+        for (sim_type, items) in [
+            ("top_gear", top_gear),
+            ("droptimizer", serde_json::json!([dropped_staff])),
+        ] {
+            let best = best_of(serde_json::json!({
+                "type": sim_type, "base_dps": 1000.0, "equipped_gear": equipped,
+                "results": [{"name": "Combo 2", "dps": 1030.0, "delta": 30.0, "items": items}],
+            }));
+            assert_eq!(best.changes.len(), 2, "{sim_type}");
+            assert_eq!(best.changes[1].item_id, 0);
+            assert_eq!(best.changes[1].replaces.as_ref().unwrap().name, "Shield");
+        }
+    }
+
+    #[test]
+    fn history_summary_skips_trinkets_that_are_already_worn() {
+        let best = best_of(serde_json::json!({
+            "type": "top_gear", "base_dps": 1000.0,
+            "equipped_gear": {
+                "trinket1": {"item_id": 1, "name": "Worn", "ilevel": 300},
+                "trinket2": {"item_id": 2, "name": "Old", "ilevel": 290},
+            },
+            "results": [{"name": "Combo 2", "dps": 1030.0, "delta": 30.0, "items": [
+                {"slot": "trinket1", "item_id": 3, "name": "New", "ilevel": 310, "is_kept": false},
+                {"slot": "trinket2", "item_id": 1, "name": "Worn", "ilevel": 300, "is_kept": false},
+            ]}],
+        }));
+        assert_eq!(best.changes.len(), 1);
+        assert_eq!(best.changes[0].name, "New");
+        assert_eq!(best.changes[0].replaces.as_ref().unwrap().name, "Old");
+    }
+
+    #[test]
+    fn history_summary_names_talents_and_traits_only_when_they_change() {
+        let best_with = |talents: &str| {
+            best_of(serde_json::json!({
+                "type": "top_gear", "base_dps": 1000.0,
+                "results": [
+                    {"name": "Currently Equipped", "dps": 1000.0, "delta": 0.0,
+                     "talent_build": "Raid"},
+                    {"name": "Combo 2", "dps": 1030.0, "delta": 30.0,
+                     "talent_build": talents, "expansion_traits": {"name": "Power", "choices": [
+                         {"name": "Fire", "changed": true}, {"name": "Frost", "changed": false},
+                     ]}},
+                ],
+            }))
+        };
+        assert_eq!(
+            best_with("Dungeon").talent_build.as_deref(),
+            Some("Dungeon")
+        );
+        assert_eq!(best_with("Raid").talent_build, None);
+        assert_eq!(best_with("Raid").expansion_traits.as_deref(), Some("Fire"));
+    }
+
+    #[test]
+    fn history_summary_reads_class_and_spec_of_unfinished_sims_from_the_input() {
+        let class_of = |input: &str| extract_result_summary(&None, input).player_class;
+
+        assert_eq!(
+            class_of("# Export\ndeathknight=\"Someone\"\nlevel=90\nspec=unholy\n").as_deref(),
+            Some("Unholy Death Knight")
+        );
+        assert_eq!(
+            class_of("demon_hunter=\"Someone\"\nspec=havoc\n").as_deref(),
+            Some("Havoc Demon Hunter")
+        );
+        assert_eq!(
+            class_of("hunter=\"Someone\"\nspec=beast_mastery\n").as_deref(),
+            Some("Beast Mastery Hunter")
+        );
+        assert_eq!(
+            class_of("mage=\"First\"\npriest=\"Second\"\nspec=shadow\n").as_deref(),
+            Some("Mage")
+        );
+        assert_eq!(class_of("armory=us,illidan,Someone\n"), None);
     }
 
     #[test]

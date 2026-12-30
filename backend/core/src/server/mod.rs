@@ -1145,6 +1145,10 @@ pub async fn start_with_storage_bind_options_and_simc_runtime(
                     web::get().to(auth_handlers::get_characters),
                 )
                 .route(
+                    "/api/bnet/user/last-played",
+                    web::get().to(auth_handlers::get_last_played_character),
+                )
+                .route(
                     "/api/user/config",
                     web::get().to(auth_handlers::get_user_configs),
                 )

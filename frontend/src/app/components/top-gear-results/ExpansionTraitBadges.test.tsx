@@ -35,7 +35,6 @@ describe('ExpansionTraitBadges', () => {
     render(
       <ResultRow
         result={result}
-        maxDps={101}
         baseDps={100}
         baseAvgIlevel={0}
         isBest={false}

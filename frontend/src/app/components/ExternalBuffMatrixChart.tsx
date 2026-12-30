@@ -89,7 +89,7 @@ export default function ExternalBuffMatrixChart({
                     <span
                       className="block h-5 w-5 rounded-[3px] bg-cover bg-center"
                       style={{
-                        backgroundImage: `url(https://wow.zamimg.com/images/wow/icons/small/${icons.get(row.spellId)}.jpg)`,
+                        backgroundImage: `url(https://wow.zamimg.com/images/wow/icons/large/${icons.get(row.spellId)}.jpg)`,
                       }}
                     />
                   </a>

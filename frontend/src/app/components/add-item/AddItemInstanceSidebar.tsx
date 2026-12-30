@@ -6,6 +6,9 @@ const SIDEBAR_DEFAULT_WIDTH = 208;
 const SIDEBAR_MIN_WIDTH = 184;
 const SIDEBAR_MAX_WIDTH = 380;
 
+/** Everything before the current expansion, folded into one section. */
+const OLDER_EXPANSIONS_KEY = 'older-expansions';
+
 interface Instance {
   id: number;
   name: string;
@@ -312,8 +315,21 @@ export default function AddItemInstanceSidebar({
     seasonDefinitions,
   ]);
 
+  const { recentGroups, olderGroups } = useMemo(() => {
+    const isOlder = (group: ExpansionGroup) =>
+      group.key.startsWith('expansion-') && group.key !== currentExpansionKey;
+    const older = groupedInstances.filter(isOlder);
+    // Folding a single expansion, or everything there is, would only add a click.
+    if (older.length < 2 || older.length === groupedInstances.length) {
+      return { recentGroups: groupedInstances, olderGroups: [] };
+    }
+    return { recentGroups: groupedInstances.filter((group) => !isOlder(group)), olderGroups: older };
+  }, [currentExpansionKey, groupedInstances]);
+  const selectedIsOlder = olderGroups.some((group) => group.key === selectedGroupKey);
+
   const defaultCollapsedGroups = useMemo(() => {
     const collapsed = new Set<string>();
+    if (!selectedIsOlder) collapsed.add(OLDER_EXPANSIONS_KEY);
     for (const group of groupedInstances) {
       if (group.key !== selectedGroupKey) {
         collapsed.add(group.key);
@@ -323,7 +339,7 @@ export default function AddItemInstanceSidebar({
       }
     }
     return collapsed;
-  }, [currentSeasonKey, groupedInstances, selectedGroupKey]);
+  }, [currentSeasonKey, groupedInstances, selectedGroupKey, selectedIsOlder]);
   const [collapsedGroups, setCollapsedGroups] = useState<Set<string>>(defaultCollapsedGroups);
 
   useEffect(() => {
@@ -464,7 +480,11 @@ export default function AddItemInstanceSidebar({
           type="button"
           onClick={() => toggleGroup(group.key)}
           className={`flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-left text-xs font-semibold transition-colors hover:bg-white/[0.03] hover:text-zinc-300 ${
-            isSelected ? 'bg-gold/[0.08] text-gold' : 'text-zinc-400'
+            isSelected && isCollapsed
+              ? 'bg-gold/[0.08] text-gold'
+              : olderGroups.includes(group)
+                ? 'text-zinc-400'
+                : 'text-zinc-200'
           }`}
           aria-expanded={!isCollapsed}
         >
@@ -497,6 +517,41 @@ export default function AddItemInstanceSidebar({
     );
   };
 
+  const renderOlderExpansions = () => {
+    const isCollapsed = collapsedGroups.has(OLDER_EXPANSIONS_KEY);
+    return (
+      <section className="pt-2">
+        <button
+          type="button"
+          onClick={() => toggleGroup(OLDER_EXPANSIONS_KEY)}
+          className={`flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-left text-xs font-semibold transition-colors hover:bg-white/[0.03] ${
+            selectedIsOlder && isCollapsed ? 'bg-gold/[0.08] text-gold' : 'text-zinc-200'
+          }`}
+          aria-expanded={!isCollapsed}
+        >
+          Older expansions
+          <ChevronDown
+            className={`h-3 w-3 shrink-0 text-zinc-400 transition-transform ${isCollapsed ? '-rotate-90' : ''}`}
+          />
+        </button>
+        {!isCollapsed && <div className="space-y-0.5">{olderGroups.map(renderExpansionGroup)}</div>}
+      </section>
+    );
+  };
+
+  const renderOption = (instance: Instance) => (
+    <option key={instance.id} value={instance.id}>
+      {displayInstanceName(instance)}
+    </option>
+  );
+  // A dungeon in the current rotation stays at the top, whatever expansion it is from.
+  const recentIds = new Set(
+    recentGroups.flatMap((group) => group.instances.map((instance) => instance.id))
+  );
+  const olderInstances = olderGroups
+    .flatMap((group) => group.instances)
+    .filter((instance) => !recentIds.has(instance.id));
+
   return (
     <div className="relative h-auto w-full shrink-0 sm:h-full sm:w-auto">
       <div className="border-b border-border bg-surface/50 p-2 sm:hidden">
@@ -511,11 +566,12 @@ export default function AddItemInstanceSidebar({
           {instances.length === 0 ? (
             <option value="">No instances found</option>
           ) : (
-            instances.map((instance) => (
-              <option key={instance.id} value={instance.id}>
-                {displayInstanceName(instance)}
-              </option>
-            ))
+            <>
+              {instances.filter((instance) => !olderInstances.includes(instance)).map(renderOption)}
+              {olderInstances.length > 0 && (
+                <optgroup label="Older expansions">{olderInstances.map(renderOption)}</optgroup>
+              )}
+            </>
           )}
         </select>
       </div>
@@ -524,7 +580,8 @@ export default function AddItemInstanceSidebar({
         <div className="scrollbar-thin scrollbar-thumb-white/10 h-full w-full min-w-0 space-y-0.5 overflow-y-auto overscroll-contain border-r border-border bg-surface/50 p-1.5">
           {hasOnlyCraftedFilters
             ? instances.map((instance) => renderInstance(instance))
-            : groupedInstances.map(renderExpansionGroup)}
+            : recentGroups.map(renderExpansionGroup)}
+          {olderGroups.length > 0 && renderOlderExpansions()}
           {instances.length === 0 && (
             <div className="p-6 text-center text-xs italic text-zinc-400">No instances found</div>
           )}

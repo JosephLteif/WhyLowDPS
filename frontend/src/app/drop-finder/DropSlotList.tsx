@@ -1,5 +1,5 @@
 import { type ReactNode, useMemo, useState } from 'react';
-import { Heart } from 'lucide-react';
+import { Star } from 'lucide-react';
 import { useWowheadTooltips } from '../lib/useWowheadTooltips';
 import type { DropItem, UpgradeTracks } from './types';
 import { getTrackInfo, itemMatchesActiveLootSpec, resolveUpgrade } from './types';
@@ -274,13 +274,13 @@ function DropItemCard({
         }}
         className={`absolute right-1.5 top-1.5 inline-flex h-9 w-9 items-center justify-center rounded p-1 transition-colors ${
           isWishlisted
-            ? 'text-rose-300 hover:bg-rose-500/20'
+            ? 'text-gold hover:bg-gold/15'
             : 'text-zinc-400 hover:bg-white/10 hover:text-zinc-200'
         }`}
         title={isWishlisted ? 'Remove from wishlist' : 'Add to wishlist'}
         aria-label={isWishlisted ? 'Remove from wishlist' : 'Add to wishlist'}
       >
-        <Heart
+        <Star
           className="h-4 w-4"
           fill={isWishlisted ? 'currentColor' : 'none'}
           strokeWidth={1.6}

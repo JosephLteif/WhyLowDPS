@@ -4,6 +4,7 @@ use actix_web::http::header;
 use actix_web::{web, HttpRequest, HttpResponse};
 use aes_gcm::aead::{Aead, KeyInit};
 use aes_gcm::{Aes256Gcm, Nonce};
+use futures_util::{stream, StreamExt};
 use jsonwebtoken::{decode, encode, DecodingKey, EncodingKey, Header, Validation};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
@@ -1538,34 +1539,10 @@ pub struct RefreshQuery {
     pub refresh: Option<bool>,
 }
 
-pub async fn get_characters(
-    req: HttpRequest,
-    state: web::Data<Arc<BlizzardAuthState>>,
-    store: web::Data<Arc<dyn crate::storage::JobStorage>>,
-    query: web::Query<RefreshQuery>,
-) -> HttpResponse {
-    let claims = match verify_active_session(&req, state.get_ref(), &***store) {
-        Some(c) => c,
-        None => return HttpResponse::Unauthorized().json(json!({"error": "Not logged in"})),
-    };
-
-    let cache_key = format!("user_characters_{}", claims.sub);
-
-    if !query.refresh.unwrap_or(false) {
-        if let Some(cached_data) = store.get_cache(&cache_key) {
-            if let Ok(json_val) = serde_json::from_str::<serde_json::Value>(&cached_data) {
-                return HttpResponse::Ok().json(json_val);
-            }
-        }
-    }
-
-    let access_token = match state.oauth_token(&***store, &claims.session_id) {
-        Some(token) => token,
-        None => return HttpResponse::Unauthorized().json(json!({"error": "Session expired"})),
-    };
-
-    let client = reqwest::Client::new();
-
+async fn fetch_account_characters(
+    client: &reqwest::Client,
+    access_token: &str,
+) -> Result<Vec<serde_json::Value>, String> {
     // We attempt to fetch from both US and EU regions as we don't know the user's primary region
     let regions = [("us", "profile-us"), ("eu", "profile-eu")];
 
@@ -1577,7 +1554,12 @@ pub async fn get_characters(
             "https://{}.api.blizzard.com/profile/user/wow?namespace={}&locale=en_US",
             region, namespace
         );
-        let resp = client.get(&url).bearer_auth(&access_token).send().await;
+        let resp = client
+            .get(&url)
+            .bearer_auth(access_token)
+            .timeout(std::time::Duration::from_secs(8))
+            .send()
+            .await;
 
         match resp {
             Ok(res) if res.status().is_success() => {
@@ -1656,9 +1638,44 @@ pub async fn get_characters(
 
     if all_characters.is_empty() {
         if let Some(err) = last_error {
-            return HttpResponse::InternalServerError().json(json!({"error": err}));
+            return Err(err);
         }
     }
+
+    Ok(all_characters)
+}
+
+pub async fn get_characters(
+    req: HttpRequest,
+    state: web::Data<Arc<BlizzardAuthState>>,
+    store: web::Data<Arc<dyn crate::storage::JobStorage>>,
+    query: web::Query<RefreshQuery>,
+) -> HttpResponse {
+    let claims = match verify_active_session(&req, state.get_ref(), &***store) {
+        Some(c) => c,
+        None => return HttpResponse::Unauthorized().json(json!({"error": "Not logged in"})),
+    };
+
+    let cache_key = format!("user_characters_{}", claims.sub);
+
+    if !query.refresh.unwrap_or(false) {
+        if let Some(cached_data) = store.get_cache(&cache_key) {
+            if let Ok(json_val) = serde_json::from_str::<serde_json::Value>(&cached_data) {
+                return HttpResponse::Ok().json(json_val);
+            }
+        }
+    }
+
+    let access_token = match state.oauth_token(&***store, &claims.session_id) {
+        Some(token) => token,
+        None => return HttpResponse::Unauthorized().json(json!({"error": "Session expired"})),
+    };
+
+    let all_characters =
+        match fetch_account_characters(&reqwest::Client::new(), &access_token).await {
+            Ok(characters) => characters,
+            Err(err) => return HttpResponse::InternalServerError().json(json!({"error": err})),
+        };
 
     let json_resp = json!({
         "characters": all_characters
@@ -1667,6 +1684,123 @@ pub async fn get_characters(
     store.set_cache(&cache_key, json_resp.to_string());
 
     HttpResponse::Ok().json(json_resp)
+}
+
+const LAST_PLAYED_TTL_SECONDS: i64 = 15 * 60;
+
+/// Picks the character with the newest login among (account character, Blizzard profile) pairs.
+fn most_recently_played(
+    profiles: Vec<(serde_json::Value, serde_json::Value)>,
+) -> Option<serde_json::Value> {
+    profiles
+        .into_iter()
+        .filter_map(|(character, profile)| {
+            let played_at = profile.get("last_login_timestamp")?.as_i64()?;
+            Some((played_at, character))
+        })
+        .max_by_key(|(played_at, _)| *played_at)
+        .map(|(played_at, character)| {
+            json!({
+                "name": character["name"],
+                "realm": character["realm"],
+                "region": character["region"],
+                "last_login_timestamp": played_at,
+            })
+        })
+}
+
+/// How long to wait for all profiles together. The app gives up on the whole request after 30 s.
+const PROFILES_DEADLINE: std::time::Duration = std::time::Duration::from_secs(8);
+
+async fn fetch_character_profile(
+    client: &reqwest::Client,
+    access_token: &str,
+    character: &serde_json::Value,
+) -> Option<serde_json::Value> {
+    let region = character.get("region")?.as_str()?;
+    let realm = character.get("realm")?.as_str()?;
+    let name = character.get("name")?.as_str()?.to_lowercase();
+    let url = format!(
+        "https://{region}.api.blizzard.com/profile/wow/character/{realm}/{name}?namespace=profile-{region}&locale=en_US"
+    );
+    let response = client
+        .get(&url)
+        .bearer_auth(access_token)
+        .timeout(std::time::Duration::from_secs(10))
+        .send()
+        .await
+        .ok()?;
+    if !response.status().is_success() {
+        return None;
+    }
+    response.json().await.ok()
+}
+
+/// The account's most recently played character, or null when Blizzard reports no logins.
+pub async fn get_last_played_character(
+    req: HttpRequest,
+    state: web::Data<Arc<BlizzardAuthState>>,
+    store: web::Data<Arc<dyn crate::storage::JobStorage>>,
+) -> HttpResponse {
+    let claims = match verify_active_session(&req, state.get_ref(), &***store) {
+        Some(c) => c,
+        None => return HttpResponse::Unauthorized().json(json!({"error": "Not logged in"})),
+    };
+
+    let cache_key = format!("user_last_played_{}", claims.sub);
+    let now = chrono::Utc::now().timestamp();
+    let cached = store
+        .get_cache(&cache_key)
+        .and_then(|value| serde_json::from_str::<serde_json::Value>(&value).ok());
+    if let Some(cached) = &cached {
+        let checked_at = cached["checked_at"].as_i64().unwrap_or(0);
+        if now - checked_at < LAST_PLAYED_TTL_SECONDS {
+            return HttpResponse::Ok().json(json!({"character": cached["character"]}));
+        }
+    }
+
+    let access_token = match state.oauth_token(&***store, &claims.session_id) {
+        Some(token) => token,
+        None => return HttpResponse::Unauthorized().json(json!({"error": "Session expired"})),
+    };
+
+    let client = reqwest::Client::new();
+    // Fetched fresh rather than from the character list cache, which would miss new characters.
+    let characters = match fetch_account_characters(&client, &access_token).await {
+        Ok(characters) => characters,
+        Err(err) => return HttpResponse::InternalServerError().json(json!({"error": err})),
+    };
+    let character_count = characters.len();
+    let answers: Vec<_> = stream::iter(characters)
+        .map(|character| {
+            let (client, access_token) = (&client, &access_token);
+            async move {
+                // Blizzard has no profile for very low-level or long-inactive characters.
+                let profile = fetch_character_profile(client, access_token, &character).await?;
+                Some((character, profile))
+            }
+        })
+        .buffer_unordered(8)
+        // One slow profile should not hold back the others.
+        .take_until(Box::pin(tokio::time::sleep(PROFILES_DEADLINE)))
+        .collect()
+        .await;
+    let is_complete = answers.len() == character_count;
+    let profiles: Vec<_> = answers.into_iter().flatten().collect();
+
+    let Some(character) = most_recently_played(profiles) else {
+        // Possibly a Blizzard outage: use the last known answer and look again next time.
+        let last_known = cached.map(|value| value["character"].clone());
+        return HttpResponse::Ok().json(json!({"character": last_known}));
+    };
+    // A partial answer may have missed the newest login, so look again next time.
+    if is_complete {
+        store.set_cache(
+            &cache_key,
+            json!({"checked_at": now, "character": character}).to_string(),
+        );
+    }
+    HttpResponse::Ok().json(json!({"character": character}))
 }
 
 #[derive(Deserialize)]
@@ -2884,6 +3018,58 @@ mod tests {
         assert!(cookies
             .iter()
             .any(|cookie| cookie.starts_with("temp_bnet_secret=") && cookie.contains("Max-Age=0")));
+    }
+
+    #[test]
+    fn most_recently_played_uses_the_newest_login() {
+        let character = |name: &str| json!({"name": name, "realm": "kazzak", "region": "eu"});
+        let played = most_recently_played(vec![
+            (character("Old"), json!({"last_login_timestamp": 1_000})),
+            (character("New"), json!({"last_login_timestamp": 3_000})),
+            (character("Unknown"), json!({})),
+            (character("Middle"), json!({"last_login_timestamp": 2_000})),
+        ])
+        .unwrap();
+        assert_eq!(played["name"], "New");
+        assert_eq!(played["realm"], "kazzak");
+        assert_eq!(played["region"], "eu");
+
+        assert!(most_recently_played(vec![(character("Unknown"), json!({}))]).is_none());
+    }
+
+    #[actix_web::test]
+    async fn last_played_requires_session_and_reads_user_scoped_cache() {
+        let state = auth_state();
+        let store = test_store();
+
+        let unauthorized = get_last_played_character(
+            TestRequest::default().to_http_request(),
+            state.clone(),
+            store.clone(),
+        )
+        .await;
+        assert_eq!(unauthorized.status(), 401);
+
+        for (user, name) in [("Tester#9999", "Mine"), ("Other#1111", "Theirs")] {
+            store.set_cache(
+                &format!("user_last_played_{user}"),
+                json!({
+                    "checked_at": chrono::Utc::now().timestamp(),
+                    "character": {"name": name, "realm": "kazzak", "region": "eu"}
+                })
+                .to_string(),
+            );
+        }
+        activate_test_user(&state, &store, "Tester#9999", "access");
+        let token = make_jwt("Tester#9999", "access", "test-secret");
+        let req = TestRequest::default()
+            .cookie(Cookie::new("bnet_session", token))
+            .to_http_request();
+        let resp = get_last_played_character(req, state, store).await;
+        assert_eq!(resp.status(), 200);
+        let body: Value =
+            serde_json::from_slice(&to_bytes(resp.into_body()).await.unwrap()).unwrap();
+        assert_eq!(body["character"]["name"], "Mine");
     }
 
     #[actix_web::test]

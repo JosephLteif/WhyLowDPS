@@ -56,6 +56,7 @@ import {
 } from './types';
 import { parseCharacterInfo } from '@/lib/simc-parser';
 import { buildWishlistOwnerKey, loadDropWishlist, toggleWishlistEntry } from '../lib/wishlist';
+import { registerBottomBar } from '../components/shared/NotificationDock';
 
 type Category = 'raids' | string;
 type SimDropItem = DropItem & { slot?: string };
@@ -818,6 +819,8 @@ export default function DropFinderPage() {
             (level) => resolveUpgrade(item, difficulty, dungeonDiff, level, upgradeTracks).ilvl
           ),
         catalystIds,
+        // A difficulty kept from another category is not what these items drop on.
+        dungeonDifficulty: isDungeon ? selectedDifficultyDef?.key : undefined,
       }),
       copy_enchants: copyEnchantsGems,
     };
@@ -831,6 +834,8 @@ export default function DropFinderPage() {
     simulationUpgradeLevels,
     autoCatalyze,
     copyEnchantsGems,
+    isDungeon,
+    selectedDifficultyDef,
     upgradeTracks,
     activeSpecIds,
     classId,
@@ -1314,21 +1319,23 @@ export default function DropFinderPage() {
           <ErrorAlert message={error} />
 
           <div className="mobile-safe-bottom sticky bottom-0 z-50 -mx-4 bg-gradient-to-t from-[#111] via-[#111] to-transparent px-4 pt-6 pb-4 sm:-mx-6 sm:px-6">
-            <SimulationLaunchButton
-              onSubmit={handleSubmit}
-              dataTour="drop-finder-submit"
-              submitting={submitting}
-              disabled={selectedCount === 0 || !hasCharacter}
-            >
-              {submitting ? (
-                <>
-                  <Loader2 className="h-4 w-4 animate-spin" strokeWidth={2} />
-                  Starting sim...
-                </>
-              ) : (
-                submitLabel
-              )}
-            </SimulationLaunchButton>
+            <div ref={registerBottomBar}>
+              <SimulationLaunchButton
+                onSubmit={handleSubmit}
+                dataTour="drop-finder-submit"
+                submitting={submitting}
+                disabled={selectedCount === 0 || !hasCharacter}
+              >
+                {submitting ? (
+                  <>
+                    <Loader2 className="h-4 w-4 animate-spin" strokeWidth={2} />
+                    Starting sim...
+                  </>
+                ) : (
+                  submitLabel
+                )}
+              </SimulationLaunchButton>
+            </div>
           </div>
         </>
       )}

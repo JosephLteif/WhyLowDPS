@@ -813,6 +813,7 @@ pub fn generate_droptimizer_input(
                     "enchant_id": enchant_id,
                     "gem_id": gem_id,
                     "is_kept": false,
+                    "removes_off_hand": removes_off_hand,
                     "origin": "bags",
                     "encounter": candidate_item.encounter,
                     "encounter_id": candidate_item.encounter_id,

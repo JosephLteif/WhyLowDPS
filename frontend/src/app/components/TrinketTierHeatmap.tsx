@@ -1,10 +1,11 @@
 'use client';
 
+import WowIcon from './shared/WowIcon';
 import Link from 'next/link';
-import { Heart, Search } from 'lucide-react';
+import { Search, Star } from 'lucide-react';
 import { useState } from 'react';
 import type { DropItem } from '../drop-finder/types';
-import { getIconUrl, getWowheadData, getWowheadUrl, useItemInfo } from '../lib/useItemInfo';
+import { getWowheadData, getWowheadUrl, useItemInfo } from '../lib/useItemInfo';
 import { useWowheadTooltips } from '../lib/useWowheadTooltips';
 import {
   addItemsToWishlist,
@@ -420,11 +421,11 @@ export default function TrinketTierHeatmap({
         aria-label={saved ? 'Remove trinket pair from wishlist' : 'Add trinket pair to wishlist'}
         className={`text-2xs inline-flex items-center justify-center gap-1.5 rounded border px-2 py-1 font-medium transition-colors ${
           saved
-            ? 'border-rose-400/40 bg-rose-500/10 text-rose-300 hover:bg-rose-500/20'
+            ? 'border-gold/40 bg-gold/10 text-gold hover:bg-gold/20'
             : 'border-zinc-500/40 bg-zinc-500/10 text-zinc-300 hover:bg-zinc-500/20'
         }`}
       >
-        <Heart className="h-3.5 w-3.5" fill={saved ? 'currentColor' : 'none'} strokeWidth={1.7} />
+        <Star className="h-3.5 w-3.5" fill={saved ? 'currentColor' : 'none'} strokeWidth={1.7} />
         {saved ? 'Saved' : 'Save pair'}
       </button>
     );
@@ -601,8 +602,8 @@ export default function TrinketTierHeatmap({
                             data-wowhead={whData}
                             className="inline-flex items-center gap-1.5 hover:underline"
                           >
-                            <img
-                              src={getIconUrl(info?.icon || 'inv_misc_questionmark')}
+                            <WowIcon
+                              icon={info?.icon || 'inv_misc_questionmark'}
                               alt={item.name}
                               className="h-4 w-4 rounded-sm border border-white/10"
                             />
@@ -623,8 +624,6 @@ export default function TrinketTierHeatmap({
                       const idx = colIdx === 0 ? rowIdx : topPairsSplitIndex + rowIdx;
                       const leftInfo = topPairItemInfo[pair.leftItem.itemId];
                       const rightInfo = topPairItemInfo[pair.rightItem.itemId];
-                      const leftIcon = getIconUrl(leftInfo?.icon || 'inv_misc_questionmark');
-                      const rightIcon = getIconUrl(rightInfo?.icon || 'inv_misc_questionmark');
                       const leftWhData = pair.leftItem.itemId
                         ? `item=${pair.leftItem.itemId}${(() => {
                             const extra = getWowheadData(
@@ -660,8 +659,8 @@ export default function TrinketTierHeatmap({
                               data-wowhead={leftWhData}
                               className="inline-flex items-center gap-1.5 hover:underline"
                             >
-                              <img
-                                src={leftIcon}
+                              <WowIcon
+                                icon={leftInfo?.icon || 'inv_misc_questionmark'}
                                 alt={pair.leftItem.name}
                                 className="h-4 w-4 rounded-sm border border-white/10"
                               />
@@ -679,8 +678,8 @@ export default function TrinketTierHeatmap({
                               data-wowhead={rightWhData}
                               className="inline-flex items-center gap-1.5 hover:underline"
                             >
-                              <img
-                                src={rightIcon}
+                              <WowIcon
+                                icon={rightInfo?.icon || 'inv_misc_questionmark'}
                                 alt={pair.rightItem.name}
                                 className="h-4 w-4 rounded-sm border border-white/10"
                               />
@@ -721,10 +720,8 @@ export default function TrinketTierHeatmap({
                     }
                     className="mt-0.5 inline-flex max-w-full items-center gap-2 text-sm font-semibold text-zinc-50 hover:underline"
                   >
-                    <img
-                      src={getIconUrl(
-                        topPairItemInfo[anchorItem.itemId]?.icon || 'inv_misc_questionmark'
-                      )}
+                    <WowIcon
+                      icon={topPairItemInfo[anchorItem.itemId]?.icon || 'inv_misc_questionmark'}
                       alt={anchorItem.name}
                       className="h-5 w-5 rounded-sm border border-white/10"
                     />
@@ -757,10 +754,8 @@ export default function TrinketTierHeatmap({
                         data-wowhead={whData}
                         className="inline-flex min-w-0 items-center gap-2 text-xs text-zinc-200 hover:underline"
                       >
-                        <img
-                          src={getIconUrl(
-                            topPairItemInfo[row.item.itemId]?.icon || 'inv_misc_questionmark'
-                          )}
+                        <WowIcon
+                          icon={topPairItemInfo[row.item.itemId]?.icon || 'inv_misc_questionmark'}
                           alt={row.item.name}
                           className="h-4 w-4 rounded-sm border border-white/10"
                         />
@@ -849,8 +844,8 @@ export default function TrinketTierHeatmap({
                             data-wowhead={leftWhData}
                             className="inline-flex min-w-0 items-center gap-1.5 hover:underline"
                           >
-                            <img
-                              src={getIconUrl(leftInfo?.icon || 'inv_misc_questionmark')}
+                            <WowIcon
+                              icon={leftInfo?.icon || 'inv_misc_questionmark'}
                               alt={pair.leftItem.name}
                               className="h-4 w-4 rounded-sm border border-white/10"
                             />
@@ -866,8 +861,8 @@ export default function TrinketTierHeatmap({
                             data-wowhead={rightWhData}
                             className="inline-flex min-w-0 items-center gap-1.5 hover:underline"
                           >
-                            <img
-                              src={getIconUrl(rightInfo?.icon || 'inv_misc_questionmark')}
+                            <WowIcon
+                              icon={rightInfo?.icon || 'inv_misc_questionmark'}
                               alt={pair.rightItem.name}
                               className="h-4 w-4 rounded-sm border border-white/10"
                             />

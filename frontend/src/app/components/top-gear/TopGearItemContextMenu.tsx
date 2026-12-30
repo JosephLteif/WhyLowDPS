@@ -1,7 +1,7 @@
+import WowIcon from '../shared/WowIcon';
 import { ChevronRight } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { type MouseEvent, useEffect, useMemo, useRef, useState } from 'react';
 import type { ResolvedItem } from '../../lib/types';
-import { getIconUrl } from '../../lib/useItemInfo';
 import { useDismissOnOutside } from '../../lib/useDismissOnOutside';
 import { hasBoostMarker, type ItemBoost } from '../../lib/itemBoosts';
 import type { UpgradeCurrency } from './useTopGearState';
@@ -43,8 +43,39 @@ interface TopGearItemContextMenuProps {
   onSetBoost: (item: ResolvedItem, enabled: boolean) => void;
 }
 
-type SubmenuKey = 'upgrade' | 'tier' | 'enchant' | 'gem' | 'tags' | null;
+type SubmenuKey = 'upgrade' | 'tier' | 'tags' | null;
 type NestedSubmenuKey = 'origin' | null;
+
+const MENU_WIDTH = 224;
+const TRACK_WIDTH = 160;
+const LEVEL_WIDTH = 208;
+const UPGRADE_WIDTH = 340;
+const TAGS_WIDTH = 176;
+const ORIGIN_WIDTH = 144;
+const ROW_HEIGHT = 32;
+/** Border and padding around the rows of a panel. */
+const PANEL_INSET = 5;
+const PANEL_GAP = 4;
+const PANEL_CLASS = 'select-menu fixed pointer-events-auto max-h-[22.5rem] overflow-y-auto text-xs';
+const ROW_CLASS =
+  'select-option justify-between disabled:pointer-events-none disabled:not-[[aria-current=true]]:text-zinc-400';
+const OPEN_ROW_CLASS = 'bg-white/[0.07]';
+
+function panelHeight(rows: number): number {
+  return Math.min(360, Math.max(1, rows) * ROW_HEIGHT + PANEL_INSET * 2);
+}
+
+function rowTop(event: { currentTarget: HTMLElement }): number {
+  return event.currentTarget.getBoundingClientRect().top;
+}
+
+function ItemLevel({ value }: { value: number }) {
+  return (
+    <span className="shrink-0 font-semibold tabular-nums">
+      <span className="font-normal text-zinc-400">iLvl</span> {value}
+    </span>
+  );
+}
 
 function isWishlist(item: ResolvedItem): boolean {
   const sourceType = String(item.source_type || '').toLowerCase();
@@ -58,9 +89,8 @@ function clamp(value: number, min: number, max: number): number {
 
 function getSubmenuPosition(
   parentLeft: number,
-  parentTop: number,
+  anchorTop: number,
   parentWidth: number,
-  anchorOffsetTop: number,
   panelWidth: number,
   panelHeight: number,
   preferredSide: 'auto' | 'left' | 'right' = 'auto'
@@ -69,8 +99,16 @@ function getSubmenuPosition(
   const viewportW = typeof window !== 'undefined' ? window.innerWidth : 1920;
   const viewportH = typeof window !== 'undefined' ? window.innerHeight : 1080;
 
-  const canOpenRight = parentLeft + parentWidth + 8 + panelWidth <= viewportW - margin;
-  const canOpenLeft = parentLeft - panelWidth - 8 >= margin;
+  const canOpenRight = parentLeft + parentWidth + PANEL_GAP + panelWidth <= viewportW - margin;
+  const canOpenLeft = parentLeft - panelWidth - PANEL_GAP >= margin;
+
+  // No room beside the menu, as on phones: open below the row, so it stays visible.
+  if (!canOpenRight && !canOpenLeft) {
+    return {
+      left: clamp(parentLeft + 16, margin, Math.max(margin, viewportW - panelWidth - margin)),
+      top: clamp(anchorTop + ROW_HEIGHT, margin, viewportH - panelHeight - margin),
+    };
+  }
 
   let openRight: boolean;
   if (preferredSide === 'right') {
@@ -82,9 +120,9 @@ function getSubmenuPosition(
   }
 
   const left = openRight
-    ? clamp(parentLeft + parentWidth + 8, margin, viewportW - panelWidth - margin)
-    : clamp(parentLeft - panelWidth - 8, margin, viewportW - panelWidth - margin);
-  const top = clamp(parentTop + anchorOffsetTop, margin, viewportH - panelHeight - margin);
+    ? clamp(parentLeft + parentWidth + PANEL_GAP, margin, viewportW - panelWidth - margin)
+    : clamp(parentLeft - panelWidth - PANEL_GAP, margin, viewportW - panelWidth - margin);
+  const top = clamp(anchorTop - PANEL_INSET, margin, viewportH - panelHeight - margin);
 
   return { left, top };
 }
@@ -118,7 +156,9 @@ export default function TopGearItemContextMenu({
   const [activeNestedSubmenu, setActiveNestedSubmenu] = useState<NestedSubmenuKey>(null);
   const [activeTierGroup, setActiveTierGroup] = useState<string | null>(null);
   const [upgradeLoadedForUid, setUpgradeLoadedForUid] = useState<string | null>(null);
-  const [hoveredActionKey, setHoveredActionKey] = useState<string | null>(null);
+  // Where the row that opened each panel is, so the panel lines up with it.
+  const [submenuTop, setSubmenuTop] = useState(0);
+  const [nestedTop, setNestedTop] = useState(0);
 
   useDismissOnOutside(rootRef, !!item, onClose);
 
@@ -128,7 +168,6 @@ export default function TopGearItemContextMenu({
     setActiveNestedSubmenu(null);
     setActiveTierGroup(null);
     setUpgradeLoadedForUid(null);
-    setHoveredActionKey(null);
   }, [item]);
 
   useEffect(() => {
@@ -144,18 +183,22 @@ export default function TopGearItemContextMenu({
   useEffect(() => {
     if (!item) return;
     const opener = document.activeElement as HTMLElement | null;
-    rootRef.current?.querySelector<HTMLButtonElement>('button:not(:disabled)')?.focus();
+    rootRef.current?.querySelector<HTMLElement>('[role="group"]')?.focus();
     return () => {
       if (document.activeElement === document.body) opener?.focus();
     };
   }, [item]);
 
-  // Opening a submenu redraws the buttons, which drops focus. Move it to the newest panel.
+  // Opened from the keyboard, a submenu takes focus. With the mouse, only hover marks a row.
+  const focusNewPanel = useRef(false);
   useEffect(() => {
-    if (!item || document.activeElement !== document.body) return;
+    if (!item || !focusNewPanel.current) return;
     const panels = rootRef.current?.querySelectorAll(':scope > div');
-    const panel = panels?.[panels.length - 1];
-    panel?.querySelector<HTMLButtonElement>('button:not(:disabled)')?.focus();
+    const first =
+      panels?.[panels.length - 1]?.querySelector<HTMLButtonElement>('button:not(:disabled)');
+    if (!first) return;
+    focusNewPanel.current = false;
+    first.focus();
   }, [
     item,
     activeSubmenu,
@@ -167,9 +210,8 @@ export default function TopGearItemContextMenu({
 
   const menuPos = useMemo(() => {
     const margin = 8;
-    const menuWidth = 240;
-    const menuHeight = 300;
-    const maxX = typeof window !== 'undefined' ? window.innerWidth - menuWidth - margin : x;
+    const menuHeight = panelHeight(7);
+    const maxX = typeof window !== 'undefined' ? window.innerWidth - MENU_WIDTH - margin : x;
     const maxY = typeof window !== 'undefined' ? window.innerHeight - menuHeight - margin : y;
     return {
       left: Math.max(margin, Math.min(x, maxX)),
@@ -211,54 +253,41 @@ export default function TopGearItemContextMenu({
     await onLoadOtherTierOptions();
   };
 
-  const Action = ({
-    actionKey,
+  const closeSubmenus = () => {
+    setActiveSubmenu(null);
+    setActiveNestedSubmenu(null);
+    setActiveTierGroup(null);
+  };
+
+  // Plain functions, not components: a component made here would redraw and lose focus.
+  const renderAction = ({
     label,
     onClick,
-    danger,
     disabled,
     onHover,
   }: {
-    actionKey: string;
     label: string;
     onClick: () => void;
-    danger?: boolean;
     disabled?: boolean;
     onHover?: () => void;
   }) => (
     <button
       type="button"
       disabled={disabled}
-      onMouseEnter={() => {
-        setHoveredActionKey(actionKey);
-        onHover?.();
-      }}
-      onMouseLeave={() => {
-        setHoveredActionKey((current) => (current === actionKey ? null : current));
-      }}
+      onMouseEnter={onHover}
       onClick={(e) => {
         e.stopPropagation();
         e.preventDefault();
-        if (disabled) return;
         onClick();
+        onClose();
       }}
-      className={`w-full px-3 py-2 text-left text-xs transition-colors ${
-        disabled
-          ? 'cursor-not-allowed text-zinc-400'
-          : danger
-            ? hoveredActionKey === actionKey
-              ? 'bg-rose-500/10 text-rose-300'
-              : 'text-rose-300 hover:bg-rose-500/10'
-            : hoveredActionKey === actionKey
-              ? 'bg-white/[0.07] text-zinc-100'
-              : 'text-zinc-200 hover:bg-white/[0.07]'
-      }`}
+      className={ROW_CLASS}
     >
       {label}
     </button>
   );
 
-  const ParentAction = ({
+  const renderParent = ({
     label,
     submenu,
     onOpen,
@@ -268,190 +297,140 @@ export default function TopGearItemContextMenu({
     submenu: SubmenuKey;
     onOpen?: () => void;
     disabled?: boolean;
-  }) => (
-    (() => {
-      const isActive = activeSubmenu === submenu;
-      const actionKey = `submenu:${submenu}`;
-      return (
-        <button
-          type="button"
-          disabled={disabled}
-          onMouseEnter={() => {
-            if (disabled) return;
-            setHoveredActionKey(actionKey);
-            setActiveSubmenu(submenu);
-            if (submenu !== 'tags') setActiveNestedSubmenu(null);
-            if (submenu !== 'tier') setActiveTierGroup(null);
-            onOpen?.();
-          }}
-          onMouseLeave={() => {
-            setHoveredActionKey((current) => (current === actionKey ? null : current));
-          }}
-          onClick={(e) => {
-            e.stopPropagation();
-            e.preventDefault();
-            if (disabled) return;
-            setActiveSubmenu(submenu);
-            if (submenu !== 'tags') setActiveNestedSubmenu(null);
-            if (submenu !== 'tier') setActiveTierGroup(null);
-            onOpen?.();
-          }}
-          className={`flex w-full items-center justify-between px-3 py-2 text-left text-xs ${
-            disabled
-              ? 'cursor-not-allowed text-zinc-400'
-              : isActive
-                ? 'bg-white/[0.07] text-zinc-100'
-                : hoveredActionKey === actionKey
-                  ? 'bg-white/[0.07] text-zinc-100'
-                : 'text-zinc-200 hover:bg-white/[0.07]'
-          }`}
-        >
-          <span>{label}</span>
-          <ChevronRight className="h-3.5 w-3.5 shrink-0 text-zinc-400" strokeWidth={2} />
-        </button>
-      );
-    })()
-  );
+  }) => {
+    const open = (event: MouseEvent<HTMLButtonElement>) => {
+      setSubmenuTop(rowTop(event));
+      setActiveSubmenu(submenu);
+      if (submenu !== 'tags') setActiveNestedSubmenu(null);
+      if (submenu !== 'tier') setActiveTierGroup(null);
+      onOpen?.();
+    };
+    return (
+      <button
+        type="button"
+        disabled={disabled}
+        aria-expanded={activeSubmenu === submenu}
+        onMouseEnter={open}
+        onClick={(e) => {
+          e.stopPropagation();
+          e.preventDefault();
+          focusNewPanel.current = e.detail === 0;
+          open(e);
+        }}
+        className={`${ROW_CLASS} ${activeSubmenu === submenu ? OPEN_ROW_CLASS : ''}`}
+      >
+        {label}
+        <ChevronRight className="h-3.5 w-3.5 shrink-0 text-zinc-400" strokeWidth={2} />
+      </button>
+    );
+  };
 
-  const mainWidth = 240;
-  const itemRow = 32;
   const upgradePos = getSubmenuPosition(
     menuPos.left,
-    menuPos.top,
-    mainWidth,
-    itemRow * 1,
-    370,
-    320
-  );
-  const enchantPos = getSubmenuPosition(
-    menuPos.left,
-    menuPos.top,
-    mainWidth,
-    itemRow * 3,
-    220,
-    80
-  );
-  const gemPos = getSubmenuPosition(
-    menuPos.left,
-    menuPos.top,
-    mainWidth,
-    itemRow * 4,
-    220,
-    80
+    submenuTop,
+    MENU_WIDTH,
+    UPGRADE_WIDTH,
+    panelHeight(upgradeOptions.length)
   );
   const tagsPos = getSubmenuPosition(
     menuPos.left,
-    menuPos.top,
-    mainWidth,
-    itemRow * 5,
-    240,
-    120
+    submenuTop,
+    MENU_WIDTH,
+    TAGS_WIDTH,
+    panelHeight(2)
   );
-  const tierPos = getSubmenuPosition(menuPos.left, menuPos.top, mainWidth, itemRow * 2, 280, 360);
-  const tagsOpensRight = tagsPos.left > menuPos.left;
+  const tierPos = getSubmenuPosition(
+    menuPos.left,
+    submenuTop,
+    MENU_WIDTH,
+    TRACK_WIDTH,
+    panelHeight(tierGroupNames.length)
+  );
   const originPos = getSubmenuPosition(
     tagsPos.left,
-    tagsPos.top,
-    240,
-    28,
-    200,
-    96,
-    tagsOpensRight ? 'right' : 'left'
+    nestedTop,
+    TAGS_WIDTH,
+    ORIGIN_WIDTH,
+    panelHeight(2),
+    tagsPos.left > menuPos.left ? 'right' : 'left'
   );
   const tierGroupPos = getSubmenuPosition(
     tierPos.left,
-    tierPos.top,
-    280,
-    0,
-    280,
-    360,
+    nestedTop,
+    TRACK_WIDTH,
+    LEVEL_WIDTH,
+    panelHeight(activeTierGroup ? (groupedTierOptions[activeTierGroup]?.length ?? 1) : 1),
     tierPos.left > menuPos.left ? 'right' : 'left'
   );
+  const isCurrentOption = (option: UpgradeOption) => item.bonus_ids.includes(option.bonus_id);
 
   return (
-    <div ref={rootRef} className="fixed inset-0 z-[120] pointer-events-none">
+    <div
+      ref={rootRef}
+      className="pointer-events-none fixed inset-0 z-[120]"
+      onContextMenu={(e) => {
+        e.preventDefault();
+        e.stopPropagation();
+      }}
+    >
       <div
-        className="fixed min-w-[240px] pointer-events-auto rounded-lg border border-border bg-surface py-1 shadow-2xl"
-        style={{ left: menuPos.left, top: menuPos.top }}
-        onContextMenu={(e) => {
-          e.preventDefault();
-          e.stopPropagation();
-        }}
+        role="group"
+        tabIndex={-1}
+        aria-label={`Item actions: ${item.name}`}
+        className={`${PANEL_CLASS} outline-none`}
+        style={{ ...menuPos, width: MENU_WIDTH }}
       >
-        <div className="border-b border-border/60 bg-white/[0.02] px-3 py-2.5 text-2xs font-semibold text-zinc-400">
-          Item actions
-        </div>
-
-        <ParentAction
-          label="Upgrade iLvl"
-          submenu="upgrade"
-          onOpen={openUpgradeSubmenu}
-          disabled={!canUpgrade}
-        />
-        <ParentAction label="Set Tier / iLvl" submenu="tier" onOpen={openTierSubmenu} />
-        {!globalAffixesEnabled && canAddEnchant && <ParentAction label="Add Enchant" submenu="enchant" />}
-        {!globalAffixesEnabled && canAddGem && <ParentAction label="Add Gem" submenu="gem" />}
-        <ParentAction label="Source & Tags" submenu="tags" />
-
-        {canCatalyst && (
-          <Action
-            actionKey="convert-catalyst"
-            label="Convert To Catalyst"
-            onHover={() => {
-              setActiveSubmenu(null);
-              setActiveNestedSubmenu(null);
-              setActiveTierGroup(null);
-            }}
-            onClick={() => {
-              onCatalystConvert(item);
-              onClose();
-            }}
-          />
-        )}
-        {boost && (
-          <Action
-            actionKey="boost"
-            label={`${boostApplied ? 'Remove' : 'Apply'} ${boost.item_name}`}
-            onHover={() => {
-              setActiveSubmenu(null);
-              setActiveNestedSubmenu(null);
-              setActiveTierGroup(null);
-            }}
-            onClick={() => {
-              onSetBoost(item, !boostApplied);
-              onClose();
-            }}
-          />
-        )}
-        <Action
-          actionKey="close"
-          label="Close"
-          onHover={() => {
-            setActiveSubmenu(null);
-            setActiveNestedSubmenu(null);
-            setActiveTierGroup(null);
-          }}
-          onClick={onClose}
-        />
+        {renderParent({
+          label: 'Upgrade iLvl',
+          submenu: 'upgrade',
+          onOpen: openUpgradeSubmenu,
+          disabled: !canUpgrade,
+        })}
+        {renderParent({ label: 'Set track / iLvl', submenu: 'tier', onOpen: openTierSubmenu })}
+        {!globalAffixesEnabled &&
+          canAddEnchant &&
+          renderAction({
+            label: 'Choose enchant',
+            onHover: closeSubmenus,
+            onClick: () => onOptimize(item),
+          })}
+        {!globalAffixesEnabled &&
+          canAddGem &&
+          renderAction({
+            label: 'Choose gem',
+            onHover: closeSubmenus,
+            onClick: () => onOptimize(item),
+          })}
+        {renderParent({ label: 'Source and tags', submenu: 'tags' })}
+        {canCatalyst &&
+          renderAction({
+            label: 'Convert to Catalyst',
+            onHover: closeSubmenus,
+            onClick: () => onCatalystConvert(item),
+          })}
+        {boost &&
+          renderAction({
+            label: `${boostApplied ? 'Remove' : 'Apply'} ${boost.item_name}`,
+            onHover: closeSubmenus,
+            onClick: () => onSetBoost(item, !boostApplied),
+          })}
       </div>
 
       {activeSubmenu === 'upgrade' && (
         <div
-          className="fixed z-[121] min-w-[370px] pointer-events-auto rounded-lg border border-border bg-surface py-1 shadow-2xl"
-          style={{ left: upgradePos.left, top: upgradePos.top }}
-          onContextMenu={(e) => {
-            e.preventDefault();
-            e.stopPropagation();
-          }}
+          className={PANEL_CLASS}
+          style={{ ...upgradePos, width: UPGRADE_WIDTH, maxWidth: 'calc(100vw - 1rem)' }}
         >
           {loadingUpgrades ? (
-            <div className="px-3 py-2 text-xs italic text-zinc-400">Loading options...</div>
+            <div className="px-1.5 py-1.5 text-zinc-400">Loading levels...</div>
           ) : upgradeOptions.length === 0 ? (
-            <div className="px-3 py-2 text-xs italic text-zinc-400">No upgrade paths found</div>
+            <div className="px-1.5 py-1.5 text-zinc-400">No upgrade paths found</div>
           ) : (
             upgradeOptions.map((opt) => {
-              const isCurrent = item.bonus_ids.includes(opt.bonus_id);
-              const costEntries = Object.entries(opt.costs || {}).filter(([, amount]) => amount > 0);
+              const isCurrent = isCurrentOption(opt);
+              const costEntries = Object.entries(opt.costs || {}).filter(
+                ([, amount]) => amount > 0
+              );
               return (
                 <button
                   key={opt.bonus_id}
@@ -464,27 +443,22 @@ export default function TopGearItemContextMenu({
                     onUpgradeSelect(item, opt);
                     onClose();
                   }}
-                  className={`flex w-full items-center justify-between gap-3 px-3 py-2 text-left text-xs ${
-                    isCurrent
-                      ? 'cursor-default bg-white/5 text-zinc-400'
-                      : 'text-zinc-200 hover:bg-white/[0.07]'
-                  }`}
+                  aria-current={isCurrent}
+                  className={ROW_CLASS}
                 >
                   <span className="min-w-0 flex-1 truncate">{opt.fullName}</span>
                   {isCurrent ? (
-                    <span className="shrink-0 text-2xs text-zinc-400">
-                      Current
-                    </span>
+                    <span className="text-2xs shrink-0">Current</span>
                   ) : costEntries.length === 0 ? (
                     <span
-                      className={`shrink-0 text-2xs ${
+                      className={`text-2xs shrink-0 ${
                         opt.discounted ? 'text-emerald-400' : 'text-zinc-400'
                       }`}
                     >
                       {opt.discounted ? 'Free, discounted' : 'Cost unavailable'}
                     </span>
                   ) : (
-                    <span className="flex shrink-0 items-center gap-1.5 text-2xs text-gold/80">
+                    <span className="text-2xs text-gold/80 flex shrink-0 items-center gap-1.5">
                       {costEntries.map(([currencyId, amount]) => {
                         const currency = upgradeCurrencies[currencyId];
                         return (
@@ -493,8 +467,8 @@ export default function TopGearItemContextMenu({
                             className="flex items-center gap-0.5"
                             title={currency?.name || currencyId}
                           >
-                            <img
-                              src={getIconUrl(currency?.icon || 'inv_misc_questionmark')}
+                            <WowIcon
+                              icon={currency?.icon || 'inv_misc_questionmark'}
                               alt=""
                               className="h-3.5 w-3.5 rounded-sm opacity-80"
                             />
@@ -503,13 +477,11 @@ export default function TopGearItemContextMenu({
                         );
                       })}
                       {opt.discounted && (
-                        <span className="text-2xs text-emerald-400">
-                          discounted
-                        </span>
+                        <span className="text-2xs text-emerald-400">discounted</span>
                       )}
                     </span>
                   )}
-                  <span className="shrink-0 text-2xs tabular-nums">{opt.itemLevel}</span>
+                  <ItemLevel value={opt.itemLevel} />
                 </button>
               );
             })
@@ -518,212 +490,114 @@ export default function TopGearItemContextMenu({
       )}
 
       {activeSubmenu === 'tier' && (
-        <div
-          className="fixed z-[121] min-w-[280px] pointer-events-auto rounded-lg border border-border bg-surface py-1 shadow-2xl"
-          style={{ left: tierPos.left, top: tierPos.top }}
-          onContextMenu={(e) => {
-            e.preventDefault();
-            e.stopPropagation();
-          }}
-          onMouseEnter={() => {
-            setActiveSubmenu('tier');
-            setActiveNestedSubmenu(null);
-          }}
-        >
+        <div className={PANEL_CLASS} style={{ ...tierPos, width: TRACK_WIDTH }}>
           {loadingOtherTierOptions ? (
-            <div className="px-3 py-2 text-xs italic text-zinc-400">Loading tier options...</div>
+            <div className="px-1.5 py-1.5 text-zinc-400">Loading tracks...</div>
           ) : otherTierOptions.length === 0 ? (
-            <div className="px-3 py-2 text-xs italic text-zinc-400">No tier options found</div>
+            <div className="px-1.5 py-1.5 text-zinc-400">No tracks found</div>
           ) : (
-            <div className="max-h-[360px] overflow-y-auto">
-              {tierGroupNames.map((groupName) => (
+            tierGroupNames.map((groupName) => {
+              const open = (event: MouseEvent<HTMLButtonElement>) => {
+                setNestedTop(rowTop(event));
+                setActiveTierGroup(groupName);
+              };
+              return (
                 <button
-                  key={`tier-group-${groupName}`}
+                  key={groupName}
                   type="button"
-                  onMouseEnter={() => {
-                    setActiveSubmenu('tier');
-                    setActiveTierGroup(groupName);
-                  }}
+                  aria-current={groupedTierOptions[groupName].some(isCurrentOption)}
+                  aria-expanded={activeTierGroup === groupName}
+                  onMouseEnter={open}
                   onClick={(e) => {
                     e.stopPropagation();
                     e.preventDefault();
-                    setActiveSubmenu('tier');
-                    setActiveTierGroup(groupName);
+                    focusNewPanel.current = e.detail === 0;
+                    open(e);
                   }}
-                  className={`flex w-full items-center justify-between gap-3 px-3 py-2 text-left text-xs ${
-                    activeTierGroup === groupName
-                      ? 'bg-white/[0.07] text-zinc-100'
-                      : 'text-zinc-200 hover:bg-white/[0.07]'
-                  }`}
+                  className={`${ROW_CLASS} ${activeTierGroup === groupName ? OPEN_ROW_CLASS : ''}`}
                 >
                   <span className="truncate">{groupName}</span>
                   <ChevronRight className="h-3.5 w-3.5 shrink-0 text-zinc-400" strokeWidth={2} />
                 </button>
-              ))}
-            </div>
+              );
+            })
           )}
         </div>
       )}
 
       {activeSubmenu === 'tier' && activeTierGroup && groupedTierOptions[activeTierGroup] && (
-        <div
-          className="fixed z-[122] min-w-[280px] pointer-events-auto rounded-lg border border-border bg-surface py-1 shadow-2xl"
-          style={{ left: tierGroupPos.left, top: tierGroupPos.top }}
-          onMouseEnter={() => {
-            setActiveSubmenu('tier');
-          }}
-        >
-          <div className="border-b border-border/60 px-3 py-2 text-2xs text-zinc-400">
-            {activeTierGroup}
-          </div>
-          <div className="max-h-[360px] overflow-y-auto">
-            {groupedTierOptions[activeTierGroup].map((opt) => (
-              <button
-                key={`tier-option-${opt.bonus_id}`}
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  e.preventDefault();
-                  onApplyOtherTier(item, opt);
-                  onClose();
-                }}
-                className="flex w-full items-center justify-between gap-3 px-3 py-2 text-left text-xs text-zinc-200 hover:bg-white/[0.07]"
-              >
-                <span className="truncate">
-                  {opt.level}/{opt.max}
-                </span>
-                <span className="shrink-0 text-2xs tabular-nums">{opt.itemLevel}</span>
-              </button>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {canAddEnchant && activeSubmenu === 'enchant' && (
-        <div
-          className="fixed z-[121] min-w-[220px] pointer-events-auto rounded-lg border border-border bg-surface py-1 shadow-2xl"
-          style={{ left: enchantPos.left, top: enchantPos.top }}
-        >
-          <Action
-            actionKey="choose-enchant"
-            label="Choose Enchant..."
-            onHover={() => {
-              setActiveSubmenu('enchant');
-              setActiveNestedSubmenu(null);
-              setActiveTierGroup(null);
-            }}
-            onClick={() => {
-              onOptimize(item);
-              onClose();
-            }}
-          />
-        </div>
-      )}
-
-      {canAddGem && activeSubmenu === 'gem' && (
-        <div
-          className="fixed z-[121] min-w-[220px] pointer-events-auto rounded-lg border border-border bg-surface py-1 shadow-2xl"
-          style={{ left: gemPos.left, top: gemPos.top }}
-        >
-          <Action
-            actionKey="choose-gem"
-            label="Choose Gem..."
-            onHover={() => {
-              setActiveSubmenu('gem');
-              setActiveNestedSubmenu(null);
-              setActiveTierGroup(null);
-            }}
-            onClick={() => {
-              onOptimize(item);
-              onClose();
-            }}
-          />
+        <div className={PANEL_CLASS} style={{ ...tierGroupPos, width: LEVEL_WIDTH }}>
+          {groupedTierOptions[activeTierGroup].map((opt) => (
+            <button
+              key={opt.bonus_id}
+              type="button"
+              aria-current={isCurrentOption(opt)}
+              onClick={(e) => {
+                e.stopPropagation();
+                e.preventDefault();
+                onApplyOtherTier(item, opt);
+                onClose();
+              }}
+              className={ROW_CLASS}
+            >
+              <span className="truncate">
+                {activeTierGroup} {opt.level}/{opt.max}
+              </span>
+              <ItemLevel value={opt.itemLevel} />
+            </button>
+          ))}
         </div>
       )}
 
       {activeSubmenu === 'tags' && (
-        <div
-          className="fixed z-[121] min-w-[240px] pointer-events-auto rounded-lg border border-border bg-surface py-1 shadow-2xl"
-          style={{ left: tagsPos.left, top: tagsPos.top }}
-          onMouseEnter={() => setActiveSubmenu('tags')}
-        >
+        <div className={PANEL_CLASS} style={{ ...tagsPos, width: TAGS_WIDTH }}>
           <button
             type="button"
             disabled={!canMarkOrigin}
-            onMouseEnter={() => {
-              if (!canMarkOrigin) return;
-              setActiveSubmenu('tags');
+            aria-expanded={activeNestedSubmenu === 'origin'}
+            onMouseEnter={(e) => {
+              setNestedTop(rowTop(e));
               setActiveNestedSubmenu('origin');
             }}
             onClick={(e) => {
               e.stopPropagation();
               e.preventDefault();
-              if (!canMarkOrigin) return;
-              setActiveSubmenu('tags');
+              focusNewPanel.current = e.detail === 0;
+              setNestedTop(rowTop(e));
               setActiveNestedSubmenu('origin');
             }}
-            className={`flex w-full items-center justify-between px-3 py-2 text-left text-xs transition-colors ${
-              !canMarkOrigin
-                ? 'cursor-not-allowed text-zinc-400'
-                : 'text-zinc-200 hover:bg-white/[0.07]'
-            }`}
+            className={`${ROW_CLASS} ${activeNestedSubmenu === 'origin' ? OPEN_ROW_CLASS : ''}`}
           >
-            <span>Set Origin</span>
+            Set origin
             <ChevronRight className="h-3.5 w-3.5 shrink-0 text-zinc-400" strokeWidth={2} />
           </button>
-          <Action
-            actionKey="wishlist"
-            label={wishlist ? 'Unmark Wishlist' : 'Mark As Wishlist'}
-            onHover={() => {
-              setActiveSubmenu('tags');
-              setActiveNestedSubmenu(null);
-              setActiveTierGroup(null);
-            }}
-            onClick={() => {
-              onSetWishlist(item, !wishlist);
-              onClose();
-            }}
-          />
+          {renderAction({
+            label: wishlist ? 'Remove from wishlist' : 'Mark as wishlist',
+            onHover: () => setActiveNestedSubmenu(null),
+            onClick: () => onSetWishlist(item, !wishlist),
+          })}
         </div>
       )}
 
       {activeSubmenu === 'tags' && activeNestedSubmenu === 'origin' && (
-        <div
-          className="fixed z-[122] min-w-[200px] pointer-events-auto rounded-lg border border-border bg-surface py-1 shadow-2xl"
-          style={{ left: originPos.left, top: originPos.top }}
-          onMouseEnter={() => {
-            setActiveSubmenu('tags');
-            setActiveNestedSubmenu('origin');
-          }}
-        >
-          <Action
-            actionKey="mark-vault"
-            label="Mark As Vault"
-            disabled={!canMarkOrigin || item.origin === 'vault'}
-            onHover={() => {
-              setActiveSubmenu('tags');
-              setActiveNestedSubmenu('origin');
-              setActiveTierGroup(null);
-            }}
-            onClick={() => {
-              onSetOrigin(item, 'vault');
-              onClose();
-            }}
-          />
-          <Action
-            actionKey="mark-bags"
-            label="Mark As Bags"
-            disabled={!canMarkOrigin || item.origin === 'bags'}
-            onHover={() => {
-              setActiveSubmenu('tags');
-              setActiveNestedSubmenu('origin');
-              setActiveTierGroup(null);
-            }}
-            onClick={() => {
-              onSetOrigin(item, 'bags');
-              onClose();
-            }}
-          />
+        <div className={PANEL_CLASS} style={{ ...originPos, width: ORIGIN_WIDTH }}>
+          {(['vault', 'bags'] as const).map((origin) => (
+            <button
+              key={origin}
+              type="button"
+              disabled={!canMarkOrigin || item.origin === origin}
+              aria-current={item.origin === origin}
+              onClick={(e) => {
+                e.stopPropagation();
+                e.preventDefault();
+                onSetOrigin(item, origin);
+                onClose();
+              }}
+              className={ROW_CLASS}
+            >
+              {origin === 'vault' ? 'Vault' : 'Bags'}
+            </button>
+          ))}
         </div>
       )}
     </div>

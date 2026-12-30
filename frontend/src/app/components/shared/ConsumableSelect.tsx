@@ -180,7 +180,7 @@ export default function ConsumableSelect({
         >
           {selected?.icon || (selected?.itemId && itemIcons.get(selected.itemId)) ? (
             <img
-              src={`https://wow.zamimg.com/images/wow/icons/small/${
+              src={`https://wow.zamimg.com/images/wow/icons/large/${
                 (selected?.itemId && itemIcons.get(selected.itemId)) || selected?.icon
               }.jpg`}
               alt=""
@@ -265,7 +265,7 @@ export default function ConsumableSelect({
                 >
                   <span className="flex min-w-0 flex-1 items-center gap-2">
                     <img
-                      src={`https://wow.zamimg.com/images/wow/icons/small/${group.icon}.jpg`}
+                      src={`https://wow.zamimg.com/images/wow/icons/large/${group.icon}.jpg`}
                       alt=""
                       className="h-[22px] w-[22px] shrink-0 rounded-[4px]"
                     />

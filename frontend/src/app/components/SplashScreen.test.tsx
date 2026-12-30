@@ -62,6 +62,53 @@ describe('SplashScreen credential flow', () => {
     });
   });
 
+  it('lets password managers recognise the credentials as one sign-in form', () => {
+    render(<SplashScreen status="unauthenticated_needs_keys" progress="" />);
+
+    const id = screen.getByLabelText('Client ID') as HTMLInputElement;
+    const secret = screen.getByLabelText('Client Secret') as HTMLInputElement;
+
+    expect(id).toHaveAttribute('autocomplete', 'username');
+    expect(secret).toHaveAttribute('autocomplete', 'current-password');
+    expect(id.form).not.toBeNull();
+    expect(secret.form).toBe(id.form);
+  });
+
+  it('signs in when Enter is pressed in the secret field', async () => {
+    const user = userEvent.setup();
+    setSystemCredentialsMock.mockResolvedValue(true);
+
+    render(<SplashScreen status="unauthenticated_needs_keys" progress="" />);
+
+    await user.type(screen.getByLabelText('Client ID'), 'client-id');
+    await user.type(screen.getByLabelText('Client Secret'), 'client-secret{Enter}');
+
+    await waitFor(() => expect(loginMock).toHaveBeenCalledWith('client-id', 'client-secret'));
+    expect(loginMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not sign in when Enter is pressed before both fields are filled', async () => {
+    const user = userEvent.setup();
+    render(<SplashScreen status="unauthenticated_needs_keys" progress="" />);
+
+    await user.type(screen.getByLabelText('Client ID'), 'client-id{Enter}');
+
+    expect(setSystemCredentialsMock).not.toHaveBeenCalled();
+    expect(loginMock).not.toHaveBeenCalled();
+  });
+
+  it('continues without Battle.net without submitting the credentials', async () => {
+    const user = userEvent.setup();
+    render(<SplashScreen status="unauthenticated_needs_keys" progress="" />);
+
+    await user.type(screen.getByLabelText('Client ID'), 'client-id');
+    await user.type(screen.getByLabelText('Client Secret'), 'client-secret');
+    await user.click(screen.getByRole('button', { name: 'Continue without Battle.net' }));
+
+    expect(enableLightModeMock).toHaveBeenCalledTimes(1);
+    expect(loginMock).not.toHaveBeenCalled();
+  });
+
   it('uses saved credentials without showing new credential fields', async () => {
     apiMocks.listBlizzardCredentialProfiles.mockResolvedValue([
       {

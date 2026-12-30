@@ -20,6 +20,7 @@ The format is based on Keep a Changelog and this project uses semantic versionin
 
 - Fixed the Raiding tab opening on The War Within with no raids to show instead of Midnight.
 - Vault progress no longer looks partly filled when you have no kills or runs this week.
+- Vault tooltips no longer run off the window or need scrolling, and list only the dungeons you finished.
 - Drop Finder, Quick Weights, Stat Plot, Tier Slot Matrix, Trinket Upgrades and Upgrade Compare now sim without a
   consumable when it is set to None. They used SimulationCraft's defaults, which made DPS too high.
 - Upgrade Compare now uses the consumables and raid buffs you choose. It ignored them before.

@@ -1081,6 +1081,13 @@ function normalizeRaidDifficultyKey(value: unknown): RaidDifficultyKey | null {
   return null;
 }
 
+/** The highest difficulty in the list. Only that kill counts for the vault reward. */
+export function getHighestRaidDifficulty(values: string[]): RaidDifficultyKey | null {
+  const keys = values.map(normalizeRaidDifficultyKey);
+  const highestFirst: RaidDifficultyKey[] = ['mythic', 'heroic', 'normal', 'lfr'];
+  return highestFirst.find((key) => keys.includes(key)) ?? null;
+}
+
 export function getRaidVaultRewardIlvls(
   input: unknown,
   upgradeTracks?: unknown
@@ -1135,17 +1142,7 @@ export function getRaidVaultSlotRewardIlvl(
   };
   const rankedBosses = raidBosses
     .filter((boss) => boss.killedThisWeek)
-    .map((boss) => {
-      const difficulties = boss.difficulties
-        .map(normalizeRaidDifficultyKey)
-        .filter((difficulty): difficulty is RaidDifficultyKey => difficulty !== null);
-      const difficulty = difficulties.reduce<RaidDifficultyKey | null>(
-        (best, candidate) =>
-          !best || difficultyRank[candidate] > difficultyRank[best] ? candidate : best,
-        null
-      );
-      return { boss, difficulty };
-    })
+    .map((boss) => ({ boss, difficulty: getHighestRaidDifficulty(boss.difficulties) }))
     .filter(
       (entry): entry is { boss: WeeklyVaultRaidBoss; difficulty: RaidDifficultyKey } =>
         entry.difficulty !== null

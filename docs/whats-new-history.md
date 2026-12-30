@@ -15,6 +15,7 @@ The character page is easier to read, with fewer boxes and clearer titles. Each 
 - Raiding shows how far you are in each raid on every difficulty, your best kill of each boss and what is left. You can now look back at older raids too, newest expansion first.
 - Mythic+ lists your weakest dungeon first. Times are green when in time and red when over time.
 - Vault shows three equal slots per row, like the Great Vault, and the quickest way to open the next one.
+- Hover a vault slot to see your best runs or raid kills this week. The tooltip always fits in the window.
 
 #### Talent trees that fit your screen
 

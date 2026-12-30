@@ -194,14 +194,12 @@ function SlotActivity({
   kind,
   data,
   slot,
-  align,
   className,
   children,
 }: {
   kind: VaultKind;
   data: VaultTrackerData;
   slot: VaultSlot;
-  align?: 'center' | 'end';
   className?: string;
   children: ReactNode;
 }) {
@@ -211,7 +209,6 @@ function SlotActivity({
       label={`Mythic+ Slot ${slot.slot}`}
       items={data.vaultActivity.mythicRuns}
       maxItems={slot.threshold}
-      align={align}
       className={className}
     >
       {children}
@@ -222,7 +219,6 @@ function SlotActivity({
       label={`Raid Slot ${slot.slot}`}
       items={data.vaultActivity.raidBosses}
       displayItems={data.vaultActivity.raidBossesForDisplay}
-      align={align}
       className={className}
     >
       {children}
@@ -253,14 +249,7 @@ export function VaultSlotTiles({ kind, data }: { kind: VaultKind; data: VaultTra
       </div>
       <div className="grid gap-3 sm:grid-cols-3">
         {slots.map((slot) => (
-          <SlotActivity
-            key={slot.slot}
-            kind={kind}
-            data={data}
-            slot={slot}
-            align={slot.slot === slots.length ? 'end' : 'center'}
-            className="h-full"
-          >
+          <SlotActivity key={slot.slot} kind={kind} data={data} slot={slot} className="h-full">
             <div
               className={`h-full rounded-lg px-4 py-4 sm:px-5 ${slot.unlocked ? 'bg-emerald-500/15' : 'bg-surface-2'}`}
             >
@@ -299,7 +288,7 @@ export function VaultSlotList({ kind, data }: { kind: VaultKind; data: VaultTrac
     <div>
       <p className="mb-2 text-sm text-zinc-400">{describeNextVaultStep(data, [kind])}</p>
       {slotsFor(kind, data).map((slot) => (
-        <SlotActivity key={slot.slot} kind={kind} data={data} slot={slot} align="end">
+        <SlotActivity key={slot.slot} kind={kind} data={data} slot={slot}>
           <div className="border-border flex justify-between gap-4 border-t py-2.5 text-sm tabular-nums">
             <span className="text-zinc-300">Slot {slot.slot}</span>
             <span className="font-semibold text-white">

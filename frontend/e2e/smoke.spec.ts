@@ -333,21 +333,17 @@ test('tracked character dashboard gives the vault room to breathe', async ({ pag
     await expect(raidActivities).toHaveCount(3);
     await expect(mythicActivity).toBeVisible();
     await expect(raidActivity).toBeVisible();
-    await expect(mythicActivity.locator('[data-vault-activity-panel]')).toBeHidden();
+    await expect(page.locator('[data-vault-activity-panel]')).toBeHidden();
     await mythicActivity.hover();
-    await expect(mythicActivity.locator('[data-vault-activity-panel]')).toBeVisible();
-    await expect(mythicActivity.locator('[data-vault-activity-panel]')).toContainText(
-      'Halls of Valor'
-    );
-    const mythicPanelBox = await mythicActivity
-      .locator('[data-vault-activity-panel]')
-      .boundingBox();
+    await expect(page.locator('[data-vault-activity-panel]')).toBeVisible();
+    await expect(page.locator('[data-vault-activity-panel]')).toContainText('Halls of Valor');
+    const mythicPanelBox = await page.locator('[data-vault-activity-panel]').boundingBox();
     expect(mythicPanelBox).not.toBeNull();
     expect(mythicPanelBox!.x).toBeGreaterThanOrEqual(0);
     expect(mythicPanelBox!.x + mythicPanelBox!.width).toBeLessThanOrEqual(viewport.width);
     await raidActivity.hover();
-    await expect(raidActivity.locator('[data-vault-activity-panel]')).toBeVisible();
-    await expect(raidActivity.locator('[data-vault-activity-panel]')).toContainText('First Boss');
+    await expect(page.locator('[data-vault-activity-panel]')).toBeVisible();
+    await expect(page.locator('[data-vault-activity-panel]')).toContainText('First Boss');
 
     const [cardBox, overviewBox, vaultBox] = await Promise.all([
       card.boundingBox(),
@@ -389,12 +385,10 @@ test('character vault reveals weekly activity on hover', async ({ page }) => {
   await expect(raidActivity).toBeVisible();
 
   await mythicActivity.hover();
-  await expect(mythicActivity.locator('[data-vault-activity-panel]')).toContainText(
-    'Halls of Valor'
-  );
+  await expect(page.locator('[data-vault-activity-panel]')).toContainText('Halls of Valor');
   await dismissOptionalPrompts(page);
   await raidActivity.hover();
-  await expect(raidActivity.locator('[data-vault-activity-panel]')).toContainText('First Boss');
+  await expect(page.locator('[data-vault-activity-panel]')).toContainText('First Boss');
 });
 
 test('dashboard quick links can be reordered and persist their order', async ({ page }) => {

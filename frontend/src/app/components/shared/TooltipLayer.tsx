@@ -2,10 +2,9 @@
 
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { placeTooltip } from '../../lib/tooltip-position';
 
 const OPEN_DELAY = 250;
-const GAP = 8;
-const EDGE = 8;
 
 interface OpenTooltip {
   text: string;
@@ -122,19 +121,7 @@ export default function TooltipLayer() {
   useLayoutEffect(() => {
     const bubble = bubbleRef.current;
     if (!open || !bubble) return;
-    const { anchor } = open;
-    const width = bubble.offsetWidth;
-    const height = bubble.offsetHeight;
-    const center = anchor.left + anchor.width / 2;
-    const left = Math.max(EDGE, Math.min(center - width / 2, window.innerWidth - width - EDGE));
-    const above = anchor.top - GAP - height >= EDGE;
-    bubble.style.left = `${left}px`;
-    bubble.style.top = `${above ? anchor.top - GAP - height : anchor.bottom + GAP}px`;
-    bubble.style.setProperty(
-      '--tooltip-arrow',
-      `${Math.max(10, Math.min(center - left, width - 10))}px`
-    );
-    bubble.dataset.side = above ? 'top' : 'bottom';
+    placeTooltip(bubble, open.anchor);
   }, [open]);
 
   if (!open) return null;

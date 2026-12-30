@@ -6,7 +6,69 @@ Add new work under the `Unreleased` section. Stable bump and `promote-dev` relea
 
 ## Unreleased
 
-No unreleased changes yet.
+### New features
+
+#### See what your best set changes
+
+Open a sim in History to see which items, talents or traits its best set changes, and how much DPS you gain.
+
+- Each sim shows the character's spec icon, and its name in its class color. This includes failed sims.
+
+### Improvements
+
+#### Items look the same everywhere
+
+Rankings, the gear panel, the Top Gear item list and the Wishlist now all show the item name first, then its item level, track and source.
+
+- The item level gain is one number, such as +13.
+- Your current gear sits between the gains and the losses in the rankings.
+- Gems and enchants are on their own line.
+
+#### A damage breakdown you can read
+
+Each part of an ability or pet now has its own bar, sized as its share of the whole, and names are written out properly.
+
+- You can select buff and ability names. The Wowhead tooltip is on the icon.
+- Icons for buffs, consumables and abilities are sharp.
+
+#### Notifications that stay out of the way
+
+Notifications stack in the bottom corner and no longer cover each other or the run button.
+
+#### A window that fits your screen
+
+The app sizes itself to your screen the first time, then opens where you left it.
+
+#### Start on the character you played last
+
+Character search starts on the region and realm of the character you last played in game.
+
+#### A simpler loot browser and Wishlist
+
+The loot browser has fewer boxes and keeps older expansions together. The Wishlist asks before it clears your drops.
+
+### Bug fixes
+
+#### Get app updates on the login screen
+
+Updates weren't offered while the login or synchronization screen was showing. Now they are.
+
+#### Pictures for new dungeons and raids
+
+New places, such as Altar of Fangs, get their picture without an app update.
+
+#### Wishlist badges open the right dungeon
+
+Dungeon and boss badges opened Drop Finder without picking the dungeon. They now open the dungeon's page.
+
+#### Smaller fixes
+
+A few things that looked or worked wrong are fixed.
+
+- Switching region in character search no longer keeps a realm from the old region.
+- Results no longer guess an upgrade track for the item you wear.
+- The page scrollbar starts below the top bar.
+- The window edge should no longer flash white while you resize it.
 
 ## v6.3.1 — 2026-12-29 — Release notes for v6.3.1
 

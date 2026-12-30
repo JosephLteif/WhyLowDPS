@@ -6,7 +6,9 @@ The format is based on Keep a Changelog and this project uses semantic versionin
 
 ## [Unreleased]
 
-No unreleased changes yet.
+### Fixed
+
+- Fixed the app asking you to sign in again after a launch or an update, until you pressed F5.
 
 ## [6.4.0] - 2026-12-30
 

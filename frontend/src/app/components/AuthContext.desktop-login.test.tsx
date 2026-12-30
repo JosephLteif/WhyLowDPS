@@ -1,4 +1,4 @@
-import { renderHook, waitFor } from '@testing-library/react';
+import { act, renderHook, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AuthProvider, useAuth } from './AuthContext';
@@ -6,6 +6,8 @@ import { AuthProvider, useAuth } from './AuthContext';
 const mocks = vi.hoisted(() => ({
   fetchJson: vi.fn(),
   invoke: vi.fn(),
+  isNetworkUnavailableError: vi.fn(),
+  setSessionToken: vi.fn(),
   randomUUID: vi.fn(),
   saveBlizzardCredentialProfile: vi.fn(),
 }));
@@ -18,9 +20,9 @@ vi.mock('../lib/api', () => ({
   isDesktop: true,
   isHostedPrivate: false,
   isLanBrowser: vi.fn(() => false),
-  isNetworkUnavailableError: vi.fn(() => false),
+  isNetworkUnavailableError: mocks.isNetworkUnavailableError,
   saveBlizzardCredentialProfile: mocks.saveBlizzardCredentialProfile,
-  setSessionToken: vi.fn(),
+  setSessionToken: mocks.setSessionToken,
   switchBrowserUserScope: vi.fn(),
 }));
 
@@ -37,6 +39,7 @@ describe('AuthContext desktop login', () => {
     localStorage.clear();
     vi.restoreAllMocks();
     mocks.fetchJson.mockRejectedValue(new Error('unauthorized'));
+    mocks.isNetworkUnavailableError.mockImplementation((error: any) => error?.status === 0);
     mocks.invoke.mockReturnValue(new Promise(() => {}));
     mocks.saveBlizzardCredentialProfile.mockResolvedValue({ id: 'saved-profile-123' });
     mocks.randomUUID.mockReturnValue('flow-123');
@@ -116,6 +119,87 @@ describe('AuthContext desktop login', () => {
       expect(mocks.invoke).toHaveBeenCalledWith('open_auth_window', {
         url: 'http://localhost:17384/api/auth/bnet/login?flow_id=flow-123&force_account_selection=true',
       });
+    });
+  });
+
+  describe('session restore at startup', () => {
+    const member = { id: 'user-1', battletag: 'Tester#1', role: 'member', guest: false };
+    const guest = { id: 'local-guest', battletag: 'Local Guest', role: 'member', guest: true };
+    const backendDown = () => Object.assign(new Error('Backend not reachable'), { status: 0 });
+
+    const mockInvoke = (loadToken: () => Promise<string | null>) =>
+      mocks.invoke.mockImplementation((command: string) => {
+        if (command === 'get_light_mode_preference') return Promise.resolve({ light_mode: null });
+        if (command === 'load_session_token') return loadToken();
+        return Promise.resolve();
+      });
+
+    it('keeps loading until the backend starts, then signs the saved session in', async () => {
+      mockInvoke(() => Promise.resolve('saved-token'));
+      let backendUp = false;
+      mocks.fetchJson.mockImplementation(() =>
+        backendUp ? Promise.resolve(member) : Promise.reject(backendDown())
+      );
+
+      const { result } = renderHook(() => useAuth(), { wrapper });
+
+      await waitFor(() => expect(result.current.waitingForBackend).toBe(true));
+      expect(result.current.loading).toBe(true);
+      expect(result.current.user).toBeNull();
+
+      backendUp = true;
+      await waitFor(() => expect(result.current.user).toEqual(member), { timeout: 3000 });
+      expect(result.current.loading).toBe(false);
+      expect(result.current.waitingForBackend).toBe(false);
+      expect(mocks.setSessionToken).not.toHaveBeenCalledWith(null);
+    });
+
+    it('stops checking the session after unmount', async () => {
+      mockInvoke(() => Promise.resolve('saved-token'));
+      mocks.fetchJson.mockRejectedValue(backendDown());
+
+      const { result, unmount } = renderHook(() => useAuth(), { wrapper });
+      await waitFor(() => expect(result.current.waitingForBackend).toBe(true));
+      unmount();
+      const calls = mocks.fetchJson.mock.calls.length;
+      await new Promise((resolve) => setTimeout(resolve, 1200));
+
+      expect(mocks.fetchJson.mock.calls.length).toBe(calls);
+    });
+
+    it('signs in when the saved token arrives during a check that was sent without it', async () => {
+      let resolveToken: (token: string) => void = () => {};
+      mockInvoke(() => new Promise((resolve) => (resolveToken = resolve)));
+      let token: string | null = null;
+      mocks.setSessionToken.mockImplementation((value: string | null) => (token = value));
+      let answerFirstCheck: (value: unknown) => void = () => {};
+      mocks.fetchJson
+        .mockImplementationOnce(() => new Promise((resolve) => (answerFirstCheck = resolve)))
+        .mockImplementation(() => Promise.resolve(token ? member : guest));
+
+      const { result } = renderHook(() => useAuth(), { wrapper });
+      await waitFor(() => expect(mocks.fetchJson).toHaveBeenCalledTimes(1));
+
+      await act(async () => resolveToken('saved-token'));
+      await act(async () => answerFirstCheck(guest));
+
+      await waitFor(() => expect(result.current.user).toEqual(member));
+      expect(result.current.lightMode).toBe(false);
+    });
+
+    it('does not skip Battle.net for a guest answer while the saved token is still loading', async () => {
+      let resolveToken: (token: string) => void = () => {};
+      mockInvoke(() => new Promise((resolve) => (resolveToken = resolve)));
+      let token: string | null = null;
+      mocks.setSessionToken.mockImplementation((value: string | null) => (token = value));
+      mocks.fetchJson.mockImplementation(() => Promise.resolve(token ? member : guest));
+
+      const { result } = renderHook(() => useAuth(), { wrapper });
+      await waitFor(() => expect(result.current.loading).toBe(false));
+      expect(result.current.lightMode).toBe(false);
+
+      await act(async () => resolveToken('saved-token'));
+      await waitFor(() => expect(result.current.user).toEqual(member));
     });
   });
 });

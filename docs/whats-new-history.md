@@ -6,7 +6,11 @@ Add new work under the `Unreleased` section. Stable bump and `promote-dev` relea
 
 ## Unreleased
 
-No unreleased changes yet.
+### Bug fixes
+
+#### Stay signed in when the app starts
+
+After a launch or an update, the app could ask you to sign in again until you pressed F5. It now waits until it has finished starting, then signs you in.
 
 ## v6.4.0 — 2026-12-30 — Release notes for v6.4.0
 

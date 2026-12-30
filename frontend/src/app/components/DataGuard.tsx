@@ -40,7 +40,15 @@ export default function DataGuard({ children }: { children: ReactNode }) {
   const [dataStatus, setDataStatus] = useState<any>({ status: 'syncing', progress: '' });
   const [syncError, setSyncError] = useState<string | null>(null);
   const [isReady, setIsReady] = useState(false);
-  const { user, loading, lanAccessRequired, lightMode, disableLightMode, checkCredentialsStatus } = useAuth();
+  const {
+    user,
+    loading,
+    waitingForBackend,
+    lanAccessRequired,
+    lightMode,
+    disableLightMode,
+    checkCredentialsStatus,
+  } = useAuth();
   const [isGloballyConfigured, setIsGloballyConfigured] = useState<boolean | null>(null);
   const [isChecking, setIsChecking] = useState(true);
   const [missingRequiredFiles, setMissingRequiredFiles] = useState<string[]>([]);
@@ -240,6 +248,8 @@ export default function DataGuard({ children }: { children: ReactNode }) {
     }
     let cancelled = false;
     setIsChecking(true);
+    // The session check waits for the backend. Asking earlier would report missing credentials.
+    if (loading) return;
     checkCredentialsStatus()
       .then((status) => {
         if (cancelled) return;
@@ -259,7 +269,7 @@ export default function DataGuard({ children }: { children: ReactNode }) {
     return () => {
       cancelled = true;
     };
-  }, [checkCredentialsStatus, isSharedResultPage, lanAccessRequired, lightMode]);
+  }, [checkCredentialsStatus, isSharedResultPage, lanAccessRequired, lightMode, loading]);
 
   const checkStatus = useCallback(async () => {
     if (
@@ -343,10 +353,9 @@ export default function DataGuard({ children }: { children: ReactNode }) {
               autoRetryTimerRef.current = null;
               autoRetryAttemptRef.current += 1;
               setAutoRetryAttempt(autoRetryAttemptRef.current);
-              requestSync('Retrying data synchronization...')
-                .finally(() => {
-                  void checkStatus();
-                });
+              requestSync('Retrying data synchronization...').finally(() => {
+                void checkStatus();
+              });
             }, delayMs);
           }
         }
@@ -605,8 +614,8 @@ export default function DataGuard({ children }: { children: ReactNode }) {
         <section className="border-border bg-surface w-full max-w-md rounded-lg border p-5 text-center">
           <h1 className="text-lg font-semibold text-zinc-100">This page needs Battle.net</h1>
           <p className="mt-2 text-sm text-zinc-300">
-            You are using the app without Battle.net, so characters and the vault are off. Simulations
-            and settings still work.
+            You are using the app without Battle.net, so characters and the vault are off.
+            Simulations and settings still work.
           </p>
           <div className="mt-4 flex flex-wrap justify-center gap-2">
             <button
@@ -628,7 +637,11 @@ export default function DataGuard({ children }: { children: ReactNode }) {
       </main>
     );
   } else if ((loading || isChecking) && !isSettingsPage && !isSharedResultPage && !lightMode) {
-    content = null;
+    // The key gives the login screen a fresh start, so it loads saved credentials again.
+    content =
+      loading && waitingForBackend ? (
+        <SplashScreen key="starting" status="syncing" progress="Starting WhyLowDps..." />
+      ) : null;
   } else if (user && !isSettingsPage && !isSharedResultPage && !isReady) {
     content = (
       <SplashScreen

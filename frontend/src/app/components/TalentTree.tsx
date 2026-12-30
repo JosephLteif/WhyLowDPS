@@ -47,9 +47,11 @@ const PADDING_Y = 110;
 // Hero trees are only three nodes wide, but their name and picker need more space than that.
 const MIN_VIEW_WIDTH = 2600;
 // Larger icons make the trees dominate the page on big windows.
-const MAX_SCALE = 44 / ICON_SIZE;
+const MAX_SCALE = 37 / ICON_SIZE;
 // How far the trees may spread out, compared with standing right next to each other.
-const TREE_SPREAD = 1.2;
+const TREE_SPREAD = 1.3;
+// Game icons have a dark bevel around them. Drawing them larger than their clip shape cuts it off.
+const ICON_IMAGE_SIZE = ICON_SIZE * 1.12;
 
 const GOLD = '#D4A843';
 const DIM = 'rgba(255,255,255,0.15)';
@@ -447,6 +449,7 @@ export default function TalentTree({
     <div
       className={`relative isolate space-y-3 ${bare ? 'bg-surface rounded-lg px-2 py-3' : 'card p-4'}`}
     >
+      <SharpenFilter />
       <SpecArt key={tree.specId} url={specTalentArtUrl(tree.className, tree.specName)} />
       {!bare && <p className="section-title">Talents</p>}
       {isOutdatedBuild && (
@@ -538,6 +541,24 @@ export default function TalentTree({
         />
       </div>
     </div>
+  );
+}
+
+const SHARPEN_ID = 'talent-icon-sharpen';
+
+/** Browsers blur images when they shrink them. This brings back the detail of the small icons. */
+function SharpenFilter() {
+  return (
+    <svg aria-hidden="true" width="0" height="0" className="absolute">
+      <filter id={SHARPEN_ID} x="0" y="0" width="1" height="1" colorInterpolationFilters="sRGB">
+        <feConvolveMatrix
+          order="3"
+          kernelMatrix="0 -0.1 0 -0.1 1.4 -0.1 0 -0.1 0"
+          edgeMode="duplicate"
+          preserveAlpha="true"
+        />
+      </filter>
+    </svg>
   );
 }
 
@@ -928,12 +949,16 @@ function TalentNodeSvg({
       {resolvedIconUrl && (
         <image
           href={resolvedIconUrl}
-          x={node.posX - iconHalf}
-          y={node.posY - iconHalf}
-          width={ICON_SIZE}
-          height={ICON_SIZE}
+          x={node.posX - ICON_IMAGE_SIZE / 2}
+          y={node.posY - ICON_IMAGE_SIZE / 2}
+          width={ICON_IMAGE_SIZE}
+          height={ICON_IMAGE_SIZE}
           clipPath={`url(#clip-${node.id})`}
-          style={dimmed ? { filter: 'grayscale(1)', opacity: DIM_ICON } : undefined}
+          style={
+            dimmed
+              ? { filter: 'grayscale(1)', opacity: DIM_ICON }
+              : { filter: `url(#${SHARPEN_ID})` }
+          }
         />
       )}
       {/* Only talents with several ranks need a number. */}

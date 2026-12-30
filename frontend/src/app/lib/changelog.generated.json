@@ -1,5 +1,5 @@
 {
-  "contentRevision": "Unreleased-753400a7def9",
+  "contentRevision": "Unreleased-8e47c6e15782",
   "releases": [
     {
       "version": "Unreleased",
@@ -20,7 +20,7 @@
         {
           "category": "improvement",
           "title": "Talent trees that fit your screen",
-          "summary": "The whole talent tree now fits in the window for every class, with larger icons and your spec's art from the game behind it. Talents you did not pick lose their colour, and only talents with several ranks show a number."
+          "summary": "The whole talent tree now fits in the window for every class, with sharper icons and your spec's art from the game behind it. Talents you did not pick lose their colour, and only talents with several ranks show a number."
         },
         {
           "category": "improvement",

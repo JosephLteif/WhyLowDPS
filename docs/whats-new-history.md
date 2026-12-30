@@ -19,7 +19,7 @@ The character page is easier to read, with fewer boxes and clearer titles. Each 
 
 #### Talent trees that fit your screen
 
-The whole talent tree now fits in the window for every class, with larger icons and your spec's art from the game behind it. Talents you did not pick lose their colour, and only talents with several ranks show a number.
+The whole talent tree now fits in the window for every class, with sharper icons and your spec's art from the game behind it. Talents you did not pick lose their colour, and only talents with several ranks show a number.
 
 #### A clearer website and setup guide
 

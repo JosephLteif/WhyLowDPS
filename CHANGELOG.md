@@ -11,7 +11,7 @@ The format is based on Keep a Changelog and this project uses semantic versionin
 - Redesigned the character page: tabs with live values, fewer boxes, clearer titles, raid progress per difficulty with the
   bosses you have left, dungeons sorted by lowest rating, and vault slots laid out like the Great Vault.
 - The Raiding tab can now show raids from past seasons and expansions, and lists the newest expansion first.
-- Talent trees now fit in the window for every class, with larger icons, greyed-out unpicked talents and rank numbers
+- Talent trees now fit in the window for every class, with sharper icons, greyed-out unpicked talents and rank numbers
   only on talents with several ranks. The game's art for your spec now shows behind the trees. This also applies to sim
   results, the talent picker and the Talent Playground.
 - Drop Finder no longer offers consumable multi-select, as its sim always ignored those choices.

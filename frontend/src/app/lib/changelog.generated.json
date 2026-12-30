@@ -1,5 +1,5 @@
 {
-  "contentRevision": "Unreleased-142aef996a91",
+  "contentRevision": "Unreleased-bdf9459336f9",
   "releases": [
     {
       "version": "Unreleased",
@@ -57,6 +57,11 @@
           "category": "improvement",
           "title": "Updated Windows support",
           "summary": "The Windows library behind saved credentials and SimC installs is up to date, and an unused library is gone."
+        },
+        {
+          "category": "improvement",
+          "title": "Safer app updates",
+          "summary": "The updater now checks an update's signature a second time, right before installing it."
         },
         {
           "category": "fix",

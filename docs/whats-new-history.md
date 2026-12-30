@@ -51,6 +51,10 @@ The loot browser has fewer boxes and keeps older expansions together. The Wishli
 
 The Windows library behind saved credentials and SimC installs is up to date, and an unused library is gone.
 
+#### Safer app updates
+
+The updater now checks an update's signature a second time, right before installing it.
+
 ### Bug fixes
 
 #### Get app updates on the login screen

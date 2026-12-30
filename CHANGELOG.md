@@ -28,6 +28,8 @@ The format is based on Keep a Changelog and this project uses semantic versionin
 - Notifications now share one look and stack in the corner. They only move up when a run button or selection bar is
   below them.
 - Updated the Windows system library used for saved credentials and SimC installs, and removed an unused 7z library.
+- Updated the app updater. It checks the signature again right before installing, and no longer uses a zip library with
+  known security flaws.
 
 ### Fixed
 

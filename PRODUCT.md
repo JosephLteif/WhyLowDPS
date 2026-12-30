@@ -34,7 +34,7 @@ Players use the product while reviewing a character, preparing for a raid or dun
 
 - Public project site: `docs/index.html` and `docs/styles.css`.
 - Real product screenshots: `docs/assets/screenshots/`.
-- Public source and releases: `https://github.com/JosephLteif/simcraft`.
+- Public source and releases: `https://github.com/JosephLteif/WhyLowDPS`.
 - Current setup guidance: `docs/getting-started.md`, `docs/docker-hosting.md`, and `docs/lan-sharing.md`.
 
 ## Product Principles

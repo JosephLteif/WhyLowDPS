@@ -286,6 +286,63 @@ hosted UI. If the machine's LAN address or port changes, update the portal
 entry and recreate the Compose service before signing in again.
 Changes in the portal may take several minutes to become active.
 
+## Add Blizzard credentials
+
+The Docker administrator has two options:
+
+### Environment configuration
+
+Uncomment and set these variables in `.env.docker`:
+
+```dotenv
+BLIZZARD_CLIENT_ID=your-client-id
+BLIZZARD_CLIENT_SECRET=your-client-secret
+# Optional shared Warcraft Logs public API credentials.
+WARCRAFT_LOGS_CLIENT_ID=your-warcraft-logs-client-id
+WARCRAFT_LOGS_CLIENT_SECRET=your-warcraft-logs-client-secret
+```
+
+Then recreate the service so the environment is applied:
+
+```shell
+docker compose --env-file .env.docker up -d
+```
+
+Do not use `docker compose restart app`; restart does not load changed
+environment values.
+
+The Warcraft Logs variables are optional. They provide a shared public-data
+fallback for hosted users; users may instead enter personal credentials under
+**Settings > Integrations**. Recreate the service after changing them.
+
+### First-launch configuration
+
+If the variables are not set, the hosted app's initial setup screen can save a
+credential profile before the first Battle.net login. Login tokens are signed
+with `JWT_SECRET`. OAuth access tokens and saved Blizzard client secrets are
+encrypted using `SESSION_ENCRYPTION_KEY`. These variables are optional: if
+omitted, the server generates both keys and stores them in `/data/.jwt-secret`
+and `/data/.session-encryption-key`. Keep the generated files in the persistent
+`/data` volume, or keep supplied keys stable across updates and restore them
+with the data backup.
+
+For either option, register the exact callback shown by the hosted app. A direct
+LAN example is:
+
+```text
+http://192.168.1.20:8000/api/auth/bnet/callback
+```
+
+Every browser must open the app through that same registered origin. If the
+host address, port, or HTTPS hostname changes, update the portal redirect and
+recreate the service as needed.
+
+### Docker redirects to localhost
+
+Open the hosted app through its registered IP-and-port or HTTPS origin. Always
+run Compose with `--env-file .env.docker`, recreate the service after changing
+configuration, and confirm that the browser did not reuse an old login tab.
+
 ## Windows development
 
 Use Docker Desktop with its WSL2 Linux engine. Build Linux containers; do not
@@ -314,7 +371,7 @@ first user is created, credential changes require an administrator session.
 
 OAuth access tokens are encrypted with `SESSION_ENCRYPTION_KEY` before they are
 stored in SQLite, and saved Blizzard client secrets use the same key. Active
-sessions survive container restarts. Hosted Light mode is disabled: every
+sessions survive container restarts. Using the hosted app without Battle.net is disabled: every
 hosted user must sign in and be on the allowlist.
 
 Direct LAN HTTP is not a secure browser context on most phones and browsers, so

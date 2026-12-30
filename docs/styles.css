@@ -177,6 +177,7 @@ p { margin-bottom: 18px; }
 .workflows-section { border-block: 1px solid var(--line); background: var(--background-soft); }
 .tour-row { display: grid; grid-template-columns: minmax(0, .76fr) minmax(0, 1.24fr); align-items: center; gap: clamp(42px, 8vw, 112px); }
 .tour-row + .tour-row { margin-top: clamp(72px, 9vw, 120px); }
+.tour-row-reverse { grid-template-columns: minmax(0, 1.24fr) minmax(0, .76fr); }
 .tour-row-reverse .tour-copy { order: 2; }
 .tour-row-reverse .app-frame { order: 1; }
 .tour-copy { max-width: 570px; }
@@ -314,6 +315,7 @@ code { padding: 2px 5px; border: 1px solid var(--line); border-radius: 5px; back
   .site-header { position: static; grid-template-columns: 1fr auto; gap: 13px; padding: 13px 16px; }
   .nav { grid-column: 1 / -1; grid-row: 2; justify-content: flex-start; width: 100%; gap: 22px; overflow-x: auto; padding: 3px 0 2px; scrollbar-width: none; }
   .nav::-webkit-scrollbar { display: none; }
+  .nav a { white-space: nowrap; }
   .header-download { min-height: 42px; padding: 9px 14px; }
   .hero { padding: 38px 0 44px; }
   .hero-layout { gap: 30px; }
@@ -323,7 +325,7 @@ code { padding: 2px 5px; border: 1px solid var(--line); border-radius: 5px; back
   .feature-card, .mode-card { border-right: 0; }
   .feature-card + .feature-card, .mode-card + .mode-card { border-top: 1px solid var(--line); }
   .feature-card { min-height: auto; }
-  .tour-row { grid-template-columns: 1fr; gap: 35px; }
+  .tour-row, .tour-row-reverse { grid-template-columns: 1fr; gap: 35px; }
   .tour-row-reverse .tour-copy, .tour-row-reverse .app-frame { order: initial; }
   .tour-copy { max-width: 690px; }
   .capability-grid { grid-template-columns: repeat(2, 1fr); }

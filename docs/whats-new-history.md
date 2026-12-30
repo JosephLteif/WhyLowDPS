@@ -6,6 +6,14 @@ Add new work under the `Unreleased` section. Stable bump and `promote-dev` relea
 
 ## Unreleased
 
+### Improvements
+
+#### A clearer website and setup guide
+
+The website, README and setup guide now match the current app.
+
+- The setup guide now explains how to run your first sim.
+
 ### Bug fixes
 
 #### No consumables now means no consumables

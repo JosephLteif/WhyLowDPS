@@ -1,11 +1,19 @@
 {
-  "contentRevision": "Unreleased-548e4a0d1e21",
+  "contentRevision": "Unreleased-95b66b4bfb00",
   "releases": [
     {
       "version": "Unreleased",
       "date": "",
       "title": "Upcoming changes",
       "entries": [
+        {
+          "category": "improvement",
+          "title": "A clearer website and setup guide",
+          "summary": "The website, README and setup guide now match the current app.",
+          "items": [
+            "The setup guide now explains how to run your first sim."
+          ]
+        },
         {
           "category": "fix",
           "title": "No consumables now means no consumables",

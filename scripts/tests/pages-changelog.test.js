@@ -16,11 +16,11 @@ test('buildChangelogPage renders the public release archive', () => {
   assert.match(page, /data-release-version="v3\.8\.0"/);
   assert.match(
     page,
-    /https:\/\/github\.com\/JosephLteif\/simcraft\/releases\/tag\/v3\.8\.0/
+    /https:\/\/github\.com\/JosephLteif\/WhyLowDPS\/releases\/tag\/v3\.8\.0/
   );
   assert.match(
     page,
-    /https:\/\/github\.com\/JosephLteif\/simcraft\/releases\/tag\/v4\.1\.0/
+    /https:\/\/github\.com\/JosephLteif\/WhyLowDPS\/releases\/tag\/v4\.1\.0/
   );
   assert.match(page, /<select id="release-version"/);
   assert.match(page, /<option value="v6\.0\.1">v6\.0\.1<\/option>/);

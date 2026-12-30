@@ -1,94 +1,126 @@
 # WhyLowDPS
 
-**WhyLowDPS** is a Windows desktop app for World of Warcraft players who want a more personal, local-first way to simulate, track, and improve their characters.
+Sim your World of Warcraft character on your own PC, find your best gear, and see which bosses to run next. Free and
+open source, for Windows.
 
-The app is built around the player and their characters. Its goal is to bring common character-optimization workflows into one place: local simulations, sim history, route-based sims, gear planning, weekly game data, wishlists, and other tools that help you make better upgrade decisions without constantly jumping between different websites or reopening the game.
+**[Download for Windows](https://github.com/JosephLteif/WhyLowDPS/releases/latest)** · [Getting started](docs/getting-started.md) ·
+[Website](https://josephlteif.github.io/WhyLowDPS/) · [Discord](https://discord.com/invite/ZjxQv5kFxe)
 
-## What it does
+![Top Gear result with the best DPS, the gain over current gear, and the character with the items to equip](docs/assets/screenshots/result-profile.png)
 
-WhyLowDPS lets you simulate your WoW character locally using SimulationCraft, track live sims and previous sim results, save routes from SimC strings, reuse saved character SimC data, and quickly check useful character information such as the Great Vault.
+## Run your first sim
 
-It also includes several optimization modes, such as consumable comparisons, tier slot planning, trinket combination testing, crest and upgrade planning, drop finding, and character-specific item wishlists.
+1. [Download the app](https://github.com/JosephLteif/WhyLowDPS/releases/latest), install it, and choose **Continue without Battle.net**.
+2. In the game, install the free Simulationcraft addon, type `/simc`, and copy the text.
+3. Open **Quick Sim** in WhyLowDPS, paste the text, and select **Run Simulation**.
 
-The app also provides current-season information such as dungeons, raids, weekly affixes, and other game data that is useful when planning upgrades or simulations.
+You don't need an account. Connect Battle.net later to add your characters and Great Vault. See
+[Getting started](docs/getting-started.md).
 
-## Main features
+## What you can do
 
-- Local character simulation using SimulationCraft
-- Live simulation tracking
-- Simulation history
-- Saved SimC strings per character
-- Route saving from SimC strings for route-specific sims
-- Great Vault checking directly from the app
-- Current season dungeon, raid, and affix information
-- Consumable Matrix for comparing consumables
-- Tier Slot Matrix for planning tier conversions
-- Trinket Matrix for testing trinket combinations
-- Upgrade and crest planning
-- Drop finder
-- Character-based wishlist groups for tracking desired items
-
-There are also additional modes and features that are not fully listed here yet, as the project is still evolving.
-
-## Security, Privacy, and Trust
-
-- WhyLowDPS is local-first.
-- Your Battle.net API credentials are stored only on your machine.
-- The app does not send your credentials to a custom server outside your machine.
-- The app does not have a custom backend for user data outside what is already running on your machine.
-- Simulations run locally using SimulationCraft.
-- Network requests are used for Blizzard APIs, GitHub updates/data, and documented external data sources.
-- Optional LAN sharing is disabled by default. The installed desktop app can
-  pair phones on the same trusted private network with a one-time QR/link.
-  Valid device access survives app restarts, expires after 24 hours, and can be
-  renamed, refreshed, or revoked from the desktop. See
-  [Desktop LAN sharing](docs/lan-sharing.md). No internet exposure or port
-  forwarding is supported.
-- You can build the app yourself from source.
-- Data about the current season are downloaded from raidbot once on startup and refreshed occasionally (manually or on
-  schedule set from the settings page)
-- Blizzard API is used to fetch data about your account which is used to populate the app, like characters, vault
-  progress, recent M+ runs...
-
-## Why Windows may warn you
-
-This is an unsigned / newly distributed desktop app, so Windows SmartScreen or antivirus tools may warn until the app
-gains reputation or is code-signed.
-
-## Platform support
-
-The installed desktop app supports **Windows only**. The separate private
-Docker-hosted web deployment runs on amd64 Linux or Docker Desktop's WSL2 Linux
-engine.
-
-## Development and deployment
-
-- [Getting started](docs/getting-started.md) covers installation, Light mode,
-  creating Battle.net API credentials, redirect URLs, credential storage, and
-  first-run setup.
-- [Desktop LAN sharing](docs/lan-sharing.md) explains how to pair a phone with
-  the installed app and how LAN access differs during development.
-- [Docker-hosted private WhyLowDPS](docs/docker-hosting.md) covers production
-  setup, updates, rollback, Battle.net configuration, and backups for a private
-  single-instance web deployment.
-- [CONTRIBUTING.md](CONTRIBUTING.md) contains the Windows development, testing,
-  and release workflow.
-
-Desktop LAN sharing and Docker hosting are separate modes. Docker runs its own
-Linux SimulationCraft runtime and data volume; it does not connect to the
-desktop app.
+| You want to | Use |
+| --- | --- |
+| Check your DPS | **Quick Sim**, with a damage breakdown and a timeline |
+| Find your best gear | **Top Gear**, which compares the items you own |
+| Pick your next raid or dungeon | **Drop Finder**, which ranks bosses by expected DPS gain |
+| Spend crests well | **Crest Upgrades** |
+| Compare trinkets, tier pieces or consumables | **Trinket**, **Tier Slot** and **Consumable** matrices |
+| Prepare for a Mythic+ key | **Saved routes**, which you can sim from start to finish |
+| Try a new build | **Talent Playground** |
+| Keep track of your characters | **Dashboard**, **History**, **Wishlist** and **Great Vault** |
 
 ## Pictures
 
-<img width="2560" height="1392" alt="image" src="https://github.com/user-attachments/assets/ef8c994b-3992-4cf9-a35a-dd2b6d884271" />
-<img width="2560" height="1392" alt="image" src="https://github.com/user-attachments/assets/b16bef29-d149-4552-959a-1382e07c8eb8" />
-<img width="2560" height="1392" alt="image" src="https://github.com/user-attachments/assets/a90de413-ee94-473d-b539-88bb661aada3" />
-<img width="2560" height="1392" alt="image" src="https://github.com/user-attachments/assets/bd359afc-fd91-43e1-a64f-19a15932d887" />
-<img width="2560" height="1392" alt="image" src="https://github.com/user-attachments/assets/7e610187-a696-4dd2-a6f2-0f634f47d5e4" />
-<img width="2560" height="1392" alt="image" src="https://github.com/user-attachments/assets/4d4b587f-becc-4b82-aadd-23e3e031feda" />
-<img width="2560" height="1392" alt="image" src="https://github.com/user-attachments/assets/804487ef-5e99-4631-80d9-26b53fcfe192" />
-<img width="2560" height="1392" alt="image" src="https://github.com/user-attachments/assets/5749043d-c4f3-4aeb-868b-1217e19183af" />
-<img width="2560" height="1392" alt="image" src="https://github.com/user-attachments/assets/125b6972-13e2-43f2-b7bf-341ae9b42b80" />
-<img width="2560" height="1392" alt="image" src="https://github.com/user-attachments/assets/e9fde72b-9200-4d2a-9743-e6f151bb0977" />
-<img width="2560" height="1392" alt="image" src="https://github.com/user-attachments/assets/ea349157-50de-4643-838e-562c8dacd325" />
-<img width="2560" height="1392" alt="image" src="https://github.com/user-attachments/assets/a98cab3c-4efc-4893-b734-296eee98823a" />
+Character and realm names in these pictures are made up.
+
+### Top Gear rankings
+
+Every combination, ranked by DPS.
+
+![Top Gear rankings comparing item combinations by DPS](docs/assets/screenshots/top-gear.png)
+
+### Drop Finder
+
+Pick a raid or dungeon, a difficulty, and the item level to sim.
+
+![Drop Finder with a raid, difficulty and item level selected](docs/assets/screenshots/drop-finder.png)
+
+### Where to go first
+
+Drop Finder ranks bosses by how much DPS you can expect to gain.
+
+![Drop Finder result ranking bosses by average upgrade](docs/assets/screenshots/drop-results.png)
+
+### Quick Sim
+
+Set up the fight, talents and buffs, then run it on your PC.
+
+![Quick Sim page with talents, fight, rotation and buff settings](docs/assets/screenshots/sim-setup.png)
+
+### Damage breakdown
+
+See how much each ability adds.
+
+![Damage breakdown listing each ability with its DPS and share](docs/assets/screenshots/sim-breakdown.png)
+
+### Timeline
+
+Follow the simulated rotation second by second.
+
+![Action sequence timeline showing when each ability is used](docs/assets/screenshots/sim-timeline.png)
+
+### Dungeon routes
+
+Check the pulls and the DPS you need, then sim the whole route.
+
+![Dungeon route with its timer, pulls and required DPS](docs/assets/screenshots/route.png)
+
+### Talent Playground
+
+Edit, save and export builds for each character.
+
+![Talent Playground with class, hero and specialization trees](docs/assets/screenshots/talent-playground.png)
+
+### History
+
+Find past sims and run them again.
+
+![Simulation history listing past sims and their best gains](docs/assets/screenshots/history.png)
+
+### Dashboard
+
+Your sims, tracked characters and weekly vault in one place.
+
+![Dashboard with sim activity, quick links and tracked characters](docs/assets/screenshots/dashboard.png)
+
+## Privacy and security
+
+- Sims run on your PC with SimulationCraft.
+- Your Battle.net API credentials are stored only on your PC. They are never sent to a WhyLowDPS server, because there
+  isn't one.
+- The app goes online for Blizzard data about your characters, app and data updates from GitHub, season data from
+  Raidbots, and the other data sources in the docs. Season data is downloaded once at startup, then refreshed manually
+  or on the schedule you choose in Settings.
+- Sharing the app with your phone is off by default and works only on your own network. A paired phone keeps access for
+  24 hours, and you can remove it at any time. See [Desktop LAN sharing](docs/lan-sharing.md).
+- You can build the app yourself from source.
+
+## Why Windows may warn you
+
+The app is new and isn't code-signed, so Windows SmartScreen or your antivirus may show a warning. Download it only from
+the [releases page](https://github.com/JosephLteif/WhyLowDPS/releases/latest). Each release has a checksum file so you can verify your download.
+
+## Other ways to run it
+
+- **On your phone:** [pair it with the desktop app](docs/lan-sharing.md) over your home network.
+- **On your own server:** [host a private copy with Docker](docs/docker-hosting.md) on amd64 or ARM64 Linux, or Docker
+  Desktop with WSL2. It keeps its own data and doesn't connect to the desktop app.
+
+The installed desktop app supports Windows only.
+
+## Contributing
+
+[CONTRIBUTING.md](CONTRIBUTING.md) covers development, testing and releases on Windows.
+
+WhyLowDPS is independent and is not affiliated with Blizzard Entertainment, SimulationCraft or Raidbots.

@@ -18,7 +18,7 @@ export function summarizeFight({
   scenarios?: number;
 }): string {
   // With scenarios added, the sim runs those and ignores the settings below them.
-  if (scenarios > 0) return pluralize(scenarios, 'scenario');
+  if (scenarios > 0) return pluralize(scenarios, 'fight');
   const rules = getFightStyleParamRules(fightStyle);
   const parts = [fightStyleName(fightStyle)];
   if (rules.usesFightLength) {
@@ -30,6 +30,6 @@ export function summarizeFight({
 
 export function summarizeConsumables(consumables: number, raidBuffs: number): string {
   const consumableText = consumables > 0 ? pluralize(consumables, 'consumable') : 'No consumables';
-  const buffText = raidBuffs > 0 ? pluralize(raidBuffs, 'raid buff') : 'no raid buffs';
+  const buffText = raidBuffs > 0 ? pluralize(raidBuffs, 'buff') : 'no buffs';
   return `${consumableText}, ${buffText}`;
 }

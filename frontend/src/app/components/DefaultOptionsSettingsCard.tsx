@@ -1,16 +1,15 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useSimContext } from './SimContext';
-import FightStyleSelector from './FightStyleSelector';
-import { getFightStyleParamRules } from '../lib/fight-style';
-import { RAID_BUFF_MATRIX_OPTIONS } from '../lib/sim-options-catalog';
 import { useConsumableOptions } from '../lib/useConsumableOptions';
 import { useWowheadTooltips } from '../lib/useWowheadTooltips';
 import { API_URL, fetchJson } from '../lib/api';
 import { useAuth } from './AuthContext';
-import ConsumableSelect, { buildQualityMaxByFamily } from './shared/ConsumableSelect';
-import RaidBuffGrid from './shared/RaidBuffGrid';
+import ConsumablesAndBuffsControls, {
+  type ConsumableKey,
+} from './shared/ConsumablesAndBuffsControls';
+import FightControls from './shared/FightControls';
 import ToggleOptionCard from './shared/ToggleOptionCard';
 import UpgradeSimulationModeSelector, {
   type UpgradeSimulationMode,
@@ -31,6 +30,21 @@ import {
   type AppDefaultKey,
   type AppDefaultValues,
 } from '../lib/default-options';
+
+/** Raid buff keys from the options catalog, and the default each one is saved under. */
+const RAID_BUFF_DEFAULT_KEYS: Record<string, Extract<AppDefaultKey, `raid.${string}`>> = {
+  bloodlust: 'raid.bloodlust',
+  arcane_intellect: 'raid.arcaneIntellect',
+  power_word_fortitude: 'raid.powerWordFortitude',
+  mark_of_the_wild: 'raid.markOfTheWild',
+  battle_shout: 'raid.battleShout',
+  mystic_touch: 'raid.mysticTouch',
+  chaos_brand: 'raid.chaosBrand',
+  skyfury: 'raid.skyfury',
+  hunters_mark: 'raid.huntersMark',
+  bleeding: 'raid.bleeding',
+  power_infusion: 'raid.powerInfusion',
+};
 
 interface BnetCharacter {
   name: string;
@@ -171,12 +185,6 @@ export default function DefaultOptionsSettingsCard() {
   );
   const topGearGlobalAffixesEnabled = Boolean(defaults['topgear.globalAffixes']);
 
-  const fightStyleRules = getFightStyleParamRules(defaults['fight.fightStyle']);
-  const qualityMaxByFamily = useMemo(
-    () => buildQualityMaxByFamily([flasks, potions, augments, tempEnchants]),
-    [flasks, potions, augments, tempEnchants]
-  );
-
   useEffect(() => {
     const removed = reconcileConsumableDefaults(
       {
@@ -194,38 +202,25 @@ export default function DefaultOptionsSettingsCard() {
     }
   }, [flasks, foods, potions, augments, tempEnchants, characterKey, refreshDefaults]);
 
-  const raidBuffBindings: Array<{ key: AppDefaultKey; label: string; icon: string; spellId: number }> =
-    useMemo(
-      () =>
-        RAID_BUFF_MATRIX_OPTIONS.map((buff) => ({
-          key:
-            buff.key === 'bloodlust'
-              ? 'raid.bloodlust'
-              : buff.key === 'arcane_intellect'
-                ? 'raid.arcaneIntellect'
-                : buff.key === 'power_word_fortitude'
-                  ? 'raid.powerWordFortitude'
-                  : buff.key === 'mark_of_the_wild'
-                    ? 'raid.markOfTheWild'
-                    : buff.key === 'battle_shout'
-                      ? 'raid.battleShout'
-                      : buff.key === 'mystic_touch'
-                        ? 'raid.mysticTouch'
-                        : buff.key === 'chaos_brand'
-                          ? 'raid.chaosBrand'
-                          : buff.key === 'skyfury'
-                            ? 'raid.skyfury'
-                            : buff.key === 'hunters_mark'
-                              ? 'raid.huntersMark'
-                              : buff.key === 'power_infusion'
-                                ? 'raid.powerInfusion'
-                                : 'raid.bleeding',
-          label: buff.label,
-          icon: buff.icon,
-          spellId: buff.spellId || 0,
-        })),
-      []
+  /** Says where a character's value comes from, and lets an override go back to the global one. */
+  const inheritNote = (key: AppDefaultKey) => {
+    if (scope !== 'character') return null;
+    if (isInherited(key)) return <p className="text-2xs text-zinc-400">Using global default</p>;
+    return (
+      <button
+        type="button"
+        onClick={() => clearCharacterOverride(key)}
+        className="text-2xs text-gold hover:text-gold/80 font-semibold"
+      >
+        Use Global
+      </button>
     );
+  };
+  const consumableField = (key: `consumable.${ConsumableKey}`) => ({
+    value: defaults[key],
+    onChange: (value: string) => updateDefault(key, value),
+    note: inheritNote(key),
+  });
   useWowheadTooltips([defaults]);
 
   return (
@@ -498,227 +493,47 @@ export default function DefaultOptionsSettingsCard() {
         </div>
 
         <div className="card space-y-4 p-5">
-          <div>
-            <p className="text-base font-medium text-zinc-100">Fight Setup</p>
-            <p className="text-[14px] text-zinc-300">Configure fight style defaults.</p>
-          </div>
-
-          <div
-            className={`grid gap-4 ${
-              fightStyleRules.usesFightLength && fightStyleRules.usesTargetCount
-                ? 'grid-cols-3'
-                : fightStyleRules.usesFightLength || fightStyleRules.usesTargetCount
-                  ? 'grid-cols-2'
-                  : 'grid-cols-1'
-            }`}
-          >
-            <div className="space-y-2">
-              <div className="flex items-center justify-between gap-2">
-                <label className="label-text">{optionTitle('fight.fightStyle', 'Fight Style')}</label>
-                {scope === 'character' && !isInherited('fight.fightStyle') && (
-                  <button
-                    type="button"
-                    onClick={() => clearCharacterOverride('fight.fightStyle')}
-                    className="text-2xs font-semibold text-gold hover:text-gold/80"
-                  >
-                    Use Global
-                  </button>
-                )}
-              </div>
-              <FightStyleSelector
-                value={defaults['fight.fightStyle']}
-                onChange={(value) => updateDefault('fight.fightStyle', value)}
-              />
-            </div>
-
-            {fightStyleRules.usesFightLength && (
-              <div className="space-y-2">
-                <div className="flex items-center justify-between gap-2">
-                  <label className="label-text">
-                    {optionTitle('fight.fightLength', 'Fight Length')}
-                  </label>
-                  {scope === 'character' && !isInherited('fight.fightLength') && (
-                    <button
-                      type="button"
-                      onClick={() => clearCharacterOverride('fight.fightLength')}
-                      className="text-2xs font-semibold text-gold hover:text-gold/80"
-                    >
-                      Use Global
-                    </button>
-                  )}
-                </div>
-                <div className="flex items-center gap-3">
-                  <input
-                    type="range"
-                    min={30}
-                    max={600}
-                    step={30}
-                    value={defaults['fight.fightLength']}
-                    onChange={(e) => updateDefault('fight.fightLength', Number(e.target.value))}
-                    className="flex-1 accent-gold"
-                  />
-                  <span className="w-16 text-right text-sm tabular-nums text-white">
-                    {Math.floor(defaults['fight.fightLength'] / 60)}:
-                    {String(defaults['fight.fightLength'] % 60).padStart(2, '0')}
-                  </span>
-                </div>
-              </div>
-            )}
-
-            {fightStyleRules.usesTargetCount && (
-              <div className="space-y-2">
-                <div className="flex items-center justify-between gap-2">
-                  <label className="label-text">
-                    {optionTitle('fight.targetCount', 'Number of Bosses')}
-                  </label>
-                  {scope === 'character' && !isInherited('fight.targetCount') && (
-                    <button
-                      type="button"
-                      onClick={() => clearCharacterOverride('fight.targetCount')}
-                      className="text-2xs font-semibold text-gold hover:text-gold/80"
-                    >
-                      Use Global
-                    </button>
-                  )}
-                </div>
-                <div className="flex items-center gap-3">
-                  <input
-                    type="range"
-                    min={1}
-                    max={10}
-                    value={defaults['fight.targetCount']}
-                    onChange={(e) => updateDefault('fight.targetCount', Number(e.target.value))}
-                    className="flex-1 accent-gold"
-                  />
-                  <span className="w-6 text-right text-sm tabular-nums text-white">
-                    {defaults['fight.targetCount']}
-                  </span>
-                </div>
-              </div>
-            )}
-          </div>
+          <p className="text-base font-medium text-zinc-100">Fight</p>
+          <FightControls
+            fightStyle={defaults['fight.fightStyle']}
+            onFightStyleChange={(value) => updateDefault('fight.fightStyle', value)}
+            fightLength={defaults['fight.fightLength']}
+            onFightLengthChange={(value) => updateDefault('fight.fightLength', value)}
+            targetCount={defaults['fight.targetCount']}
+            onTargetCountChange={(value) => updateDefault('fight.targetCount', value)}
+            notes={{
+              fightStyle: inheritNote('fight.fightStyle'),
+              fightLength: inheritNote('fight.fightLength'),
+              targetCount: inheritNote('fight.targetCount'),
+            }}
+          />
         </div>
 
-        <div className="card space-y-5 p-5">
-          <div>
-            <p className="text-base font-medium text-zinc-100">Consumables</p>
-            <p className="text-[14px] text-zinc-300">Default consumables for new simulations.</p>
-          </div>
-          <div className="grid gap-3 lg:grid-cols-2">
-            <div className="space-y-2 rounded-md border border-border/70 bg-surface p-2.5">
-              <p className="text-xs font-semibold text-zinc-300">Flask</p>
-              <ConsumableSelect
-                label={optionTitle('consumable.flask', 'Active Flask')}
-                value={defaults['consumable.flask']}
-                onChange={(v) => updateDefault('consumable.flask', v)}
-                options={flasks}
-                qualityMaxByFamily={qualityMaxByFamily}
-              />
-              {scope === 'character' && !isInherited('consumable.flask') && (
-                <button
-                  type="button"
-                  onClick={() => clearCharacterOverride('consumable.flask')}
-                  className="text-2xs font-semibold text-gold hover:text-gold/80"
-                >
-                  Use Global
-                </button>
-              )}
-            </div>
-            <div className="space-y-2 rounded-md border border-border/70 bg-surface p-2.5">
-              <p className="text-xs font-semibold text-zinc-300">Potion</p>
-              <ConsumableSelect
-                label={optionTitle('consumable.potion', 'Active Potion')}
-                value={defaults['consumable.potion']}
-                onChange={(v) => updateDefault('consumable.potion', v)}
-                options={potions}
-                qualityMaxByFamily={qualityMaxByFamily}
-              />
-              {scope === 'character' && !isInherited('consumable.potion') && (
-                <button
-                  type="button"
-                  onClick={() => clearCharacterOverride('consumable.potion')}
-                  className="text-2xs font-semibold text-gold hover:text-gold/80"
-                >
-                  Use Global
-                </button>
-              )}
-            </div>
-            <div className="space-y-2 rounded-md border border-border/70 bg-surface p-2.5">
-              <p className="text-xs font-semibold text-zinc-300">Augmentation Rune</p>
-              <ConsumableSelect
-                label={optionTitle('consumable.augmentation', 'Active Augmentation Rune')}
-                value={defaults['consumable.augmentation']}
-                onChange={(v) => updateDefault('consumable.augmentation', v)}
-                options={augments}
-                qualityMaxByFamily={qualityMaxByFamily}
-              />
-              {scope === 'character' && !isInherited('consumable.augmentation') && (
-                <button
-                  type="button"
-                  onClick={() => clearCharacterOverride('consumable.augmentation')}
-                  className="text-2xs font-semibold text-gold hover:text-gold/80"
-                >
-                  Use Global
-                </button>
-              )}
-            </div>
-            <div className="space-y-2 rounded-md border border-border/70 bg-surface p-2.5">
-              <p className="text-xs font-semibold text-zinc-300">Temporary Enchant</p>
-              <ConsumableSelect
-                label={optionTitle('consumable.temporaryEnchant', 'Main Hand Temporary Enchant')}
-                value={defaults['consumable.temporaryEnchant']}
-                onChange={(v) => updateDefault('consumable.temporaryEnchant', v)}
-                options={tempEnchants}
-                qualityMaxByFamily={qualityMaxByFamily}
-              />
-              {scope === 'character' && !isInherited('consumable.temporaryEnchant') && (
-                <button
-                  type="button"
-                  onClick={() => clearCharacterOverride('consumable.temporaryEnchant')}
-                  className="text-2xs font-semibold text-gold hover:text-gold/80"
-                >
-                  Use Global
-                </button>
-              )}
-            </div>
-            <div className="space-y-2 rounded-md border border-border/70 bg-surface p-2.5">
-              <p className="text-xs font-semibold text-zinc-300">Food</p>
-              <ConsumableSelect
-                label={optionTitle('consumable.food', 'Active Food Buff')}
-                value={defaults['consumable.food']}
-                onChange={(v) => updateDefault('consumable.food', v)}
-                options={foods}
-                qualityMaxByFamily={qualityMaxByFamily}
-              />
-              {scope === 'character' && !isInherited('consumable.food') && (
-                <button
-                  type="button"
-                  onClick={() => clearCharacterOverride('consumable.food')}
-                  className="text-2xs font-semibold text-gold hover:text-gold/80"
-                >
-                  Use Global
-                </button>
-              )}
-            </div>
-          </div>
-        </div>
-
-        <div className="card space-y-3 p-5">
-          <div>
-            <p className="text-base font-medium text-zinc-100">Raid Buffs</p>
-            <p className="text-[14px] text-zinc-300">Default raid buffs for normal sims.</p>
-          </div>
-          <RaidBuffGrid
-            entries={raidBuffBindings.map((buff) => ({
-              id: buff.key,
-              label: optionTitle(buff.key, buff.label),
-              spellId: buff.spellId,
-              icon: buff.icon,
-              checked: Boolean(defaults[buff.key]),
-              onChange: (checked: boolean) => updateDefault(buff.key, checked),
-            }))}
-            onSelectAll={() => raidBuffBindings.forEach((b) => updateDefault(b.key, true))}
-            onClear={() => raidBuffBindings.forEach((b) => updateDefault(b.key, false))}
+        <div className="card p-5">
+          <ConsumablesAndBuffsControls
+            options={{
+              flask: flasks,
+              potion: potions,
+              augmentation: augments,
+              temporaryEnchant: tempEnchants,
+              food: foods,
+            }}
+            fields={{
+              flask: consumableField('consumable.flask'),
+              potion: consumableField('consumable.potion'),
+              augmentation: consumableField('consumable.augmentation'),
+              temporaryEnchant: consumableField('consumable.temporaryEnchant'),
+              food: consumableField('consumable.food'),
+            }}
+            buffState={(key) => ({
+              checked: Boolean(defaults[RAID_BUFF_DEFAULT_KEYS[key]]),
+              sourceLabel: isInherited(RAID_BUFF_DEFAULT_KEYS[key]) ? 'Global' : undefined,
+              sourceDescription: 'This character uses your global default.',
+            })}
+            onBuffChange={(key, checked) => updateDefault(RAID_BUFF_DEFAULT_KEYS[key], checked)}
+            onAllBuffsChange={(checked) =>
+              Object.values(RAID_BUFF_DEFAULT_KEYS).forEach((key) => updateDefault(key, checked))
+            }
           />
         </div>
       </div>

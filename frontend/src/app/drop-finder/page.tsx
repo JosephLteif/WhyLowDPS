@@ -95,15 +95,15 @@ const HoldContent = memo(
   (_, next) => next.hold
 );
 
-/** Always one line, so choosing more never moves the page below it. */
+/** Always one line, so choosing more never moves the page. Tall enough to also fit a scroll bar. */
 function SelectionSummary({ label, chips }: { label: string; chips: string[] }) {
   return (
-    <div className="flex h-7 items-center gap-3 overflow-x-auto overflow-y-hidden whitespace-nowrap">
+    <div className="flex h-10 [scrollbar-width:thin] [scrollbar-color:#52525b_transparent] items-center gap-3 overflow-x-auto overflow-y-hidden whitespace-nowrap">
       <p className="shrink-0 text-xs font-semibold text-zinc-400">{label}</p>
       {chips.map((chip) => (
         <span
           key={chip}
-          className="border-gold/30 bg-gold/10 text-gold shrink-0 rounded-md border px-2 py-1 text-xs font-semibold"
+          className="border-gold/30 bg-gold/10 text-gold shrink-0 rounded-md border px-2 py-0.5 text-xs font-semibold"
         >
           {chip}
         </span>
@@ -971,7 +971,7 @@ export default function DropFinderPage() {
             allLabel={isRaid ? 'All Raids' : `All ${activeDungeonCat?.cat.label ?? 'Dungeons'}`}
           />
           {(isRaid || isDungeon) && (
-            <div className="card px-4 py-3">
+            <div className="card px-4 py-1.5">
               <SelectionSummary label={selectionSummaryLabel} chips={selectionChips} />
             </div>
           )}
@@ -1045,7 +1045,7 @@ export default function DropFinderPage() {
             </div>
           )}
           {(isRaid || isDungeon) && (
-            <div className="mt-4 rounded-lg border border-white/10 bg-white/[0.02] px-3 py-2">
+            <div className="mt-4 rounded-lg border border-white/10 bg-white/[0.02] px-3 py-0.5">
               <SelectionSummary label={selectionSummaryLabel} chips={selectionChips} />
             </div>
           )}

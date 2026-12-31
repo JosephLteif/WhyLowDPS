@@ -52,9 +52,11 @@ interface FightStyleSelectorProps {
   value: string;
   onChange: (value: string) => void;
   allowedValues?: string[];
+  /** Puts the description next to the field instead of below it, where there is room. */
+  inline?: boolean;
 }
 
-export default function FightStyleSelector({ value, onChange, allowedValues }: FightStyleSelectorProps) {
+export default function FightStyleSelector({ value, onChange, allowedValues, inline = false }: FightStyleSelectorProps) {
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement | null>(null);
   const availableStyles = Array.isArray(allowedValues) && allowedValues.length > 0
@@ -67,11 +69,12 @@ export default function FightStyleSelector({ value, onChange, allowedValues }: F
   useDismissOnOutside(rootRef, open, () => setOpen(false));
 
   return (
-    <div className="space-y-1.5">
-      <div ref={rootRef} className="relative">
+    <div className={inline ? 'flex flex-wrap items-center gap-x-4 gap-y-1.5' : 'space-y-1.5'}>
+      <div ref={rootRef} className={inline ? 'relative w-full sm:w-80' : 'relative'}>
         <button
           type="button"
           onClick={() => setOpen(!open)}
+          aria-expanded={open}
           className="input-field flex w-full items-center justify-between text-base font-medium"
         >
           <span>{activeLabel}</span>
@@ -86,7 +89,7 @@ export default function FightStyleSelector({ value, onChange, allowedValues }: F
               <button
                 key={fs.value}
                 type="button"
-                onMouseDown={() => {
+                onClick={() => {
                   onChange(fs.value);
                   setOpen(false);
                 }}

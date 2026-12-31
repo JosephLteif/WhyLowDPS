@@ -1,6 +1,6 @@
 'use client';
 
-import { useId, useState } from 'react';
+import { useId } from 'react';
 import {
   DEFAULT_ROTATION,
   findRotation,
@@ -12,7 +12,6 @@ import { useSimContext } from './SimContext';
 
 /** Which rotation the sim plays. Hidden for healers, because SimC cannot sim them this way. */
 export default function RotationOptions() {
-  const [isOpen, setIsOpen] = useState(false);
   const groupName = useId();
   const { rotation, setRotation, simcInput } = useSimContext();
 
@@ -20,13 +19,7 @@ export default function RotationOptions() {
   const selected = findRotation(rotation);
 
   return (
-    <SetupSection
-      title="Rotation"
-      summary={selected.label}
-      open={isOpen}
-      onToggle={() => setIsOpen((value) => !value)}
-      dataTour="rotation"
-    >
+    <SetupSection title="Rotation" summary={selected.label} dataTour="rotation">
       <fieldset>
         <legend className="sr-only">Rotation</legend>
         <div className="grid gap-3 md:grid-cols-3">

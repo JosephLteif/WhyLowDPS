@@ -15,6 +15,7 @@ interface RaidBuffEntry {
 }
 
 interface RaidBuffGridProps {
+  title?: string;
   entries: RaidBuffEntry[];
   onSelectAll?: () => void;
   onClear?: () => void;
@@ -62,13 +63,14 @@ function useSpellIcons(spellIds: number[]) {
   return icons;
 }
 
-export default function RaidBuffGrid({ entries, onSelectAll, onClear }: RaidBuffGridProps) {
+export default function RaidBuffGrid({ title, entries, onSelectAll, onClear }: RaidBuffGridProps) {
   const spellIcons = useSpellIcons(entries.map((entry) => entry.spellId || 0));
 
   return (
     <div className="space-y-3">
       {(onSelectAll || onClear) && (
-        <div className="flex items-center justify-end gap-2">
+        <div className="flex items-center gap-2">
+          {title && <p className="mr-2 text-base font-medium text-zinc-100">{title}</p>}
           {onSelectAll && (
             <button
               type="button"
@@ -90,49 +92,43 @@ export default function RaidBuffGrid({ entries, onSelectAll, onClear }: RaidBuff
         </div>
       )}
 
-      <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+      <div className="flex flex-wrap gap-1.5">
         {entries.map((entry) => (
           <label
             key={entry.id}
-            className={`flex min-w-0 items-center justify-between gap-2 rounded-md border px-2.5 py-2 transition-colors ${
-              entry.checked ? 'border-gold/40 bg-gold/[0.08]' : 'border-border bg-surface hover:border-zinc-600'
-            }`}
+            data-wowhead={`spell=${entry.spellId}`}
+            className={`has-focus-visible:ring-gold/60 inline-flex min-h-10 items-center gap-2 rounded-lg border px-2.5 text-sm font-medium transition-colors has-focus-visible:ring-2 ${
+              entry.checked
+                ? 'border-gold/40 bg-gold/[0.08] text-gold'
+                : 'border-border bg-surface-2 text-zinc-300 hover:border-zinc-500 hover:text-white'
+            } ${entry.disabled ? 'cursor-not-allowed' : 'cursor-pointer'}`}
           >
-            <a
-              href={`https://www.wowhead.com/spell=${entry.spellId}`}
-              target="_blank"
-              rel="noreferrer"
-              data-wowhead={`spell=${entry.spellId}`}
-              className="flex min-w-0 items-center gap-2 text-zinc-100 hover:text-white"
-              onClick={(e) => e.stopPropagation()}
-            >
-              <img
-                src={`https://wow.zamimg.com/images/wow/icons/large/${spellIcons.get(entry.spellId) || entry.icon}.jpg`}
-                onError={(e) => {
-                  const img = e.currentTarget;
-                  if (img.dataset.fallbackApplied === '1') return;
-                  img.dataset.fallbackApplied = '1';
-                  img.src = `https://wow.zamimg.com/images/wow/icons/large/${entry.icon}.jpg`;
-                }}
-                alt=""
-                className="h-[22px] w-[22px] shrink-0 rounded-[4px]"
-              />
-              <span className="truncate text-[14px]">{entry.label}</span>
-              {entry.sourceLabel && (
-                <span
-                  className="shrink-0 rounded border border-zinc-600/70 bg-zinc-800/70 px-1.5 py-0.5 text-2xs text-zinc-300"
-                  title={entry.sourceDescription || SOURCE_TOOLTIPS[entry.sourceLabel] || entry.sourceLabel}
-                >
-                  {entry.sourceLabel}
-                </span>
-              )}
-            </a>
             <input
               type="checkbox"
               checked={entry.checked}
               onChange={(e) => entry.onChange(e.target.checked)}
               disabled={entry.disabled}
             />
+            <img
+              src={`https://wow.zamimg.com/images/wow/icons/large/${spellIcons.get(entry.spellId) || entry.icon}.jpg`}
+              onError={(e) => {
+                const img = e.currentTarget;
+                if (img.dataset.fallbackApplied === '1') return;
+                img.dataset.fallbackApplied = '1';
+                img.src = `https://wow.zamimg.com/images/wow/icons/large/${entry.icon}.jpg`;
+              }}
+              alt=""
+              className="h-[22px] w-[22px] shrink-0 rounded-[4px]"
+            />
+            {entry.label}
+            {entry.sourceLabel && (
+              <span
+                className="text-2xs text-zinc-300"
+                title={entry.sourceDescription || SOURCE_TOOLTIPS[entry.sourceLabel] || entry.sourceLabel}
+              >
+                {entry.sourceLabel}
+              </span>
+            )}
           </label>
         ))}
       </div>

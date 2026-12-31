@@ -1,5 +1,5 @@
 {
-  "contentRevision": "Unreleased-8079ced43e09",
+  "contentRevision": "Unreleased-ab4a35409d44",
   "releases": [
     {
       "version": "Unreleased",
@@ -8,8 +8,34 @@
       "entries": [
         {
           "category": "improvement",
+          "title": "Sim settings in one place",
+          "summary": "Every sim page now shows its settings as one compact bar: Fight, Consumables and buffs, Advanced options, Talents and Rotation. Each tile shows what is chosen, and a click opens it right below.",
+          "items": [
+            "Pick a common fight length with one click, or use the slider.",
+            "When you compare several fights, a list shows exactly which ones the run sims.",
+            "Consumables and raid buffs take up about half the space.",
+            "Settings > Defaults now looks and works the same way."
+          ]
+        },
+        {
+          "category": "improvement",
+          "title": "A simpler Trinket Matrix form",
+          "summary": "All choices now sit next to their labels. \"Usable by\" replaces two role settings that overlapped: pick your spec, DPS, tanks, healers or anyone."
+        },
+        {
+          "category": "improvement",
           "title": "Drop Finder starts on Raids",
           "summary": "Drop Finder now opens with the Raids section selected, so you can pick a raid right away."
+        },
+        {
+          "category": "fix",
+          "title": "Trinket Matrix sims every trinket when asked",
+          "summary": "Choosing all trinkets still left out those for other roles. \"Anyone\" now includes them all."
+        },
+        {
+          "category": "fix",
+          "title": "Drop Finder choices no longer cut off",
+          "summary": "The raids and dungeons you picked are now fully visible in the summary line."
         },
         {
           "category": "fix",

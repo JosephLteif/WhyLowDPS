@@ -50,15 +50,15 @@ const SHARED_SIM_SETUP_STEPS: GuidedTourStep[] = [
     target: 'fight-setup',
     title: 'Set up the fight',
     description:
-      'Choose Edit to pick a fight style, then adjust fight length, target count, or a dungeon scenario when those options apply to the selected profile.',
+      'Click Fight to pick a style, length and number of bosses. You can also add several fights to compare them in one run.',
     placement: 'top',
   },
   {
     id: 'consumables-raid-buffs',
     target: 'consumables-raid-buffs',
-    title: 'Choose consumables and raid buffs',
+    title: 'Choose consumables and buffs',
     description:
-      'Set the flask, potion, food, rune, temporary enchant, and raid buff assumptions used by the simulation. Choose Edit to change them.',
+      'Click Consumables and buffs to set the flask, potion, food, rune, weapon enchant and raid buffs the sim uses.',
     placement: 'top',
   },
   {
@@ -66,7 +66,7 @@ const SHARED_SIM_SETUP_STEPS: GuidedTourStep[] = [
     target: 'advanced-options',
     title: 'Review advanced options',
     description:
-      'Use Advanced Options for custom APL or SimC overrides, timeline data, and expert actor sections when the defaults are not enough.',
+      'Click Advanced options for custom APL or SimC overrides, timeline data, and expert actor sections when the defaults are not enough.',
     placement: 'top',
   },
 ];
@@ -396,7 +396,7 @@ export const GUIDED_TOURS: GuidedTourDefinition[] = [
         target: 'trinket-settings',
         title: 'Define the trinket comparison',
         description:
-          'Choose the tier, target item level, simulation mode, source pools, and role restrictions for the trinket matrix.',
+          'Choose the item level, which pairs to compare, where the trinkets come from, and who can use them.',
         placement: 'top',
       },
       {

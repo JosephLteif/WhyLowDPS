@@ -1,13 +1,25 @@
 'use client';
 
-import { useEffect, useState } from 'react';
-import { X } from 'lucide-react';
+import { type ReactNode, useEffect, useState } from 'react';
+import { Plus, X } from 'lucide-react';
 import { useSimContext } from './SimContext';
-import { formatScenarioLabel } from '../lib/scenario-siblings';
+import { summarizeFight } from '../lib/setup-summary';
 import { API_URL } from '../lib/api';
 
-export default function ScenarioBuilder() {
-  const { scenarios, addScenario, removeScenario, clearScenarios } = useSimContext();
+/**
+ * Wraps the fight controls so several fights can be simmed in one run. Once a fight is added, only
+ * the added ones are simmed, so the list goes above the controls and says so.
+ */
+export default function ScenarioBuilder({ children }: { children: ReactNode }) {
+  const {
+    scenarios,
+    addScenario,
+    removeScenario,
+    clearScenarios,
+    fightStyle,
+    targetCount,
+    fightLength,
+  } = useSimContext();
   const [maxScenarios, setMaxScenarios] = useState(0);
   const [loaded, setLoaded] = useState(false);
 
@@ -19,56 +31,80 @@ export default function ScenarioBuilder() {
       .finally(() => setLoaded(true));
   }, []);
 
-  if (!loaded || maxScenarios === 0) return null;
+  const comparing = scenarios.length > 0;
+  const current = summarizeFight({ fightStyle, targetCount, fightLength });
+  const alreadyAdded = scenarios.some((scenario) => summarizeFight(scenario) === current);
+  const full = scenarios.length >= maxScenarios;
 
   return (
-    <div className="space-y-3 border-t border-border pt-2">
-      <div className="flex items-center justify-between">
-        <label className="label-text">Scenarios</label>
-        {scenarios.length > 0 && (
-          <button
-            type="button"
-            onClick={clearScenarios}
-            className="text-sm text-zinc-300 transition-colors hover:text-zinc-100"
-          >
-            Clear all
-          </button>
-        )}
-      </div>
-
-      {scenarios.length > 0 && (
-        <div className="flex flex-wrap gap-1.5">
-          {scenarios.map((s) => (
-            <div
-              key={s.id}
-              className="flex items-center gap-1.5 rounded-lg border border-border bg-surface-2 px-3 py-2 text-xs text-zinc-200"
-            >
-              <span>{formatScenarioLabel(s)}</span>
+    <div className="space-y-4">
+      {comparing && (
+        <>
+          <div className="border-gold/30 bg-gold/[0.06] rounded-lg border px-4 py-3">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+              <p className="text-sm font-semibold text-zinc-100" role="status">
+                {scenarios.length === 1
+                  ? 'This run sims only this fight'
+                  : `This run sims these ${scenarios.length} fights`}
+              </p>
               <button
                 type="button"
-                onClick={() => removeScenario(s.id)}
-                className="ml-0.5 text-zinc-300 transition-colors hover:text-white"
+                onClick={clearScenarios}
+                className="text-sm text-zinc-300 underline underline-offset-2 transition-colors hover:text-white"
               >
-                <X className="h-3 w-3" strokeWidth={2} />
+                Clear all
               </button>
             </div>
-          ))}
-        </div>
+            <ul className="mt-2 flex flex-wrap gap-1.5">
+              {scenarios.map((scenario) => {
+                const label = summarizeFight(scenario);
+                return (
+                  <li
+                    key={scenario.id}
+                    className="border-border bg-surface-2 flex min-h-9 items-center rounded-lg border pl-3 text-sm text-zinc-100"
+                  >
+                    {label}
+                    <button
+                      type="button"
+                      onClick={() => removeScenario(scenario.id)}
+                      aria-label={`Remove ${label}`}
+                      className="flex h-9 w-9 items-center justify-center text-zinc-300 transition-colors hover:text-white"
+                    >
+                      <X className="h-3.5 w-3.5" strokeWidth={2} aria-hidden />
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+          <p className="text-base font-medium text-zinc-100">Add another fight</p>
+        </>
       )}
 
-      <div className="flex flex-wrap items-center gap-3">
-        <button
-          type="button"
-          onClick={addScenario}
-          disabled={scenarios.length >= maxScenarios}
-          className="rounded-md border border-gold/40 bg-gold/15 px-3 py-1.5 text-xs font-semibold text-gold transition-colors hover:bg-gold/25 disabled:cursor-not-allowed disabled:border-zinc-700 disabled:bg-zinc-900 disabled:text-zinc-400"
-        >
-          + Add this setup
-        </button>
-        <p className="text-sm text-zinc-300">
-          Save the current fight setup, then compare multiple scenario variants in one run.
-        </p>
-      </div>
+      {children}
+
+      {loaded && maxScenarios > 0 && (
+        <div className="border-border/70 flex flex-wrap items-center gap-3 border-t pt-4">
+          <button
+            type="button"
+            onClick={addScenario}
+            disabled={full || alreadyAdded}
+            className="btn-sm-accent disabled:border-border disabled:bg-surface-2 min-h-9 disabled:cursor-not-allowed disabled:text-zinc-400"
+          >
+            <Plus className="h-3.5 w-3.5" strokeWidth={2} aria-hidden />
+            Add this fight
+          </button>
+          <p className="text-sm text-zinc-300">
+            {full
+              ? `You can compare up to ${maxScenarios} fights.`
+              : alreadyAdded
+                ? 'This fight is in the list. Change something above to add another.'
+                : comparing
+                  ? 'Not in this run until you add it.'
+                  : 'Add two or more fights to compare them in one run.'}
+          </p>
+        </div>
+      )}
     </div>
   );
 }

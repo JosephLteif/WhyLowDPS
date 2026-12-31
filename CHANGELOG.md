@@ -9,9 +9,17 @@ The format is based on Keep a Changelog and this project uses semantic versionin
 ### Changed
 
 - Drop Finder now opens with Raids selected.
+- The sim settings are now one compact bar of tiles instead of a stack of rows, on every sim page. Click a tile to open
+  its settings right below it.
+- Redesigned the Fight and Consumables and buffs settings. Settings > Defaults now uses the same ones.
+- Comparing several fights now shows clearly which fights the run sims.
+- Redesigned the Trinket Matrix form, with one "Usable by" choice instead of two overlapping role settings.
+- Power Infusion (Beta) is now the last raid buff in the list.
 
 ### Fixed
 
+- Fixed the Trinket Matrix still limiting trinkets to your spec's role when you chose to sim all trinkets.
+- Fixed the chosen raids and dungeons in Drop Finder being cut off at the bottom.
 - Fixed the Raids, Dungeons and Drop Finder pages loading from scratch on every visit.
 - Fixed the pictures for World Bosses, Khaz Algar and Dragon Isles loading late every time.
 - Fixed encounters on the Dungeons page moving while the page loads.

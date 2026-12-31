@@ -17,15 +17,15 @@ describe('setup summaries', () => {
     );
   });
 
-  it('describes only the scenarios when there are any, because the sim runs just those', () => {
+  it('describes only the added fights when there are any, because the sim runs just those', () => {
     expect(
       summarizeFight({ fightStyle: 'Patchwerk', fightLength: 300, targetCount: 1, scenarios: 2 })
-    ).toBe('2 scenarios');
+    ).toBe('2 fights');
   });
 
   it('counts consumables and raid buffs', () => {
-    expect(summarizeConsumables(5, 11)).toBe('5 consumables, 11 raid buffs');
-    expect(summarizeConsumables(1, 1)).toBe('1 consumable, 1 raid buff');
-    expect(summarizeConsumables(0, 0)).toBe('No consumables, no raid buffs');
+    expect(summarizeConsumables(5, 11)).toBe('5 consumables, 11 buffs');
+    expect(summarizeConsumables(1, 1)).toBe('1 consumable, 1 buff');
+    expect(summarizeConsumables(0, 0)).toBe('No consumables, no buffs');
   });
 });

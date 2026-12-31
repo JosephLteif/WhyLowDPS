@@ -8,11 +8,32 @@ Add new work under the `Unreleased` section. Stable bump and `promote-dev` relea
 
 ### Improvements
 
+#### Sim settings in one place
+
+Every sim page now shows its settings as one compact bar: Fight, Consumables and buffs, Advanced options, Talents and Rotation. Each tile shows what is chosen, and a click opens it right below.
+
+- Pick a common fight length with one click, or use the slider.
+- When you compare several fights, a list shows exactly which ones the run sims.
+- Consumables and raid buffs take up about half the space.
+- Settings > Defaults now looks and works the same way.
+
+#### A simpler Trinket Matrix form
+
+All choices now sit next to their labels. "Usable by" replaces two role settings that overlapped: pick your spec, DPS, tanks, healers or anyone.
+
 #### Drop Finder starts on Raids
 
 Drop Finder now opens with the Raids section selected, so you can pick a raid right away.
 
 ### Bug fixes
+
+#### Trinket Matrix sims every trinket when asked
+
+Choosing all trinkets still left out those for other roles. "Anyone" now includes them all.
+
+#### Drop Finder choices no longer cut off
+
+The raids and dungeons you picked are now fully visible in the summary line.
 
 #### Pages that stay still
 

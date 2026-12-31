@@ -125,7 +125,10 @@ describe('SimSetupPicker', () => {
     expect(JSON.parse(localStorage.getItem(SIM_SETUPS_STORAGE_KEY)!).setups).toEqual(before);
     click('Undo');
     expect(settings()).toBe('7|none|none');
-    expect(screen.getByText('None in use')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Old raid' })).toHaveAttribute(
+      'aria-pressed',
+      'false'
+    );
   });
 
   it('keeps the first undo when switching between setups', async () => {

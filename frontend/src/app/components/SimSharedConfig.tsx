@@ -30,6 +30,7 @@ import { useSimcProfileSelector } from './useSimcProfileSelector';
 import { useGuidedTour } from './GuidedTour';
 import { pluralize } from '../lib/result-summary';
 import { SAMPLE_CHARACTER_SIMC } from '../lib/sample-character';
+import SetupBar from './shared/SetupBar';
 import { simPageTitle } from '../lib/simulation-routes';
 import {
   missingGearWarning,
@@ -559,12 +560,13 @@ export default function SimSharedConfig() {
           variant="danger"
         />
       </div>
-      <TalentPicker />
-      <SimSetupPicker />
-      <FightSetupOptions />
-      <RotationOptions />
-      <ConsumablesAndRaidBuffsOptions />
-      <AdvancedOptions />
+      <SetupBar header={<SimSetupPicker />}>
+        <FightSetupOptions />
+        <ConsumablesAndRaidBuffsOptions />
+        <AdvancedOptions />
+        <TalentPicker />
+        <RotationOptions />
+      </SetupBar>
     </div>
   );
 }

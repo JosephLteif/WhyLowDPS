@@ -296,23 +296,42 @@ export default function SimSetupPicker() {
     panel && 'id' in panel ? setups.find((setup) => setup.id === panel.id) : undefined;
 
   return (
-    <section aria-label="Sim setups" className="card px-5 py-3 [&>*+*:not(:empty)]:mt-3">
+    <section aria-label="Sim setups" className="px-4 py-2.5 [&>*+*:not(:empty)]:mt-3">
       <div className="flex min-h-8 flex-wrap items-center gap-x-4 gap-y-2">
-        <div className="flex min-w-0 flex-1 basis-48 flex-col sm:flex-row sm:items-baseline sm:gap-4">
-          <h2 className="section-title shrink-0">Sim setup</h2>
-          <p className="min-w-0 text-sm break-words text-zinc-300">
-            {activeSetup
-              ? activeSetup.name
-              : setups.length > 0
-                ? 'None in use'
-                : 'Save your fight, buffs and consumables to use them again in one click.'}
-            {edited && (
-              <span className="bg-gold/10 text-2xs text-gold ml-2 rounded-md px-1.5 py-0.5 font-medium">
-                Edited
-              </span>
-            )}
+        <h2 className="shrink-0 text-sm text-zinc-300">Saved setups</h2>
+        {setups.length > 0 && (
+          <div
+            role="group"
+            aria-label="Apply a setup"
+            className="flex max-h-40 flex-wrap gap-1.5 overflow-y-auto"
+          >
+            {setups.map((setup) => (
+              <button
+                key={setup.id}
+                type="button"
+                aria-pressed={setup.id === activeId}
+                onClick={() => setWaitingId(setup.id)}
+                className={`max-w-full truncate rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors ${
+                  setup.id === activeId
+                    ? 'border-gold/40 bg-gold/[0.08] text-gold'
+                    : 'border-border bg-surface-2 text-zinc-200 hover:border-zinc-500 hover:text-white'
+                }`}
+              >
+                {setup.name}
+              </button>
+            ))}
+          </div>
+        )}
+        {setups.length === 0 && (
+          <p className="text-sm text-zinc-300">
+            Save your fight, buffs and consumables to use them again in one click.
           </p>
-        </div>
+        )}
+        {edited && (
+          <span className="bg-gold/10 text-2xs text-gold rounded-md px-1.5 py-0.5 font-medium">
+            Edited
+          </span>
+        )}
         <div className="flex flex-wrap items-center gap-2">
           {activeSetup && edited && (
             <button
@@ -347,30 +366,6 @@ export default function SimSetupPicker() {
           </button>
         </div>
       </div>
-
-      {setups.length > 0 && (
-        <div
-          role="group"
-          aria-label="Apply a setup"
-          className="flex max-h-40 flex-wrap gap-1.5 overflow-y-auto"
-        >
-          {setups.map((setup) => (
-            <button
-              key={setup.id}
-              type="button"
-              aria-pressed={setup.id === activeId}
-              onClick={() => setWaitingId(setup.id)}
-              className={`max-w-full truncate rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors ${
-                setup.id === activeId
-                  ? 'border-gold/40 bg-gold/[0.08] text-gold'
-                  : 'border-border bg-surface-2 text-zinc-200 hover:border-zinc-500 hover:text-white'
-              }`}
-            >
-              {setup.name}
-            </button>
-          ))}
-        </div>
-      )}
 
       {panel?.kind === 'new' && (
         <NameForm

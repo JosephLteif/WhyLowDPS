@@ -1,6 +1,5 @@
 'use client';
 
-import { useState } from 'react';
 import { countTraitSetups, type ExpansionTraits } from '../../lib/expansion-traits';
 import SetupSection from '../shared/SetupSection';
 import WowIcon from '../shared/WowIcon';
@@ -17,7 +16,6 @@ export default function ExpansionTraitSection({
   ticked,
   onChange,
 }: ExpansionTraitSectionProps) {
-  const [open, setOpen] = useState(false);
   if (!traits) return null;
 
   const setups = countTraitSetups(traits, ticked);
@@ -33,8 +31,6 @@ export default function ExpansionTraitSection({
     <SetupSection
       title={traits.name}
       summary={summary}
-      open={open}
-      onToggle={() => setOpen((value) => !value)}
       actions={
         setups > 1 ? (
           <button type="button" className="btn-sm" onClick={() => onChange([])}>

@@ -93,13 +93,13 @@ export const RAID_BUFF_MATRIX_OPTIONS: OptionEntry[] = [
     spellId: 257284,
     icon: 'ability_hunter_snipershot',
   },
+  { key: 'bleeding', label: 'Bleeding Debuff', spellId: 703, icon: 'ability_rogue_rupture' },
   {
     key: 'power_infusion',
     label: 'Power Infusion (Beta)',
     spellId: 10060,
     icon: 'spell_holy_powerinfusion',
   },
-  { key: 'bleeding', label: 'Bleeding Debuff', spellId: 703, icon: 'ability_rogue_rupture' },
 ];
 
 export const FLASK_OPTIONS: OptionEntry[] = [

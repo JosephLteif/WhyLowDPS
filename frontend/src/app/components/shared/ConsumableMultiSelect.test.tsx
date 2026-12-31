@@ -23,6 +23,7 @@ function Picker() {
     <>
       <ConsumableMultiSelect
         total="Total"
+        qualityStorageKey="quality"
         groups={[
           { key: 'flask', title: 'Flask', options: flasks, selected: flask, onChange: setFlask },
           { key: 'rune', title: 'Rune', options: runes, selected: rune, onChange: setRune },
@@ -38,6 +39,7 @@ const click = (name: string) => fireEvent.click(screen.getByRole('button', { nam
 const chosen = () => screen.getByLabelText('chosen').textContent;
 
 beforeEach(() => {
+  localStorage.clear();
   vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('offline')));
   render(<Picker />);
 });
@@ -58,6 +60,20 @@ describe('ConsumableMultiSelect', () => {
     expect(screen.getByRole('button', { name: 'Sun' })).toHaveAttribute('aria-pressed', 'false');
   });
 
+  it('shows the quality before anything is chosen, and uses it for new choices', () => {
+    expect(screen.getByRole('button', { name: 'Gold' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: 'Clear all' })).toBeDisabled();
+    click('Silver');
+    expect(screen.getByRole('button', { name: 'Silver' })).toHaveAttribute('aria-pressed', 'true');
+    click('Sun');
+    expect(chosen()).toBe('sun_1');
+    click('Both');
+    click('Knights');
+    expect(chosen()).toBe('knights_1 knights_2 sun_1 sun_2');
+    // Remembered for the next visit.
+    expect(localStorage.getItem('quality')).toBe('0');
+  });
+
   it('sets the quality of everything chosen and leaves items without one alone', () => {
     click('Sun');
     click('Void-Touched');
@@ -71,7 +87,8 @@ describe('ConsumableMultiSelect', () => {
 
   it('keeps what was chosen when selecting all', () => {
     click('Sun');
-    click('Silver');
+    click('Silver: Sun');
+    click('Gold: Sun');
     click('Select all: Flask');
     expect(chosen()).toBe('knights_2 sun_1');
     click('Clear: Flask');

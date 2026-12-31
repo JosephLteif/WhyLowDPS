@@ -19,7 +19,7 @@ Every sim page now shows its settings as one compact bar: Fight, Consumables and
 
 #### Easier to compare consumables
 
-With Multi-select on, click an item to choose it, then pick gold, silver or both for it. One click sets the quality for everything you chose, and Top Gear shows how many consumable sets the run compares. The Consumable Matrix works the same way.
+With Multi-select on, click an item to choose it. Set the quality to gold, silver or both for everything at once, or change it per item. Top Gear shows how many consumable sets the run compares. The Consumable Matrix works the same way.
 
 #### Saved setups in one menu
 

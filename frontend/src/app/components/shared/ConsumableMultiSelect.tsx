@@ -10,6 +10,8 @@ const QUALITIES = [
   { rank: 2, name: 'Silver', on: 'border-zinc-300/50 bg-zinc-400/20 text-zinc-100' },
   { rank: 1, name: 'Bronze', on: 'border-orange-400/50 bg-orange-600/20 text-orange-300' },
 ];
+const BEST_QUALITY = 3;
+const EVERY_QUALITY = 0;
 /** Longer lists start with the first few items and a button for the rest. */
 const LONG_LIST = 9;
 const SHORT_LIST = 6;
@@ -58,7 +60,26 @@ function toItems(options: OptionEntry[]): Item[] {
 const isChosen = (item: Item, selected: string[]) =>
   item.versions.some((version) => selected.includes(version.token));
 
-function GroupSection({ group, items }: { group: ConsumableGroup; items: Item[] }) {
+const tokensAt = (item: Item, quality: number) =>
+  item.versions
+    .filter((version) => quality === EVERY_QUALITY || version.rank === quality)
+    .map((version) => version.token);
+
+/** An item that lacks the quality is chosen at its best one. */
+const tokensToChoose = (item: Item, quality: number) => {
+  const tokens = tokensAt(item, quality);
+  return tokens.length > 0 ? tokens : [item.versions[0].token];
+};
+
+function GroupSection({
+  group,
+  items,
+  quality,
+}: {
+  group: ConsumableGroup;
+  items: Item[];
+  quality: number;
+}) {
   const titleId = useId();
   const [expanded, setExpanded] = useState(false);
   // An item that was just unticked stays in place instead of vanishing under the pointer.
@@ -81,7 +102,7 @@ function GroupSection({ group, items }: { group: ConsumableGroup; items: Item[] 
     onChange(
       isChosen(item, selected)
         ? selected.filter((token) => !tokens.includes(token))
-        : [...selected, tokens[0]]
+        : [...selected, ...tokensToChoose(item, quality)]
     );
   };
   const toggleToken = (token: string) =>
@@ -91,7 +112,9 @@ function GroupSection({ group, items }: { group: ConsumableGroup; items: Item[] 
   const selectAll = () =>
     onChange([
       ...selected,
-      ...items.filter((item) => !isChosen(item, selected)).map((item) => item.versions[0].token),
+      ...items
+        .filter((item) => !isChosen(item, selected))
+        .flatMap((item) => tokensToChoose(item, quality)),
     ]);
 
   return (
@@ -148,23 +171,23 @@ function GroupSection({ group, items }: { group: ConsumableGroup; items: Item[] 
               {chosen &&
                 item.versions.length > 1 &&
                 item.versions.map(({ token, rank }) => {
-                  const quality = QUALITIES.find((entry) => entry.rank === rank);
-                  if (!quality) return null;
+                  const style = QUALITIES.find((entry) => entry.rank === rank);
+                  if (!style) return null;
                   const on = selected.includes(token);
                   return (
                     <button
                       key={token}
                       type="button"
                       aria-pressed={on}
-                      aria-label={`${quality.name}: ${item.label}`}
+                      aria-label={`${style.name}: ${item.label}`}
                       onClick={() => toggleToken(token)}
                       className={`focus-visible:ring-gold/60 min-h-7 shrink-0 rounded-md border px-2 text-xs font-medium transition-colors focus-visible:ring-2 focus-visible:outline-none ${
                         on
-                          ? quality.on
+                          ? style.on
                           : 'border-transparent text-zinc-400 hover:bg-white/5 hover:text-white'
                       }`}
                     >
-                      {quality.name}
+                      {style.name}
                     </button>
                   );
                 })}
@@ -186,81 +209,106 @@ function GroupSection({ group, items }: { group: ConsumableGroup; items: Item[] 
   );
 }
 
-/** Picks several consumables to compare. A chosen item starts at its best quality. */
+function readQuality(storageKey?: string): number {
+  if (!storageKey) return EVERY_QUALITY;
+  try {
+    const stored = localStorage.getItem(storageKey);
+    const rank = stored === null ? BEST_QUALITY : Number(stored);
+    return [EVERY_QUALITY, 1, 2, 3].includes(rank) ? rank : BEST_QUALITY;
+  } catch {
+    return BEST_QUALITY;
+  }
+}
+
+/** Picks several consumables to compare. A chosen item starts at the quality set at the top. */
 export default function ConsumableMultiSelect({
   groups,
   total,
+  qualityStorageKey,
 }: {
   groups: ConsumableGroup[];
   /** Says how much the run compares. */
   total: string;
+  /** Remembers the quality, starting at gold. Without it, every quality is compared at first. */
+  qualityStorageKey?: string;
 }) {
+  const [quality, setQuality] = useState(() => readQuality(qualityStorageKey));
   const parsed = groups.map((group) => ({ group, items: toItems(group.options) }));
-  const withQuality = parsed.map(({ group, items }) => ({
-    group,
-    chosen: items.filter((item) => item.versions.length > 1 && isChosen(item, group.selected)),
-  }));
   const ranks = QUALITIES.filter(({ rank }) =>
-    withQuality.some(({ chosen }) =>
-      chosen.some((item) => item.versions.some((version) => version.rank === rank))
+    parsed.some(({ items }) =>
+      items.some((item) => item.versions.length > 1 && item.versions.some((v) => v.rank === rank))
     )
   );
   const anyChosen = groups.some((group) => group.selected.length > 0);
 
-  /** Without a rank, every quality is chosen. An item that lacks the rank stays as it is. */
-  const setQuality = (rank?: number) => {
-    for (const { group, chosen } of withQuality) {
-      let next = group.selected;
-      for (const item of chosen) {
-        const wanted = item.versions.filter((v) => rank === undefined || v.rank === rank);
+  /** Also changes what is chosen already. An item that lacks the quality stays as it is. */
+  const changeQuality = (next: number) => {
+    setQuality(next);
+    try {
+      if (qualityStorageKey) localStorage.setItem(qualityStorageKey, String(next));
+    } catch {}
+    for (const { group, items } of parsed) {
+      let selected = group.selected;
+      for (const item of items) {
+        if (item.versions.length < 2 || !isChosen(item, selected)) continue;
+        const wanted = tokensAt(item, next);
         if (wanted.length === 0) continue;
         const tokens = item.versions.map((version) => version.token);
-        next = [
-          ...next.filter((token) => !tokens.includes(token)),
-          ...wanted.map((version) => version.token),
-        ];
+        selected = [...selected.filter((token) => !tokens.includes(token)), ...wanted];
       }
-      if (next !== group.selected) group.onChange(next);
+      if (selected !== group.selected) group.onChange(selected);
     }
   };
 
+  const choices = [
+    ...ranks,
+    { rank: EVERY_QUALITY, name: ranks.length > 2 ? 'Every quality' : 'Both' },
+  ];
+
   return (
     <div>
-      <div className="flex min-h-10 flex-wrap items-center gap-x-2 gap-y-1.5 pb-3">
-        <p aria-live="polite" className="mr-auto text-sm text-zinc-300">
+      {/* Always the same size, so choosing an item never moves the list. */}
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 pb-3">
+        <p aria-live="polite" className="min-w-0 basis-full text-sm text-zinc-300 md:flex-1">
           {total}
         </p>
         {ranks.length > 1 && (
           <div
             role="group"
-            aria-label="Set all chosen to"
+            aria-label="Quality for everything you choose"
             className="flex flex-wrap items-center gap-1.5"
           >
-            <span aria-hidden className="text-xs text-zinc-400">
-              Set all chosen to
+            <span aria-hidden className="mr-1 text-xs text-zinc-300">
+              Quality
             </span>
-            {ranks.map(({ rank, name }) => (
-              <button key={rank} type="button" onClick={() => setQuality(rank)} className="btn-sm">
+            {choices.map(({ rank, name }) => (
+              <button
+                key={rank}
+                type="button"
+                aria-pressed={quality === rank}
+                onClick={() => changeQuality(rank)}
+                className={`focus-visible:ring-gold/60 min-h-8 rounded-lg border px-3 text-xs font-medium transition-colors focus-visible:ring-2 focus-visible:outline-none ${
+                  quality === rank
+                    ? 'border-gold/40 bg-gold/[0.08] text-gold'
+                    : 'border-border bg-surface-2 text-zinc-200 hover:border-zinc-500 hover:text-white'
+                }`}
+              >
                 {name}
               </button>
             ))}
-            <button type="button" onClick={() => setQuality()} className="btn-sm">
-              {ranks.length > 2 ? 'Every quality' : 'Both'}
-            </button>
           </div>
         )}
-        {anyChosen && (
-          <button
-            type="button"
-            onClick={() => groups.forEach((group) => group.onChange([]))}
-            className="rounded-lg px-2.5 py-1.5 text-xs font-medium text-zinc-300 transition-colors hover:bg-white/5 hover:text-white"
-          >
-            Clear all
-          </button>
-        )}
+        <button
+          type="button"
+          disabled={!anyChosen}
+          onClick={() => groups.forEach((group) => group.onChange([]))}
+          className="ml-auto rounded-lg px-2.5 py-1.5 text-xs font-medium text-zinc-300 transition-colors enabled:hover:bg-white/5 enabled:hover:text-white disabled:opacity-40 md:ml-0"
+        >
+          Clear all
+        </button>
       </div>
       {parsed.map(({ group, items }) => (
-        <GroupSection key={group.key} group={group} items={items} />
+        <GroupSection key={group.key} group={group} items={items} quality={quality} />
       ))}
     </div>
   );

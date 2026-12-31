@@ -60,6 +60,7 @@ export default function ConsumablesAndBuffsControls({
         {beforeConsumables}
         {mode === 'multi' ? (
           <ConsumableMultiSelect
+            qualityStorageKey="whylowdps_multi_consumables_quality"
             groups={CONSUMABLES.map(({ key, label }) => ({
               key,
               title: label,

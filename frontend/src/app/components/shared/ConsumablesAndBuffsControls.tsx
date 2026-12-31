@@ -1,9 +1,11 @@
 'use client';
 
 import type { ReactNode } from 'react';
-import ConsumablePicker from './ConsumablePicker';
+import ConsumableMultiSelect from './ConsumableMultiSelect';
+import ConsumableSelect, { buildQualityMaxByFamily } from './ConsumableSelect';
 import RaidBuffGrid from './RaidBuffGrid';
 import { RAID_BUFF_MATRIX_OPTIONS, type OptionEntry } from '../../lib/sim-options-catalog';
+import { describeConsumableSets } from '../../lib/setup-summary';
 
 const CONSUMABLES = [
   { key: 'flask', label: 'Flask' },
@@ -56,33 +58,36 @@ export default function ConsumablesAndBuffsControls({
       <div className="space-y-3">
         <p className="text-base font-medium text-zinc-100">Consumables</p>
         {beforeConsumables}
-        <div
-          className={
-            mode === 'multi'
-              ? 'grid gap-3 lg:grid-cols-2'
-              : // At most three per row, and never too narrow for the longest item name.
-                'grid grid-cols-[repeat(auto-fill,minmax(max(min(100%,19.5rem),32%),1fr))] gap-x-3 gap-y-3.5'
-          }
-        >
-          {CONSUMABLES.map(({ key, label }) => {
-            const field = fields[key];
-            return (
+        {mode === 'multi' ? (
+          <ConsumableMultiSelect
+            groups={CONSUMABLES.map(({ key, label }) => ({
+              key,
+              title: label,
+              options: options[key],
+              selected: fields[key].multiValues ?? [],
+              onChange: fields[key].onMultiChange ?? (() => {}),
+            }))}
+            total={describeConsumableSets(
+              CONSUMABLES.map(({ key }) => fields[key].multiValues?.length ?? 0)
+            )}
+          />
+        ) : (
+          // At most three per row, and never too narrow for the longest item name.
+          <div className="grid grid-cols-[repeat(auto-fill,minmax(max(min(100%,19.5rem),32%),1fr))] gap-x-3 gap-y-3.5">
+            {CONSUMABLES.map(({ key, label }) => (
               <div key={key} className="min-w-0 space-y-1.5">
-                <ConsumablePicker
-                  title={label}
+                <ConsumableSelect
                   label={label}
-                  mode={mode}
-                  singleValue={field.value}
-                  onSingleChange={field.onChange}
-                  multiValues={field.multiValues ?? []}
-                  onMultiChange={field.onMultiChange ?? (() => {})}
+                  value={fields[key].value}
+                  onChange={fields[key].onChange}
                   options={options[key]}
+                  qualityMaxByFamily={buildQualityMaxByFamily([options[key]])}
                 />
-                {field.note}
+                {fields[key].note}
               </div>
-            );
-          })}
-        </div>
+            ))}
+          </div>
+        )}
       </div>
 
       <div className="border-border/70 space-y-3 border-t pt-4">

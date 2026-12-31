@@ -1,5 +1,5 @@
 {
-  "contentRevision": "Unreleased-6058e05fe5c7",
+  "contentRevision": "Unreleased-1e6d950a50a8",
   "releases": [
     {
       "version": "Unreleased",
@@ -16,6 +16,16 @@
             "Consumables and raid buffs take up about half the space.",
             "Settings > Defaults now looks and works the same way."
           ]
+        },
+        {
+          "category": "improvement",
+          "title": "Easier to compare consumables",
+          "summary": "With Multi-select on, click an item to choose it, then pick gold, silver or both for it. One click sets the quality for everything you chose, and Top Gear shows how many consumable sets the run compares. The Consumable Matrix works the same way."
+        },
+        {
+          "category": "improvement",
+          "title": "Saved setups in one menu",
+          "summary": "Your saved setups, \"Save as new\" and \"Manage setups\" now share one menu. Save shows up once you change something."
         },
         {
           "category": "improvement",

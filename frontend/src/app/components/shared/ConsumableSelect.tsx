@@ -61,7 +61,7 @@ export function buildQualityMaxByFamily(groups: OptionEntry[][]): Map<string, nu
   return map;
 }
 
-function remapQuality(quality: number | undefined, familyMax: number | undefined) {
+export function remapQuality(quality: number | undefined, familyMax: number | undefined) {
   if (!quality || quality < 1 || quality > 3) return undefined;
   if (familyMax === 2) {
     if (quality === 1) return 2;
@@ -70,7 +70,7 @@ function remapQuality(quality: number | undefined, familyMax: number | undefined
   return quality;
 }
 
-function optionSelectLabel(opt: OptionEntry) {
+export function optionSelectLabel(opt: OptionEntry) {
   return (opt.label || '')
     .replace(/\s*\(Quality\s*[1-3]\)\s*$/i, '')
     .replace(/\s+[1-3]\s*$/i, '')

@@ -17,6 +17,14 @@ Every sim page now shows its settings as one compact bar: Fight, Consumables and
 - Consumables and raid buffs take up about half the space.
 - Settings > Defaults now looks and works the same way.
 
+#### Easier to compare consumables
+
+With Multi-select on, click an item to choose it, then pick gold, silver or both for it. One click sets the quality for everything you chose, and Top Gear shows how many consumable sets the run compares. The Consumable Matrix works the same way.
+
+#### Saved setups in one menu
+
+Your saved setups, "Save as new" and "Manage setups" now share one menu. Save shows up once you change something.
+
 #### A simpler Trinket Matrix form
 
 All choices now sit next to their labels. "Usable by" replaces two role settings that overlapped: pick your spec, DPS, tanks, healers or anyone.

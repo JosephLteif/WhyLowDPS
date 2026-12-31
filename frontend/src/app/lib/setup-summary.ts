@@ -28,6 +28,15 @@ export function summarizeFight({
   return parts.join(', ');
 }
 
+/** Every choice is simmed with every other one, so the amounts multiply. */
+export function describeConsumableSets(chosenPerType: number[]): string {
+  if (chosenPerType.every((count) => count === 0)) return 'Nothing chosen yet';
+  const sets = chosenPerType.reduce((total, count) => total * Math.max(count, 1), 1);
+  return sets === 1
+    ? 'Sims every gear set with 1 consumable set'
+    : `Compares ${sets.toLocaleString('en-US')} consumable sets for every gear set`;
+}
+
 export function summarizeConsumables(consumables: number, raidBuffs: number): string {
   const consumableText = consumables > 0 ? pluralize(consumables, 'consumable') : 'No consumables';
   const buffText = raidBuffs > 0 ? pluralize(raidBuffs, 'buff') : 'no buffs';

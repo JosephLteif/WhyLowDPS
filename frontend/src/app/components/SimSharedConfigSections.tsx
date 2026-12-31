@@ -774,7 +774,7 @@ export function ConsumablesAndRaidBuffsOptions() {
               checked={multiConsumableMode}
               onToggle={() => setMultiConsumableMode((v) => !v)}
               title="Multi-select"
-              description="Enable selecting several options and tiers per category."
+              description="Compare several consumables in one run."
             />
           )
         }

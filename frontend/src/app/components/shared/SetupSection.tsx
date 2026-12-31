@@ -1,5 +1,4 @@
 import { type ReactNode, useId, useState } from 'react';
-import { ChevronDown } from 'lucide-react';
 import { useSetupBar } from './SetupBar';
 
 interface SetupSectionProps {
@@ -43,24 +42,17 @@ export default function SetupSection({
           aria-expanded={open}
           aria-controls={contentId}
           className={`focus-visible:ring-gold/60 flex min-w-0 flex-1 basis-40 flex-col items-stretch justify-start px-4 py-3 text-left transition-colors focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset ${
-            open ? 'bg-surface-3 shadow-[inset_0_-2px_#D4A843]' : 'bg-surface hover:bg-surface-2'
+            open ? 'shadow-[inset_0_-2px_#D4A843]' : 'hover:bg-surface-2'
           }`}
         >
-          <span className="flex items-center justify-between gap-2 text-xs text-zinc-300">
-            {title}
-            <ChevronDown
-              aria-hidden
-              strokeWidth={2}
-              className={`h-3.5 w-3.5 shrink-0 text-zinc-400 transition-transform motion-reduce:transition-none ${open ? 'rotate-180' : ''}`}
-            />
-          </span>
+          <span className="text-xs text-zinc-300">{title}</span>
           <span className="mt-0.5 block text-sm font-semibold text-zinc-100">{summary}</span>
         </button>
         <div
           id={contentId}
           data-tour={dataTour ? `${dataTour}-content` : undefined}
           hidden={!open}
-          className="bg-surface order-1 w-full rounded-b-xl p-5"
+          className="border-border order-1 w-full border-t p-5"
         >
           {content}
           {actions ? <div className="mt-4 flex gap-2">{actions}</div> : null}

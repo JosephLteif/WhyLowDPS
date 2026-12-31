@@ -30,6 +30,12 @@ function Settings() {
 
 const settings = () => screen.getByLabelText('settings').textContent;
 const click = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }));
+const openMenu = () => click(/^Saved setups/);
+/** Opens the menu first, since its items only show while it is open. */
+const pick = (name: string) => {
+  openMenu();
+  click(name);
+};
 const store = (setups: unknown[], activeId: string | null = null) =>
   localStorage.setItem(SIM_SETUPS_STORAGE_KEY, JSON.stringify({ version: 1, activeId, setups }));
 const setup = (id: string, name: string, values: object) => ({ id, name, values });
@@ -71,20 +77,26 @@ beforeEach(() => {
 describe('SimSetupPicker', () => {
   it('saves, marks edits and applies again', async () => {
     await show();
-    click('Save as new');
+    pick('Save as new');
     fireEvent.change(screen.getByLabelText('Name for the new setup'), {
       target: { value: 'Raid boss' },
     });
     click('Save');
+    const menu = screen.getByRole('button', { name: 'Saved setups: Raid boss' });
+    expect(menu).toHaveFocus();
+    expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
+    openMenu();
     expect(screen.getByRole('button', { name: 'Raid boss' })).toHaveAttribute(
       'aria-pressed',
       'true'
     );
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(screen.queryByRole('button', { name: 'Raid boss' })).toBeNull();
     expect(screen.queryByText('Edited')).toBeNull();
 
     click('Seven bosses');
     expect(screen.getByText('Edited')).toBeInTheDocument();
-    click('Raid boss');
+    pick('Raid boss');
     await waitFor(() => expect(settings()).toBe('1|none|none'));
     expect(screen.queryByText('Edited')).toBeNull();
   });
@@ -107,7 +119,7 @@ describe('SimSetupPicker', () => {
   it('keeps the keyboard position after a rename', async () => {
     store([setup('a', 'Raid', {})]);
     await show();
-    click('Manage setups');
+    pick('Manage setups');
     click('Rename Raid');
     click('Save');
     expect(screen.getByRole('button', { name: 'Done managing setups' })).toHaveFocus();
@@ -118,13 +130,14 @@ describe('SimSetupPicker', () => {
     const before = JSON.parse(localStorage.getItem(SIM_SETUPS_STORAGE_KEY)!).setups;
     await show();
     click('Seven bosses');
-    click('Old raid');
+    pick('Old raid');
     await screen.findByText(/Old Flask is no longer available/);
     expect(settings()).toBe('3|none|none');
     expect(screen.queryByText('Edited')).toBeNull();
     expect(JSON.parse(localStorage.getItem(SIM_SETUPS_STORAGE_KEY)!).setups).toEqual(before);
     click('Undo');
     expect(settings()).toBe('7|none|none');
+    openMenu();
     expect(screen.getByRole('button', { name: 'Old raid' })).toHaveAttribute(
       'aria-pressed',
       'false'
@@ -135,9 +148,9 @@ describe('SimSetupPicker', () => {
     store([setup('a', 'Two', { targetCount: 2 }), setup('b', 'Three', { targetCount: 3 })]);
     await show();
     click('Seven bosses');
-    click('Two');
+    pick('Two');
     await waitFor(() => expect(settings()).toBe('2|none|none'));
-    click('Three');
+    pick('Three');
     await waitFor(() => expect(settings()).toBe('3|none|none'));
     click('Undo');
     expect(settings()).toBe('7|none|none');
@@ -147,7 +160,7 @@ describe('SimSetupPicker', () => {
     options = null;
     store([setup('a', 'Old raid', { consumableFlask: 'old_flask' })]);
     await show();
-    click('Old raid');
+    pick('Old raid');
     await waitFor(() => expect(settings()).toBe('1|old_flask|none'));
     expect(screen.queryByText(/no longer available/)).toBeNull();
   });
@@ -156,7 +169,7 @@ describe('SimSetupPicker', () => {
     localStorage.setItem('whylowdps_multi_consumables_enabled', 'true');
     store([setup('a', 'Raid', {})]);
     await show();
-    click('Raid');
+    pick('Raid');
     await screen.findByText(/Multi-select for consumables was turned off/);
     expect(localStorage.getItem('whylowdps_multi_consumables_enabled')).toBe('false');
     click('Undo');
@@ -166,16 +179,16 @@ describe('SimSetupPicker', () => {
   it('deletes only after a confirmation', async () => {
     store([setup('a', 'Raid', {})]);
     await show();
-    click('Manage setups');
+    pick('Manage setups');
     click('Delete Raid');
-    expect(screen.getByRole('button', { name: 'Raid' })).toBeInTheDocument();
+    expect(JSON.parse(localStorage.getItem(SIM_SETUPS_STORAGE_KEY)!).setups).toHaveLength(1);
     fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Delete' }));
-    await waitFor(() => expect(screen.queryByRole('button', { name: 'Raid' })).toBeNull());
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Delete Raid' })).toBeNull());
   });
 
   it('shows SimC text in an import and can leave it out', async () => {
     await show();
-    click('Manage setups');
+    pick('Manage setups');
     click('Import a setup');
     fireEvent.change(screen.getByLabelText('Paste an exported setup'), {
       target: {
@@ -192,13 +205,13 @@ describe('SimSetupPicker', () => {
     expect(screen.getByText('input=secret.txt')).toBeInTheDocument();
     expect(localStorage.getItem(SIM_SETUPS_STORAGE_KEY)).toBeNull();
     click('Import without the SimC text');
-    click('Friend');
+    pick('Friend');
     await waitFor(() => expect(settings()).toBe('2|none|none'));
   });
 
   it('reports full storage instead of failing', async () => {
     await show();
-    click('Save as new');
+    pick('Save as new');
     fireEvent.change(screen.getByLabelText('Name for the new setup'), { target: { value: 'X' } });
     const setItem = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
       throw new DOMException('full', 'QuotaExceededError');

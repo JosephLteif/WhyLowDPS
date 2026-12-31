@@ -24,11 +24,10 @@ export default function SetupBar({ header, children }: { header: ReactNode; chil
   );
   return (
     <SetupBarContext.Provider value={state}>
-      {/* Clipped only while closed, so an open drop-down can reach past a short panel. */}
-      <div className={`card ${openTitle ? '' : 'overflow-hidden'}`}>
+      <div className="card">
         {header}
-        {/* The gaps show the border color, so the lines stay right when the tiles wrap. */}
-        <div className="border-border bg-border flex flex-wrap gap-px rounded-b-xl border-t">
+        {/* Clipped only while closed, so an open drop-down can reach past a short panel. */}
+        <div className={`flex flex-wrap rounded-b-xl ${openTitle ? '' : 'overflow-hidden'}`}>
           {children}
         </div>
       </div>

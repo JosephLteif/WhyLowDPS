@@ -1,5 +1,5 @@
 {
-  "contentRevision": "Unreleased-ab4a35409d44",
+  "contentRevision": "Unreleased-6058e05fe5c7",
   "releases": [
     {
       "version": "Unreleased",
@@ -31,6 +31,11 @@
           "category": "fix",
           "title": "Trinket Matrix sims every trinket when asked",
           "summary": "Choosing all trinkets still left out those for other roles. \"Anyone\" now includes them all."
+        },
+        {
+          "category": "fix",
+          "title": "Only current consumables",
+          "summary": "Flasks, potions and food from The War Within could show up while the app was loading. You now only see items from the current expansion, and your saved defaults are no longer cleared during loading."
         },
         {
           "category": "fix",

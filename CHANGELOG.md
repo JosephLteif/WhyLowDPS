@@ -20,6 +20,8 @@ The format is based on Keep a Changelog and this project uses semantic versionin
 
 - Fixed the Trinket Matrix still limiting trinkets to your spec's role when you chose to sim all trinkets.
 - Fixed the chosen raids and dungeons in Drop Finder being cut off at the bottom.
+- Fixed consumables from The War Within showing up while the current lists load, or when they cannot be loaded.
+- Fixed saved default consumables being cleared when Settings opened before the current lists were loaded.
 - Fixed the Raids, Dungeons and Drop Finder pages loading from scratch on every visit.
 - Fixed the pictures for World Bosses, Khaz Algar and Dragon Isles loading late every time.
 - Fixed encounters on the Dungeons page moving while the page loads.

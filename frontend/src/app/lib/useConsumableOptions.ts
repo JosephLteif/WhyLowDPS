@@ -48,6 +48,12 @@ function normalizeQuality(options: OptionEntry[]): OptionEntry[] {
   return options.map((opt) => ({ ...opt, craftingQuality: inferQuality(opt) }));
 }
 
+/** The built-in lists also name older items for past results. Only offer the newest expansion. */
+function currentFallback(options: OptionEntry[]): OptionEntry[] {
+  const newest = Math.max(...options.map((opt) => opt.expansion ?? 0));
+  return normalizeQuality(options.filter((opt) => opt.expansion === newest));
+}
+
 /** `ready` means the lists come from the server. Otherwise they may be out of date. */
 export type ConsumableOptionsStatus = 'loading' | 'ready' | 'unavailable';
 
@@ -61,14 +67,14 @@ export function useConsumableOptions(expansion?: number) {
     });
   }, [expansion]);
 
-  const [flasks, setFlasks] = useState<OptionEntry[]>(filterByExpansion(normalizeQuality(FLASK_OPTIONS)));
-  const [foods, setFoods] = useState<OptionEntry[]>(filterByExpansion(normalizeQuality(FOOD_OPTIONS)));
-  const [potions, setPotions] = useState<OptionEntry[]>(filterByExpansion(normalizeQuality(POTION_OPTIONS)));
+  const [flasks, setFlasks] = useState<OptionEntry[]>(filterByExpansion(currentFallback(FLASK_OPTIONS)));
+  const [foods, setFoods] = useState<OptionEntry[]>(filterByExpansion(currentFallback(FOOD_OPTIONS)));
+  const [potions, setPotions] = useState<OptionEntry[]>(filterByExpansion(currentFallback(POTION_OPTIONS)));
   const [augments, setAugments] = useState<OptionEntry[]>(
-    filterByExpansion(normalizeQuality(AUGMENT_RUNE_OPTIONS))
+    filterByExpansion(currentFallback(AUGMENT_RUNE_OPTIONS))
   );
   const [tempEnchants, setTempEnchants] = useState<OptionEntry[]>(
-    filterByExpansion(normalizeQuality(TEMP_ENCHANT_OPTIONS))
+    filterByExpansion(currentFallback(TEMP_ENCHANT_OPTIONS))
   );
 
   const [status, setStatus] = useState<ConsumableOptionsStatus>('loading');

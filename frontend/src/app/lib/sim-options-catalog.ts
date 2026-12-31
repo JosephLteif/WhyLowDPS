@@ -109,6 +109,7 @@ export const FLASK_OPTIONS: OptionEntry[] = [
     token: 'flask_of_the_shattered_sun_2',
     icon: 'inv_12_profession_alchemy_flask_sindoreipotion_red',
     itemId: 241326,
+    expansion: 11,
   },
   {
     key: 'flask_of_the_shattered_sun_1',
@@ -116,6 +117,7 @@ export const FLASK_OPTIONS: OptionEntry[] = [
     token: 'flask_of_the_shattered_sun_1',
     icon: 'inv_12_profession_alchemy_flask_sindoreipotion_red',
     itemId: 241327,
+    expansion: 11,
   },
   {
     key: 'flask_of_the_blood_knights_2',
@@ -123,6 +125,7 @@ export const FLASK_OPTIONS: OptionEntry[] = [
     token: 'flask_of_the_blood_knights_2',
     icon: 'inv_12_profession_alchemy_flask_sindoreipotion_white',
     itemId: 241324,
+    expansion: 11,
   },
   {
     key: 'flask_of_the_blood_knights_1',
@@ -130,6 +133,7 @@ export const FLASK_OPTIONS: OptionEntry[] = [
     token: 'flask_of_the_blood_knights_1',
     icon: 'inv_12_profession_alchemy_flask_sindoreipotion_white',
     itemId: 241325,
+    expansion: 11,
   },
   {
     key: 'flask_of_the_magisters_2',
@@ -137,6 +141,7 @@ export const FLASK_OPTIONS: OptionEntry[] = [
     token: 'flask_of_the_magisters_2',
     icon: 'inv_12_profession_alchemy_flask_sindoreipotion_black',
     itemId: 241322,
+    expansion: 11,
   },
   {
     key: 'flask_of_the_magisters_1',
@@ -144,6 +149,7 @@ export const FLASK_OPTIONS: OptionEntry[] = [
     token: 'flask_of_the_magisters_1',
     icon: 'inv_12_profession_alchemy_flask_sindoreipotion_black',
     itemId: 241323,
+    expansion: 11,
   },
   {
     key: 'flask_of_thalassian_resistance_2',
@@ -151,6 +157,7 @@ export const FLASK_OPTIONS: OptionEntry[] = [
     token: 'flask_of_thalassian_resistance_2',
     icon: 'inv_12_profession_alchemy_flask_sindoreipotion_yellow',
     itemId: 241320,
+    expansion: 11,
   },
   {
     key: 'flask_of_thalassian_resistance_1',
@@ -158,6 +165,7 @@ export const FLASK_OPTIONS: OptionEntry[] = [
     token: 'flask_of_thalassian_resistance_1',
     icon: 'inv_12_profession_alchemy_flask_sindoreipotion_yellow',
     itemId: 241321,
+    expansion: 11,
   },
   {
     key: 'flask_of_alchemical_chaos_3',
@@ -165,6 +173,7 @@ export const FLASK_OPTIONS: OptionEntry[] = [
     token: 'flask_of_alchemical_chaos_3',
     icon: 'inv_potion_orange',
     itemId: 212283,
+    expansion: 10,
   },
   {
     key: 'flask_of_alchemical_chaos_2',
@@ -172,6 +181,7 @@ export const FLASK_OPTIONS: OptionEntry[] = [
     token: 'flask_of_alchemical_chaos_2',
     icon: 'inv_potion_orange',
     itemId: 212282,
+    expansion: 10,
   },
   {
     key: 'flask_of_alchemical_chaos_1',
@@ -179,6 +189,7 @@ export const FLASK_OPTIONS: OptionEntry[] = [
     token: 'flask_of_alchemical_chaos_1',
     icon: 'inv_potion_orange',
     itemId: 212281,
+    expansion: 10,
   },
   {
     key: 'flask_of_tempered_mastery_3',
@@ -186,6 +197,7 @@ export const FLASK_OPTIONS: OptionEntry[] = [
     token: 'flask_of_tempered_mastery_3',
     icon: 'inv_potion_purple',
     itemId: 212280,
+    expansion: 10,
   },
   {
     key: 'flask_of_tempered_mastery_2',
@@ -193,6 +205,7 @@ export const FLASK_OPTIONS: OptionEntry[] = [
     token: 'flask_of_tempered_mastery_2',
     icon: 'inv_potion_purple',
     itemId: 212279,
+    expansion: 10,
   },
   {
     key: 'flask_of_tempered_mastery_1',
@@ -200,6 +213,7 @@ export const FLASK_OPTIONS: OptionEntry[] = [
     token: 'flask_of_tempered_mastery_1',
     icon: 'inv_potion_purple',
     itemId: 212278,
+    expansion: 10,
   },
   {
     key: 'flask_of_tempered_swiftness_3',
@@ -207,6 +221,7 @@ export const FLASK_OPTIONS: OptionEntry[] = [
     token: 'flask_of_tempered_swiftness_3',
     icon: 'inv_potion_green',
     itemId: 212274,
+    expansion: 10,
   },
   {
     key: 'flask_of_tempered_swiftness_2',
@@ -214,6 +229,7 @@ export const FLASK_OPTIONS: OptionEntry[] = [
     token: 'flask_of_tempered_swiftness_2',
     icon: 'inv_potion_green',
     itemId: 212273,
+    expansion: 10,
   },
   {
     key: 'flask_of_tempered_swiftness_1',
@@ -221,6 +237,7 @@ export const FLASK_OPTIONS: OptionEntry[] = [
     token: 'flask_of_tempered_swiftness_1',
     icon: 'inv_potion_green',
     itemId: 212272,
+    expansion: 10,
   },
   {
     key: 'flask_of_tempered_versatility_3',
@@ -228,6 +245,7 @@ export const FLASK_OPTIONS: OptionEntry[] = [
     token: 'flask_of_tempered_versatility_3',
     icon: 'inv_potion_blue',
     itemId: 212277,
+    expansion: 10,
   },
   {
     key: 'flask_of_tempered_versatility_2',
@@ -235,6 +253,7 @@ export const FLASK_OPTIONS: OptionEntry[] = [
     token: 'flask_of_tempered_versatility_2',
     icon: 'inv_potion_blue',
     itemId: 212276,
+    expansion: 10,
   },
   {
     key: 'flask_of_tempered_versatility_1',
@@ -242,6 +261,7 @@ export const FLASK_OPTIONS: OptionEntry[] = [
     token: 'flask_of_tempered_versatility_1',
     icon: 'inv_potion_blue',
     itemId: 212275,
+    expansion: 10,
   },
   {
     key: 'flask_of_tempered_aggression_3',
@@ -249,6 +269,7 @@ export const FLASK_OPTIONS: OptionEntry[] = [
     token: 'flask_of_tempered_aggression_3',
     icon: 'inv_potion_red',
     itemId: 212271,
+    expansion: 10,
   },
   {
     key: 'flask_of_tempered_aggression_2',
@@ -256,6 +277,7 @@ export const FLASK_OPTIONS: OptionEntry[] = [
     token: 'flask_of_tempered_aggression_2',
     icon: 'inv_potion_red',
     itemId: 212270,
+    expansion: 10,
   },
   {
     key: 'flask_of_tempered_aggression_1',
@@ -263,6 +285,7 @@ export const FLASK_OPTIONS: OptionEntry[] = [
     token: 'flask_of_tempered_aggression_1',
     icon: 'inv_potion_red',
     itemId: 212269,
+    expansion: 10,
   },
 ];
 
@@ -273,6 +296,7 @@ export const FOOD_OPTIONS: OptionEntry[] = [
     token: 'silvermoon_parade',
     icon: 'inv_tradeskill_cooking_feastofblood',
     itemId: 255845,
+    expansion: 11,
   },
   {
     key: 'queldorei_medley',
@@ -280,6 +304,7 @@ export const FOOD_OPTIONS: OptionEntry[] = [
     token: 'queldorei_medley',
     icon: 'inv_cooking_10_draconicdelicacies',
     itemId: 242272,
+    expansion: 11,
   },
   {
     key: 'blooming_feast',
@@ -287,6 +312,7 @@ export const FOOD_OPTIONS: OptionEntry[] = [
     token: 'blooming_feast',
     icon: 'inv_misc_food_cooked_greatpabanquet_wok',
     itemId: 242273,
+    expansion: 11,
   },
   {
     key: 'harandar_celebration',
@@ -294,6 +320,7 @@ export const FOOD_OPTIONS: OptionEntry[] = [
     token: 'harandar_celebration',
     icon: 'inv_misc_1h_soup_b_01_misc_1h_soup_b_01',
     itemId: 255846,
+    expansion: 11,
   },
   {
     key: 'royal_roast',
@@ -301,6 +328,7 @@ export const FOOD_OPTIONS: OptionEntry[] = [
     token: 'royal_roast',
     icon: 'inv_cooking_100_roastduck',
     itemId: 242275,
+    expansion: 11,
   },
   {
     key: 'impossibly_royal_roast',
@@ -308,6 +336,7 @@ export const FOOD_OPTIONS: OptionEntry[] = [
     token: 'impossibly_royal_roast',
     icon: 'inv_cooking_100_roastduck',
     itemId: 255847,
+    expansion: 11,
   },
   {
     key: 'flora_frenzy',
@@ -315,6 +344,7 @@ export const FOOD_OPTIONS: OptionEntry[] = [
     token: 'flora_frenzy',
     icon: 'inv_cooking_100_sidesalad_color04',
     itemId: 255848,
+    expansion: 11,
   },
   {
     key: 'champions_bento',
@@ -322,6 +352,7 @@ export const FOOD_OPTIONS: OptionEntry[] = [
     token: 'champions_bento',
     icon: 'inv_misc_food_vendor_poundedricecake_1',
     itemId: 242274,
+    expansion: 11,
   },
   {
     key: 'warped_wise_wings',
@@ -329,6 +360,7 @@ export const FOOD_OPTIONS: OptionEntry[] = [
     token: 'warped_wise_wings',
     icon: 'inv_cooking_10_grandbanquet',
     itemId: 242285,
+    expansion: 11,
   },
   {
     key: 'voidkissed_fish_rolls',
@@ -336,6 +368,7 @@ export const FOOD_OPTIONS: OptionEntry[] = [
     token: 'voidkissed_fish_rolls',
     icon: 'inv_cooking_80_ravenberrytart',
     itemId: 242284,
+    expansion: 11,
   },
   {
     key: 'sunseared_lumifin',
@@ -343,6 +376,7 @@ export const FOOD_OPTIONS: OptionEntry[] = [
     token: 'sunseared_lumifin',
     icon: 'inv_misc_food_cooked_wildfowlroast',
     itemId: 242283,
+    expansion: 11,
   },
   {
     key: 'null_and_void_plate',
@@ -350,6 +384,7 @@ export const FOOD_OPTIONS: OptionEntry[] = [
     token: 'null_and_void_plate',
     icon: 'inv_misc_food_draenor_saltedskulker_color01',
     itemId: 242282,
+    expansion: 11,
   },
   {
     key: 'glitter_skewers',
@@ -357,6 +392,7 @@ export const FOOD_OPTIONS: OptionEntry[] = [
     token: 'glitter_skewers',
     icon: 'inv_misc_food_160_fish_87',
     itemId: 242281,
+    expansion: 11,
   },
   {
     key: 'felkissed_filet',
@@ -364,6 +400,7 @@ export const FOOD_OPTIONS: OptionEntry[] = [
     token: 'felkissed_filet',
     icon: 'inv_cooking_100_revengeservedcold_color02',
     itemId: 242286,
+    expansion: 11,
   },
   {
     key: 'buttered_root_crab',
@@ -371,6 +408,7 @@ export const FOOD_OPTIONS: OptionEntry[] = [
     token: 'buttered_root_crab',
     icon: 'inv_misc_food_draenor_steamedscorpion',
     itemId: 242280,
+    expansion: 11,
   },
   {
     key: 'arcano_cutlets',
@@ -378,6 +416,7 @@ export const FOOD_OPTIONS: OptionEntry[] = [
     token: 'arcano_cutlets',
     icon: 'inv_cooking_81_paleosteakandpotatoes_color04',
     itemId: 242287,
+    expansion: 11,
   },
   {
     key: 'tasty_smoked_tetra',
@@ -385,6 +424,7 @@ export const FOOD_OPTIONS: OptionEntry[] = [
     token: 'tasty_smoked_tetra',
     icon: 'inv_cooking_100_revengeservedcold',
     itemId: 242278,
+    expansion: 11,
   },
   {
     key: 'crimson_calamari',
@@ -392,6 +432,7 @@ export const FOOD_OPTIONS: OptionEntry[] = [
     token: 'crimson_calamari',
     icon: 'inv_misc_food_cooked_valleystirfry',
     itemId: 242277,
+    expansion: 11,
   },
   {
     key: 'braised_blood_hunter',
@@ -399,6 +440,7 @@ export const FOOD_OPTIONS: OptionEntry[] = [
     token: 'braised_blood_hunter',
     icon: 'inv_misc_food_legion_fishbrulspecial',
     itemId: 242276,
+    expansion: 11,
   },
   {
     key: 'authentic_undermine_clam_chowder',
@@ -406,6 +448,7 @@ export const FOOD_OPTIONS: OptionEntry[] = [
     token: 'authentic_undermine_clam_chowder',
     icon: 'inv_drink_17',
     itemId: 235805,
+    expansion: 10,
   },
   {
     key: 'feast_of_the_midnight_masquerade',
@@ -413,6 +456,7 @@ export const FOOD_OPTIONS: OptionEntry[] = [
     token: 'feast_of_the_midnight_masquerade',
     icon: 'inv_11_cooking_profession_feast_table02',
     itemId: 222733,
+    expansion: 10,
   },
   {
     key: 'feast_of_the_divine_day',
@@ -420,6 +464,7 @@ export const FOOD_OPTIONS: OptionEntry[] = [
     token: 'feast_of_the_divine_day',
     icon: 'inv_11_cooking_profession_feast_table01',
     itemId: 222732,
+    expansion: 10,
   },
   {
     key: 'the_sushi_special',
@@ -427,6 +472,7 @@ export const FOOD_OPTIONS: OptionEntry[] = [
     token: 'the_sushi_special',
     icon: 'inv_tradeskill_cooking_feastofthewater',
     itemId: 222720,
+    expansion: 10,
   },
   {
     key: 'everything_stew',
@@ -434,6 +480,7 @@ export const FOOD_OPTIONS: OptionEntry[] = [
     token: 'everything_stew',
     icon: 'inv_cooking_10_draconicdelicacies',
     itemId: 222735,
+    expansion: 10,
   },
   {
     key: 'beledars_bounty',
@@ -441,6 +488,7 @@ export const FOOD_OPTIONS: OptionEntry[] = [
     token: 'beledars_bounty',
     icon: 'inv_cooking_100_roastduck_color02',
     itemId: 222728,
+    expansion: 10,
   },
   {
     key: 'empress_farewell',
@@ -448,6 +496,7 @@ export const FOOD_OPTIONS: OptionEntry[] = [
     token: 'empress_farewell',
     icon: 'inv_misc_food_meat_cooked_02_color02',
     itemId: 222729,
+    expansion: 10,
   },
   {
     key: 'jesters_board',
@@ -455,6 +504,7 @@ export const FOOD_OPTIONS: OptionEntry[] = [
     token: 'jesters_board',
     icon: 'inv_misc_food_meat_cooked_06',
     itemId: 222730,
+    expansion: 10,
   },
   {
     key: 'outsiders_provisions',
@@ -462,6 +512,7 @@ export const FOOD_OPTIONS: OptionEntry[] = [
     token: 'outsiders_provisions',
     icon: 'inv_cooking_10_draconicdelicacies',
     itemId: 222731,
+    expansion: 10,
   },
   {
     key: 'anglers_delight',
@@ -469,6 +520,7 @@ export const FOOD_OPTIONS: OptionEntry[] = [
     token: 'anglers_delight',
     icon: 'inv_cooking_100_revengeservedcold_color04',
     itemId: 222727,
+    expansion: 10,
   },
   {
     key: 'mycobloom_risotto',
@@ -476,6 +528,7 @@ export const FOOD_OPTIONS: OptionEntry[] = [
     token: 'mycobloom_risotto',
     icon: 'inv_cooking_80_sailorspie',
     itemId: 222725,
+    expansion: 10,
   },
   {
     key: 'sizzling_honey_roast',
@@ -483,6 +536,7 @@ export const FOOD_OPTIONS: OptionEntry[] = [
     token: 'sizzling_honey_roast',
     icon: 'inv_cooking_100_roastduck',
     itemId: 222724,
+    expansion: 10,
   },
   {
     key: 'stuffed_cave_peppers',
@@ -490,6 +544,7 @@ export const FOOD_OPTIONS: OptionEntry[] = [
     token: 'stuffed_cave_peppers',
     icon: 'inv_cooking_90_smuggledproduce',
     itemId: 222723,
+    expansion: 10,
   },
   {
     key: 'chippy_tea',
@@ -497,6 +552,7 @@ export const FOOD_OPTIONS: OptionEntry[] = [
     token: 'chippy_tea',
     icon: 'inv_misc_food_vendor_roastedbarlytea',
     itemId: 222736,
+    expansion: 10,
   },
   {
     key: 'deepfin_patty',
@@ -504,6 +560,7 @@ export const FOOD_OPTIONS: OptionEntry[] = [
     token: 'deepfin_patty',
     icon: 'inv_misc_food_vendor_poundedricecakes',
     itemId: 222718,
+    expansion: 10,
   },
   {
     key: 'fiery_fish_sticks',
@@ -511,6 +568,7 @@ export const FOOD_OPTIONS: OptionEntry[] = [
     token: 'fiery_fish_sticks',
     icon: 'inv_misc_fish_18',
     itemId: 222715,
+    expansion: 10,
   },
   {
     key: 'fish_and_chips',
@@ -518,6 +576,7 @@ export const FOOD_OPTIONS: OptionEntry[] = [
     token: 'fish_and_chips',
     icon: 'inv_cooking_80_swampfishnchips',
     itemId: 222721,
+    expansion: 10,
   },
   {
     key: 'gingerglazed_fillet',
@@ -525,6 +584,7 @@ export const FOOD_OPTIONS: OptionEntry[] = [
     token: 'gingerglazed_fillet',
     icon: 'inv_cooking_82_moistfillet',
     itemId: 222716,
+    expansion: 10,
   },
   {
     key: 'marinated_tenderloins',
@@ -532,6 +592,7 @@ export const FOOD_OPTIONS: OptionEntry[] = [
     token: 'marinated_tenderloins',
     icon: 'inv_misc_food_meat_cooked_02',
     itemId: 222723,
+    expansion: 10,
   },
   {
     key: 'salt_baked_seafood',
@@ -539,6 +600,7 @@ export const FOOD_OPTIONS: OptionEntry[] = [
     token: 'salt_baked_seafood',
     icon: 'inv_misc_food_draenor_saltedskulker',
     itemId: 222722,
+    expansion: 10,
   },
   {
     key: 'salty_dog',
@@ -546,6 +608,7 @@ export const FOOD_OPTIONS: OptionEntry[] = [
     token: 'salty_dog',
     icon: 'inv_cooking_81_honeypotpie',
     itemId: 222717,
+    expansion: 10,
   },
   {
     key: 'sweet_and_spicy_soup',
@@ -553,6 +616,7 @@ export const FOOD_OPTIONS: OptionEntry[] = [
     token: 'sweet_and_spicy_soup',
     icon: 'inv_misc_food_vendor_tangypeachyogurt',
     itemId: 222719,
+    expansion: 10,
   },
   {
     key: 'zesty_nibblers',
@@ -560,6 +624,7 @@ export const FOOD_OPTIONS: OptionEntry[] = [
     token: 'zesty_nibblers',
     icon: 'inv_misc_food_86_basilisk',
     itemId: 222714,
+    expansion: 10,
   },
 ];
 
@@ -570,6 +635,7 @@ export const POTION_OPTIONS: OptionEntry[] = [
     token: 'lights_potential_2',
     icon: 'inv_12_profession_alchemy_lightpotion_yellow',
     itemId: 241308,
+    expansion: 11,
   },
   {
     key: 'lights_potential_1',
@@ -577,6 +643,7 @@ export const POTION_OPTIONS: OptionEntry[] = [
     token: 'lights_potential_1',
     icon: 'inv_12_profession_alchemy_lightpotion_yellow',
     itemId: 241309,
+    expansion: 11,
   },
   {
     key: 'potion_of_zealotry_2',
@@ -584,6 +651,7 @@ export const POTION_OPTIONS: OptionEntry[] = [
     token: 'potion_of_zealotry_2',
     icon: 'inv_12_profession_alchemy_lightpotion_green',
     itemId: 241296,
+    expansion: 11,
   },
   {
     key: 'potion_of_zealotry_1',
@@ -591,6 +659,7 @@ export const POTION_OPTIONS: OptionEntry[] = [
     token: 'potion_of_zealotry_1',
     icon: 'inv_12_profession_alchemy_lightpotion_green',
     itemId: 241297,
+    expansion: 11,
   },
   {
     key: 'potion_of_recklessness_2',
@@ -598,6 +667,7 @@ export const POTION_OPTIONS: OptionEntry[] = [
     token: 'potion_of_recklessness_2',
     icon: 'inv_12_profession_alchemy_voidpotion_red',
     itemId: 241288,
+    expansion: 11,
   },
   {
     key: 'potion_of_recklessness_1',
@@ -605,6 +675,7 @@ export const POTION_OPTIONS: OptionEntry[] = [
     token: 'potion_of_recklessness_1',
     icon: 'inv_12_profession_alchemy_voidpotion_red',
     itemId: 241289,
+    expansion: 11,
   },
   {
     key: 'draught_of_rampant_abandon_2',
@@ -612,6 +683,7 @@ export const POTION_OPTIONS: OptionEntry[] = [
     token: 'draught_of_rampant_abandon_2',
     icon: 'inv_12_profession_alchemy_voidpotion_purple',
     itemId: 241292,
+    expansion: 11,
   },
   {
     key: 'draught_of_rampant_abandon_1',
@@ -619,6 +691,7 @@ export const POTION_OPTIONS: OptionEntry[] = [
     token: 'draught_of_rampant_abandon_1',
     icon: 'inv_12_profession_alchemy_voidpotion_purple',
     itemId: 241293,
+    expansion: 11,
   },
   {
     key: 'tempered_potion_3',
@@ -626,6 +699,7 @@ export const POTION_OPTIONS: OptionEntry[] = [
     token: 'tempered_potion_3',
     icon: 'trade_alchemy_potiona4',
     itemId: 212265,
+    expansion: 10,
   },
   {
     key: 'tempered_potion_2',
@@ -633,6 +707,7 @@ export const POTION_OPTIONS: OptionEntry[] = [
     token: 'tempered_potion_2',
     icon: 'trade_alchemy_potiona4',
     itemId: 212264,
+    expansion: 10,
   },
   {
     key: 'tempered_potion_1',
@@ -640,6 +715,7 @@ export const POTION_OPTIONS: OptionEntry[] = [
     token: 'tempered_potion_1',
     icon: 'trade_alchemy_potiona4',
     itemId: 212263,
+    expansion: 10,
   },
   {
     key: 'potion_of_unwavering_focus_3',
@@ -647,6 +723,7 @@ export const POTION_OPTIONS: OptionEntry[] = [
     token: 'potion_of_unwavering_focus_3',
     icon: 'inv_potion_16',
     itemId: 212259,
+    expansion: 10,
   },
   {
     key: 'potion_of_unwavering_focus_2',
@@ -654,6 +731,7 @@ export const POTION_OPTIONS: OptionEntry[] = [
     token: 'potion_of_unwavering_focus_2',
     icon: 'inv_potion_16',
     itemId: 212258,
+    expansion: 10,
   },
   {
     key: 'potion_of_unwavering_focus_1',
@@ -661,6 +739,7 @@ export const POTION_OPTIONS: OptionEntry[] = [
     token: 'potion_of_unwavering_focus_1',
     icon: 'inv_potion_16',
     itemId: 212257,
+    expansion: 10,
   },
 ];
 
@@ -671,6 +750,7 @@ export const AUGMENT_RUNE_OPTIONS: OptionEntry[] = [
     token: 'void_touched',
     icon: 'inv_10_enchanting_crystal_color2',
     itemId: 259085,
+    expansion: 11,
   },
   {
     key: 'crystallized',
@@ -678,6 +758,7 @@ export const AUGMENT_RUNE_OPTIONS: OptionEntry[] = [
     token: 'crystallized',
     icon: 'inv_10_enchanting_crystal_color5',
     itemId: 224572,
+    expansion: 10,
   },
 ];
 
@@ -688,6 +769,7 @@ export const TEMP_ENCHANT_OPTIONS: OptionEntry[] = [
     token: 'main_hand:refulgent_whetstone_2',
     icon: 'inv_12_profession_blacksmithing_whetstones_silver',
     itemId: 237371,
+    expansion: 11,
   },
   {
     key: 'main_hand_refulgent_whetstone_1',
@@ -695,6 +777,7 @@ export const TEMP_ENCHANT_OPTIONS: OptionEntry[] = [
     token: 'main_hand:refulgent_whetstone_1',
     icon: 'inv_12_profession_blacksmithing_whetstones_green',
     itemId: 237370,
+    expansion: 11,
   },
   {
     key: 'main_hand_refulgent_weightstone_2',
@@ -702,6 +785,7 @@ export const TEMP_ENCHANT_OPTIONS: OptionEntry[] = [
     token: 'main_hand:refulgent_weightstone_2',
     icon: 'inv_12_profession_blacksmithing_weightstone_silver',
     itemId: 237369,
+    expansion: 11,
   },
   {
     key: 'main_hand_refulgent_weightstone_1',
@@ -709,6 +793,7 @@ export const TEMP_ENCHANT_OPTIONS: OptionEntry[] = [
     token: 'main_hand:refulgent_weightstone_1',
     icon: 'inv_12_profession_blacksmithing_weightstone_green',
     itemId: 237367,
+    expansion: 11,
   },
   {
     key: 'main_hand_thalassian_phoenix_oil_2',
@@ -716,6 +801,7 @@ export const TEMP_ENCHANT_OPTIONS: OptionEntry[] = [
     token: 'main_hand:thalassian_phoenix_oil_2',
     icon: 'inv_12_profession_enchanting_manaoil_red',
     itemId: 243734,
+    expansion: 11,
   },
   {
     key: 'main_hand_thalassian_phoenix_oil_1',
@@ -723,6 +809,7 @@ export const TEMP_ENCHANT_OPTIONS: OptionEntry[] = [
     token: 'main_hand:thalassian_phoenix_oil_1',
     icon: 'inv_12_profession_enchanting_manaoil_red',
     itemId: 243733,
+    expansion: 11,
   },
   {
     key: 'main_hand_oil_of_dawn_2',
@@ -730,6 +817,7 @@ export const TEMP_ENCHANT_OPTIONS: OptionEntry[] = [
     token: 'main_hand:oil_of_dawn_2',
     icon: 'inv_12_profession_enchanting_manaoil_orange',
     itemId: 243736,
+    expansion: 11,
   },
   {
     key: 'main_hand_oil_of_dawn_1',
@@ -737,6 +825,7 @@ export const TEMP_ENCHANT_OPTIONS: OptionEntry[] = [
     token: 'main_hand:oil_of_dawn_1',
     icon: 'inv_12_profession_enchanting_manaoil_orange',
     itemId: 243735,
+    expansion: 11,
   },
   {
     key: 'main_hand_smugglers_enchanted_edge_2',
@@ -744,6 +833,7 @@ export const TEMP_ENCHANT_OPTIONS: OptionEntry[] = [
     token: 'main_hand:smugglers_enchanted_edge_2',
     icon: 'inv_12_profession_enchanting_manaoil_purple',
     itemId: 243738,
+    expansion: 11,
   },
   {
     key: 'main_hand_smugglers_enchanted_edge_1',
@@ -751,6 +841,7 @@ export const TEMP_ENCHANT_OPTIONS: OptionEntry[] = [
     token: 'main_hand:smugglers_enchanted_edge_1',
     icon: 'inv_12_profession_enchanting_manaoil_purple',
     itemId: 243737,
+    expansion: 11,
   },
   {
     key: 'main_hand_laced_zoomshots_2',
@@ -758,6 +849,7 @@ export const TEMP_ENCHANT_OPTIONS: OptionEntry[] = [
     token: 'main_hand:laced_zoomshots_2',
     icon: 'inv_ammo_bullet_06',
     itemId: 257750,
+    expansion: 11,
   },
   {
     key: 'main_hand_laced_zoomshots_1',
@@ -765,6 +857,7 @@ export const TEMP_ENCHANT_OPTIONS: OptionEntry[] = [
     token: 'main_hand:laced_zoomshots_1',
     icon: 'inv_ammo_bullet_06',
     itemId: 257749,
+    expansion: 11,
   },
   {
     key: 'main_hand_weighted_boomshots_2',
@@ -772,6 +865,7 @@ export const TEMP_ENCHANT_OPTIONS: OptionEntry[] = [
     token: 'main_hand:weighted_boomshots_2',
     icon: 'inv_ammo_bullet_05',
     itemId: 257752,
+    expansion: 11,
   },
   {
     key: 'main_hand_weighted_boomshots_1',
@@ -779,6 +873,7 @@ export const TEMP_ENCHANT_OPTIONS: OptionEntry[] = [
     token: 'main_hand:weighted_boomshots_1',
     icon: 'inv_ammo_bullet_05',
     itemId: 257751,
+    expansion: 11,
   },
   {
     key: 'main_hand_ironclaw_whetstone_3',
@@ -786,6 +881,7 @@ export const TEMP_ENCHANT_OPTIONS: OptionEntry[] = [
     token: 'main_hand:ironclaw_whetstone_3',
     icon: 'inv_blacksmithing_modifiedcraftingreagent_blue',
     itemId: 222504,
+    expansion: 10,
   },
   {
     key: 'main_hand_ironclaw_whetstone_2',
@@ -793,6 +889,7 @@ export const TEMP_ENCHANT_OPTIONS: OptionEntry[] = [
     token: 'main_hand:ironclaw_whetstone_2',
     icon: 'inv_blacksmithing_modifiedcraftingreagent_blue',
     itemId: 222503,
+    expansion: 10,
   },
   {
     key: 'main_hand_ironclaw_whetstone_1',
@@ -800,6 +897,7 @@ export const TEMP_ENCHANT_OPTIONS: OptionEntry[] = [
     token: 'main_hand:ironclaw_whetstone_1',
     icon: 'inv_blacksmithing_modifiedcraftingreagent_blue',
     itemId: 222502,
+    expansion: 10,
   },
   {
     key: 'main_hand_oil_of_deep_toxins_3',
@@ -807,6 +905,7 @@ export const TEMP_ENCHANT_OPTIONS: OptionEntry[] = [
     token: 'main_hand:oil_of_deep_toxins_3',
     icon: 'trade_alchemy_potiond6',
     itemId: 224113,
+    expansion: 10,
   },
   {
     key: 'main_hand_oil_of_deep_toxins_2',
@@ -814,6 +913,7 @@ export const TEMP_ENCHANT_OPTIONS: OptionEntry[] = [
     token: 'main_hand:oil_of_deep_toxins_2',
     icon: 'trade_alchemy_potiond6',
     itemId: 224112,
+    expansion: 10,
   },
   {
     key: 'main_hand_oil_of_deep_toxins_1',
@@ -821,6 +921,7 @@ export const TEMP_ENCHANT_OPTIONS: OptionEntry[] = [
     token: 'main_hand:oil_of_deep_toxins_1',
     icon: 'trade_alchemy_potiond6',
     itemId: 224111,
+    expansion: 10,
   },
   {
     key: 'main_hand_algari_mana_oil_3',
@@ -828,6 +929,7 @@ export const TEMP_ENCHANT_OPTIONS: OptionEntry[] = [
     token: 'main_hand:algari_mana_oil_3',
     icon: 'trade_alchemy_potiond1',
     itemId: 224107,
+    expansion: 10,
   },
   {
     key: 'main_hand_algari_mana_oil_2',
@@ -835,6 +937,7 @@ export const TEMP_ENCHANT_OPTIONS: OptionEntry[] = [
     token: 'main_hand:algari_mana_oil_2',
     icon: 'trade_alchemy_potiond1',
     itemId: 224106,
+    expansion: 10,
   },
   {
     key: 'main_hand_algari_mana_oil_1',
@@ -842,5 +945,6 @@ export const TEMP_ENCHANT_OPTIONS: OptionEntry[] = [
     token: 'main_hand:algari_mana_oil_1',
     icon: 'trade_alchemy_potiond1',
     itemId: 224105,
+    expansion: 10,
   },
 ];

@@ -57,7 +57,8 @@ interface BnetCharacter {
 export default function DefaultOptionsSettingsCard() {
   const { simcInput } = useSimContext();
   const { lightMode } = useAuth();
-  const { flasks, foods, potions, augments, tempEnchants } = useConsumableOptions();
+  const { flasks, foods, potions, augments, tempEnchants, status: optionsStatus } =
+    useConsumableOptions();
   const activeCharacterKey = getCharacterDefaultsKeyFromSimcInput(simcInput);
   const rememberedCharacterKey = getLastActiveCharacterDefaultsKey();
   const [selectedCharacterKey, setSelectedCharacterKey] = useState<string | null>(
@@ -186,6 +187,8 @@ export default function DefaultOptionsSettingsCard() {
   const topGearGlobalAffixesEnabled = Boolean(defaults['topgear.globalAffixes']);
 
   useEffect(() => {
+    // Until the server's lists are here, a default missing from them may still be valid.
+    if (optionsStatus !== 'ready') return;
     const removed = reconcileConsumableDefaults(
       {
         flask: flasks.map((option) => option.token).filter((token): token is string => !!token),
@@ -200,7 +203,7 @@ export default function DefaultOptionsSettingsCard() {
       refreshDefaults();
       setSavedNotice(true);
     }
-  }, [flasks, foods, potions, augments, tempEnchants, characterKey, refreshDefaults]);
+  }, [optionsStatus, flasks, foods, potions, augments, tempEnchants, characterKey, refreshDefaults]);
 
   /** Says where a character's value comes from, and lets an override go back to the global one. */
   const inheritNote = (key: AppDefaultKey) => {

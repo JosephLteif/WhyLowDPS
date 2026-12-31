@@ -31,6 +31,10 @@ Drop Finder now opens with the Raids section selected, so you can pick a raid ri
 
 Choosing all trinkets still left out those for other roles. "Anyone" now includes them all.
 
+#### Only current consumables
+
+Flasks, potions and food from The War Within could show up while the app was loading. You now only see items from the current expansion, and your saved defaults are no longer cleared during loading.
+
 #### Drop Finder choices no longer cut off
 
 The raids and dungeons you picked are now fully visible in the summary line.

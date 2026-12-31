@@ -3,6 +3,7 @@ import { beforeEach, expect, it, vi } from 'vitest';
 import {
   buildCharacterDefaultsKey,
   getAllAppDefaultOptions,
+  setAppDefaultOption,
   setLastActiveCharacterDefaultsKey,
 } from '../lib/default-options';
 import DefaultOptionsSettingsCard from './DefaultOptionsSettingsCard';
@@ -18,6 +19,7 @@ const buff = (name: RegExp) => screen.getByRole('checkbox', { name });
 beforeEach(async () => {
   localStorage.clear();
   setLastActiveCharacterDefaultsKey(characterKey);
+  setAppDefaultOption('consumable.food', 'brand_new_food');
   vi.stubGlobal(
     'fetch',
     vi.fn(async () => new Response('{}'))
@@ -64,4 +66,8 @@ it('lists the beta buff last', () => {
   expect(within(buffs).getAllByRole('checkbox').at(-1)).toHaveAccessibleName(
     'Power Infusion (Beta)'
   );
+});
+
+it('keeps a saved item when the lists cannot be loaded', () => {
+  expect(getAllAppDefaultOptions()['consumable.food']).toBe('brand_new_food');
 });

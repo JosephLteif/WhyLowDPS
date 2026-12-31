@@ -9,7 +9,7 @@ The format is based on Keep a Changelog and this project uses semantic versionin
 ### Changed
 
 - Drop Finder now opens with Raids selected.
-- The sim settings are now one compact bar of tiles instead of a stack of rows, on every sim page. Click a tile to open
+- The sim settings are now one compact bar of buttons instead of a stack of rows, on every sim page. Click one to open
   its settings right below it.
 - Redesigned the Fight and Consumables and buffs settings. Settings > Defaults now uses the same ones.
 - Saved setups are now one menu at the top of the sim settings, and Save only shows after you change something.

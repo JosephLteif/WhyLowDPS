@@ -10,7 +10,7 @@ Add new work under the `Unreleased` section. Stable bump and `promote-dev` relea
 
 #### Sim settings in one place
 
-Every sim page now shows its settings as one compact bar: Fight, Consumables and buffs, Advanced options, Talents and Rotation. Each tile shows what is chosen, and a click opens it right below.
+Every sim page now shows its settings as one compact bar: Fight, Consumables and buffs, Advanced options, Talents and Rotation. Each button shows what is chosen, and a click opens it right below.
 
 - Pick a common fight length with one click, or use the slider.
 - When you compare several fights, a list shows exactly which ones the run sims.

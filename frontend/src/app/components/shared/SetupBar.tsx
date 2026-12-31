@@ -26,10 +26,7 @@ export default function SetupBar({ header, children }: { header: ReactNode; chil
     <SetupBarContext.Provider value={state}>
       <div className="card">
         {header}
-        {/* Clipped only while closed, so an open drop-down can reach past a short panel. */}
-        <div className={`flex flex-wrap rounded-b-xl ${openTitle ? '' : 'overflow-hidden'}`}>
-          {children}
-        </div>
+        <div className="flex flex-wrap gap-2 px-4 pt-1 pb-4">{children}</div>
       </div>
     </SetupBarContext.Provider>
   );

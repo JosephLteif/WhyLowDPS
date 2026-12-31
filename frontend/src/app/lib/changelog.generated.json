@@ -1,5 +1,5 @@
 {
-  "contentRevision": "Unreleased-4dc94594ffce",
+  "contentRevision": "Unreleased-59dc9e3db21d",
   "releases": [
     {
       "version": "Unreleased",
@@ -9,7 +9,7 @@
         {
           "category": "improvement",
           "title": "Sim settings in one place",
-          "summary": "Every sim page now shows its settings as one compact bar: Fight, Consumables and buffs, Advanced options, Talents and Rotation. Each tile shows what is chosen, and a click opens it right below.",
+          "summary": "Every sim page now shows its settings as one compact bar: Fight, Consumables and buffs, Advanced options, Talents and Rotation. Each button shows what is chosen, and a click opens it right below.",
           "items": [
             "Pick a common fight length with one click, or use the slider.",
             "When you compare several fights, a list shows exactly which ones the run sims.",

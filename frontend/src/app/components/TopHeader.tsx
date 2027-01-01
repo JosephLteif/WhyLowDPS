@@ -377,8 +377,9 @@ export default function TopHeader() {
       >
         <DesktopWindowTitleBar />
 
-        <div className="grid h-12 grid-cols-[auto_1fr_auto] items-center gap-2 px-2 sm:gap-3 sm:px-3 md:px-5">
-          <div className="flex items-center gap-2">
+        {/* Lines up with the page below (MainScrollShell), and from xl on the left with the sidebar. */}
+        <div className="grid h-12 grid-cols-[auto_1fr_auto] items-center gap-2 px-3 max-[400px]:gap-1 sm:gap-3 md:px-4 xl:pr-10 xl:pl-3 2xl:pr-16">
+          <div className="flex items-center gap-2 max-[400px]:gap-1">
             <button
               data-tauri-drag-region="false"
               type="button"
@@ -468,7 +469,7 @@ export default function TopHeader() {
 
           <div
             data-tauri-drag-region="false"
-            className="flex items-center gap-1.5 justify-self-end sm:gap-2"
+            className="col-start-3 flex items-center gap-1.5 justify-self-end max-[400px]:gap-1 sm:gap-2"
           >
             <div className="hidden items-center gap-2 md:flex">
               <button
@@ -686,7 +687,7 @@ export default function TopHeader() {
             data-tauri-drag-region="false"
             data-tour="character-search"
             onSubmit={handleCharacterSearch}
-            className="relative flex items-center gap-1.5 border-t border-white/5 px-2 py-2 md:px-5 xl:hidden"
+            className="relative flex items-center gap-1.5 border-t border-white/5 px-3 py-2 md:px-4 xl:hidden"
           >
             <input
               type="text"

@@ -10,7 +10,7 @@ import ConsumablesAndBuffsControls, {
   type ConsumableKey,
 } from './shared/ConsumablesAndBuffsControls';
 import FightControls from './shared/FightControls';
-import ToggleOptionCard from './shared/ToggleOptionCard';
+import ToggleOptionCard, { ToggleOptionGrid } from './shared/ToggleOptionCard';
 import UpgradeSimulationModeSelector, {
   type UpgradeSimulationMode,
 } from '../drop-finder/UpgradeSimulationModeSelector';
@@ -316,115 +316,43 @@ export default function DefaultOptionsSettingsCard() {
           </div>
         </div>
 
-        <div className="card flex flex-col gap-4 p-5 sm:flex-row">
-          <ToggleOptionCard
-            checked={defaults['topgear.globalAffixes']}
-            onToggle={() => updateDefault('topgear.globalAffixes', !defaults['topgear.globalAffixes'])}
-            title={optionTitle('topgear.globalAffixes', 'Global Enchants & Gems')}
-            description="Manage enchants and gems centrally with Enchant & Gem Rules by default"
-            note={
-              scope === 'character' ? (
-                isInherited('topgear.globalAffixes') ? (
-                  <span className="text-zinc-400">Inheriting from global defaults</span>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.preventDefault();
-                      e.stopPropagation();
-                      clearCharacterOverride('topgear.globalAffixes');
-                    }}
-                    className="text-2xs font-semibold text-gold hover:text-gold/80"
-                  >
-                    Use Global
-                  </button>
-                )
-              ) : null
-            }
-          />
-          <ToggleOptionCard
-            checked={topGearGlobalAffixesEnabled ? false : defaults['topgear.copyEnchants']}
-            onToggle={() => {
-              if (topGearGlobalAffixesEnabled) return;
-              updateDefault('topgear.copyEnchants', !defaults['topgear.copyEnchants']);
-            }}
-            disabled={topGearGlobalAffixesEnabled}
-            title={optionTitle('topgear.copyEnchants', 'Copy Enchants/Gems')}
-            description={
-              topGearGlobalAffixesEnabled
-                ? 'Disabled while Global Enchants & Gems is enabled because central rules override affixes'
-                : "Apply equipped enchants and gems to items that don't have one"
-            }
-            note={
-              scope === 'character' ? (
-                isInherited('topgear.copyEnchants') ? (
-                  <span className="text-zinc-400">Inheriting from global defaults</span>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.preventDefault();
-                      e.stopPropagation();
-                      clearCharacterOverride('topgear.copyEnchants');
-                    }}
-                    className="text-2xs font-semibold text-gold hover:text-gold/80"
-                  >
-                    Use Global
-                  </button>
-                )
-              ) : null
-            }
-          />
-          <ToggleOptionCard
-            checked={defaults['topgear.maxUpgrade']}
-            onToggle={() => updateDefault('topgear.maxUpgrade', !defaults['topgear.maxUpgrade'])}
-            title={optionTitle('topgear.maxUpgrade', 'Sim Highest Upgrade')}
-            description="Treat all selected gear as their maximum upgrade level"
-            note={
-              scope === 'character' ? (
-                isInherited('topgear.maxUpgrade') ? (
-                  <span className="text-zinc-400">Inheriting from global defaults</span>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.preventDefault();
-                      e.stopPropagation();
-                      clearCharacterOverride('topgear.maxUpgrade');
-                    }}
-                    className="text-2xs font-semibold text-gold hover:text-gold/80"
-                  >
-                    Use Global
-                  </button>
-                )
-              ) : null
-            }
-          />
-          <ToggleOptionCard
-            checked={defaults['topgear.catalyst']}
-            onToggle={() => updateDefault('topgear.catalyst', !defaults['topgear.catalyst'])}
-            title={optionTitle('topgear.catalyst', 'Revival Catalyst')}
-            description="Convert highest item per slot"
-            note={
-              scope === 'character' ? (
-                isInherited('topgear.catalyst') ? (
-                  <span className="text-zinc-400">Inheriting from global defaults</span>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.preventDefault();
-                      e.stopPropagation();
-                      clearCharacterOverride('topgear.catalyst');
-                    }}
-                    className="text-2xs font-semibold text-gold hover:text-gold/80"
-                  >
-                    Use Global
-                  </button>
-                )
-              ) : null
-            }
-          />
+        <div className="card space-y-4 p-5">
+          <p className="text-base font-medium text-zinc-100">Top Gear</p>
+          <ToggleOptionGrid>
+            <ToggleOptionCard
+              checked={defaults['topgear.globalAffixes']}
+              onToggle={() => updateDefault('topgear.globalAffixes', !defaults['topgear.globalAffixes'])}
+              title="Global Enchants & Gems"
+              description="Use your Enchant & Gem Rules for every item."
+              note={inheritNote('topgear.globalAffixes')}
+            />
+            <ToggleOptionCard
+              checked={!topGearGlobalAffixesEnabled && defaults['topgear.copyEnchants']}
+              onToggle={() => updateDefault('topgear.copyEnchants', !defaults['topgear.copyEnchants'])}
+              disabled={topGearGlobalAffixesEnabled}
+              title="Copy Enchants/Gems"
+              description={
+                topGearGlobalAffixesEnabled
+                  ? 'Off while Global Enchants & Gems is on, because your rules decide.'
+                  : "Use your equipped enchants and gems on items that have none."
+              }
+              note={inheritNote('topgear.copyEnchants')}
+            />
+            <ToggleOptionCard
+              checked={defaults['topgear.maxUpgrade']}
+              onToggle={() => updateDefault('topgear.maxUpgrade', !defaults['topgear.maxUpgrade'])}
+              title="Sim Highest Upgrade"
+              description="Sim all selected gear fully upgraded."
+              note={inheritNote('topgear.maxUpgrade')}
+            />
+            <ToggleOptionCard
+              checked={defaults['topgear.catalyst']}
+              onToggle={() => updateDefault('topgear.catalyst', !defaults['topgear.catalyst'])}
+              title="Revival Catalyst"
+              description="Convert the highest item in each slot."
+              note={inheritNote('topgear.catalyst')}
+            />
+          </ToggleOptionGrid>
         </div>
 
         <div className="card space-y-4 p-5">
@@ -450,49 +378,22 @@ export default function DefaultOptionsSettingsCard() {
             }
           />
 
-          <div className="grid gap-4 border-t border-border pt-4 lg:grid-cols-2">
-            {(
-              [
-                [
-                  'dropfinder.autoCatalyst',
-                  'Auto Catalyst',
-                  'Add catalyst-converted alternatives for eligible items.',
-                ],
-                [
-                  'dropfinder.copyEnchants',
-                  'Copy Enchants/Gems',
-                  "Apply equipped enchants and gems to items that don't have one.",
-                ],
-              ] as const
-            ).map(([key, title, desc]) => (
-              <ToggleOptionCard
-                key={key}
-                checked={defaults[key]}
-                onToggle={() => updateDefault(key, !defaults[key])}
-                title={optionTitle(key, title)}
-                description={desc}
-                note={
-                  scope === 'character' ? (
-                    isInherited(key) ? (
-                      <span className="text-zinc-400">Inheriting from global defaults</span>
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.preventDefault();
-                          e.stopPropagation();
-                          clearCharacterOverride(key);
-                        }}
-                        className="text-2xs font-semibold text-gold hover:text-gold/80"
-                      >
-                        Use Global
-                      </button>
-                    )
-                  ) : null
-                }
-              />
-            ))}
-          </div>
+          <ToggleOptionGrid>
+            <ToggleOptionCard
+              checked={defaults['dropfinder.autoCatalyst']}
+              onToggle={() => updateDefault('dropfinder.autoCatalyst', !defaults['dropfinder.autoCatalyst'])}
+              title="Auto Catalyst"
+              description="Add catalyst-converted alternatives for eligible items."
+              note={inheritNote('dropfinder.autoCatalyst')}
+            />
+            <ToggleOptionCard
+              checked={defaults['dropfinder.copyEnchants']}
+              onToggle={() => updateDefault('dropfinder.copyEnchants', !defaults['dropfinder.copyEnchants'])}
+              title="Copy Enchants/Gems"
+              description="Use your equipped enchants and gems on items that have none."
+              note={inheritNote('dropfinder.copyEnchants')}
+            />
+          </ToggleOptionGrid>
         </div>
 
         <div className="card space-y-4 p-5">

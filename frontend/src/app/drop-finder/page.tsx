@@ -8,7 +8,7 @@ import SimulationLaunchButton from '../components/SimulationLaunchButton';
 import { useSimContext } from '../components/SimContext';
 import SimReturnNotice from '../components/shared/SimReturnNotice';
 import CustomSelect from '../components/shared/CustomSelect';
-import ToggleOptionCard from '../components/shared/ToggleOptionCard';
+import ToggleOptionCard, { ToggleOptionGrid } from '../components/shared/ToggleOptionCard';
 import { API_URL, fetchJson, getGameContext, type GameContext } from '../lib/api';
 import { slotFromInventoryType, slotLabelToSimSlot } from '../lib/gear-utils';
 import { TRACK_COLORS } from '../lib/loot-track';
@@ -1176,26 +1176,22 @@ export default function DropFinderPage() {
               />
             </div>
           )}
-          <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
+          <ToggleOptionGrid>
             {activeSource?.kind !== 'crafted' && (
               <ToggleOptionCard
                 checked={autoCatalyze}
                 onToggle={() => setAutoCatalyze((prev) => !prev)}
                 title="Auto Catalyst"
                 description="Add catalyst-converted alternatives for eligible items."
-                titleClassName="text-base font-medium text-zinc-100 transition-colors group-hover:text-white"
-                descriptionClassName="text-xs text-zinc-300"
               />
             )}
             <ToggleOptionCard
               checked={copyEnchantsGems}
               onToggle={() => setCopyEnchantsGems((prev) => !prev)}
               title="Copy Enchants/Gems"
-              description="Apply equipped enchants and gems to items that don't have one."
-              titleClassName="text-base font-medium text-zinc-100 transition-colors group-hover:text-white"
-              descriptionClassName="text-xs text-zinc-300"
+              description="Use your equipped enchants and gems on items that have none."
             />
-          </div>
+          </ToggleOptionGrid>
         </div>
       )}
 

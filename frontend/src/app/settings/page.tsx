@@ -51,7 +51,7 @@ import {
   MIN_SIM_TIMEOUT_SECONDS,
 } from '../lib/sim-timeout';
 import BattleNetIcon from '../components/shared/BattleNetIcon';
-import Switch from '../components/shared/Switch';
+import ToggleOptionCard, { ToggleOptionGrid } from '../components/shared/ToggleOptionCard';
 
 // The server answers only after the SimC download, check and install are done.
 const SIMC_RUNTIME_UPDATE_TIMEOUT_MS = 5 * 60_000;
@@ -1516,22 +1516,14 @@ export default function SettingsPage() {
           </p>
 
           <div className="space-y-4">
-            <div className="border-border/60 bg-surface-2/60 flex max-w-2xl items-center justify-between gap-4 rounded-lg border px-4 py-3">
-              <div className="space-y-1">
-                <p className="text-sm font-medium text-zinc-200">
-                  Auto paste latest SimC from clipboard
-                </p>
-                <p className="text-xs text-zinc-400">
-                  Read the latest clipboard entry and automatically paste it into the main input if
-                  it looks like a SimC profile.
-                </p>
-              </div>
-              <Switch
+            <ToggleOptionGrid>
+              <ToggleOptionCard
                 checked={autoClipboardPasteSimc}
-                onClick={() => setAutoClipboardPasteSimc(!autoClipboardPasteSimc)}
-                aria-label="Auto paste latest SimC from clipboard"
+                onToggle={() => setAutoClipboardPasteSimc(!autoClipboardPasteSimc)}
+                title="Auto paste latest SimC from clipboard"
+                description="Read the latest clipboard entry and paste it into the main input if it looks like a SimC profile."
               />
-            </div>
+            </ToggleOptionGrid>
           </div>
         </section>
       )}
@@ -1605,21 +1597,13 @@ export default function SettingsPage() {
           </p>
 
           <div className="max-w-2xl space-y-4">
-            <div className="border-border/60 bg-surface-2/60 flex items-center justify-between gap-4 rounded-lg border px-4 py-3">
-              <div className="space-y-1">
-                <p className="text-sm font-medium text-zinc-200">Share this app over LAN</p>
-                <p className="text-xs text-zinc-400">
-                  Keep this off unless the network is trusted. No internet or port-forwarding access
-                  is supported.
-                </p>
-              </div>
-              <Switch
-                checked={lanSharingEnabled}
-                onClick={() => void updateLanSharing(!lanSharingEnabled)}
-                disabled={lanSharingLoading}
-                aria-label="Share this app over LAN"
-              />
-            </div>
+            <ToggleOptionCard
+              checked={lanSharingEnabled}
+              onToggle={() => void updateLanSharing(!lanSharingEnabled)}
+              disabled={lanSharingLoading}
+              title="Share this app over LAN"
+              description="Keep this off unless the network is trusted. No internet or port-forwarding access is supported."
+            />
 
             {(lanSharingEnabled || lanSharingRestartRequired) && (
               <div className="border-gold/20 bg-gold/5 space-y-3 rounded-lg border p-4">

@@ -25,6 +25,10 @@ With Multi-select on, click an item to choose it. Set the quality to gold, silve
 
 Your saved setups, "Save as new" and "Manage setups" now share one menu. Save shows up once you change something.
 
+#### On/off options that are easier to read and click
+
+Options such as Copy Enchants/Gems and Sim Highest Upgrade are now equal cards that turn gold when on. Click anywhere on a card to flip it. Top Gear, Drop Finder, Settings and the sim settings all use the same cards.
+
 #### A simpler Trinket Matrix form
 
 All choices now sit next to their labels. "Usable by" replaces two role settings that overlapped: pick your spec, DPS, tanks, healers or anyone.

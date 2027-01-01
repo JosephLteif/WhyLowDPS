@@ -26,12 +26,12 @@ import { useWowheadTooltips } from '../lib/useWowheadTooltips';
 import { useConsumableOptions } from '../lib/useConsumableOptions';
 import { getAllAppDefaultOptions, getCharacterDefaultsKeyFromSimcInput } from '../lib/default-options';
 import FightControls from './shared/FightControls';
-import ToggleOptionCard from './shared/ToggleOptionCard';
+import ToggleOptionCard, { ToggleOptionGrid } from './shared/ToggleOptionCard';
 import ConsumablesAndBuffsControls from './shared/ConsumablesAndBuffsControls';
 import SetupSection from './shared/SetupSection';
 import WowIcon from './shared/WowIcon';
 import { summarizeConsumables, summarizeFight } from '../lib/setup-summary';
-import Switch, { SwitchTrack } from './shared/Switch';
+import { SwitchTrack } from './shared/Switch';
 
 const EXPERT_TABS = [
   {
@@ -770,12 +770,14 @@ export function ConsumablesAndRaidBuffsOptions() {
         }}
         beforeConsumables={
           multiSelectAllowed && (
+            <ToggleOptionGrid>
             <ToggleOptionCard
               checked={multiConsumableMode}
               onToggle={() => setMultiConsumableMode((v) => !v)}
               title="Multi-select"
               description="Compare several consumables in one run."
             />
+            </ToggleOptionGrid>
           )
         }
         buffState={(key) => {
@@ -863,19 +865,14 @@ export function AdvancedOptions() {
             </p>
           </div>
 
-          <div className="flex items-center justify-between rounded-lg border border-border/70 bg-surface-2/70 px-3.5 py-2.5">
-            <div>
-              <p className="text-base font-medium text-zinc-100">Timeline &amp; APL Analyzer</p>
-              <p className="text-sm text-zinc-300">
-                Include action sequence, cooldown timing, and buff uptime data in sim results.
-              </p>
-            </div>
-            <Switch
+          <ToggleOptionGrid>
+            <ToggleOptionCard
               checked={includeTimeline}
-              onClick={() => setIncludeTimeline(!includeTimeline)}
-              aria-label="Timeline and APL Analyzer"
+              onToggle={() => setIncludeTimeline(!includeTimeline)}
+              title="Timeline & APL Analyzer"
+              description="Include action sequence, cooldown timing, and buff uptime data in sim results."
             />
-          </div>
+          </ToggleOptionGrid>
 
           {/* Expert Mode */}
           <ExpertToggle

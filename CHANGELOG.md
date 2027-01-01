@@ -15,6 +15,8 @@ The format is based on Keep a Changelog and this project uses semantic versionin
 - Saved setups are now one menu at the top of the sim settings, and Save only shows after you change something.
 - Redesigned the multi-select for consumables, also in the Consumable Matrix: click an item to choose it, then pick gold,
   silver or both, for everything or per item. Top Gear also shows how many consumable sets the run compares.
+- On/off options now look the same everywhere: equal cards that turn gold when on, and a click anywhere on the card
+  flips them.
 - Comparing several fights now shows clearly which fights the run sims.
 - Redesigned the Trinket Matrix form, with one "Usable by" choice instead of two overlapping role settings.
 - Power Infusion (Beta) is now the last raid buff in the list.

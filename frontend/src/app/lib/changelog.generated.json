@@ -1,5 +1,5 @@
 {
-  "contentRevision": "Unreleased-59dc9e3db21d",
+  "contentRevision": "Unreleased-ca9a4640965d",
   "releases": [
     {
       "version": "Unreleased",
@@ -26,6 +26,11 @@
           "category": "improvement",
           "title": "Saved setups in one menu",
           "summary": "Your saved setups, \"Save as new\" and \"Manage setups\" now share one menu. Save shows up once you change something."
+        },
+        {
+          "category": "improvement",
+          "title": "On/off options that are easier to read and click",
+          "summary": "Options such as Copy Enchants/Gems and Sim Highest Upgrade are now equal cards that turn gold when on. Click anywhere on a card to flip it. Top Gear, Drop Finder, Settings and the sim settings all use the same cards."
         },
         {
           "category": "improvement",

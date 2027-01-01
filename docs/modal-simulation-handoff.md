@@ -64,7 +64,10 @@ Start with Droptimizer. Reuse it for Top Gear after Droptimizer passes parity ch
 | [Estimate, monthly cap](../backend/core/src/modal_offload/budget.rs) and [job handling](../backend/core/src/modal_offload/run.rs) | Done. The cap is stored in the database. |
 | [HTTPS client](../backend/core/src/modal_offload/client.rs) | Done. Modal refuses calls without a valid proxy token. A call with a valid one has not been tried. |
 | Droptimizer | `POST /api/droptimizer/sim` takes `"execution_mode": "modal"` and `"modal_speed": "standard"` or `"fast"`. |
-| Settings page, "Connect Modal", mode choice in the UI | Not started. The connection comes from `WHYLOWDPS_MODAL_URL`, `_KEY`, `_SECRET` and `_MONTHLY_CAP_USD`. |
+| [Connection file](../backend/core/src/modal_offload/connection.rs) and the [Modal tab in Settings](../frontend/src/app/settings/components/ModalSettingsSection.tsx) | Done. "Connect Modal" creates `.whylowdps-modal.env` in the home folder and opens it. The user pastes the address and the proxy token. Environment variables with the same names win over the file. |
+| [Who may use it](../backend/core/src/server/modal_handlers.rs) | Only this PC, because runs cost its owner money. Behind the Next.js server the app can only see the host a visitor asked for. Browsers cannot fake it, but other tools on the LAN can. |
+| Deploying the worker and filling in its address from the app | Not started. Every account has its own address, so the file starts without one. |
+| Choosing Modal in Drop Finder | Not started. |
 | Top Gear and the matrix sims | Not offered yet. They share the staged dispatch but need their own parity check. |
 | Hybrid | Not started. |
 

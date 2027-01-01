@@ -2,6 +2,7 @@
 
 pub mod budget;
 pub mod client;
+pub mod connection;
 pub mod coordinator;
 pub mod run;
 

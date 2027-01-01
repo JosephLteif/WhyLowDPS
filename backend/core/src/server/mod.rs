@@ -26,6 +26,8 @@ mod job_handlers;
 #[cfg(feature = "web")]
 mod lan_access;
 #[cfg(feature = "web")]
+mod modal_handlers;
+#[cfg(feature = "web")]
 mod player_lines;
 #[cfg(feature = "web")]
 mod rotation;
@@ -1556,6 +1558,12 @@ pub async fn start_with_storage_bind_options_and_simc_runtime(
                 .route(
                     "/api/queue/reorder",
                     web::post().to(job_handlers::reorder_queue),
+                )
+                .route("/api/modal", web::get().to(modal_handlers::get_status))
+                .route("/api/modal/connect", web::post().to(modal_handlers::connect))
+                .route(
+                    "/api/modal/test",
+                    web::post().to(modal_handlers::test_connection),
                 )
                 .route("/api/config", web::get().to(get_config))
                 .route("/api/config", web::post().to(update_config))

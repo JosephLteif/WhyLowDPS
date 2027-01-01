@@ -52,7 +52,7 @@ pub(super) fn resolve_simc_for(options: &Value, simc_path: &Path) -> Result<Path
     if !modal_offload::run::is_requested(options) {
         return resolve_simc_binary_for_request(simc_path);
     }
-    if modal_offload::run::settings().is_none() {
+    if modal_offload::connection::settings().is_none() {
         return Err("Connect your Modal account before running sims there.".to_string());
     }
     Ok(simc_path.to_path_buf())
@@ -697,7 +697,7 @@ pub(super) fn spawn_staged_sim(
                 .extend(simc_runner::ignored_option(line).map(str::to_string));
             logs.push_line(&jid_logs, line.to_string());
         };
-        let result = match modal_offload::run::settings() {
+        let result = match modal_offload::connection::settings() {
             Some(settings) if remote => {
                 modal_offload::run::run_staged(
                     &settings,

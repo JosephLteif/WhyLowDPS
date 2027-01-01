@@ -2,6 +2,7 @@
 
 use super::budget::{self, BudgetError, Ledger, Speed};
 use super::client::ModalClient;
+use super::connection::Settings;
 use super::coordinator::{estimate_usd, run_stages, Observer, RunSpec};
 use crate::error::{AppError, Result};
 use crate::models::{Job, JobStatus};
@@ -20,38 +21,6 @@ const POLL_EVERY: Duration = Duration::from_secs(1);
 static LEDGER: Mutex<()> = Mutex::new(());
 /// Runs share the same workers, so a second one waits for the first.
 static RUNNING: tokio::sync::Semaphore = tokio::sync::Semaphore::const_new(1);
-
-/// Until there is a settings page, the connection comes from the environment.
-#[derive(Clone)]
-pub struct Settings {
-    pub url: String,
-    pub key: String,
-    pub secret: String,
-    pub monthly_cap_usd: f64,
-}
-
-pub fn settings() -> Option<Settings> {
-    let read = |key: &str| {
-        std::env::var(key)
-            .ok()
-            .map(|value| value.trim().to_string())
-            .filter(|value| !value.is_empty())
-    };
-    Some(Settings {
-        url: read("WHYLOWDPS_MODAL_URL")?,
-        key: read("WHYLOWDPS_MODAL_KEY")?,
-        secret: read("WHYLOWDPS_MODAL_SECRET")?,
-        monthly_cap_usd: match read("WHYLOWDPS_MODAL_MONTHLY_CAP_USD") {
-            // An unreadable limit must not turn into a higher one.
-            Some(cap) => cap
-                .parse()
-                .ok()
-                .filter(|cap: &f64| cap.is_finite())
-                .unwrap_or(0.0),
-            None => budget::DEFAULT_MONTHLY_CAP_USD,
-        },
-    })
-}
 
 /// Whether the player chose Modal for this job.
 pub fn is_requested(options: &Value) -> bool {
@@ -80,6 +49,11 @@ fn with_ledger<R>(store: &dyn JobStorage, change: impl FnOnce(&mut Ledger) -> R)
         store.set_cache(LEDGER_KEY, raw);
     }
     result
+}
+
+/// What this app counted this month, in dollars.
+pub fn spent_this_month(store: &dyn JobStorage) -> f64 {
+    with_ledger(store, |ledger| ledger.spent(&month()))
 }
 
 /// Remote jobs that were running when the app closed. Money set aside for jobs that are gone counts

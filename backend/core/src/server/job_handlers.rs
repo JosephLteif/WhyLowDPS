@@ -91,6 +91,10 @@ pub(super) async fn rerun_sim(
         return HttpResponse::NotFound().json(json!({ "detail": "Job not found" }));
     };
 
+    if is_remote(&source) && !super::modal_handlers::is_this_pc(&req) {
+        return HttpResponse::Forbidden()
+            .json(json!({ "detail": super::modal_handlers::ONLY_HERE }));
+    }
     let options = rerun_options(&source);
     let simc = match super::helpers::resolve_simc_for(&options, simc_path.get_ref()) {
         Ok(path) => path,

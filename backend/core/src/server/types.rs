@@ -201,10 +201,6 @@ impl SimOptions {
             "consumable_matrix_raid_buffs": self.consumable_matrix_raid_buffs,
         });
         v["rotation"] = json!(self.rotation);
-        if self.execution_mode == "modal" {
-            v["execution_mode"] = json!(self.execution_mode);
-            v["modal_speed"] = json!(self.modal_speed);
-        }
         v["heatmap_include_legacy_trinkets"] = json!(self.heatmap_include_legacy_trinkets);
         if let Some(stats) = &self.baseline_live_stats {
             v["baseline_live_stats"] = stats.clone();
@@ -215,6 +211,17 @@ impl SimOptions {
     pub(super) fn to_json_with_sim_type(&self, sim_type: &str) -> Value {
         let mut v = self.to_json();
         v["sim_type"] = json!(sim_type);
+        v
+    }
+
+    /// Droptimizer options, and the only ones that keep the choice to run on Modal. That handler
+    /// checks who may spend the owner's money. The others do not.
+    pub(super) fn to_droptimizer_json(&self) -> Value {
+        let mut v = self.to_json_with_sim_type("droptimizer");
+        if self.execution_mode == "modal" {
+            v["execution_mode"] = json!(self.execution_mode);
+            v["modal_speed"] = json!(self.modal_speed);
+        }
         v
     }
 }
@@ -502,6 +509,17 @@ mod tests {
             "simc_raid_actors": "priest=helper\noutput=/tmp/raid.simc"
         }));
         assert!(safe_actor.has_raid_actors());
+    }
+
+    #[test]
+    fn only_droptimizer_options_keep_the_choice_to_run_on_modal() {
+        let options = sim_options(json!({ "execution_mode": "modal", "modal_speed": "fast" }));
+        let requested = crate::modal_offload::run::is_requested;
+        assert!(requested(&options.to_droptimizer_json()));
+        assert!(!requested(&options.to_json()));
+        for sim_type in ["top_gear", "droptimizer", "consumable_matrix"] {
+            assert!(!requested(&options.to_json_with_sim_type(sim_type)));
+        }
     }
 
     #[test]

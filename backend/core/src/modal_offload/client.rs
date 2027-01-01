@@ -64,9 +64,11 @@ impl ModalClient {
         }
         let detail: String = body.chars().take(300).collect();
         Err(match status {
-            StatusCode::UNAUTHORIZED | StatusCode::FORBIDDEN => {
-                TransportError::Permanent("The Modal token was refused".into())
-            }
+            StatusCode::UNAUTHORIZED | StatusCode::FORBIDDEN => TransportError::Permanent(
+                "The token was refused. Check that it is complete, and that Modal allows it \
+                     in the environment of your worker."
+                    .into(),
+            ),
             StatusCode::REQUEST_TIMEOUT | StatusCode::TOO_MANY_REQUESTS => {
                 TransportError::Temporary(format!("{status}: {detail}"))
             }

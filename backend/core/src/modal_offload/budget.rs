@@ -142,6 +142,11 @@ impl Ledger {
         self.reserved_usd.keys().cloned().collect()
     }
 
+    pub fn spent(&mut self, month: &str) -> f64 {
+        self.roll_over(month);
+        self.spent_usd
+    }
+
     pub fn left(&mut self, month: &str, cap_usd: f64) -> f64 {
         self.roll_over(month);
         (cap_usd - self.spent_usd - self.reserved_usd.values().sum::<f64>()).max(0.0)

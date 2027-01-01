@@ -84,14 +84,15 @@ pub(crate) fn estimate_usd(input: &str, options: &Value, speed: Speed) -> f64 {
     let mut left = candidates(input).len();
     let stages = stage_count(left);
     let mut seconds = 0.0;
+    let mut total_batches = 0;
     for (index, stage) in STAGES.iter().enumerate().take(stages) {
         let batches = split(&vec![String::new(); left], speed.workers()).len();
         let precision = precision_of(options, (stages > 1).then_some(index));
-        seconds += budget::worker_seconds(left + batches, precision, options, speed)
-            + batches as f64 * budget::BATCH_START_SECONDS;
+        seconds += budget::worker_seconds(left + batches, precision, options, speed);
+        total_batches += batches;
         left = stage_keep_count(left, stage.keep_top, stage.min_keep).min(left);
     }
-    speed.worker_cost(seconds)
+    speed.batches_cost(total_batches, seconds)
 }
 
 fn failed(message: impl Into<String>) -> AppError {
@@ -233,7 +234,7 @@ impl<T: Transport, O: Observer> Run<'_, T, O> {
         let workers = f64::from(self.spec.speed.workers());
         let possible = self.stage_started.elapsed().as_secs_f64() * workers - self.stage_seconds;
         let seconds = running.iter().sum::<f64>().min(possible.max(0.0));
-        let total = self.spent_usd + self.spec.speed.worker_cost(seconds);
+        let total = self.spent_usd + self.spec.speed.batches_cost(running.len(), seconds);
         if self.observer.may_spend(total) {
             return Ok(());
         }
@@ -288,7 +289,8 @@ impl<T: Transport, O: Observer> Run<'_, T, O> {
                 let problem = match self.online(answer)? {
                     None | Some(BatchStatus::Pending) => continue,
                     Some(BatchStatus::Failed(error)) => {
-                        self.spent_usd += self.spec.speed.worker_cost(
+                        self.spent_usd += self.spec.speed.batches_cost(
+                            1,
                             batch
                                 .started
                                 .elapsed()
@@ -299,7 +301,7 @@ impl<T: Transport, O: Observer> Run<'_, T, O> {
                     }
                     Some(BatchStatus::Done(output)) => {
                         self.stage_seconds += output.elapsed_seconds;
-                        self.spent_usd += self.spec.speed.worker_cost(output.elapsed_seconds);
+                        self.spent_usd += self.spec.speed.batches_cost(1, output.elapsed_seconds);
                         for note in &output.notes {
                             self.observer.note(note);
                         }
@@ -455,7 +457,10 @@ impl<T: Transport, O: Observer> Run<'_, T, O> {
         }
         seconds.sort_by(|a, b| b.total_cmp(a));
         seconds.truncate(self.spec.speed.workers() as usize);
-        self.spent_usd += self.spec.speed.worker_cost(seconds.iter().sum());
+        self.spent_usd += self
+            .spec
+            .speed
+            .batches_cost(seconds.len(), seconds.iter().sum());
     }
 }
 

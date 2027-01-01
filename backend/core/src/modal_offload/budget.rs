@@ -16,13 +16,16 @@ const RESERVE_FACTOR: f64 = 2.0;
 /// A run that costs this many times its estimate is broken, and stops even with money left.
 const RUNAWAY_FACTOR: f64 = 6.0;
 
-/// Core-seconds for one iteration of a 300 second fight against one target. The middle of the
-/// runs in docs/modal-benchmarks/2026-12-31.
-const CORE_SECONDS_PER_ITERATION: f64 = 0.013;
+/// Core-seconds for one iteration of a 300 second fight against one target, from the 234 item run
+/// on 2027-01-01. Runs in docs/modal-benchmarks/2026-12-31 needed 0.010 to 0.016.
+const CORE_SECONDS_PER_ITERATION: f64 = 0.0154;
 /// Iterations SimC needed for 0.2% error in the same run.
 const ITERATIONS_FOR_A_FIFTH_PERCENT: f64 = 2900.0;
 /// Starting SimC and loading its data, per batch.
 pub(crate) const BATCH_START_SECONDS: f64 = 5.0;
+/// Modal also bills a worker while it starts and idles. On 2027-01-01, 56 batches ran SimC for
+/// 1,023 seconds and were billed for 1,330 to 1,600, so 5 to 10 seconds more each.
+const BATCH_OVERHEAD_SECONDS: f64 = 11.0;
 
 const MIN_BATCH_TIMEOUT: f64 = 120.0;
 /// Must match `MAX_BATCH_SECONDS` in `backend/modal/whylowdps_modal.py`.
@@ -54,6 +57,13 @@ impl Speed {
     /// The price of `seconds` on one worker.
     pub fn worker_cost(self, seconds: f64) -> f64 {
         seconds * (f64::from(self.cores()) * USD_PER_CORE_SECOND + WORKER_GIB * USD_PER_GIB_SECOND)
+    }
+}
+
+impl Speed {
+    /// The price of batches that kept SimC busy for `seconds` in total.
+    pub(crate) fn batches_cost(self, batches: usize, seconds: f64) -> f64 {
+        self.worker_cost(seconds + batches as f64 * BATCH_OVERHEAD_SECONDS)
     }
 }
 
@@ -190,6 +200,13 @@ mod tests {
         assert!((Speed::Standard.worker_cost(8362.0 / 16.0) - 0.1107).abs() < 0.0002);
         // 8 x 32: 16,148 core-seconds cost $0.2127.
         assert!((Speed::Fast.worker_cost(16148.0 / 32.0) - 0.2127).abs() < 0.0002);
+    }
+
+    #[test]
+    fn batches_cost_at_least_what_modal_billed() {
+        // The first three runs on Modal: $0.34 for 56 batches.
+        let counted = Speed::Standard.batches_cost(56, 1023.1);
+        assert!((0.34..0.37).contains(&counted), "{counted}");
     }
 
     #[test]

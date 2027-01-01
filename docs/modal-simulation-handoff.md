@@ -59,10 +59,10 @@ Start with Droptimizer. Reuse it for Top Gear after Droptimizer passes parity ch
 
 | Part | State |
 | --- | --- |
-| [Modal worker](../backend/modal/whylowdps_modal.py) | Written and tested on a PC. **Not deployed:** Modal refuses new work in the test account because its usage limit is $0 without a payment method. |
+| [Modal worker](../backend/modal/whylowdps_modal.py) | Deployed in the test account and tested there. |
 | [Batching, cutoff, retries, resume, cancel, merge](../backend/core/src/modal_offload/coordinator.rs) | Done. |
 | [Estimate, monthly cap](../backend/core/src/modal_offload/budget.rs) and [job handling](../backend/core/src/modal_offload/run.rs) | Done. The cap is stored in the database. |
-| [HTTPS client](../backend/core/src/modal_offload/client.rs) | Done. Proxy tokens have not been tried against Modal. |
+| [HTTPS client](../backend/core/src/modal_offload/client.rs) | Done. Modal refuses calls without a valid proxy token. A call with a valid one has not been tried. |
 | Droptimizer | `POST /api/droptimizer/sim` takes `"execution_mode": "modal"` and `"modal_speed": "standard"` or `"fast"`. |
 | Settings page, "Connect Modal", mode choice in the UI | Not started. The connection comes from `WHYLOWDPS_MODAL_URL`, `_KEY`, `_SECRET` and `_MONTHLY_CAP_USD`. |
 | Top Gear and the matrix sims | Not offered yet. They share the staged dispatch but need their own parity check. |
@@ -77,7 +77,17 @@ Checked on 2027-01-01 with SimC `75d9aed`, 10,000 iterations.
 - **Refused results:** missing, extra, repeated or empty results make a batch run again. Different SimC builds, metrics or baselines end the run with an error.
 - **Failures on the real server:** closing the app mid-run, cancelling, a full monthly cap, a wrong address and a missing connection. After a restart the run finished with 16 batches, none sent twice.
 
-Still open until the worker is deployed: the same drop test on Modal itself, real cost and speed with small batches, and proxy token sign-in.
+**On Modal itself**, 4 × 16. The test used the worker's own API code on the PC, which started the real workers through the signed-in Modal SDK.
+
+| Job | Runs | Time | Compared with local runs |
+| --- | ---: | ---: | --- |
+| 36 raid drops, 48 setups | 3 | 54–68 s (55–63 s on the PC) | Same setups, item details and top 5 order. Finalists within 0.13%. |
+| 234 candidates | 1 | 3m 56s (12m 53s on the PC) | Same setups, item details, top 5 order and top 10. Finalists within 0.19%. |
+
+- For the raid drops, the differences were 0.69–1.04 standard errors (RMS), as between two local runs. For the 234 candidates they were 1.11, with one setup at 3.57. That is slightly more than chance suggests, from one run on each side. It did not change the top 10.
+- A cancel during the last stage stopped both running batches on Modal.
+
+Still open: calling the deployed address with a valid proxy token, and Fast.
 
 ## Benchmark
 
@@ -102,13 +112,21 @@ The original target was 300 runs for $30, or $0.10 per run. Each configuration r
 
 If Hybrid shared the work perfectly, this PC would take about 20% of it and bring a Standard run to about 2m 30s and $0.125. That is a calculation, not a measurement.
 
+### Small batches
+
+Measured on 2027-01-01 with up to 8 batches per stage.
+
+- **No gain on the 234-candidate job.** It took 3m 56s, against 3m 08s with one batch per worker. SimC ran for 839 worker-seconds instead of 523. The extra baselines explain only part of that. The rest may be slower machines, and one run cannot tell.
+- **Cost:** about $0.23 as the app counts it, or roughly 130 such runs for $30.
+- **Overhead:** Modal also bills workers while they start and idle. The first three runs kept SimC busy for 1,023 s, worth $0.22, and cost $0.28–0.34 depending on the Modal report. The app therefore adds 11 s to every batch. All six runs that day then count as $0.48, and Modal billed $0.45.
+- **Modal's bill is late.** It showed up to $0.54 for those runs before settling at $0.34 a few minutes later.
+
 ### Next benchmark
 
-Needs a payment method on the test account. Run one configuration at a time and stop at $0.80.
+Run one configuration at a time and stop at $0.80.
 
-1. The drop test above, on Modal. Compare it with the local runs.
-2. The 234-candidate job with small batches, for cost and speed.
-3. Two SimC threads per core. Modal bills physical cores, and each has two hardware threads.
+1. One batch per worker against two, on the same day, for the 234-candidate job.
+2. Two SimC threads per core. Modal bills physical cores, and each has two hardware threads.
 
 ## Acceptance checks
 

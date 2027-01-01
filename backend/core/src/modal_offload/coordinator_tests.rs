@@ -203,7 +203,10 @@ async fn every_candidate_comes_back_once_and_the_best_survive() {
     assert!(submitted
         .iter()
         .all(|batch| batch.input.contains("head=,id=1\n")));
-    assert!((cost - Speed::Standard.worker_cost(10.0 * submitted.len() as f64)).abs() < 1e-9);
+    assert!(
+        (cost - Speed::Standard.batches_cost(submitted.len(), 10.0 * submitted.len() as f64)).abs()
+            < 1e-9
+    );
 
     let progress = log.progress.lock().unwrap();
     assert!(progress.windows(2).all(|pair| pair[0].0 <= pair[1].0));
@@ -395,10 +398,11 @@ async fn cancelling_and_the_limit_stop_all_batches() {
 }
 
 #[test]
-fn the_estimate_is_near_the_benchmark() {
+fn the_estimate_is_near_a_real_run() {
     let options = json!({ "iterations": 10000, "max_time": 300 });
     let standard = estimate_usd(&input(234), &options, Speed::Standard);
-    assert!((0.13..0.20).contains(&standard), "{standard}");
+    // The same job on 2027-01-01: 839 seconds in 24 batches, $0.23 with overhead.
+    assert!((0.20..0.26).contains(&standard), "{standard}");
 }
 
 #[test]

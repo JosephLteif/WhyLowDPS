@@ -68,6 +68,8 @@ describe('CompareLaunchButton', () => {
     fireEvent.click(screen.getByRole('radio', { name: /Modal/ }));
     expect(onSubmit).toHaveBeenCalledTimes(1);
     expect(screen.getByRole('button', { name: /Runs on Modal, 4 min, \$0\.23/ })).toBeVisible();
+    expect(screen.getByRole('option', { name: 'Standard, 64 cores' })).toBeInTheDocument();
+    expect(screen.getByRole('option', { name: 'Fast, 256 cores' })).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText('Speed'), { target: { value: 'fast' } });
     launch();
     expect(onSubmit).toHaveBeenLastCalledWith({

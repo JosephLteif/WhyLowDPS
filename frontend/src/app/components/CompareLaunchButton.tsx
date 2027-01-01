@@ -34,6 +34,12 @@ interface CompareLaunchButtonProps {
 
 const DEFAULT = 'default';
 
+/** Workers times cores, from `Speed` in `backend/core/src/modal_offload/budget.rs`. */
+const SPEED_LABEL: Record<ModalSpeed, string> = {
+  standard: 'Standard, 64 cores',
+  fast: 'Fast, 256 cores',
+};
+
 /** Why the PC and Modal cannot share a sim, or Modal cannot sim yet. */
 const SIMC_LABEL: Record<Exclude<ModalSimc['state'], 'ready'>, string> = {
   updating: 'Updating SimC',
@@ -131,8 +137,8 @@ export default function CompareLaunchButton(props: CompareLaunchButtonProps) {
         value: chosenSpeed,
         onChange: (value) => setSpeed(value as ModalSpeed),
         choices: [
-          { value: 'standard', label: 'Standard' },
-          ...(modal.fast.fits ? [{ value: 'fast', label: 'Fast, costs more' }] : []),
+          { value: 'standard', label: SPEED_LABEL.standard },
+          ...(modal.fast.fits ? [{ value: 'fast', label: SPEED_LABEL.fast }] : []),
         ],
       },
     });

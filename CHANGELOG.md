@@ -6,6 +6,10 @@ The format is based on Keep a Changelog and this project uses semantic versionin
 
 ## [Unreleased]
 
+No unreleased changes yet.
+
+## [6.4.1] - 2027-01-01
+
 ### Changed
 
 - Drop Finder now opens with Raids selected.

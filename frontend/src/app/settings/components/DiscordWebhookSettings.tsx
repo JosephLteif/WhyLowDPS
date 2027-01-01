@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { API_URL, fetchJson } from '../../lib/api';
-import Switch from '../../components/shared/Switch';
+import ToggleOptionCard, { ToggleOptionGrid } from '../../components/shared/ToggleOptionCard';
 
 type DiscordWebhookSettingsResponse = {
   enabled: boolean;
@@ -210,20 +210,15 @@ export default function DiscordWebhookSettings() {
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-4 border-t border-border/60 pt-4">
-          <div>
-            <p className="text-sm font-medium text-zinc-200">Notify me when sims finish</p>
-            <p className="mt-1 text-2xs text-zinc-400">
-              Notifications are sent after a successful result is saved.
-            </p>
-          </div>
-          <Switch
+        <ToggleOptionGrid>
+          <ToggleOptionCard
             checked={enabled}
-            onClick={() => setEnabled((value) => !value)}
+            onToggle={() => setEnabled((value) => !value)}
             disabled={loading || saving || testing}
-            aria-label="Notify me when sims finish"
+            title="Notify me when sims finish"
+            description="Notifications are sent after a successful result is saved."
           />
-        </div>
+        </ToggleOptionGrid>
 
         <div className="border-t border-border/60 pt-4">
           <div>
@@ -233,28 +228,18 @@ export default function DiscordWebhookSettings() {
             </p>
           </div>
           <div className="mt-3 grid gap-2 sm:grid-cols-2">
-            {NOTIFICATION_TYPES.map(({ key, label, description }) => {
-              const typeEnabled = notificationTypes[key];
-              return (
-                <div
-                  key={key}
-                  className="flex items-center justify-between gap-3 rounded-lg border border-border/50 bg-surface-2/50 px-3 py-2.5"
-                >
-                  <div>
-                    <p className="text-sm text-zinc-200">{label}</p>
-                    <p className="text-2xs text-zinc-400">{description}</p>
-                  </div>
-                  <Switch
-                    checked={typeEnabled}
-                    onClick={() =>
-                      setNotificationTypes((current) => ({ ...current, [key]: !current[key] }))
-                    }
-                    disabled={loading || saving || testing}
-                    aria-label={`${typeEnabled ? 'Disable' : 'Enable'} ${label} notifications`}
-                  />
-                </div>
-              );
-            })}
+            {NOTIFICATION_TYPES.map(({ key, label, description }) => (
+              <ToggleOptionCard
+                key={key}
+                checked={notificationTypes[key]}
+                onToggle={() =>
+                  setNotificationTypes((current) => ({ ...current, [key]: !current[key] }))
+                }
+                disabled={loading || saving || testing}
+                title={label}
+                description={description}
+              />
+            ))}
           </div>
         </div>
 

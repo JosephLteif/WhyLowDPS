@@ -22,7 +22,7 @@ async function show(pathname: string) {
   await act(async () => {
     await new Promise((resolve) => setTimeout(resolve, 0));
   });
-  fireEvent.click(screen.getByRole('button', { name: 'Edit consumables and raid buffs' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Edit consumables and buffs' }));
 }
 
 beforeEach(() => {

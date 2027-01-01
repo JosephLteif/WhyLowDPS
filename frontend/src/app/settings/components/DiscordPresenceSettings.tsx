@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { isDesktop } from '../../lib/api';
-import Switch from '../../components/shared/Switch';
+import ToggleOptionCard, { ToggleOptionGrid } from '../../components/shared/ToggleOptionCard';
 
 type DiscordPresenceSettingsResponse = {
   enabled: boolean;
@@ -137,20 +137,15 @@ export default function DiscordPresenceSettings() {
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-4 border-t border-border/60 pt-4">
-          <div>
-            <p className="text-sm font-medium text-zinc-200">Share activity in Discord</p>
-            <p className="mt-1 text-2xs text-zinc-400">
-              Rich Presence is opt-in and never blocks simulations if Discord is unavailable.
-            </p>
-          </div>
-          <Switch
+        <ToggleOptionGrid>
+          <ToggleOptionCard
             checked={enabled}
-            onClick={() => setEnabled((value) => !value)}
+            onToggle={() => setEnabled((value) => !value)}
             disabled={loading || saving}
-            aria-label="Share activity in Discord"
+            title="Share activity in Discord"
+            description="Rich Presence is opt-in and never blocks simulations if Discord is unavailable."
           />
-        </div>
+        </ToggleOptionGrid>
 
         <div className="flex flex-wrap items-center gap-3">
           <button

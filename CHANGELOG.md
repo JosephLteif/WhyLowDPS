@@ -9,9 +9,26 @@ The format is based on Keep a Changelog and this project uses semantic versionin
 ### Changed
 
 - Drop Finder now opens with Raids selected.
+- The sim settings are now one compact bar of buttons instead of a stack of rows, on every sim page. Click one to open
+  its settings right below it.
+- Redesigned the Fight and Consumables and buffs settings. Settings > Defaults now uses the same ones.
+- Saved setups are now one menu at the top of the sim settings, and Save only shows after you change something.
+- Redesigned the multi-select for consumables, also in the Consumable Matrix: click an item to choose it, then pick gold,
+  silver or both, for everything or per item. Top Gear also shows how many consumable sets the run compares.
+- The character bar, sim settings and gear options now line up on the sim pages.
+- On/off options now look the same everywhere: equal cards that turn gold when on, and a click anywhere on the card
+  flips them.
+- Comparing several fights now shows clearly which fights the run sims.
+- Redesigned the Trinket Matrix form, with one "Usable by" choice instead of two overlapping role settings.
+- Power Infusion (Beta) is now the last raid buff in the list.
 
 ### Fixed
 
+- Fixed the Trinket Matrix still limiting trinkets to your spec's role when you chose to sim all trinkets.
+- Fixed the chosen raids and dungeons in Drop Finder being cut off at the bottom.
+- Fixed the buttons in the top bar not lining up with the page and the sidebar.
+- Fixed consumables from The War Within showing up while the current lists load, or when they cannot be loaded.
+- Fixed saved default consumables being cleared when Settings opened before the current lists were loaded.
 - Fixed the Raids, Dungeons and Drop Finder pages loading from scratch on every visit.
 - Fixed the pictures for World Bosses, Khaz Algar and Dragon Isles loading late every time.
 - Fixed encounters on the Dungeons page moving while the page loads.

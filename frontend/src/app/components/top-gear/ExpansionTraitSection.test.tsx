@@ -64,6 +64,7 @@ describe('ExpansionTraitSection', () => {
       />
     );
     expect(screen.getByText('Not in your SimC export')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Edit test folio' }));
     expect(screen.getByText(/We assume you haven't unlocked Test Folio yet/)).toBeInTheDocument();
   });
 });

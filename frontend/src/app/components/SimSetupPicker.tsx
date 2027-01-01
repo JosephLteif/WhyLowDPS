@@ -1,6 +1,7 @@
 'use client';
 
 import { type FormEvent, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
+import { Check, ChevronDown } from 'lucide-react';
 import { API_URL, BROWSER_USER_SCOPE_CHANGED_EVENT } from '../lib/api';
 import {
   getAllAppDefaultOptions,
@@ -30,11 +31,14 @@ import {
   type SimSetupList,
 } from '../lib/sim-setups-store';
 import { useConsumableOptions } from '../lib/useConsumableOptions';
+import { useDismissOnOutside } from '../lib/useDismissOnOutside';
 import ConfirmModal from './ConfirmModal';
 import { useSimContext } from './SimContext';
 import { ExportSetupPanel, ImportSetupPanel } from './SimSetupTransfer';
 
 const MULTI_SELECT_KEY = 'whylowdps_multi_consumables_enabled';
+const MENU_ITEM =
+  'focus-visible:ring-gold/60 flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-sm transition-colors hover:bg-surface-3 focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset';
 const DEFAULT_MAX_SCENARIOS = 10;
 /** How long a click waits for the item lists before the setup is applied without checking them. */
 const OPTIONS_WAIT_MS = 4000;
@@ -131,9 +135,17 @@ export default function SimSetupPicker() {
   const [applied, setAppliedState] = useState<Applied | null>(null);
   const [error, setError] = useState('');
   const [confirmSave, setConfirmSave] = useState(false);
-  const manageId = useId();
-  const manageRef = useRef<HTMLButtonElement>(null);
-  const saveAsNewRef = useRef<HTMLButtonElement>(null);
+  const menuId = useId();
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuRef = useRef<HTMLDivElement>(null);
+  const menuButtonRef = useRef<HTMLButtonElement>(null);
+  const doneRef = useRef<HTMLButtonElement>(null);
+  const closeMenu = () => {
+    // The clicked item goes away with the menu, so keep the keyboard position.
+    if (menuRef.current?.contains(document.activeElement)) menuButtonRef.current?.focus();
+    setMenuOpen(false);
+  };
+  useDismissOnOutside(menuRef, menuOpen, closeMenu);
 
   const setApplied = (next: Applied | null) => {
     lastApplied = next;
@@ -277,7 +289,7 @@ export default function SimSetupPicker() {
   const closeConfirmSave = useCallback(() => setConfirmSave(false), []);
   const closePanel = () => {
     // The focused field goes away, so keep the keyboard position close to it.
-    if (panel) (panel.kind === 'new' ? saveAsNewRef : manageRef).current?.focus();
+    if (panel) (panel.kind === 'new' ? menuButtonRef : doneRef).current?.focus();
     setPanel(null);
     setError('');
   };
@@ -296,81 +308,94 @@ export default function SimSetupPicker() {
     panel && 'id' in panel ? setups.find((setup) => setup.id === panel.id) : undefined;
 
   return (
-    <section aria-label="Sim setups" className="card px-5 py-3 [&>*+*:not(:empty)]:mt-3">
-      <div className="flex min-h-8 flex-wrap items-center gap-x-4 gap-y-2">
-        <div className="flex min-w-0 flex-1 basis-48 flex-col sm:flex-row sm:items-baseline sm:gap-4">
-          <h2 className="section-title shrink-0">Sim setup</h2>
-          <p className="min-w-0 text-sm break-words text-zinc-300">
-            {activeSetup
-              ? activeSetup.name
-              : setups.length > 0
-                ? 'None in use'
-                : 'Save your fight, buffs and consumables to use them again in one click.'}
-            {edited && (
-              <span className="bg-gold/10 text-2xs text-gold ml-2 rounded-md px-1.5 py-0.5 font-medium">
-                Edited
-              </span>
+    <section aria-label="Sim setups" className="px-4 py-2.5 [&>*+*:not(:empty)]:mt-3">
+      <div className="flex min-h-8 flex-wrap items-center gap-x-3 gap-y-2">
+        <h2 className="sr-only">Saved setups</h2>
+        <div ref={menuRef} className="relative -ml-2 max-w-full min-w-0">
+          <button
+            ref={menuButtonRef}
+            type="button"
+            onClick={() => setMenuOpen(!menuOpen)}
+            aria-expanded={menuOpen}
+            aria-controls={menuId}
+            aria-label={activeSetup ? `Saved setups: ${activeSetup.name}` : undefined}
+            className="focus-visible:ring-gold/60 flex max-w-full items-center gap-1.5 rounded-lg px-2 py-1.5 text-sm font-semibold text-zinc-100 transition-colors hover:bg-white/5 focus-visible:ring-2 focus-visible:outline-none"
+          >
+            <span className="truncate">{activeSetup?.name ?? 'Saved setups'}</span>
+            <ChevronDown
+              aria-hidden
+              strokeWidth={2}
+              className={`h-3.5 w-3.5 shrink-0 text-zinc-400 transition-transform motion-reduce:transition-none ${menuOpen ? 'rotate-180' : ''}`}
+            />
+          </button>
+          <div
+            id={menuId}
+            hidden={!menuOpen}
+            className="border-border bg-surface-2 absolute top-full left-0 z-40 mt-1 w-[min(16rem,calc(100vw-3rem))] rounded-xl border p-1.5 shadow-xl"
+          >
+            {setups.length > 0 && (
+              <div
+                role="group"
+                aria-label="Apply a setup"
+                className="border-border mb-1.5 max-h-64 overflow-y-auto border-b pb-1.5"
+              >
+                {setups.map((setup) => (
+                  <button
+                    key={setup.id}
+                    type="button"
+                    aria-pressed={setup.id === activeId}
+                    onClick={() => {
+                      closeMenu();
+                      setWaitingId(setup.id);
+                    }}
+                    className={`${MENU_ITEM} ${setup.id === activeId ? 'text-gold' : 'text-zinc-200'}`}
+                  >
+                    <span className="min-w-0 flex-1 truncate">{setup.name}</span>
+                    {setup.id === activeId && <Check aria-hidden className="h-4 w-4 shrink-0" />}
+                  </button>
+                ))}
+              </div>
             )}
-          </p>
+            <button
+              type="button"
+              onClick={() => {
+                setMenuOpen(false);
+                openPanel({ kind: 'new' });
+              }}
+              className={`${MENU_ITEM} text-zinc-200`}
+            >
+              Save as new
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                closeMenu();
+                setManaging(true);
+              }}
+              className={`${MENU_ITEM} text-zinc-200`}
+            >
+              Manage setups
+            </button>
+          </div>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          {activeSetup && edited && (
+        {setups.length === 0 && (
+          <p className="text-sm text-zinc-300">
+            Save your fight, buffs and consumables to use them again later.
+          </p>
+        )}
+        {edited && (
+          <>
+            <span className="text-gold text-xs font-medium">Edited</span>
             <button
               type="button"
               onClick={() => (emptied.length > 0 ? setConfirmSave(true) : overwriteActive())}
-              className="btn-sm"
+              className="btn-sm ml-auto"
             >
               Save
             </button>
-          )}
-          <button
-            ref={saveAsNewRef}
-            type="button"
-            onClick={() => openPanel({ kind: 'new' })}
-            className="btn-sm"
-          >
-            Save as new
-          </button>
-          <button
-            ref={manageRef}
-            type="button"
-            onClick={() => {
-              setManaging((open) => !open);
-              if (panel?.kind !== 'new') closePanel();
-            }}
-            aria-expanded={managing}
-            aria-controls={manageId}
-            aria-label={managing ? 'Done managing setups' : 'Manage setups'}
-            className="btn-sm"
-          >
-            {managing ? 'Done' : 'Manage'}
-          </button>
-        </div>
+          </>
+        )}
       </div>
-
-      {setups.length > 0 && (
-        <div
-          role="group"
-          aria-label="Apply a setup"
-          className="flex max-h-40 flex-wrap gap-1.5 overflow-y-auto"
-        >
-          {setups.map((setup) => (
-            <button
-              key={setup.id}
-              type="button"
-              aria-pressed={setup.id === activeId}
-              onClick={() => setWaitingId(setup.id)}
-              className={`max-w-full truncate rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors ${
-                setup.id === activeId
-                  ? 'border-gold/40 bg-gold/[0.08] text-gold'
-                  : 'border-border bg-surface-2 text-zinc-200 hover:border-zinc-500 hover:text-white'
-              }`}
-            >
-              {setup.name}
-            </button>
-          ))}
-        </div>
-      )}
 
       {panel?.kind === 'new' && (
         <NameForm
@@ -420,7 +445,7 @@ export default function SimSetupPicker() {
         )}
       </div>
 
-      <div id={manageId} hidden={!managing} className="border-border/70 space-y-3 border-t pt-3">
+      <div hidden={!managing} className="border-border/70 space-y-3 border-t pt-3">
         {setups.length > 0 && (
           <ul className="space-y-2">
             {setups.map((setup) => (
@@ -484,9 +509,24 @@ export default function SimSetupPicker() {
             onClose={closePanel}
           />
         ) : (
-          <button type="button" onClick={() => openPanel({ kind: 'import' })} className="btn-sm">
-            Import a setup
-          </button>
+          <div className="flex flex-wrap gap-2">
+            <button type="button" onClick={() => openPanel({ kind: 'import' })} className="btn-sm">
+              Import a setup
+            </button>
+            <button
+              ref={doneRef}
+              type="button"
+              aria-label="Done managing setups"
+              onClick={() => {
+                if (panel?.kind !== 'new') closePanel();
+                setManaging(false);
+                menuButtonRef.current?.focus();
+              }}
+              className="btn-sm"
+            >
+              Done
+            </button>
+          </div>
         )}
       </div>
 
@@ -496,7 +536,7 @@ export default function SimSetupPicker() {
         onConfirm={() => {
           if (deleteId && change(() => deleteSimSetup(deleteId))) {
             // The Delete button is gone by the time the dialog gives the focus back.
-            window.setTimeout(() => manageRef.current?.focus(), 0);
+            window.setTimeout(() => doneRef.current?.focus(), 0);
           }
         }}
         title="Delete sim setup"

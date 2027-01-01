@@ -8,11 +8,48 @@ Add new work under the `Unreleased` section. Stable bump and `promote-dev` relea
 
 ### Improvements
 
+#### Sim settings in one place
+
+Every sim page now shows its settings as one compact bar: Fight, Consumables and buffs, Advanced options, Talents and Rotation. Each button shows what is chosen, and a click opens it right below.
+
+- Pick a common fight length with one click, or use the slider.
+- When you compare several fights, a list shows exactly which ones the run sims.
+- Consumables and raid buffs take up about half the space.
+- Settings > Defaults now looks and works the same way.
+
+#### Easier to compare consumables
+
+With Multi-select on, click an item to choose it. Set the quality to gold, silver or both for everything at once, or change it per item. Top Gear shows how many consumable sets the run compares. The Consumable Matrix works the same way.
+
+#### Saved setups in one menu
+
+Your saved setups, "Save as new" and "Manage setups" now share one menu. Save shows up once you change something.
+
+#### On/off options that are easier to read and click
+
+Options such as Copy Enchants/Gems and Sim Highest Upgrade are now equal cards that turn gold when on. Click anywhere on a card to flip it. Top Gear, Drop Finder, Settings and the sim settings all use the same cards.
+
+#### A simpler Trinket Matrix form
+
+All choices now sit next to their labels. "Usable by" replaces two role settings that overlapped: pick your spec, DPS, tanks, healers or anyone.
+
 #### Drop Finder starts on Raids
 
 Drop Finder now opens with the Raids section selected, so you can pick a raid right away.
 
 ### Bug fixes
+
+#### Trinket Matrix sims every trinket when asked
+
+Choosing all trinkets still left out those for other roles. "Anyone" now includes them all.
+
+#### Only current consumables
+
+Flasks, potions and food from The War Within could show up while the app was loading. You now only see items from the current expansion, and your saved defaults are no longer cleared during loading.
+
+#### Drop Finder choices no longer cut off
+
+The raids and dungeons you picked are now fully visible in the summary line.
 
 #### Pages that stay still
 

@@ -1,11 +1,11 @@
-import { type ReactNode, useId } from 'react';
+import { type ReactNode, useId, useState } from 'react';
+import { ChevronDown } from 'lucide-react';
+import { useSetupBar } from './SetupBar';
 
 interface SetupSectionProps {
   title: string;
   /** One line that says what is currently chosen. */
   summary: string;
-  open: boolean;
-  onToggle: () => void;
   /** Extra buttons, shown while the section is open. */
   actions?: ReactNode;
   dataTour?: string;
@@ -13,20 +13,65 @@ interface SetupSectionProps {
 }
 
 /**
- * A part of the sim setup that is usually left alone. It stays one line tall until it is edited.
- * The content stays mounted so nothing entered is lost when the section closes.
+ * A part of the sim setup that is usually left alone. Inside a SetupBar it is a button whose content
+ * opens below the bar, and elsewhere a card that stays one line tall until it is edited.
+ * The content loads when first opened, then stays so nothing entered is lost when it closes.
  */
 export default function SetupSection({
   title,
   summary,
-  open,
-  onToggle,
   actions,
   dataTour,
   children,
 }: SetupSectionProps) {
   const contentId = useId();
   const name = title.toLowerCase();
+  const bar = useSetupBar();
+  const [openAlone, setOpenAlone] = useState(false);
+  const [wasOpened, setWasOpened] = useState(false);
+  const open = bar ? bar.openTitle === title : openAlone;
+  if (open && !wasOpened) setWasOpened(true);
+  const content = open || wasOpened ? children : null;
+
+  if (bar) {
+    return (
+      <>
+        <button
+          type="button"
+          onClick={() => bar.toggle(title)}
+          data-tour={dataTour}
+          aria-expanded={open}
+          aria-controls={contentId}
+          className={`focus-visible:ring-gold/60 flex min-w-0 flex-1 basis-36 flex-col items-stretch justify-start rounded-lg border px-2.5 py-2.5 text-left transition-colors focus-visible:ring-2 focus-visible:outline-none ${
+            open
+              ? 'border-gold/40 bg-gold/[0.08]'
+              : 'border-border bg-surface-2 hover:bg-surface-3 hover:border-zinc-500'
+          }`}
+        >
+          <span className="flex items-start justify-between gap-1 text-xs text-zinc-300">
+            {title}
+            <ChevronDown
+              aria-hidden
+              strokeWidth={2}
+              className={`h-3.5 w-3.5 shrink-0 transition-transform motion-reduce:transition-none ${
+                open ? 'text-gold rotate-180' : 'text-zinc-400'
+              }`}
+            />
+          </span>
+          <span className="mt-0.5 block text-sm font-semibold text-zinc-100">{summary}</span>
+        </button>
+        <div
+          id={contentId}
+          data-tour={dataTour ? `${dataTour}-content` : undefined}
+          hidden={!open}
+          className="border-border order-1 -mx-4 mt-1 w-[calc(100%+2rem)] border-t px-4 pt-4 pb-2"
+        >
+          {content}
+          {actions ? <div className="mt-4 flex gap-2">{actions}</div> : null}
+        </div>
+      </>
+    );
+  }
   return (
     <section data-tour={dataTour} className="card px-5 py-3">
       <div className="flex min-h-8 items-center gap-4">
@@ -38,7 +83,7 @@ export default function SetupSection({
           {open ? actions : null}
           <button
             type="button"
-            onClick={onToggle}
+            onClick={() => setOpenAlone(!open)}
             data-tour={dataTour ? `${dataTour}-toggle` : undefined}
             aria-expanded={open}
             aria-controls={contentId}
@@ -55,7 +100,7 @@ export default function SetupSection({
         hidden={!open}
         className="border-border/70 mt-3 border-t pt-4 pb-2"
       >
-        {children}
+        {content}
       </div>
     </section>
   );

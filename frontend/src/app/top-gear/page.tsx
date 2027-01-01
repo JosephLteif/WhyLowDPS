@@ -21,7 +21,7 @@ import {
 import ExpansionTraitSection from '../components/top-gear/ExpansionTraitSection';
 import type { SavedVariantStudioState } from '../components/top-gear/TopGearVariantStudio';
 import SimReturnNotice from '../components/shared/SimReturnNotice';
-import ToggleOptionCard from '../components/shared/ToggleOptionCard';
+import ToggleOptionCard, { ToggleOptionGrid } from '../components/shared/ToggleOptionCard';
 import { API_URL } from '../lib/api';
 import { getAppDefaultOption, getCharacterDefaultsKeyFromSimcInput } from '../lib/default-options';
 import { usableTraitChoices, useExpansionTraits } from '../lib/expansion-traits';
@@ -965,60 +965,9 @@ export default function TopGearPage() {
           onDismiss={() => setReturnNotice(null)}
         />
       ) : null}
-      <div data-tour="top-gear-options" className="card space-y-4 p-4 sm:p-5">
-        <div className="flex flex-col gap-4 sm:flex-row">
-        <ToggleOptionCard
-          checked={globalAffixesEnabled}
-          onToggle={() => setGlobalAffixesEnabled(!globalAffixesEnabled)}
-          title="Global Enchants & Gems"
-          description="Manage enchants and gems centrally with Enchant & Gem Rules"
-        />
-        <ToggleOptionCard
-          checked={globalAffixesEnabled ? false : copyEnchants}
-          onToggle={() => {
-            if (globalAffixesEnabled) return;
-            setCopyEnchants(!copyEnchants);
-          }}
-          disabled={globalAffixesEnabled}
-          title="Copy Enchants/Gems"
-          description={
-            globalAffixesEnabled
-              ? 'Disabled while Global Enchants & Gems is enabled because central rules override affixes'
-              : "Apply equipped enchants and gems to items that don't have one"
-          }
-        />
-        <ToggleOptionCard
-          checked={maxUpgrade}
-          onToggle={() => setMaxUpgrade(!maxUpgrade)}
-          title="Sim Highest Upgrade"
-          description="Treat all selected gear as their maximum upgrade level"
-        />
-        {catalystCharges != null && catalystCharges > 0 && (
-          <div className="flex flex-1 items-center gap-3">
-            <ToggleOptionCard
-              checked={catalyst}
-              onToggle={() => setCatalyst(!catalyst)}
-              title="Revival Catalyst"
-              description="Convert highest item per slot"
-              activeClassName="bg-purple-500"
-              activeKnobClassName="bg-white"
-            />
-            <div className="flex items-center gap-1.5">
-              <input
-                type="number"
-                min={0}
-                max={10}
-                value={catalystCharges}
-                onChange={(e) => {
-                  const v = parseInt(e.target.value, 10);
-                  if (!isNaN(v) && v >= 0) setCatalystCharges(v);
-                }}
-                className="input-field !w-12 !px-1.5 !py-0.5 text-center !text-xs"
-              />
-              <span className="text-xs text-zinc-400">charges</span>
-            </div>
-          </div>
-        )}
+      <div data-tour="top-gear-options" className="card space-y-4 p-4">
+        <div className="flex items-center justify-between gap-3">
+          <h2 className="section-title">Gear options</h2>
           <button
             type="button"
             onClick={() => {
@@ -1035,11 +984,60 @@ export default function TopGearPage() {
                 getAppDefaultOption('topgear.catalyst', { characterKey: characterDefaultsKey })
               );
             }}
-            className="shrink-0 self-start btn-sm"
+            className="btn-sm"
           >
             Apply defaults
           </button>
         </div>
+        <ToggleOptionGrid>
+          <ToggleOptionCard
+            checked={globalAffixesEnabled}
+            onToggle={() => setGlobalAffixesEnabled(!globalAffixesEnabled)}
+            title="Global Enchants & Gems"
+            description="Use your Enchant & Gem Rules for every item."
+          />
+          <ToggleOptionCard
+            checked={!globalAffixesEnabled && copyEnchants}
+            onToggle={() => setCopyEnchants(!copyEnchants)}
+            disabled={globalAffixesEnabled}
+            title="Copy Enchants/Gems"
+            description={
+              globalAffixesEnabled
+                ? 'Off while Global Enchants & Gems is on, because your rules decide.'
+                : "Use your equipped enchants and gems on items that have none."
+            }
+          />
+          <ToggleOptionCard
+            checked={maxUpgrade}
+            onToggle={() => setMaxUpgrade(!maxUpgrade)}
+            title="Sim Highest Upgrade"
+            description="Sim all selected gear fully upgraded."
+          />
+          {catalystCharges != null && catalystCharges > 0 && (
+            <ToggleOptionCard
+              checked={catalyst}
+              onToggle={() => setCatalyst(!catalyst)}
+              title="Revival Catalyst"
+              description="Convert the highest item in each slot."
+              note={
+                <label className="flex items-center gap-2 text-xs text-zinc-300">
+                  Charges
+                  <input
+                    type="number"
+                    min={0}
+                    max={10}
+                    value={catalystCharges}
+                    onChange={(e) => {
+                      const v = parseInt(e.target.value, 10);
+                      if (!isNaN(v) && v >= 0) setCatalystCharges(v);
+                    }}
+                    className="input-field !w-12 !px-1.5 !py-0.5 text-center !text-xs"
+                  />
+                </label>
+              }
+            />
+          )}
+        </ToggleOptionGrid>
       </div>
 
       {resolved && (

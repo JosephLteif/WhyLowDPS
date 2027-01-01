@@ -5,7 +5,7 @@ import ErrorAlert from '../components/ErrorAlert';
 import SimulationLaunchButton from '../components/SimulationLaunchButton';
 import { useSimContext } from '../components/SimContext';
 import SimReturnNotice from '../components/shared/SimReturnNotice';
-import ConsumableMatrixSelector from '../components/shared/ConsumableMatrixSelector';
+import ConsumableMultiSelect from '../components/shared/ConsumableMultiSelect';
 import { useSimSubmit } from '../lib/useSimSubmit';
 import { useWowheadTooltips } from '../lib/useWowheadTooltips';
 import { useConsumableOptions } from '../lib/useConsumableOptions';
@@ -402,38 +402,46 @@ export function StatWeightsPageContent({ forcedMode }: StatWeightsPageContentPro
             className="space-y-3 rounded-lg border border-border bg-surface-2 p-4 text-xs text-zinc-400"
           >
             <p>Compare selected consumables and raid buffs.</p>
-            <div className="grid gap-3 lg:grid-cols-2">
-              <ConsumableMatrixSelector
-                title="Flasks"
-                options={flasks}
-                selected={matrixFlasks}
-                onChange={setMatrixFlasks}
-              />
-              <ConsumableMatrixSelector
-                title="Food"
-                options={foods}
-                selected={matrixFoods}
-                onChange={setMatrixFoods}
-              />
-              <ConsumableMatrixSelector
-                title="Potions"
-                options={potions}
-                selected={matrixPotions}
-                onChange={setMatrixPotions}
-              />
-              <ConsumableMatrixSelector
-                title="Augmentation Runes"
-                options={augments}
-                selected={matrixAugments}
-                onChange={setMatrixAugments}
-              />
-              <ConsumableMatrixSelector
-                title="Temporary Enchants"
-                options={tempEnchants}
-                selected={matrixTempEnchants}
-                onChange={setMatrixTempEnchants}
-              />
-            </div>
+            <ConsumableMultiSelect
+              groups={[
+                {
+                  key: 'flask',
+                  title: 'Flask',
+                  options: flasks,
+                  selected: matrixFlasks,
+                  onChange: setMatrixFlasks,
+                },
+                {
+                  key: 'potion',
+                  title: 'Potion',
+                  options: potions,
+                  selected: matrixPotions,
+                  onChange: setMatrixPotions,
+                },
+                {
+                  key: 'augmentation',
+                  title: 'Augmentation rune',
+                  options: augments,
+                  selected: matrixAugments,
+                  onChange: setMatrixAugments,
+                },
+                {
+                  key: 'temporaryEnchant',
+                  title: 'Weapon enchant (main hand)',
+                  options: tempEnchants,
+                  selected: matrixTempEnchants,
+                  onChange: setMatrixTempEnchants,
+                },
+                {
+                  key: 'food',
+                  title: 'Food',
+                  options: foods,
+                  selected: matrixFoods,
+                  onChange: setMatrixFoods,
+                },
+              ]}
+              total={`${consumableCount} to compare, including ${matrixRaidBuffs.length} raid buffs`}
+            />
           </div>
         )}
 

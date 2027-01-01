@@ -3,17 +3,14 @@ import { useEffect, useId, useMemo, useState } from 'react';
 import {
   AlertTriangle,
   Check,
-  ChevronDown,
   Clock3,
   Download,
   Loader2,
   Map,
-  SlidersHorizontal,
 } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useSimContext } from './SimContext';
-import FightStyleSelector from './FightStyleSelector';
 import ScenarioBuilder from './ScenarioBuilder';
 import { CLASS_COLORS, specDisplayName } from '../lib/types';
 import type { PullInfo } from '@/lib/simc-parser';
@@ -25,18 +22,16 @@ import {
 import { getCurrentWowPatch } from '../lib/wow-season-content';
 import { useGameContext } from '../lib/useGameContext';
 import { characterHref } from '../lib/routes';
-import { getFightStyleParamRules } from '../lib/fight-style';
 import { useWowheadTooltips } from '../lib/useWowheadTooltips';
 import { useConsumableOptions } from '../lib/useConsumableOptions';
-import { RAID_BUFF_MATRIX_OPTIONS } from '../lib/sim-options-catalog';
 import { getAllAppDefaultOptions, getCharacterDefaultsKeyFromSimcInput } from '../lib/default-options';
-import RaidBuffGrid from './shared/RaidBuffGrid';
-import ToggleOptionCard from './shared/ToggleOptionCard';
-import ConsumablePicker from './shared/ConsumablePicker';
+import FightControls from './shared/FightControls';
+import ToggleOptionCard, { ToggleOptionGrid } from './shared/ToggleOptionCard';
+import ConsumablesAndBuffsControls from './shared/ConsumablesAndBuffsControls';
 import SetupSection from './shared/SetupSection';
 import WowIcon from './shared/WowIcon';
 import { summarizeConsumables, summarizeFight } from '../lib/setup-summary';
-import Switch, { SwitchTrack } from './shared/Switch';
+import { SwitchTrack } from './shared/Switch';
 
 const EXPERT_TABS = [
   {
@@ -185,7 +180,7 @@ export function CharacterInfoBar({
               type="button"
               onClick={onToggleChange}
               aria-expanded={changing}
-              className="border-border bg-surface-2 ml-1 rounded-lg border px-3 py-1.5 text-xs font-semibold text-zinc-100 transition-colors hover:border-zinc-500"
+              className="btn-sm ml-1"
             >
               {changing ? 'Done' : 'Change character'}
             </button>
@@ -340,7 +335,6 @@ export function DungeonInfoBar({
 }
 
 export function FightSetupOptions() {
-  const [isOpen, setIsOpen] = useState(false);
   const {
     scenarios,
     simcInput,
@@ -352,7 +346,6 @@ export function FightSetupOptions() {
     fightLength,
     setFightLength,
   } = useSimContext();
-  const fightStyleRules = getFightStyleParamRules(fightStyle);
   const hasDungeonRouteInput = useMemo(() => {
     const footerInfo = parseCharacterInfo(simcFooter || '');
     if (footerInfo?.kind === 'dungeon') return true;
@@ -370,8 +363,6 @@ export function FightSetupOptions() {
     }
     if (fightStyle === 'DungeonRoute') setFightStyle('Patchwerk');
   }, [hasDungeonRouteInput, fightStyle, setFightStyle]);
-  const showFightLength = fightStyleRules.usesFightLength;
-  const showTargetCount = fightStyleRules.usesTargetCount;
 
   return (
     <SetupSection
@@ -382,8 +373,6 @@ export function FightSetupOptions() {
         targetCount,
         scenarios: scenarios.length,
       })}
-      open={isOpen}
-      onToggle={() => setIsOpen((value) => !value)}
       dataTour="fight-setup"
       actions={
         <button
@@ -402,73 +391,17 @@ export function FightSetupOptions() {
         </button>
       }
     >
-      <div className="space-y-4">
-      <div
-        className={`grid gap-4 ${
-          showFightLength && showTargetCount
-            ? 'md:grid-cols-3'
-            : showFightLength || showTargetCount
-              ? 'md:grid-cols-2'
-              : ''
-        }`}
-      >
-        <div className="space-y-2">
-          <label className="label-text">Fight style</label>
-            <FightStyleSelector
-              value={fightStyle}
-              onChange={setFightStyle}
-              allowedValues={allowedFightStyles}
-            />
-        </div>
-
-        {showFightLength && (
-          <div className="space-y-2">
-            <label className="label-text">Fight length</label>
-            <div className="flex items-center gap-3">
-              <input
-                type="range"
-                min={30}
-                max={600}
-                step={30}
-                value={fightLength}
-                onChange={(e) => setFightLength(Number(e.target.value))}
-                className="flex-1 accent-gold"
-              />
-              <span className="w-16 text-right text-sm tabular-nums text-white">
-                {Math.floor(fightLength / 60)}:{String(fightLength % 60).padStart(2, '0')}
-              </span>
-            </div>
-          </div>
-        )}
-
-        {showTargetCount && (
-          <div className="space-y-2">
-            <label className="label-text">Number of bosses</label>
-            <div className="flex items-center gap-3">
-              <input
-                type="range"
-                min={1}
-                max={10}
-                value={targetCount}
-                onChange={(e) => setTargetCount(Number(e.target.value))}
-                className="flex-1 accent-gold"
-              />
-              <span className="w-6 text-right text-sm tabular-nums text-white">
-                {targetCount}
-              </span>
-            </div>
-          </div>
-        )}
-
-        {!showFightLength && !showTargetCount && (
-          <div className="text-sm text-zinc-300">
-            This fight style uses built-in timing and target scripting.
-          </div>
-        )}
-      </div>
-
-      <ScenarioBuilder />
-      </div>
+      <ScenarioBuilder>
+        <FightControls
+          fightStyle={fightStyle}
+          onFightStyleChange={setFightStyle}
+          fightLength={fightLength}
+          onFightLengthChange={setFightLength}
+          targetCount={targetCount}
+          onTargetCountChange={setTargetCount}
+          allowedStyles={allowedFightStyles}
+        />
+      </ScenarioBuilder>
     </SetupSection>
   );
 }
@@ -583,7 +516,6 @@ export function ConsumablesAndRaidBuffsOptions() {
       return false;
     }
   });
-  const [isOpen, setIsOpen] = useState(false);
   const [matrixFlasks, setMatrixFlasks] = useState<string[]>(() => readStoredTokens('whylowdps_matrix_flasks'));
   const [matrixFoods, setMatrixFoods] = useState<string[]>(() => readStoredTokens('whylowdps_matrix_foods'));
   const [matrixPotions, setMatrixPotions] = useState<string[]>(() => readStoredTokens('whylowdps_matrix_potions'));
@@ -780,10 +712,8 @@ export function ConsumablesAndRaidBuffsOptions() {
 
   return (
     <SetupSection
-      title="Consumables and raid buffs"
+      title="Consumables and buffs"
       summary={summary}
-      open={isOpen}
-      onToggle={() => setIsOpen((value) => !value)}
       dataTour="consumables-raid-buffs"
       actions={
           <button
@@ -828,131 +758,47 @@ export function ConsumablesAndRaidBuffsOptions() {
           </button>
       }
     >
-          <div className="space-y-5 pt-1">
-            <div className="space-y-3 rounded-lg border border-border/70 bg-surface-2/70 p-3.5">
-              <p className="text-base font-medium text-zinc-100">Consumables</p>
-              {multiSelectAllowed && (
-                <ToggleOptionCard
-                  checked={multiConsumableMode}
-                  onToggle={() => {
-                    setMultiConsumableMode((v) => !v);
-                  }}
-                  title="Multi-select"
-                  description="Enable selecting several options and tiers per category."
-                />
-              )}
-              <div className="grid gap-3 lg:grid-cols-2">
-                <ConsumablePicker
-                  title="Flask"
-                  label="Active Flask"
-                  mode={multiConsumableMode ? 'multi' : 'single'}
-                  singleValue={consumableFlask}
-                  onSingleChange={setConsumableFlask}
-                  multiValues={matrixFlasks}
-                  onMultiChange={setMatrixFlasks}
-                  options={flasks}
-                  disabled={lockSingleConsumableOptions}
-                />
-
-                <ConsumablePicker
-                  title="Potion"
-                  label="Active Potion"
-                  mode={multiConsumableMode ? 'multi' : 'single'}
-                  singleValue={consumablePotion}
-                  onSingleChange={setConsumablePotion}
-                  multiValues={matrixPotions}
-                  onMultiChange={setMatrixPotions}
-                  options={potions}
-                  disabled={lockSingleConsumableOptions}
-                />
-
-                <ConsumablePicker
-                  title="Augmentation Rune"
-                  label="Active Augmentation Rune"
-                  mode={multiConsumableMode ? 'multi' : 'single'}
-                  singleValue={consumableAugmentation}
-                  onSingleChange={setConsumableAugmentation}
-                  multiValues={matrixAugments}
-                  onMultiChange={setMatrixAugments}
-                  options={augments}
-                  disabled={lockSingleConsumableOptions}
-                />
-
-                <ConsumablePicker
-                  title="Temporary Enchant"
-                  label="Main Hand Temporary Enchant"
-                  mode={multiConsumableMode ? 'multi' : 'single'}
-                  singleValue={consumableTemporaryEnchant}
-                  onSingleChange={setConsumableTemporaryEnchant}
-                  multiValues={matrixTempEnchants}
-                  onMultiChange={setMatrixTempEnchants}
-                  options={tempEnchants}
-                  disabled={lockSingleConsumableOptions}
-                />
-
-                <ConsumablePicker
-                  title="Food"
-                  label="Active Food Buff"
-                  mode={multiConsumableMode ? 'multi' : 'single'}
-                  singleValue={consumableFood}
-                  onSingleChange={setConsumableFood}
-                  multiValues={matrixFoods}
-                  onMultiChange={setMatrixFoods}
-                  options={foods}
-                  disabled={lockSingleConsumableOptions}
-                />
-              </div>
-            </div>
-
-            <div className="space-y-3 rounded-lg border border-border/70 bg-surface-2/70 p-3.5">
-              <div>
-                <p className="text-base font-medium text-zinc-100">Raid buffs</p>
-                <p className="text-sm text-zinc-300">
-                  Control default raid buffs for normal sims.
-                </p>
-              </div>
-              <RaidBuffGrid
-                entries={RAID_BUFF_MATRIX_OPTIONS.map((buff) => {
-                  const binding = raidBuffBindings[buff.key] || {
-                    checked: false,
-                    setChecked: () => {
-                    },
-                  };
-                  return {
-                    id: buff.key,
-                    label: buff.label,
-                    sourceLabel: buffSource[buff.key] || 'manual',
-                    disabled: buffSource[buff.key] === 'override',
-                    spellId: buff.spellId || 0,
-                    icon: buff.icon,
-                    checked: binding.checked,
-                    onChange: (checked: boolean) => setBuffManual(buff.key, checked),
-                  };
-                })}
-                onSelectAll={() => {
-                  Object.entries(raidBuffBindings).forEach(([key, b]) => {
-                    b.setChecked(true);
-                    setBuffSource((prev) => ({ ...prev, [key]: 'manual' }));
-                  });
-                }}
-                onClear={() => {
-                  Object.entries(raidBuffBindings).forEach(([key, b]) => {
-                    b.setChecked(false);
-                    setBuffSource((prev) => ({ ...prev, [key]: 'manual' }));
-                  });
-                }}
-              />
-              <p className="text-2xs text-zinc-300">
-                If your character provides one of these buffs, SimC may still include it.
-              </p>
-            </div>
-          </div>
+      <ConsumablesAndBuffsControls
+        mode={multiConsumableMode ? 'multi' : 'single'}
+        options={{ flask: flasks, potion: potions, augmentation: augments, temporaryEnchant: tempEnchants, food: foods }}
+        fields={{
+          flask: { value: consumableFlask, onChange: setConsumableFlask, multiValues: matrixFlasks, onMultiChange: setMatrixFlasks },
+          potion: { value: consumablePotion, onChange: setConsumablePotion, multiValues: matrixPotions, onMultiChange: setMatrixPotions },
+          augmentation: { value: consumableAugmentation, onChange: setConsumableAugmentation, multiValues: matrixAugments, onMultiChange: setMatrixAugments },
+          temporaryEnchant: { value: consumableTemporaryEnchant, onChange: setConsumableTemporaryEnchant, multiValues: matrixTempEnchants, onMultiChange: setMatrixTempEnchants },
+          food: { value: consumableFood, onChange: setConsumableFood, multiValues: matrixFoods, onMultiChange: setMatrixFoods },
+        }}
+        beforeConsumables={
+          multiSelectAllowed && (
+            <ToggleOptionGrid>
+            <ToggleOptionCard
+              checked={multiConsumableMode}
+              onToggle={() => setMultiConsumableMode((v) => !v)}
+              title="Multi-select"
+              description="Compare several consumables in one run."
+            />
+            </ToggleOptionGrid>
+          )
+        }
+        buffState={(key) => {
+          const fromExport = buffSource[key] === 'override';
+          return {
+            checked: raidBuffBindings[key]?.checked ?? false,
+            disabled: fromExport,
+            sourceLabel: fromExport ? 'From your export' : undefined,
+            sourceDescription: 'Your SimC export sets this buff, so change it there.',
+          };
+        }}
+        onBuffChange={setBuffManual}
+        onAllBuffsChange={(checked) =>
+          Object.keys(raidBuffBindings).forEach((key) => setBuffManual(key, checked))
+        }
+      />
     </SetupSection>
   );
 }
 
 export function AdvancedOptions() {
-  const [open, setOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<ExpertTabKey>('footer');
   const {
     customApl,
@@ -998,34 +844,12 @@ export function AdvancedOptions() {
   const activeTabInfo = EXPERT_TABS.find((t) => t.key === activeTab)!;
 
   return (
-    <div data-tour="advanced-options" className="card overflow-hidden">
-      <button
-        type="button"
-        onClick={() => setOpen((v) => !v)}
-        data-tour="advanced-options-toggle"
-        className="flex w-full items-center justify-between gap-3 px-5 py-3.5 text-left"
-      >
-        <div className="flex items-center gap-2.5">
-          <SlidersHorizontal className="h-4 w-4 text-zinc-400" strokeWidth={1.5} />
-          <span className="section-title">Advanced options</span>
-          {!open && !isDefault && (
-            <span className="rounded-md bg-gold/10 px-1.5 py-0.5 text-2xs font-medium text-gold">
-              Modified
-            </span>
-          )}
-        </div>
-        <ChevronDown
-          className={`h-3.5 w-3.5 text-zinc-400 transition-transform duration-200 ${open ? 'rotate-180' : ''}`}
-          strokeWidth={2}
-        />
-      </button>
-      {open && (
-        <div
-          data-tour="advanced-options-content"
-          className="animate-fade-in space-y-5 border-t border-border px-5 pb-5"
-        >
-          <div className="pt-4" />
-
+    <SetupSection
+      title="Advanced options"
+      summary={isDefault ? 'Default' : 'Modified'}
+      dataTour="advanced-options"
+    >
+        <div className="space-y-5">
           {/* Custom APL */}
           <div className="space-y-2">
             <label className="label-text">Custom APL / SimC Options</label>
@@ -1041,19 +865,14 @@ export function AdvancedOptions() {
             </p>
           </div>
 
-          <div className="flex items-center justify-between rounded-lg border border-border/70 bg-surface-2/70 px-3.5 py-2.5">
-            <div>
-              <p className="text-base font-medium text-zinc-100">Timeline &amp; APL Analyzer</p>
-              <p className="text-sm text-zinc-300">
-                Include action sequence, cooldown timing, and buff uptime data in sim results.
-              </p>
-            </div>
-            <Switch
+          <ToggleOptionGrid>
+            <ToggleOptionCard
               checked={includeTimeline}
-              onClick={() => setIncludeTimeline(!includeTimeline)}
-              aria-label="Timeline and APL Analyzer"
+              onToggle={() => setIncludeTimeline(!includeTimeline)}
+              title="Timeline & APL Analyzer"
+              description="Include action sequence, cooldown timing, and buff uptime data in sim results."
             />
-          </div>
+          </ToggleOptionGrid>
 
           {/* Expert Mode */}
           <ExpertToggle
@@ -1065,8 +884,7 @@ export function AdvancedOptions() {
             activeTabInfo={activeTabInfo}
           />
         </div>
-      )}
-    </div>
+    </SetupSection>
   );
 }
 

@@ -2,13 +2,12 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import ErrorAlert from '../../components/ErrorAlert';
-import ComboSummary from '../../components/ComboSummary';
-import StickyPageHeader from '../../components/StickyPageHeader';
+import ChoiceChips from '../../components/shared/ChoiceChips';
 import SimulationLaunchButton from '../../components/SimulationLaunchButton';
 import SimReturnNotice from '../../components/shared/SimReturnNotice';
 import { useSimContext } from '../../components/SimContext';
 import { API_URL } from '../../lib/api';
-import { getIconUrl, getWowheadData, getWowheadUrl, useItemInfo } from '../../lib/useItemInfo';
+import { getIconUrl, getWowheadData, useItemInfo } from '../../lib/useItemInfo';
 import { useSimSubmit } from '../../lib/useSimSubmit';
 import { useGameContext } from '../../lib/useGameContext';
 import { useWowheadTooltips } from '../../lib/useWowheadTooltips';
@@ -16,7 +15,15 @@ import { consumeSimAgainState, consumeSimReturnNotice, type SimReturnNotice as S
 import { RolePool, specToRole } from '../../lib/spec-role';
 
 type TrinketSimMode = 'matrix' | 'lock_trinket1' | 'lock_trinket2';
-type TrinketRolePool = 'auto' | 'dps' | 'tank' | 'healer';
+/** 'spec' is what your own spec can use, 'any' is every trinket. */
+const USABLE_BY = [
+  ['spec', 'My spec'],
+  ['dps', 'DPS'],
+  ['tank', 'Tanks'],
+  ['healer', 'Healers'],
+  ['any', 'Anyone'],
+] as const;
+type UsableBy = (typeof USABLE_BY)[number][0];
 type SourceKey = string;
 
 type ParsedTrinket = {
@@ -66,8 +73,7 @@ interface UpgradeTrinketsSimAgainState {
   includeRaid?: boolean;
   includeDungeon?: boolean;
   simMode?: TrinketSimMode;
-  rolePool?: TrinketRolePool;
-  ignoreSpecRestrictions?: boolean;
+  usableBy?: UsableBy;
   includeLegacyTrinkets?: boolean;
 }
 
@@ -189,10 +195,11 @@ function classSupportsRole(classId: number, role: RolePool): boolean {
   }
 }
 
-function selectedRoleSet(rolePool: TrinketRolePool, activeSpecId: number): Set<RolePool> {
-  if (rolePool === 'dps') return new Set([RolePool.Dps]);
-  if (rolePool === 'tank') return new Set([RolePool.Tank]);
-  if (rolePool === 'healer') return new Set([RolePool.Healer]);
+function selectedRoleSet(usableBy: UsableBy, activeSpecId: number): Set<RolePool> {
+  if (usableBy === 'dps') return new Set([RolePool.Dps]);
+  if (usableBy === 'tank') return new Set([RolePool.Tank]);
+  if (usableBy === 'healer') return new Set([RolePool.Healer]);
+  if (usableBy === 'any') return new Set([RolePool.Dps, RolePool.Tank, RolePool.Healer]);
   return new Set([specToRole(activeSpecId || 0)]);
 }
 
@@ -309,8 +316,8 @@ export default function UpgradeTrinketsPage() {
   const [includePvp, setIncludePvp] = useState(false);
   const [includeCrafted, setIncludeCrafted] = useState(false);
   const [simMode, setSimMode] = useState<TrinketSimMode>('matrix');
-  const [rolePool, setRolePool] = useState<TrinketRolePool>('auto');
-  const [ignoreSpecRestrictions, setIgnoreSpecRestrictions] = useState(false);
+  const [usableBy, setUsableBy] = useState<UsableBy>('spec');
+  const ignoreSpecRestrictions = usableBy !== 'spec';
   const [includeLegacyTrinkets, setIncludeLegacyTrinkets] = useState(false);
   const [sourceTypes, setSourceTypes] = useState<SourceKey[]>(DEFAULT_SOURCE_TYPES);
   const [dropsBySource, setDropsBySource] = useState<Record<SourceKey, DropItem[]>>({});
@@ -337,17 +344,8 @@ export default function UpgradeTrinketsPage() {
     ) {
       setSimMode(restored.simMode);
     }
-    if (
-      restored.rolePool === 'auto' ||
-      restored.rolePool === 'dps' ||
-      restored.rolePool === 'tank' ||
-      restored.rolePool === 'healer'
-    ) {
-      setRolePool(restored.rolePool);
-    }
-    if (typeof restored.ignoreSpecRestrictions === 'boolean') {
-      setIgnoreSpecRestrictions(restored.ignoreSpecRestrictions);
-    }
+    const restoredUsableBy = USABLE_BY.find(([key]) => key === restored.usableBy);
+    if (restoredUsableBy) setUsableBy(restoredUsableBy[0]);
     if (typeof restored.includeLegacyTrinkets === 'boolean') {
       setIncludeLegacyTrinkets(restored.includeLegacyTrinkets);
     }
@@ -491,8 +489,8 @@ export default function UpgradeTrinketsPage() {
     return tokens.size > 0 ? [...tokens].join(',') : 'all';
   }, [selectedSources]);
   const selectedRoles = useMemo(
-    () => selectedRoleSet(rolePool, activeSpecId),
-    [rolePool, activeSpecId],
+    () => selectedRoleSet(usableBy, activeSpecId),
+    [usableBy, activeSpecId],
   );
 
   const filteredPool = useMemo(() => {
@@ -503,7 +501,7 @@ export default function UpgradeTrinketsPage() {
         if (source === 'dungeon' && item.mplus_rotation === false) continue;
         if (!includeLegacyTrinkets && item.current_season === false) continue;
         if (!itemSpecsMatchActiveSpec(item.specs, activeSpecId, ignoreSpecRestrictions, specToClassId)) continue;
-        if (!ignoreSpecRestrictions && !itemSpecsMatchRole(item.specs, selectedRoles)) continue;
+        if (!itemSpecsMatchRole(item.specs, selectedRoles)) continue;
         if (!byItem.has(item.item_id)) byItem.set(item.item_id, item);
       }
     }
@@ -696,7 +694,9 @@ export default function UpgradeTrinketsPage() {
       heatmap_trinket_sources: sourceScope || 'all',
       heatmap_lock_trinket_slot:
         simMode === 'lock_trinket1' ? 'trinket1' : simMode === 'lock_trinket2' ? 'trinket2' : '',
-      heatmap_role_pools: rolePool,
+      // 'auto' would limit the sim to your spec's role.
+      heatmap_role_pools:
+        usableBy === 'spec' ? 'auto' : usableBy === 'any' ? 'all' : usableBy,
       heatmap_ignore_spec_restrictions: ignoreSpecRestrictions,
       heatmap_include_legacy_trinkets: includeLegacyTrinkets,
     }),
@@ -705,7 +705,7 @@ export default function UpgradeTrinketsPage() {
       targetIlevel,
       sourceScope,
       simMode,
-      rolePool,
+      usableBy,
       ignoreSpecRestrictions,
       includeLegacyTrinkets,
     ]
@@ -741,8 +741,7 @@ export default function UpgradeTrinketsPage() {
         includeRaid,
         includeDungeon,
         simMode,
-        rolePool,
-        ignoreSpecRestrictions,
+        usableBy,
         includeLegacyTrinkets,
       }),
     },
@@ -765,25 +764,12 @@ export default function UpgradeTrinketsPage() {
             })()}`
           : undefined;
       return (
-        <span className="inline-flex min-w-0 items-center gap-2 text-zinc-300">
+        <span className="inline-flex min-w-0 items-center gap-2">
           <span
             className="h-5 w-5 shrink-0 rounded border border-white/10 bg-cover bg-center"
             style={{ backgroundImage: `url(${icon})` }}
           />
-          {t.itemId > 0 ? (
-            <a
-              href={getWowheadUrl(t.itemId)}
-              target="_blank"
-              rel="noreferrer"
-              data-wowhead={wowheadData}
-              className="truncate hover:underline"
-              onClick={(e) => e.stopPropagation()}
-            >
-              {itemName}
-            </a>
-          ) : (
-            <span className="truncate">{fallback}</span>
-          )}
+          <span data-wowhead={wowheadData}>Keep {itemName}</span>
         </span>
       );
     },
@@ -819,42 +805,16 @@ export default function UpgradeTrinketsPage() {
 
       <ErrorAlert message={error} />
 
-      <StickyPageHeader
-        left={
-          <span className="text-2xs font-semibold text-zinc-300">
-            Expected Run Size
-          </span>
-        }
-        right={
-          <ComboSummary
-            comboCount={poolLoading ? 0 : expectedStats.combos}
-            size="md"
-            glowWhenActive
-            activeBy="items"
-            itemCount={poolLoading ? 0 : expectedStats.trinketCount}
-            breakdown={
-              poolLoading
-                ? null
-                : `${expectedStats.trinketCount.toLocaleString()} trinkets in pool`
-            }
-          />
-        }
-      />
-
-      <div
-        data-tour="trinket-settings"
-        className="space-y-4 rounded-xl border border-zinc-700/70 bg-zinc-900/50 p-5 text-sm text-zinc-300"
-      >
-        <p>Choose the trinket pool and ilvl target for the heatmap simulation.</p>
-
-        <div className="grid gap-3 md:grid-cols-2">
-          <label className="block space-y-1.5 text-sm text-zinc-300">
-            <span className="block">Tier</span>
+      <div data-tour="trinket-settings" className="card divide-border divide-y px-5 py-1">
+        <div className="grid gap-x-4 gap-y-2 py-3 sm:grid-cols-[8rem_minmax(0,1fr)]">
+          <span className="text-sm text-zinc-300 sm:pt-2.5">Item level</span>
+          <div className="flex flex-wrap gap-2">
             <select
+              aria-label="Tier"
               value={selectedTier}
               onChange={(e) => setSelectedTier(e.target.value)}
               disabled={tierOptions.length === 0}
-              className="input-field w-full"
+              className="input-field !w-auto min-w-40"
             >
               {tierOptions.length > 0 ? (
                 tierOptions.map((tier) => (
@@ -866,14 +826,11 @@ export default function UpgradeTrinketsPage() {
                 <option value="all">All Available</option>
               )}
             </select>
-          </label>
-
-          <label className="block space-y-1.5 text-sm text-zinc-300">
-            <span className="block">Target Trinket iLvl</span>
             <select
+              aria-label="Target item level"
               value={targetIlevel}
               onChange={(e) => setTargetIlevel(Number(e.target.value) || targetIlevel)}
-              className="input-field w-full"
+              className="input-field !w-auto min-w-52"
             >
               {(targetIlevelOptions.length > 0
                 ? targetIlevelOptions
@@ -884,128 +841,62 @@ export default function UpgradeTrinketsPage() {
                 </option>
               ))}
             </select>
-          </label>
-        </div>
-
-        <span className="block text-2xs text-zinc-400">
-          Tier and ilvl options are derived from current drop-pool data and upgrade tracks.
-        </span>
-
-        <div className="space-y-1.5 text-sm text-zinc-300">
-          <span className="block">Simulation Mode</span>
-          <div className="grid gap-2 sm:grid-cols-3">
-            <label className="flex min-h-12 items-center justify-between gap-2 rounded-md border border-zinc-700 bg-zinc-900/70 px-3 py-2.5">
-              <span className="min-w-0">
-                <span className="block text-zinc-100">Full Matrix</span>
-                <span className="block text-2xs text-zinc-400">No trinket is fixed</span>
-              </span>
-              <input
-                type="radio"
-                name="trinket-sim-mode"
-                checked={simMode === 'matrix'}
-                onChange={() => setSimMode('matrix')}
-              />
-            </label>
-            <label className="flex min-h-12 items-center justify-between gap-2 rounded-md border border-zinc-700 bg-zinc-900/70 px-3 py-2.5">
-              <span className="min-w-0">
-                <span className="block text-2xs text-zinc-400">Fixed: Trinket 1</span>
-                {lockLabel(equippedTrinket1, 'Lock Trinket 1')}
-              </span>
-              <input
-                type="radio"
-                name="trinket-sim-mode"
-                checked={simMode === 'lock_trinket1'}
-                onChange={() => setSimMode('lock_trinket1')}
-              />
-            </label>
-            <label className="flex min-h-12 items-center justify-between gap-2 rounded-md border border-zinc-700 bg-zinc-900/70 px-3 py-2.5">
-              <span className="min-w-0">
-                <span className="block text-2xs text-zinc-400">Fixed: Trinket 2</span>
-                {lockLabel(equippedTrinket2, 'Lock Trinket 2')}
-              </span>
-              <input
-                type="radio"
-                name="trinket-sim-mode"
-                checked={simMode === 'lock_trinket2'}
-                onChange={() => setSimMode('lock_trinket2')}
-              />
-            </label>
           </div>
         </div>
-
-        <div className="space-y-1.5 text-sm text-zinc-300">
-          <span className="block">Trinket Source Pool</span>
-          <div className="grid gap-2 sm:grid-cols-3 lg:grid-cols-5">
-            {[
-              ['Raid', includeRaid, setIncludeRaid],
-              ['Dungeon', includeDungeon, setIncludeDungeon],
-              ['Crafted', includeCrafted, setIncludeCrafted],
-              ['Delves', includeDelves, setIncludeDelves],
-              ['PvP', includePvp, setIncludePvp],
-            ].map(([label, value, setter]) => (
-              <label
-                key={label as string}
-                className="flex min-h-12 items-center justify-between rounded-md border border-zinc-700 bg-zinc-900/70 px-3 py-2.5"
-              >
-                <span className="text-zinc-100">{label as string}</span>
-                <input
-                  type="checkbox"
-                  checked={Boolean(value)}
-                  onChange={(e) => (setter as (v: boolean) => void)(e.target.checked)}
-                />
-              </label>
-            ))}
-          </div>
-        </div>
-
-        <div className="space-y-1.5 text-sm text-zinc-300">
-          <span className="block">Role Pool</span>
-          <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
-            {[
-              ['auto', 'Auto (Current Spec)'],
-              ['dps', 'All DPS Trinkets'],
-              ['tank', 'All Tank Trinkets'],
-              ['healer', 'All Healer Trinkets'],
-            ].map(([value, label]) => (
-              <label
-                key={value}
-                className="flex min-h-12 items-center justify-between rounded-md border border-zinc-700 bg-zinc-900/70 px-3 py-2.5"
-              >
-                <span className="text-zinc-100">{label}</span>
-                <input
-                  type="radio"
-                  name="trinket-role-pool"
-                  checked={rolePool === (value as TrinketRolePool)}
-                  onChange={() => setRolePool(value as TrinketRolePool)}
-                />
-              </label>
-            ))}
-          </div>
-        </div>
-
-        <label className="flex min-h-12 items-center justify-between rounded-md border border-zinc-700 bg-zinc-900/70 px-3 py-2.5">
-          <span className="min-w-0">
-            <span className="block text-zinc-100">Include Old-Season / Turbulent Trinkets</span>
-            <span className="block text-2xs text-zinc-400">
-              Off by default: use only trinkets from the current season raid and dungeon rotation.
-            </span>
-          </span>
-          <input
-            type="checkbox"
-            checked={includeLegacyTrinkets}
-            onChange={(e) => setIncludeLegacyTrinkets(e.target.checked)}
-          />
-        </label>
-
-        <label className="flex min-h-12 items-center justify-between rounded-md border border-zinc-700 bg-zinc-900/70 px-3 py-2.5">
-          <span className="text-zinc-100">Sim All Trinkets Regardless of Spec Drop</span>
-          <input
-            type="checkbox"
-            checked={ignoreSpecRestrictions}
-            onChange={(e) => setIgnoreSpecRestrictions(e.target.checked)}
-          />
-        </label>
+        <ChoiceChips
+          label="Compare"
+          type="radio"
+          choices={[
+            { key: 'matrix' as const, label: 'Every pair' },
+            { key: 'lock_trinket1' as const, label: lockLabel(equippedTrinket1, 'trinket 1') },
+            { key: 'lock_trinket2' as const, label: lockLabel(equippedTrinket2, 'trinket 2') },
+          ].map((mode) => ({
+            ...mode,
+            checked: simMode === mode.key,
+            onChange: () => setSimMode(mode.key),
+          }))}
+        />
+        <ChoiceChips
+          label="Sources"
+          type="checkbox"
+          choices={[
+            { key: 'raid', label: 'Raid', checked: includeRaid, onChange: setIncludeRaid },
+            { key: 'dungeon', label: 'Dungeon', checked: includeDungeon, onChange: setIncludeDungeon },
+            { key: 'crafted', label: 'Crafted', checked: includeCrafted, onChange: setIncludeCrafted },
+            { key: 'delves', label: 'Delves', checked: includeDelves, onChange: setIncludeDelves },
+            { key: 'pvp', label: 'PvP', checked: includePvp, onChange: setIncludePvp },
+          ]}
+        />
+        <ChoiceChips
+          label="Seasons"
+          type="checkbox"
+          choices={[
+            {
+              key: 'legacy',
+              label: 'Include past seasons',
+              checked: includeLegacyTrinkets,
+              onChange: setIncludeLegacyTrinkets,
+            },
+          ]}
+        />
+        <ChoiceChips
+          label="Usable by"
+          type="radio"
+          choices={USABLE_BY.map(([key, label]) => ({
+            key,
+            label,
+            checked: usableBy === key,
+            onChange: () => setUsableBy(key),
+          }))}
+        />
       </div>
+
+      <p className="!mb-2 text-sm text-zinc-300" role="status">
+        <span className="font-semibold text-white tabular-nums">
+          {(poolLoading ? 0 : expectedStats.combos).toLocaleString()} combos
+        </span>{' '}
+        from {(poolLoading ? 0 : expectedStats.trinketCount).toLocaleString()} trinkets
+      </p>
 
       <SimulationLaunchButton
         onSubmit={handleSubmit}

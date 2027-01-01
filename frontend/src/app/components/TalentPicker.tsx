@@ -2,21 +2,22 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { Check, LayoutGrid } from 'lucide-react';
+import { Check } from 'lucide-react';
 import { useSimContext } from './SimContext';
 import type { TalentLoadoutParsed } from '../lib/types';
 import { classColorForSpec, parseTalentLoadouts, SPEC_ID_TO_NAME, specDisplayName } from '../lib/types';
 import { decodeHeader } from '../lib/talentDecode';
 import { encodeTalentString } from '../lib/talentEncode';
 import { useTalentTree } from '../lib/useTalentTree';
+import SetupSection from './shared/SetupSection';
 import TalentTree from './TalentTree';
 
-type ViewMode = 'collapsed' | 'view' | 'edit';
+type ViewMode = 'view' | 'edit';
 
 export default function TalentPicker() {
   const { simcInput, selectedTalent, setSelectedTalent, talentBuilds, setTalentBuilds } =
     useSimContext();
-  const [viewMode, setViewMode] = useState<ViewMode>('collapsed');
+  const [viewMode, setViewMode] = useState<ViewMode>('view');
   const [compareMode, setCompareMode] = useState(false);
   const [showImport, setShowImport] = useState(false);
   const [importValue, setImportValue] = useState('');
@@ -194,14 +195,18 @@ export default function TalentPicker() {
   if (allLoadouts.length === 0) return null;
 
   return (
-    <div data-tour="talent-setup" className="card overflow-hidden">
+    <SetupSection
+      title="Talents"
+      summary={
+        compareMode && talentBuilds.length > 1
+          ? `Comparing ${talentBuilds.length} builds`
+          : `${allLoadouts[selectedLoadoutIdx]?.name ?? 'Current build'}${allLoadouts[selectedLoadoutIdx]?.isActive ? ' (equipped)' : ''}`
+      }
+      dataTour="talent-setup"
+    >
       {/* Header bar */}
-      <div className="flex items-center justify-between px-4 py-3">
+      <div className="flex flex-wrap items-center gap-3 pb-3">
         <div className="flex items-center gap-3">
-          <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-gold/[0.08]">
-            <LayoutGrid className="h-3.5 w-3.5 text-gold/60" strokeWidth={1.5} />
-          </div>
-          <span className="text-xs font-medium text-zinc-300">Talents</span>
           {allLoadouts.length >= 2 && (
             <select
               value={selectedLoadoutIdx}
@@ -211,6 +216,7 @@ export default function TalentPicker() {
                 setSelectedTalent(allLoadouts[idx].talentString);
                 if (viewMode === 'edit') setViewMode('view');
               }}
+              aria-label="Talent build"
               className="field-sm !w-auto"
             >
               {allLoadouts.map((l, i) => (
@@ -231,8 +237,6 @@ export default function TalentPicker() {
               Playground
             </Link>
           )}
-          {viewMode !== 'collapsed' && (
-            <>
               <button
                 onClick={() => setCompareMode((v) => !v)}
                 className={`rounded-lg px-2.5 py-1 text-xs transition-all ${
@@ -271,22 +275,11 @@ export default function TalentPicker() {
                   {viewMode === 'edit' ? 'Done' : 'Edit'}
                 </button>
               )}
-            </>
-          )}
-          <button
-            onClick={() => {
-              setViewMode((v) => (v === 'collapsed' ? 'view' : 'collapsed'));
-              setShowImport(false);
-            }}
-            className="btn-sm"
-          >
-            {viewMode !== 'collapsed' ? 'Hide' : 'Show'}
-          </button>
         </div>
       </div>
 
       {/* Import bar */}
-      {showImport && viewMode !== 'collapsed' && (
+      {showImport && (
         <div className="border-t border-border/50 px-4 py-3">
           <div className="flex gap-2">
             <input
@@ -313,7 +306,7 @@ export default function TalentPicker() {
       )}
 
       {/* Compare mode — talent tree card grid */}
-      {compareMode && viewMode !== 'collapsed' && (
+      {compareMode && (
         <div className="border-t border-border/50 px-4 py-3">
           <div className="mb-3 flex items-center justify-between">
             <p className="text-2xs font-medium text-muted">
@@ -389,7 +382,7 @@ export default function TalentPicker() {
       )}
 
       {/* Tree content */}
-      {viewMode !== 'collapsed' && !compareMode && (
+      {!compareMode && (
         <div className="border-t border-border/50 p-4">
           {viewMode === 'view' && currentTalent && <TalentTree talentString={currentTalent} bare />}
           {viewMode === 'edit' && specId && (
@@ -403,6 +396,6 @@ export default function TalentPicker() {
           )}
         </div>
       )}
-    </div>
+    </SetupSection>
   );
 }

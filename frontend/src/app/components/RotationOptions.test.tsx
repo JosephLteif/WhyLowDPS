@@ -30,6 +30,7 @@ describe('RotationOptions', () => {
   it('warns that custom action lines are ignored', () => {
     context.rotation = 'one_button';
     render(<RotationOptions />);
+    fireEvent.click(screen.getByRole('button', { name: 'Edit rotation' }));
     expect(screen.getByText(/Expect lower DPS/)).toHaveTextContent(
       'Custom actions= lines are ignored while this is on.'
     );

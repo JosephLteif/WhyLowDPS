@@ -12,6 +12,7 @@ use crate::simc_runner::{
     get_profileset_results, merge_eliminated_profilesets, precision_of, remote_sim_args,
     stage_keep_count, Precision, MIN_STAGED_COMBOS, STAGES, STAGE_RANGES,
 };
+use futures_util::future::join_all;
 use once_cell::sync::Lazy;
 use regex::Regex;
 use serde_json::Value;
@@ -471,11 +472,12 @@ impl<T: Transport, O: Observer> Run<'_, T, O> {
         let first_stage = ![STAGES[1].name, STAGES[2].name].contains(&stage);
         let can_find_again = self.spec.pc.is_none() || first_stage;
         loop {
-            for index in 0..batches.len() {
-                if self.observer.is_cancelled() {
-                    return Err(failed("Job cancelled"));
-                }
-                let batch = &mut batches[index];
+            if self.observer.is_cancelled() {
+                return Err(failed("Job cancelled"));
+            }
+            // A request takes up to a second, so they all go out at the same time.
+            let mut requests = Vec::new();
+            for (index, batch) in batches.iter_mut().enumerate() {
                 if batch.waits() {
                     // Modal takes over what failed on the PC.
                     let pc = (self.spec.pc).filter(|_| batch.for_pc && batch.attempt == 0);
@@ -487,10 +489,8 @@ impl<T: Transport, O: Observer> Run<'_, T, O> {
                     }
                     batch.place = Some(Place::Modal);
                 }
-                let Some(place) = batch.place.filter(|_| batch.finished.is_none()) else {
-                    continue;
-                };
-                if place == Place::Modal && batch.call_id.is_none() {
+                let on_modal = batch.place == Some(Place::Modal) && batch.finished.is_none();
+                if on_modal && batch.call_id.is_none() {
                     let names = batch.names.iter().cloned().collect();
                     let batch_input = filter_simc_input(input, &names);
                     // With the PC a second try can keep and divide the candidates differently,
@@ -515,17 +515,48 @@ impl<T: Transport, O: Observer> Run<'_, T, O> {
                     if candidates(&request.input).len() != batch.names.len() {
                         return Err(failed("This sim cannot be split for Modal"));
                     }
-                    let answer = self.transport.submit(&request).await;
-                    batch.started = Instant::now();
-                    batch.call_id = self.online(answer)?;
-                    continue;
+                    requests.push((index, request));
                 }
-                let status = match &batch.call_id {
-                    Some(call_id) => {
-                        let answer = self.transport.poll(call_id).await;
-                        self.online(answer)?
+            }
+            let sent = requests
+                .iter()
+                .map(|(_, request)| self.transport.submit(request));
+            let answers = join_all(sent).await;
+            let mut refused = None;
+            for ((index, _), answer) in requests.iter().zip(answers) {
+                // After an error the others still need their id, or nothing could cancel them.
+                match self.online(answer) {
+                    Ok(call_id) => {
+                        batches[*index].started = Instant::now();
+                        batches[*index].call_id = call_id;
                     }
-                    None => (self.spec.pc)
+                    Err(error) => refused = refused.or(Some(error)),
+                }
+            }
+            if let Some(error) = refused {
+                return Err(error);
+            }
+
+            let polls = batches.iter().map(|batch| async {
+                match batch
+                    .call_id
+                    .as_deref()
+                    .filter(|_| batch.finished.is_none())
+                {
+                    Some(call_id) => Some(self.transport.poll(call_id).await),
+                    None => None,
+                }
+            });
+            let answers = join_all(polls).await;
+            for (index, answer) in answers.into_iter().enumerate() {
+                let batch = &mut batches[index];
+                let Some(place) = batch.place.filter(|_| batch.finished.is_none()) else {
+                    continue;
+                };
+                let status = match (place, answer) {
+                    (Place::Modal, Some(answer)) => self.online(answer)?,
+                    (Place::Modal, None) => None,
+                    (Place::Pc, _) => (self.spec.pc)
                         .and_then(|pc| pc.poll())
                         .map(|output| BatchStatus::Done(Box::new(output))),
                 };
@@ -712,17 +743,22 @@ impl<T: Transport, O: Observer> Run<'_, T, O> {
             .filter(|batch| batch.finished.is_none())
             .filter_map(|batch| Some((batch.call_id.as_deref()?, batch.started)));
         let mut seconds = Vec::new();
+        let mut cancels = Vec::new();
+        let (transport, poll_every) = (self.transport, self.spec.poll_every);
         for (call_id, started) in running {
             seconds.push(started.elapsed().as_secs_f64().min(f64::from(timeout)));
-            for _ in 0..3 {
-                match self.transport.cancel(call_id).await {
-                    Err(TransportError::Temporary(_)) => {
-                        tokio::time::sleep(self.spec.poll_every).await;
+            cancels.push(async move {
+                for _ in 0..3 {
+                    match transport.cancel(call_id).await {
+                        Err(TransportError::Temporary(_)) => {
+                            tokio::time::sleep(poll_every).await;
+                        }
+                        _ => break,
                     }
-                    _ => break,
                 }
-            }
+            });
         }
+        join_all(cancels).await;
         seconds.sort_by(|a, b| b.total_cmp(a));
         seconds.truncate(self.spec.speed.workers() as usize);
         self.spent.usd += self

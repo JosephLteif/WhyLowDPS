@@ -117,7 +117,7 @@ Checked on 2027-01-01 with SimC `75d9aed`, 10,000 iterations.
 | First 150 of the 234 candidates | 139 s (132 s) | $0.134, forecast $0.15 on Modal alone | Same top 8 order as the saved local run. Finalists within 0.20%, 1.11 standard errors (RMS). |
 
 - Each job ran once. The 150 candidates have not run on Modal alone, so the saving there is a forecast.
-- These runs used batches of equal size. Since then the PC gets a share that fits its speed, so its time forecast is never longer than Modal's alone. The new split only ran with the stand-in: 47 Crest Upgrades setups at both speeds, same setups, 0.46 and 0.53 standard errors (RMS).
+- These runs used batches of equal size. Since then the PC gets a share that fits its speed, so its time forecast is never longer than Modal's alone.
 - The gain depends on the PC. Forecasts for 234 candidates, where a thread is as fast as a Modal core unless noted:
 
 | PC | Both, Standard | Both, Fast |
@@ -133,7 +133,19 @@ Checked on 2027-01-01 with SimC `75d9aed`, 10,000 iterations.
 
 **With SimC from the volume**, the 36 raid drops took 56 s on both and cost $0.035. Same top 6 order, finalists within 0.10%.
 
-Still open on Modal itself: Fast, and the new split.
+**With the share that fits the PC**, all 234 candidates, 14 threads on the PC, one run each on 2027-01-01:
+
+| Speed | Time (forecast) | Cost as the app counts it (forecast) | Result |
+| --- | ---: | ---: | --- |
+| Standard | 199 s (183 s) | $0.175 ($0.177) | Same top 5 set, with first and second swapped, and same top 10 set as the saved local run. Finalists within 0.17%, 1.02 standard errors (RMS). |
+| Fast | Stopped after 110 s (71 s) | $0.44 ($0.35), with an estimate for the batches it stopped | No result. It was stopped by the test's own limit, in High with 31 of 35 candidates done. |
+
+- Modal billed $0.546 for the hour with both runs. The app counted $0.617.
+- Fast was slow because the app sent its requests one after the other. Starting 16 batches took about 10 s in each of the first two stages, and asking for the results of all took about 4 s.
+- Requests now go out at the same time. With a pretend Modal that answers as slowly, a three-stage Fast run took 34 s instead of 48 s. Neither run simulated anything.
+- That saves about 15 s, so the Fast forecast is probably still too low.
+
+Still open on Modal itself: a complete Fast run, and both speeds with requests at the same time.
 
 ## Benchmark
 

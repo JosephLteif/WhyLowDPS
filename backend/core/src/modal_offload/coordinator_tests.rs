@@ -222,6 +222,94 @@ async fn every_candidate_comes_back_once_and_the_best_survive() {
         .any(|entry| entry.2 == "100/100 profilesets · Low"));
 }
 
+/// Takes a while to answer, and counts how many requests wait at the same time.
+struct SlowModal {
+    modal: FakeModal,
+    /// Waiting now, and the most so far.
+    waiting: Mutex<BTreeMap<&'static str, (usize, usize)>>,
+    /// The first batch is refused.
+    refuses: bool,
+}
+
+impl SlowModal {
+    fn new(refuses: bool) -> Self {
+        let (modal, waiting) = (FakeModal::good(), Mutex::default());
+        Self {
+            modal,
+            waiting,
+            refuses,
+        }
+    }
+
+    async fn answer(&self, request: &'static str) {
+        {
+            let mut waiting = self.waiting.lock().unwrap();
+            let (now, most) = waiting.entry(request).or_default();
+            *now += 1;
+            *most = (*most).max(*now);
+        }
+        tokio::time::sleep(Duration::from_millis(20)).await;
+        self.waiting.lock().unwrap().get_mut(request).unwrap().0 -= 1;
+    }
+}
+
+impl Transport for SlowModal {
+    async fn submit(&self, batch: &BatchRequest) -> std::result::Result<String, TransportError> {
+        self.answer("submit").await;
+        if self.refuses && batch.key.ends_with("/0/0") {
+            return Err(TransportError::Permanent("refused".into()));
+        }
+        self.modal.submit(batch).await
+    }
+    async fn poll(&self, call_id: &str) -> std::result::Result<BatchStatus, TransportError> {
+        self.answer("poll").await;
+        self.modal.poll(call_id).await
+    }
+    async fn cancel(&self, call_id: &str) -> std::result::Result<(), TransportError> {
+        self.answer("cancel").await;
+        self.modal.cancel(call_id).await
+    }
+}
+
+async fn run_slow(modal: &SlowModal) -> Result<Value> {
+    let (options, input) = (json!({ "iterations": 10000 }), input(100));
+    let spec = RunSpec {
+        run_id: "job",
+        continued: 0,
+        input: &input,
+        options: &options,
+        revision: "abc",
+        speed: Speed::Fast,
+        poll_every: Duration::from_millis(1),
+        pc: None,
+    };
+    run_stages(modal, &spec, &Log::default()).await.0
+}
+
+#[tokio::test]
+async fn modal_gets_the_requests_of_a_stage_at_the_same_time() {
+    let modal = SlowModal::new(false);
+    run_slow(&modal).await.unwrap();
+    let first_stage = (modal.modal.submitted.lock().unwrap().iter())
+        .filter(|batch| batch.key.contains("/Low/"))
+        .count();
+    let waiting = modal.waiting.lock().unwrap();
+    assert!(first_stage > 8);
+    assert_eq!(waiting["submit"].1, first_stage);
+    assert_eq!(waiting["poll"].1, first_stage);
+}
+
+#[tokio::test]
+async fn a_refused_batch_cancels_those_sent_with_it() {
+    let modal = SlowModal::new(true);
+    let error = run_slow(&modal).await.unwrap_err();
+    assert!(error.to_string().contains("refused"));
+    let submitted = modal.modal.submitted.lock().unwrap().len();
+    assert!(submitted > 8);
+    assert_eq!(modal.modal.cancelled.lock().unwrap().len(), submitted);
+    assert_eq!(modal.waiting.lock().unwrap()["cancel"].1, submitted);
+}
+
 #[tokio::test]
 async fn a_few_candidates_run_in_one_stage() {
     let (modal, log) = (FakeModal::good(), Log::default());

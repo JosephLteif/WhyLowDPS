@@ -5,6 +5,7 @@ pub mod client;
 pub mod connection;
 pub mod coordinator;
 pub mod run;
+pub mod setup;
 pub mod simc_versions;
 pub mod this_pc;
 

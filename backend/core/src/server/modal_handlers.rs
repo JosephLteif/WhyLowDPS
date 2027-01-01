@@ -4,7 +4,7 @@
 use crate::modal_offload::budget::{reserve_for, Speed};
 use crate::modal_offload::client::ModalClient;
 use crate::modal_offload::coordinator::{forecast, forecast_both, local_seconds, Forecast};
-use crate::modal_offload::{connection, run, simc_versions};
+use crate::modal_offload::{connection, run, setup, simc_versions};
 use crate::storage::JobStorage;
 use actix_web::{web, HttpRequest, HttpResponse};
 use serde::Deserialize;
@@ -54,6 +54,7 @@ fn status_json(store: &Arc<dyn JobStorage>, simc: &Path) -> Value {
     let mut status = json!(connection::overview());
     status["available"] = json!(true);
     status["path"] = json!(connection::file());
+    status["setup"] = json!(setup::progress());
     status["spent_usd"] = json!(run::spent_this_month(store.as_ref()));
     status["simc"] =
         json!(connection::settings().map(|settings| simc_versions::sync(store, &settings, simc)));
@@ -94,6 +95,35 @@ pub async fn connect(
     let mut status = status_json(store.get_ref(), simc_path.get_ref());
     status["opened"] = json!(opened);
     HttpResponse::Ok().json(status)
+}
+
+/// Puts the worker into the user's account. They sign in on Modal's website, which opens.
+pub async fn start_setup(
+    req: HttpRequest,
+    _body: web::Json<Value>,
+    store: web::Data<Arc<dyn JobStorage>>,
+    simc_path: web::Data<PathBuf>,
+) -> HttpResponse {
+    if !is_this_pc(&req) {
+        return refused();
+    }
+    if let Err(detail) = setup::start(store.get_ref().clone()) {
+        return HttpResponse::BadRequest().json(json!({ "detail": detail }));
+    }
+    HttpResponse::Ok().json(status_json(store.get_ref(), simc_path.get_ref()))
+}
+
+pub async fn cancel_setup(
+    req: HttpRequest,
+    _body: web::Json<Value>,
+    store: web::Data<Arc<dyn JobStorage>>,
+    simc_path: web::Data<PathBuf>,
+) -> HttpResponse {
+    if !is_this_pc(&req) {
+        return refused();
+    }
+    setup::cancel();
+    HttpResponse::Ok().json(status_json(store.get_ref(), simc_path.get_ref()))
 }
 
 #[derive(Deserialize)]
@@ -281,7 +311,12 @@ mod tests {
         let limit = web::Json(Limit {
             monthly_cap_usd: 99.0,
         });
-        let answer = set_limit(lan(), limit, web::Data::new(store), simc()).await;
+        let answer = set_limit(lan(), limit, web::Data::new(store.clone()), simc()).await;
+        assert_eq!(answer.status(), StatusCode::FORBIDDEN);
+        let (body, data) = (|| web::Json(json!({})), || web::Data::new(store.clone()));
+        let answer = start_setup(lan(), body(), data(), simc()).await;
+        assert_eq!(answer.status(), StatusCode::FORBIDDEN);
+        let answer = cancel_setup(lan(), body(), data(), simc()).await;
         assert_eq!(answer.status(), StatusCode::FORBIDDEN);
     }
 }

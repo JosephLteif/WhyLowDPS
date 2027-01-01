@@ -3,6 +3,9 @@
 import { useCallback, useEffect, useState } from 'react';
 import { limitResetDate, SIMC_CHECK_MS, type ModalSimc } from '../../lib/modal-estimate';
 import { API_URL, fetchJson } from '../../lib/api';
+import { ModalCosts, ModalSetupSteps, type ModalSetupProgress } from './ModalSetup';
+
+const SETUP_CHECK_MS = 1000;
 
 type ModalStatus =
   | { available: false }
@@ -15,6 +18,8 @@ type ModalStatus =
       spent_usd: number;
       /** Null until an account is connected. */
       simc: ModalSimc | null;
+      /** The guided setup that runs, or the last one. */
+      setup?: ModalSetupProgress | null;
       opened?: boolean;
     };
 
@@ -25,6 +30,9 @@ const post = <T,>(path: string, body: object = {}) =>
 
 const errorText = (error: unknown, fallback: string) =>
   error instanceof Error && error.message ? error.message : fallback;
+
+const SECONDARY_BUTTON =
+  'rounded-lg border border-white/10 bg-white/5 px-5 py-2.5 text-sm font-semibold text-zinc-100 transition-colors hover:bg-white/10 disabled:opacity-50';
 
 const MESSAGE_COLOR = {
   success: 'text-emerald-300',
@@ -167,7 +175,7 @@ function SimcVersion({ simc }: { simc: ModalSimc }) {
 
 export default function ModalSettingsSection() {
   const [status, setStatus] = useState<ModalStatus | null>(null);
-  const [busy, setBusy] = useState<'connect' | 'test' | null>(null);
+  const [busy, setBusy] = useState<'setup' | 'file' | 'test' | null>(null);
   const [message, setMessage] = useState<Message>(null);
 
   const refresh = useCallback(async () => {
@@ -196,8 +204,28 @@ export default function ModalSettingsSection() {
     return () => clearInterval(timer);
   }, [updating, refresh]);
 
-  const connect = async () => {
-    setBusy('connect');
+  const setup = (status?.available && status.setup) || null;
+  const settingUp = setup?.state === 'running';
+  useEffect(() => {
+    if (!settingUp) return;
+    const timer = setInterval(() => void refresh(), SETUP_CHECK_MS);
+    return () => clearInterval(timer);
+  }, [settingUp, refresh]);
+
+  const runSetup = async (path: 'setup' | 'setup/cancel') => {
+    setBusy('setup');
+    setMessage(null);
+    try {
+      setStatus(await post<ModalStatus>(path));
+    } catch (error) {
+      setMessage({ type: 'error', text: errorText(error, 'Could not start the setup.') });
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const openFile = async () => {
+    setBusy('file');
     setMessage(null);
     try {
       const next = await post<ModalStatus>('connect');
@@ -238,6 +266,7 @@ export default function ModalSettingsSection() {
   }
 
   const filledIn = status?.problems.length === 0;
+  const failed = setup?.state === 'failed';
   return (
     <section className="border-border/70 bg-surface space-y-4 rounded-lg border px-4 py-4">
       <div>
@@ -248,67 +277,136 @@ export default function ModalSettingsSection() {
         </p>
       </div>
 
-      {!filledIn && (
-        <ol className="max-w-2xl list-decimal space-y-1 pl-4 text-xs text-zinc-300">
-          <li>
-            Create a token on Modal&apos;s{' '}
-            <a
-              href="https://modal.com/settings/proxy-auth-tokens"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="text-gold underline"
-            >
-              Proxy tokens page
-            </a>
-            .
-          </li>
-          <li>
-            Press the button below. WhyLowDps creates a private file on this PC and opens it. Paste
-            the token and your worker&apos;s address there, and save.
-          </li>
-          <li>Come back here and test the connection.</li>
-        </ol>
+      {status && (!filledIn || settingUp || failed) && (
+        <>
+          <p role="status" className="text-sm text-zinc-100">
+            {settingUp
+              ? 'Connecting your Modal account. You can leave this page, it continues.'
+              : failed
+                ? 'Connecting stopped. Nothing on this PC changed.'
+                : 'What happens when you connect:'}
+          </p>
+          <ModalSetupSteps setup={settingUp || failed ? setup : null} path={status.path} />
+          <ModalCosts cap={status.monthly_cap_usd} />
+        </>
       )}
-
-      {status && (
-        <div className="space-y-1 text-xs text-zinc-400">
-          {status.file_exists && status.path && (
-            <p>
-              File: <span className="font-mono text-zinc-300">{status.path}</span>
-            </p>
-          )}
-          {status.file_exists &&
-            status.problems.map((problem) => (
-              <p key={problem} className="text-amber-200">
-                {problem}
-              </p>
-            ))}
-        </div>
+      {setup?.state === 'done' && filledIn && (
+        <p role="status" className="max-w-2xl text-xs text-emerald-300">
+          Your Modal account is connected. The temporary tools were deleted, and WhyLowDps gave up
+          its access to the rest of your account.
+        </p>
       )}
 
       <div className="flex flex-wrap items-center gap-3">
-        <button
-          type="button"
-          onClick={() => void connect()}
-          disabled={!status || busy !== null}
-          className="bg-gold/10 text-gold hover:bg-gold/20 rounded-lg px-5 py-2.5 text-sm font-semibold transition-colors disabled:opacity-50"
-        >
-          {status?.file_exists ? 'Open connection file' : 'Connect Modal'}
-        </button>
-        <button
-          type="button"
-          onClick={() => void test()}
-          disabled={!filledIn || busy !== null}
-          className="rounded-lg border border-white/10 bg-white/5 px-5 py-2.5 text-sm font-semibold text-zinc-100 transition-colors hover:bg-white/10 disabled:opacity-50"
-        >
-          {busy === 'test' ? 'Testing...' : 'Test connection'}
-        </button>
+        {settingUp ? (
+          <button
+            type="button"
+            onClick={() => void runSetup('setup/cancel')}
+            disabled={busy !== null}
+            className={SECONDARY_BUTTON}
+          >
+            Cancel
+          </button>
+        ) : (
+          <>
+            {(!filledIn || failed) && (
+              <button
+                type="button"
+                onClick={() => void runSetup('setup')}
+                disabled={!status || busy !== null}
+                className="bg-gold/10 text-gold hover:bg-gold/20 rounded-lg px-5 py-2.5 text-sm font-semibold transition-colors disabled:opacity-50"
+              >
+                {failed ? 'Try again' : 'Connect Modal'}
+              </button>
+            )}
+            {failed && (
+              <button
+                type="button"
+                onClick={() => void runSetup('setup/cancel')}
+                disabled={busy !== null}
+                className={SECONDARY_BUTTON}
+              >
+                Close
+              </button>
+            )}
+            {filledIn && !failed && (
+              <button
+                type="button"
+                onClick={() => void test()}
+                disabled={busy !== null}
+                className={SECONDARY_BUTTON}
+              >
+                {busy === 'test' ? 'Testing...' : 'Test connection'}
+              </button>
+            )}
+          </>
+        )}
         <MessageText message={message} />
       </div>
 
-      {status?.available && status.simc && <SimcVersion simc={status.simc} />}
+      {status && status.available && status.simc && !settingUp && (
+        <SimcVersion simc={status.simc} />
+      )}
       {filledIn && status?.available && (
         <MonthlyLimit spent={status.spent_usd} cap={status.monthly_cap_usd} onSaved={setStatus} />
+      )}
+
+      {status && !settingUp && (
+        <details className="max-w-2xl text-xs text-zinc-300">
+          <summary className="cursor-pointer text-zinc-400 hover:text-zinc-200">
+            {filledIn ? 'Change the connection' : 'Set it up by hand instead'}
+          </summary>
+          <div className="mt-3 space-y-3">
+            {filledIn && !failed && (
+              <div className="space-y-2">
+                <p>
+                  Set up again to update WhyLowDps on Modal, or to use another Modal account. You
+                  sign in on Modal&apos;s website once more.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => void runSetup('setup')}
+                  disabled={busy !== null}
+                  className="btn-sm"
+                >
+                  Set up again
+                </button>
+              </div>
+            )}
+            <p>
+              The address of your worker and its key are in a private file on this PC. To fill it in
+              yourself, deploy the worker with Python and create a token on Modal&apos;s{' '}
+              <a
+                href="https://modal.com/settings/proxy-auth-tokens"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-gold underline"
+              >
+                Proxy tokens page
+              </a>
+              .
+            </p>
+            {status.file_exists && status.path && (
+              <p>
+                File: <span className="font-mono break-all">{status.path}</span>
+              </p>
+            )}
+            {status.file_exists &&
+              status.problems.map((problem) => (
+                <p key={problem} className="text-amber-200">
+                  {problem}
+                </p>
+              ))}
+            <button
+              type="button"
+              onClick={() => void openFile()}
+              disabled={busy !== null}
+              className="btn-sm"
+            >
+              {status.file_exists ? 'Open connection file' : 'Create connection file'}
+            </button>
+          </div>
+        </details>
       )}
     </section>
   );

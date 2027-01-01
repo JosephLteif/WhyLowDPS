@@ -1565,6 +1565,14 @@ pub async fn start_with_storage_bind_options_and_simc_runtime(
                     web::post().to(modal_handlers::connect),
                 )
                 .route(
+                    "/api/modal/setup",
+                    web::post().to(modal_handlers::start_setup),
+                )
+                .route(
+                    "/api/modal/setup/cancel",
+                    web::post().to(modal_handlers::cancel_setup),
+                )
+                .route(
                     "/api/modal/limit",
                     web::post().to(modal_handlers::set_limit),
                 )

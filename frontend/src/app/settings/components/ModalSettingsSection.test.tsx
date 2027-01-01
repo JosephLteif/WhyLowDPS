@@ -28,19 +28,98 @@ describe('ModalSettingsSection', () => {
   });
   afterEach(cleanup);
 
-  it('creates the file on Connect, then shows what is still missing', async () => {
+  const notConnected = { file_exists: false, problems: ['The address is missing.'] };
+  const setup = (changes = {}) => ({
+    state: 'running',
+    step: 'tools',
+    detail: null,
+    sign_in_url: null,
+    sign_in_code: null,
+    error: null,
+    ...changes,
+  });
+
+  it('explains every step and the cost before connecting, then follows the setup', async () => {
+    answer({
+      '/api/modal': status(notConnected),
+      '/api/modal/setup': status({ ...notConnected, setup: setup({ detail: 'Getting Python' }) }),
+    });
+    render(<ModalSettingsSection />);
+    const connect = await screen.findByRole('button', { name: 'Connect Modal' });
+    expect(screen.getAllByRole('listitem')).toHaveLength(5);
+    expect(screen.getByText(/never sees your password or card/)).toBeInTheDocument();
+    expect(screen.getByText(/stops using Modal at \$30\.00 a month/)).toBeInTheDocument();
+
+    fireEvent.click(connect);
+    expect(await screen.findByText('Getting Python…')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Connect Modal' })).not.toBeInTheDocument();
+
+    answer({
+      '/api/modal': status({
+        ...notConnected,
+        setup: setup({
+          step: 'sign_in',
+          sign_in_url: 'https://modal.com/token-flow/x',
+          sign_in_code: 'AB-12',
+        }),
+      }),
+    });
+    const link = await screen.findByRole('link', { name: /sign-in page/ }, { timeout: 3000 });
+    expect(link).toHaveAttribute('href', 'https://modal.com/token-flow/x');
+    expect(screen.getByText('AB-12')).toBeInTheDocument();
+    expect(screen.getByText('Get the setup tools').textContent).toContain('(Done)');
+
+    answer({ '/api/modal': status({ setup: setup({ state: 'done', step: 'check' }) }) });
+    expect(
+      await screen.findByText(/account is connected/, undefined, { timeout: 3000 })
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('listitem')).not.toBeInTheDocument();
+  });
+
+  it('shows which step failed and why, and can try again', async () => {
+    answer({
+      '/api/modal': status({
+        ...notConnected,
+        setup: setup({ state: 'failed', step: 'worker', error: 'Modal needs a card.' }),
+      }),
+      '/api/modal/setup': status({ ...notConnected, setup: setup() }),
+      '/api/modal/setup/cancel': status(notConnected),
+    });
+    render(<ModalSettingsSection />);
+    expect(await screen.findByRole('alert')).toHaveTextContent('Modal needs a card.');
+    expect(screen.getByText('Add WhyLowDps to your Modal account').textContent).toContain(
+      '(Failed)'
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Cancel' }));
+    expect(await screen.findByRole('button', { name: 'Connect Modal' })).toBeInTheDocument();
+  });
+
+  it('lets a connected account close a failed setup', async () => {
+    answer({
+      '/api/modal': status({
+        setup: setup({ state: 'failed', step: 'sign_in', error: 'Nobody.' }),
+      }),
+      '/api/modal/setup/cancel': status(),
+    });
+    render(<ModalSettingsSection />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Close' }));
+    expect(await screen.findByRole('button', { name: 'Test connection' })).toBeEnabled();
+    expect(screen.queryByText('Nobody.')).not.toBeInTheDocument();
+  });
+
+  it('can still be set up by hand, and shows what is missing in the file', async () => {
     answer({
       '/api/modal': status({ file_exists: false, problems: ['The token ID is missing.'] }),
       '/api/modal/connect': status({ problems: ['The token ID is missing.'], opened: true }),
     });
     render(<ModalSettingsSection />);
-    const connect = await screen.findByRole('button', { name: 'Connect Modal' });
+    fireEvent.click(await screen.findByText('Set it up by hand instead'));
     expect(screen.queryByText('The token ID is missing.')).not.toBeInTheDocument();
-    await waitFor(() => expect(connect).toBeEnabled());
-    fireEvent.click(connect);
+    fireEvent.click(screen.getByText('Create connection file'));
     expect(await screen.findByText('The token ID is missing.')).toBeInTheDocument();
     expect(screen.getByText('/home/me/.whylowdps-modal.env')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Test connection' })).toBeDisabled();
+    expect(screen.queryByRole('button', { name: 'Test connection' })).not.toBeInTheDocument();
   });
 
   it('notices the saved file when the window gets focus again', async () => {

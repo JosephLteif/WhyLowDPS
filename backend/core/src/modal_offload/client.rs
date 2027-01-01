@@ -29,6 +29,9 @@ pub struct ModalClient {
 /// How Modal refuses work once the account reached the limit that the user set there.
 pub(crate) const ACCOUNT_LIMIT: &str = "Your Modal account reached its own limit.";
 
+pub(crate) const TOKEN_REFUSED: &str = "The token was refused. Check that it is complete, and \
+    that Modal allows it in the environment of your worker.";
+
 fn is_account_limit(answer: &str) -> bool {
     let answer = answer.to_lowercase();
     ["spend limit", "spending limit", "usage limit", "budget"]
@@ -88,11 +91,9 @@ impl ModalClient {
             return Err(TransportError::Permanent(ACCOUNT_LIMIT.into()));
         }
         Err(match status {
-            StatusCode::UNAUTHORIZED | StatusCode::FORBIDDEN => TransportError::Permanent(
-                "The token was refused. Check that it is complete, and that Modal allows it \
-                     in the environment of your worker."
-                    .into(),
-            ),
+            StatusCode::UNAUTHORIZED | StatusCode::FORBIDDEN => {
+                TransportError::Permanent(TOKEN_REFUSED.into())
+            }
             StatusCode::REQUEST_TIMEOUT | StatusCode::TOO_MANY_REQUESTS => {
                 TransportError::Temporary(format!("{status}: {detail}"))
             }
@@ -109,7 +110,7 @@ impl ModalClient {
         let answer = Self::send(self.request(Method::GET, &["version"])).await?;
         if answer["protocol"].as_u64() != Some(PROTOCOL) {
             return Err(TransportError::Permanent(
-                "The worker on Modal is from another WhyLowDps version. Deploy it again.".into(),
+                "The worker on Modal is from another WhyLowDps version. Set up Modal again in the settings.".into(),
             ));
         }
         serde_json::from_value(answer["simc_revisions"].clone())

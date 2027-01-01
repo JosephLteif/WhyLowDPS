@@ -13,8 +13,8 @@ const CAP: &str = "WHYLOWDPS_MODAL_MONTHLY_CAP_USD";
 
 const TEMPLATE: &str = "\
 # WhyLowDps: your Modal connection. Keep this file private.
-# Create a proxy token on Modal (Settings > Proxy tokens), paste both parts after the = signs,
-# and save this file.
+# Connect Modal in the settings of WhyLowDps fills it in. To do it by hand, create a proxy token
+# on Modal (Settings > Proxy tokens), paste both parts after the = signs, and save this file.
 
 # The address Modal shows after the WhyLowDps worker is deployed.
 WHYLOWDPS_MODAL_URL=
@@ -156,19 +156,29 @@ pub fn overview() -> Overview {
     }
 }
 
-/// Saves a new monthly limit. Everything else in the file stays as the user wrote it.
 pub fn save_monthly_cap(path: &Path, cap_usd: f64) -> std::io::Result<()> {
+    save(path, &[(CAP, &cap_usd.to_string())])
+}
+
+pub fn save_account(path: &Path, url: &str, key: &str, secret: &str) -> std::io::Result<()> {
+    save(path, &[(URL, url), (KEY, key), (SECRET, secret)])
+}
+
+/// Sets these values. Everything else in the file stays as the user wrote it.
+fn save(path: &Path, values: &[(&str, &str)]) -> std::io::Result<()> {
     create(path)?;
     let text = std::fs::read_to_string(path)?;
-    let line = format!("{CAP}={cap_usd}");
-    let is_cap = |line: &str| {
-        line.trim_start_matches('\u{feff}')
-            .split_once('=')
-            .is_some_and(|(key, _)| key.trim() == CAP)
-    };
-    let mut lines: Vec<&str> = text.lines().filter(|line| !is_cap(line)).collect();
-    let at = text.lines().position(is_cap).unwrap_or(lines.len());
-    lines.insert(at, &line);
+    let mut lines: Vec<String> = text.lines().map(str::to_string).collect();
+    for (key, value) in values {
+        let is_key = |line: &String| {
+            line.trim_start_matches('\u{feff}')
+                .split_once('=')
+                .is_some_and(|(name, _)| name.trim() == *key)
+        };
+        let at = lines.iter().position(is_key).unwrap_or(lines.len());
+        lines.retain(|line| !is_key(line));
+        lines.insert(at, format!("{key}={value}"));
+    }
     // Through a second file, so a full disk cannot cost the user their token.
     let temporary = path.with_extension("env.new");
     std::fs::copy(path, &temporary)?;
@@ -183,6 +193,14 @@ pub fn save_monthly_cap(path: &Path, cap_usd: f64) -> std::io::Result<()> {
 /// Whether the limit comes from the environment, where the app cannot change it.
 pub fn cap_is_fixed() -> bool {
     !from_environment().is_empty()
+}
+
+/// Whether the address and the token come from the environment, which wins over the file.
+pub fn account_is_fixed() -> bool {
+    let environment = from_environment();
+    [URL, KEY, SECRET]
+        .iter()
+        .any(|key| environment.contains_key(*key))
 }
 
 /// Creates the file for the user to fill in. Never touches one that is already there.
@@ -284,6 +302,24 @@ mod tests {
         save_monthly_cap(&path, 0.0).unwrap();
         let values = parse(&std::fs::read_to_string(&path).unwrap());
         assert_eq!((monthly_cap(&values), problems(&values).len()), (0.0, 3));
+    }
+
+    #[test]
+    fn saving_an_account_keeps_the_limit_and_the_notes() {
+        let folder = tempfile::tempdir().unwrap();
+        let path = folder.path().join("modal.env");
+        std::fs::write(&path, format!("{FILLED}{CAP}=7\r\n")).unwrap();
+        save_account(&path, "https://b.modal.run", "wk-3", "ws-4").unwrap();
+        let text = std::fs::read_to_string(&path).unwrap();
+        let settings = read(&parse(&text)).unwrap();
+        assert_eq!(settings.url, "https://b.modal.run");
+        assert_eq!((&*settings.key, &*settings.secret), ("wk-3", "ws-4"));
+        assert_eq!(settings.monthly_cap_usd, 7.0);
+        assert!(text.contains("# note") && !text.contains("wk-1"));
+
+        let path = folder.path().join("new.env");
+        save_account(&path, "https://b.modal.run", "wk-3", "ws-4").unwrap();
+        assert!(read(&parse(&std::fs::read_to_string(&path).unwrap())).is_some());
     }
 
     #[test]

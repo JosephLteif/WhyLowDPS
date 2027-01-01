@@ -958,7 +958,7 @@ pub async fn acquire_simulation_slot(
     }
 }
 
-fn resolve_threads(options: &Value) -> u32 {
+pub(crate) fn resolve_threads(options: &Value) -> u32 {
     let max = std::thread::available_parallelism()
         .map(|n| n.get() as u32)
         .unwrap_or(4);

@@ -53,7 +53,7 @@ pub(super) fn resolve_simc_for(options: &Value, simc_path: &Path) -> Result<Path
         return resolve_simc_binary_for_request(simc_path);
     }
     if modal_offload::connection::settings().is_none() {
-        return Err("Connect your Modal account before running sims there.".to_string());
+        return Err(modal_offload::run::NOT_CONNECTED.to_string());
     }
     Ok(simc_path.to_path_buf())
 }
@@ -715,7 +715,7 @@ pub(super) fn spawn_staged_sim(
             None if remote => {
                 simc_runner::cleanup_job_control(&job_id);
                 Err(crate::error::AppError::SimcError(
-                    "Connect your Modal account before running sims there.".to_string(),
+                    modal_offload::run::NOT_CONNECTED.to_string(),
                 ))
             }
             _ => {
@@ -788,6 +788,15 @@ pub(super) fn spawn_staged_sim(
                 let raw_str = serde_json::to_string(&output.json).ok();
                 store.set_result(&job_id, result_str, raw_str);
                 store.set_report_files(&job_id, output.html_report, output.text_output);
+                if let Some(job) = store.get(&job_id).filter(|_| !remote) {
+                    let seconds = job.stage_timings.iter().map(|stage| stage.elapsed).sum();
+                    modal_offload::run::learn_pc_rate(
+                        store.as_ref(),
+                        &options,
+                        combo_count,
+                        seconds,
+                    );
+                }
                 super::discord_webhook::spawn_sim_completion_notification(
                     store.clone(),
                     auth.clone(),

@@ -1,0 +1,126 @@
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import DropLaunchButton from './DropLaunchButton';
+import { formatSimTime, limitResetDate } from '../lib/modal-estimate';
+
+const mocks = vi.hoisted(() => ({ fetchJson: vi.fn() }));
+vi.mock('../lib/api', () => ({ API_URL: '', fetchJson: mocks.fetchJson }));
+
+const modal = (changes = {}) => ({
+  standard: { seconds: 240, usd: 0.23, fits: true },
+  fast: { seconds: 130, usd: 0.35, fits: true },
+  spent_usd: 0.5,
+  monthly_cap_usd: 30,
+  ...changes,
+});
+
+const estimateOf = (changes = {}) => ({
+  this_pc: true,
+  pc_seconds: 780,
+  modal: modal(),
+  ...changes,
+});
+
+const show = (estimate: unknown) => {
+  mocks.fetchJson.mockImplementation(async (url: string) => {
+    if (url === '/health') return { threads: 16 };
+    if (estimate instanceof Error) throw estimate;
+    return estimate;
+  });
+  const onSubmit = vi.fn();
+  render(
+    <DropLaunchButton
+      onSubmit={onSubmit}
+      disabled={false}
+      submitting={false}
+      setups={234}
+      runs={[{ max_time: 300 }]}
+      threads={0}
+    >
+      Find Upgrades
+    </DropLaunchButton>
+  );
+  return onSubmit;
+};
+
+const launch = () => fireEvent.click(screen.getByRole('button', { name: 'Find Upgrades' }));
+const openMenu = (name: RegExp) =>
+  screen.findByRole('button', { name }).then((button) => fireEvent.click(button));
+
+describe('DropLaunchButton', () => {
+  beforeEach(() => {
+    mocks.fetchJson.mockReset();
+  });
+  afterEach(cleanup);
+
+  it('runs on this PC unless the user picks Modal', async () => {
+    const onSubmit = show(estimateOf());
+    await openMenu(/Runs on This PC, 13 min/);
+    launch();
+    expect(onSubmit).toHaveBeenLastCalledWith({ threadsOverride: undefined });
+
+    await openMenu(/Runs on This PC/);
+    fireEvent.click(screen.getByRole('radio', { name: /Modal/ }));
+    expect(onSubmit).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole('button', { name: /Runs on Modal, 4 min, \$0\.23/ })).toBeVisible();
+    fireEvent.change(screen.getByLabelText('Speed'), { target: { value: 'fast' } });
+    launch();
+    expect(onSubmit).toHaveBeenLastCalledWith({
+      payload: { execution_mode: 'modal', modal_speed: 'fast' },
+    });
+  });
+
+  it('uses the chosen part of the processor, for the estimate too', async () => {
+    const onSubmit = show(estimateOf());
+    await openMenu(/Runs on This PC/);
+    fireEvent.change(await screen.findByLabelText('Processor use'), {
+      target: { value: 'Maximum' },
+    });
+    launch();
+    expect(onSubmit).toHaveBeenLastCalledWith({ threadsOverride: 14 });
+    await waitFor(() =>
+      expect(JSON.parse(mocks.fetchJson.mock.lastCall![1].body).runs[0].threads).toBe(14)
+    );
+  });
+
+  it.each([
+    [30, 'Limit reached'],
+    [29.9, 'Not enough left'],
+  ])('does not offer Modal when a sim no longer fits ($%d spent)', async (spent, label) => {
+    const none = { seconds: 240, usd: 0.23, fits: false };
+    show(estimateOf({ modal: modal({ standard: none, fast: none, spent_usd: spent }) }));
+    await openMenu(/Runs on This PC, 13 min/);
+    expect(screen.getByRole('radio', { name: new RegExp(`Modal ?${label}`) })).toBeDisabled();
+    expect(screen.getByText(/The limit starts over on/)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Change limit' })).toBeInTheDocument();
+  });
+
+  it('points to the settings before an account is connected, but not on other devices', async () => {
+    show(estimateOf({ modal: null }));
+    await openMenu(/Runs on This PC, 13 min/);
+    expect(screen.getByRole('link', { name: 'Connect Modal' })).toBeInTheDocument();
+    cleanup();
+    show(estimateOf({ modal: null, this_pc: false }));
+    await openMenu(/Runs on This PC, 13 min/);
+    expect(screen.queryByText(/Modal/)).not.toBeInTheDocument();
+  });
+
+  it('still starts sims when there is no estimate', async () => {
+    const onSubmit = show(new Error('offline'));
+    await openMenu(/Runs on This PC/);
+    launch();
+    expect(onSubmit).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('estimate texts', () => {
+  it('formats times and the day the limit starts over', () => {
+    expect([10, 780, 3600, 5400].map(formatSimTime)).toEqual([
+      '1 min',
+      '13 min',
+      '1 h',
+      '1 h 30 min',
+    ]);
+    expect(limitResetDate(new Date('2027-12-31T23:00:00Z'))).toBe('January 1');
+  });
+});

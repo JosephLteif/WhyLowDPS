@@ -74,6 +74,10 @@ pub(crate) fn worker_seconds(
     options: &Value,
     speed: Speed,
 ) -> f64 {
+    core_seconds(setups, precision, options) / f64::from(speed.cores())
+}
+
+pub(crate) fn core_seconds(setups: usize, precision: Precision, options: &Value) -> f64 {
     let number = |key: &str, default: f64| {
         options
             .get(key)
@@ -87,7 +91,6 @@ pub(crate) fn worker_seconds(
     let fight = number("max_time", 300.0) / 300.0;
     let targets = number("desired_targets", 1.0).sqrt();
     setups as f64 * iterations * CORE_SECONDS_PER_ITERATION * fight * targets
-        / f64::from(speed.cores())
 }
 
 /// When Modal stops a batch. This still holds when the app is closed.
@@ -113,7 +116,7 @@ pub fn runaway_limit(estimate_usd: f64) -> f64 {
 
 #[derive(Debug, Clone, PartialEq, thiserror::Error)]
 pub enum BudgetError {
-    #[error("This run may cost up to ${needed:.2}, but only ${left:.2} is left this month.")]
+    #[error("This sim may cost up to ${needed:.2}, but only ${left:.2} is left this month.")]
     DoesNotFit { needed: f64, left: f64 },
     #[error("The cost of this run could not be estimated.")]
     InvalidAmount,

@@ -218,7 +218,7 @@ impl SimOptions {
     /// checks who may spend the owner's money. The others do not.
     pub(super) fn to_droptimizer_json(&self) -> Value {
         let mut v = self.to_json_with_sim_type("droptimizer");
-        if self.execution_mode == "modal" {
+        if crate::modal_offload::run::is_mode(&self.execution_mode) {
             v["execution_mode"] = json!(self.execution_mode);
             v["modal_speed"] = json!(self.modal_speed);
         }

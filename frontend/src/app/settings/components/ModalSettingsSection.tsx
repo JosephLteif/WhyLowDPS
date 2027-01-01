@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import { limitResetDate } from '../../lib/modal-estimate';
 import { API_URL, fetchJson } from '../../lib/api';
 
 type ModalStatus =
@@ -17,8 +18,8 @@ type ModalStatus =
 
 type Message = { type: 'success' | 'error' | 'info'; text: string } | null;
 
-const post = <T,>(path: string) =>
-  fetchJson<T>(`${API_URL}/api/modal/${path}`, { method: 'POST', body: '{}' });
+const post = <T,>(path: string, body: object = {}) =>
+  fetchJson<T>(`${API_URL}/api/modal/${path}`, { method: 'POST', body: JSON.stringify(body) });
 
 const errorText = (error: unknown, fallback: string) =>
   error instanceof Error && error.message ? error.message : fallback;
@@ -28,6 +29,112 @@ const MESSAGE_COLOR = {
   error: 'text-red-300',
   info: 'text-zinc-300',
 };
+
+function MessageText({ message }: { message: Message }) {
+  if (!message) return null;
+  return (
+    <p
+      role={message.type === 'error' ? 'alert' : 'status'}
+      className={`text-xs ${MESSAGE_COLOR[message.type]}`}
+    >
+      {message.text}
+    </p>
+  );
+}
+
+function MonthlyLimit({
+  spent,
+  cap,
+  onSaved,
+}: {
+  spent: number;
+  cap: number;
+  onSaved: (status: ModalStatus) => void;
+}) {
+  // Null until the user types, so a change in the file still shows up.
+  const [draft, setDraft] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [message, setMessage] = useState<Message>(null);
+  const left = cap - spent;
+
+  const save = async () => {
+    const value = draft ?? String(cap);
+    const amount = Number(value);
+    if (!value.trim() || !(amount >= 0)) {
+      setMessage({ type: 'error', text: 'Enter an amount of 0 or more.' });
+      return;
+    }
+    setSaving(true);
+    try {
+      onSaved(await post<ModalStatus>('limit', { monthly_cap_usd: amount }));
+      setDraft(null);
+      setMessage({
+        type: 'success',
+        text: `Saved. WhyLowDps stops using Modal at $${amount.toFixed(2)} a month.`,
+      });
+    } catch (error) {
+      setMessage({ type: 'error', text: errorText(error, 'Could not save the limit.') });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div className="space-y-4">
+      <div className="max-w-xl">
+        <div className="flex flex-wrap items-baseline justify-between gap-x-4">
+          <p className="text-sm text-zinc-100 tabular-nums">
+            ${spent.toFixed(2)} of ${cap.toFixed(2)} used this month
+          </p>
+          <p className={`text-xs ${left > 0 ? 'text-zinc-300' : 'text-amber-200'}`}>
+            {left > 0
+              ? `$${left.toFixed(2)} left`
+              : `Limit reached. It starts over on ${limitResetDate()}.`}
+          </p>
+        </div>
+        <div className="bg-surface-3 mt-2 h-1.5 overflow-hidden rounded-full" aria-hidden>
+          <div
+            className="bg-gold h-full"
+            style={{ width: `${cap > 0 ? Math.min(100, (spent / cap) * 100) : 100}%` }}
+          />
+        </div>
+      </div>
+      <form
+        noValidate
+        onSubmit={(event) => {
+          event.preventDefault();
+          void save();
+        }}
+      >
+        <label htmlFor="modal-limit" className="label-text">
+          Monthly limit in dollars
+        </label>
+        <div className="flex flex-wrap items-center gap-2">
+          <input
+            id="modal-limit"
+            type="number"
+            min={0}
+            step={1}
+            value={draft ?? String(cap)}
+            onChange={(event) => {
+              setDraft(event.target.value);
+              setMessage(null);
+            }}
+            className="field-sm w-28"
+          />
+          <button type="submit" disabled={saving} className="btn-sm">
+            {saving ? 'Saving…' : 'Save limit'}
+          </button>
+          <MessageText message={message} />
+        </div>
+        <p className="mt-2 max-w-xl text-xs text-zinc-400">
+          Costs are estimates at Modal&apos;s list price. Modal charges your card for anything above
+          the free credits in your account.
+        </p>
+      </form>
+    </div>
+  );
+}
 
 export default function ModalSettingsSection() {
   const [status, setStatus] = useState<ModalStatus | null>(null);
@@ -105,25 +212,27 @@ export default function ModalSettingsSection() {
         </p>
       </div>
 
-      <ol className="max-w-2xl list-decimal space-y-1 pl-4 text-xs text-zinc-300">
-        <li>
-          Create a token on Modal&apos;s{' '}
-          <a
-            href="https://modal.com/settings/proxy-auth-tokens"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="text-gold underline"
-          >
-            Proxy tokens page
-          </a>
-          .
-        </li>
-        <li>
-          Press the button below. WhyLowDps creates a private file on this PC and opens it. Paste
-          the token and your worker&apos;s address there, and save.
-        </li>
-        <li>Come back here and test the connection.</li>
-      </ol>
+      {!filledIn && (
+        <ol className="max-w-2xl list-decimal space-y-1 pl-4 text-xs text-zinc-300">
+          <li>
+            Create a token on Modal&apos;s{' '}
+            <a
+              href="https://modal.com/settings/proxy-auth-tokens"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-gold underline"
+            >
+              Proxy tokens page
+            </a>
+            .
+          </li>
+          <li>
+            Press the button below. WhyLowDps creates a private file on this PC and opens it. Paste
+            the token and your worker&apos;s address there, and save.
+          </li>
+          <li>Come back here and test the connection.</li>
+        </ol>
+      )}
 
       {status && (
         <div className="space-y-1 text-xs text-zinc-400">
@@ -132,10 +241,6 @@ export default function ModalSettingsSection() {
               File: <span className="font-mono text-zinc-300">{status.path}</span>
             </p>
           )}
-          <p>
-            Used this month: about ${status.spent_usd.toFixed(2)} of $
-            {status.monthly_cap_usd.toFixed(2)}
-          </p>
           {status.file_exists &&
             status.problems.map((problem) => (
               <p key={problem} className="text-amber-200">
@@ -162,15 +267,12 @@ export default function ModalSettingsSection() {
         >
           {busy === 'test' ? 'Testing...' : 'Test connection'}
         </button>
-        {message && (
-          <p
-            role={message.type === 'error' ? 'alert' : 'status'}
-            className={`text-xs ${MESSAGE_COLOR[message.type]}`}
-          >
-            {message.text}
-          </p>
-        )}
+        <MessageText message={message} />
       </div>
+
+      {filledIn && status?.available && (
+        <MonthlyLimit spent={status.spent_usd} cap={status.monthly_cap_usd} onSaved={setStatus} />
+      )}
     </section>
   );
 }

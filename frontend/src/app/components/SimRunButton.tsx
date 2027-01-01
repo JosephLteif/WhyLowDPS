@@ -1,0 +1,157 @@
+'use client';
+
+import { useId, useRef, useState, type ReactNode } from 'react';
+import { ChevronDown } from 'lucide-react';
+import { useDismissOnOutside } from '../lib/useDismissOnOutside';
+import { registerBottomBar } from './shared/NotificationDock';
+
+export type SimTarget = 'pc' | 'modal' | 'both';
+
+export interface SimTargetOption {
+  value: SimTarget;
+  label: string;
+  /** Unknown until the estimate arrives. */
+  time?: string;
+  cost: string;
+  /** Why it cannot be used now. */
+  unavailable?: string;
+  /** Shown under the option while it is chosen. */
+  setting?: {
+    label: string;
+    value: string;
+    choices: { value: string; label: string }[];
+    onChange: (value: string) => void;
+  };
+}
+
+interface SimRunButtonProps {
+  children: ReactNode;
+  onSubmit: () => void;
+  disabled?: boolean;
+  submitting?: boolean;
+  dataTour?: string;
+  target: SimTarget;
+  options: SimTargetOption[];
+  onTargetChange: (target: SimTarget) => void;
+  /** One line at the end of the menu. */
+  note: ReactNode;
+}
+
+/** The launch button. Its right side says where the sim runs, and opens the menu to change it. */
+export default function SimRunButton(props: SimRunButtonProps) {
+  const { options, target } = props;
+  const [open, setOpen] = useState(false);
+  const rootRef = useRef<HTMLDivElement | null>(null);
+  const id = useId();
+  const off = props.disabled || props.submitting;
+  const chosen = options.find((option) => option.value === target) ?? options[0];
+  useDismissOnOutside(rootRef, open, () => setOpen(false));
+
+  return (
+    <div ref={rootRef} className="relative flex w-full">
+      <button
+        type="button"
+        onClick={() => {
+          setOpen(false);
+          props.onSubmit();
+        }}
+        disabled={off}
+        data-tour={props.dataTour}
+        className="btn-primary flex min-w-0 flex-1 items-center justify-center gap-2 rounded-r-none py-3 text-sm"
+      >
+        {props.children}
+      </button>
+      <button
+        type="button"
+        aria-label={`Runs on ${[chosen.label, chosen.time, target !== 'pc' && chosen.cost]
+          .filter(Boolean)
+          .join(', ')}. Change`}
+        aria-expanded={open}
+        aria-controls={id}
+        onClick={() => setOpen((current) => !current)}
+        disabled={off}
+        className="btn-primary flex shrink-0 items-center justify-center gap-2 rounded-l-none border-l-black/20 px-3 py-3 text-sm sm:px-4"
+      >
+        {!off && (
+          <span className="tabular-nums">
+            {chosen.label}
+            {chosen.time && <span className="hidden font-medium sm:inline">, {chosen.time}</span>}
+            {target !== 'pc' && <span className="font-medium">, {chosen.cost}</span>}
+          </span>
+        )}
+        <ChevronDown
+          className={`h-4 w-4 transition-transform duration-150 ${open ? 'rotate-180' : ''}`}
+          strokeWidth={2}
+        />
+      </button>
+
+      {open && !off && (
+        <div
+          id={id}
+          ref={registerBottomBar}
+          className="border-border bg-surface-2 absolute right-0 bottom-full z-50 mb-2 w-[min(22rem,calc(100vw-2rem))] rounded-xl border p-2 shadow-xl"
+        >
+          <fieldset>
+            <legend className="px-3 pt-1 pb-2 text-xs font-semibold text-zinc-400">Run on</legend>
+            {options.map((option) => {
+              const active = option.value === target;
+              const setting = option.setting;
+              return (
+                <div key={option.value} className={`rounded-lg ${active ? 'bg-surface-3' : ''}`}>
+                  <label
+                    className={`has-[:focus-visible]:ring-gold/60 flex min-h-11 items-center gap-3 rounded-lg px-3 text-sm has-[:focus-visible]:ring-2 ${
+                      option.unavailable
+                        ? 'cursor-not-allowed'
+                        : 'hover:bg-surface-3 cursor-pointer'
+                    }`}
+                  >
+                    <input
+                      type="radio"
+                      name={`${id}-target`}
+                      checked={active}
+                      disabled={Boolean(option.unavailable)}
+                      onChange={() => props.onTargetChange(option.value)}
+                      className="accent-gold"
+                    />
+                    <span
+                      className={`font-semibold ${option.unavailable ? 'text-zinc-400' : 'text-zinc-100'}`}
+                    >
+                      {option.label}
+                    </span>
+                    <span
+                      className={`ml-auto tabular-nums ${option.unavailable ? 'text-amber-200' : 'text-zinc-300'}`}
+                    >
+                      {option.unavailable ?? [option.time, option.cost].filter(Boolean).join(', ')}
+                    </span>
+                  </label>
+                  {active && setting && (
+                    <div className="flex items-center justify-between gap-3 px-3 pb-3 text-xs text-zinc-300">
+                      <label htmlFor={`${id}-setting`}>{setting.label}</label>
+                      <select
+                        id={`${id}-setting`}
+                        value={setting.value}
+                        onChange={(event) => setting.onChange(event.target.value)}
+                        className="field-sm w-auto"
+                      >
+                        {setting.choices.map((choice) => (
+                          <option key={choice.value} value={choice.value}>
+                            {choice.label}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </fieldset>
+          {props.note && (
+            <p className="border-border mt-2 border-t px-3 pt-2.5 pb-1 text-xs text-zinc-300">
+              {props.note}
+            </p>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}

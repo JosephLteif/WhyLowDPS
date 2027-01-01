@@ -156,6 +156,35 @@ pub fn overview() -> Overview {
     }
 }
 
+/// Saves a new monthly limit. Everything else in the file stays as the user wrote it.
+pub fn save_monthly_cap(path: &Path, cap_usd: f64) -> std::io::Result<()> {
+    create(path)?;
+    let text = std::fs::read_to_string(path)?;
+    let line = format!("{CAP}={cap_usd}");
+    let is_cap = |line: &str| {
+        line.trim_start_matches('\u{feff}')
+            .split_once('=')
+            .is_some_and(|(key, _)| key.trim() == CAP)
+    };
+    let mut lines: Vec<&str> = text.lines().filter(|line| !is_cap(line)).collect();
+    let at = text.lines().position(is_cap).unwrap_or(lines.len());
+    lines.insert(at, &line);
+    // Through a second file, so a full disk cannot cost the user their token.
+    let temporary = path.with_extension("env.new");
+    std::fs::copy(path, &temporary)?;
+    let saved = std::fs::write(&temporary, lines.join("\n") + "\n")
+        .and_then(|()| std::fs::rename(&temporary, path));
+    if saved.is_err() {
+        let _ = std::fs::remove_file(&temporary);
+    }
+    saved
+}
+
+/// Whether the limit comes from the environment, where the app cannot change it.
+pub fn cap_is_fixed() -> bool {
+    !from_environment().is_empty()
+}
+
 /// Creates the file for the user to fill in. Never touches one that is already there.
 pub fn create(path: &Path) -> std::io::Result<()> {
     let mut options = std::fs::OpenOptions::new();
@@ -234,6 +263,27 @@ mod tests {
         assert!(read(&combine(environment, parse(FILLED))).is_none());
         let only_cap = combine(parse(&format!("{CAP}=5")), parse(FILLED));
         assert_eq!(read(&only_cap).unwrap().monthly_cap_usd, 5.0);
+    }
+
+    #[test]
+    fn saving_a_limit_changes_nothing_else() {
+        let folder = tempfile::tempdir().unwrap();
+        let path = folder.path().join("modal.env");
+        std::fs::write(&path, format!("{CAP}=5\r\n{FILLED}{CAP} = 7\r\n")).unwrap();
+        save_monthly_cap(&path, 12.5).unwrap();
+        let text = std::fs::read_to_string(&path).unwrap();
+        let settings = read(&parse(&text)).unwrap();
+        assert_eq!(settings.monthly_cap_usd, 12.5);
+        assert_eq!((&*settings.key, &*settings.secret), ("wk-1", "ws-2"));
+        assert_eq!(text.matches(CAP).count(), 1);
+        assert!(text.contains("# note"));
+        assert_eq!(std::fs::read_dir(folder.path()).unwrap().count(), 1);
+
+        // Before the account is connected, too.
+        let path = folder.path().join("new.env");
+        save_monthly_cap(&path, 0.0).unwrap();
+        let values = parse(&std::fs::read_to_string(&path).unwrap());
+        assert_eq!((monthly_cap(&values), problems(&values).len()), (0.0, 3));
     }
 
     #[test]

@@ -52,11 +52,12 @@ pub(in crate::server) async fn create_droptimizer_sim(
     }
 
     let options = req.options.to_droptimizer_json();
-    if req.options.execution_mode == "modal" && !modal_handlers::is_this_pc(&http_req) {
+    let remote = crate::modal_offload::run::is_requested(&options);
+    if remote && !modal_handlers::is_this_pc(&http_req) {
         return HttpResponse::Forbidden().json(json!({ "detail": modal_handlers::ONLY_HERE }));
     }
     let simc_binary = resolve_simc_for(&options, simc_path.get_ref());
-    if let (Err(detail), "modal") = (&simc_binary, req.options.execution_mode.as_str()) {
+    if let (Err(detail), true) = (&simc_binary, remote) {
         return HttpResponse::BadRequest().json(json!({ "detail": detail }));
     }
 

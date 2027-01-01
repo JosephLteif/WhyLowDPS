@@ -1560,7 +1560,18 @@ pub async fn start_with_storage_bind_options_and_simc_runtime(
                     web::post().to(job_handlers::reorder_queue),
                 )
                 .route("/api/modal", web::get().to(modal_handlers::get_status))
-                .route("/api/modal/connect", web::post().to(modal_handlers::connect))
+                .route(
+                    "/api/modal/connect",
+                    web::post().to(modal_handlers::connect),
+                )
+                .route(
+                    "/api/modal/limit",
+                    web::post().to(modal_handlers::set_limit),
+                )
+                .route(
+                    "/api/modal/estimate",
+                    web::post().to(modal_handlers::estimate),
+                )
                 .route(
                     "/api/modal/test",
                     web::post().to(modal_handlers::test_connection),

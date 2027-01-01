@@ -2,14 +2,7 @@
 
 import Link from 'next/link';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
-import {
-  type MouseEvent,
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from 'react';
+import { type MouseEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { CircleAlert, Download, X } from 'lucide-react';
 import DpsHeroCard from '../../components/DpsHeroCard';
 import { DpsMetricProvider } from '../../components/DpsMetricContext';
@@ -58,6 +51,7 @@ import {
 import { simResultHref } from '../../lib/routes';
 import { simulationTypeRoute } from '../../lib/simulation-routes';
 import { buildCharacterBackgroundUrl } from '../../lib/profile-format';
+import ModalStopNotice, { type ModalStop } from '../../components/ModalStopNotice';
 import SkippedItemsWarning from '../../components/SkippedItemsWarning';
 import ExpansionTraitWarning from '../../components/ExpansionTraitWarning';
 import { hasTalents } from '../../lib/simc-input-utils';
@@ -73,7 +67,7 @@ import {
   type SharedResultJob,
 } from '../../lib/shared-result';
 
-type JobData = SharedResultJob;
+type JobData = SharedResultJob & { modal_stop?: ModalStop | null };
 
 interface TimelinePoint {
   t: number;
@@ -505,11 +499,7 @@ export default function SimResultClient({ initialJob, shared = false }: SimResul
   const r = job?.result as any;
   const resultResourceId = activeScenarioId || job?.id || id;
   const handleResourceLinkClick = useCallback(
-    async (
-      event: MouseEvent<HTMLButtonElement>,
-      resourcePath: string,
-      shouldDownload = false
-    ) => {
+    async (event: MouseEvent<HTMLButtonElement>, resourcePath: string, shouldDownload = false) => {
       event.preventDefault();
 
       try {
@@ -1063,32 +1053,37 @@ export default function SimResultClient({ initialJob, shared = false }: SimResul
     }
   }, [job, notify]);
 
-  const handleRerunInput = useCallback(async () => {
-    const sourceJobId = job?.id || activeScenarioId;
-    if (!sourceJobId || sourceJobId === '_' || !job?.simc_input || rerunning) return;
+  const handleRerunInput = useCallback(
+    async (how: { runOn?: 'pc'; resume?: boolean } = {}) => {
+      const sourceJobId = job?.id || activeScenarioId;
+      if (!sourceJobId || sourceJobId === '_' || !job?.simc_input || rerunning) return;
 
-    setRerunError('');
-    setRerunning(true);
-    try {
-      const response = await fetchJson<{ id?: string }>(
-        `${API_URL}/api/sim/${encodeURIComponent(sourceJobId)}/rerun`,
-        {
-          method: 'POST',
-        }
-      );
-      if (!response?.id) throw new Error('The simulation could not be started.');
-      trackSimulations([{ id: response.id, simType: job.sim_type }]);
-      setJob(null);
-      setActiveScenarioId(response.id);
-      router.push(simResultHref(response.id));
-    } catch (error: unknown) {
-      setRerunError(
-        error instanceof Error ? error.message : 'The simulation could not be started.'
-      );
-    } finally {
-      setRerunning(false);
-    }
-  }, [activeScenarioId, job, rerunning, router]);
+      setRerunError('');
+      setRerunning(true);
+      try {
+        const response = await fetchJson<{ id?: string }>(
+          `${API_URL}/api/sim/${encodeURIComponent(sourceJobId)}/rerun${
+            how.runOn ? `?run_on=${how.runOn}` : how.resume ? '?resume=true' : ''
+          }`,
+          {
+            method: 'POST',
+          }
+        );
+        if (!response?.id) throw new Error('The simulation could not be started.');
+        trackSimulations([{ id: response.id, simType: job.sim_type }]);
+        setJob(null);
+        setActiveScenarioId(response.id);
+        router.push(simResultHref(response.id));
+      } catch (error: unknown) {
+        setRerunError(
+          error instanceof Error ? error.message : 'The simulation could not be started.'
+        );
+      } finally {
+        setRerunning(false);
+      }
+    },
+    [activeScenarioId, job, rerunning, router]
+  );
 
   const handleCancelled = useCallback(() => {
     const currentSimId = getCurrentSimId();
@@ -1181,6 +1176,17 @@ export default function SimResultClient({ initialJob, shared = false }: SimResul
     );
   }
 
+  if (job.status === 'failed' && job.modal_stop && !shared) {
+    return (
+      <ModalStopNotice
+        stop={job.modal_stop}
+        onRerun={(how) => void handleRerunInput(how)}
+        rerunning={rerunning}
+        error={rerunError}
+      />
+    );
+  }
+
   if (job.status === 'failed') {
     return (
       <div className="card border-red-500/20 bg-red-500/[0.03] p-6">
@@ -1211,9 +1217,7 @@ export default function SimResultClient({ initialJob, shared = false }: SimResul
       {toolbarScenarios.length > 1 ? (
         <div className="border-border/70 bg-surface/90 w-full overflow-x-auto rounded-xl border p-3 shadow-lg backdrop-blur sm:w-auto">
           <div className="flex min-w-max items-center gap-2">
-            <span className="text-muted shrink-0 text-xs">
-              Scenarios
-            </span>
+            <span className="text-muted shrink-0 text-xs">Scenarios</span>
             <span className="bg-border h-4 w-px shrink-0" />
             {toolbarScenarios.map((s) => {
               const isCurrent = s.id === activeScenarioId;
@@ -1272,7 +1276,7 @@ export default function SimResultClient({ initialJob, shared = false }: SimResul
               </button>
               <button
                 type="button"
-                onClick={handleRerunInput}
+                onClick={() => void handleRerunInput()}
                 disabled={!job.simc_input || rerunning}
                 className="btn-sm min-h-11 flex-1 px-4 text-sm sm:flex-none"
               >
@@ -1346,7 +1350,9 @@ export default function SimResultClient({ initialJob, shared = false }: SimResul
               setJob((previous) => (previous ? { ...previous, status } : previous))
             }
             resumeAvailable={
-              job.status === 'paused' ? job.resume_available !== false : job.pause_available !== false
+              job.status === 'paused'
+                ? job.resume_available !== false
+                : job.pause_available !== false
             }
             onRerun={handleRerunInput}
             rerunning={rerunning}
@@ -1574,9 +1580,7 @@ export default function SimResultClient({ initialJob, shared = false }: SimResul
             {info?.kind === 'dungeon' && (
               <div className="border-border mt-5 flex flex-wrap gap-x-8 gap-y-3 border-t pt-4">
                 <div>
-                  <p className="text-2xs font-semibold text-zinc-400">
-                    Route HP
-                  </p>
+                  <p className="text-2xs font-semibold text-zinc-400">Route HP</p>
                   <p className="mt-1 text-lg font-semibold text-zinc-100">
                     {(() => {
                       const hp = info.pulls.reduce((sum, p) => sum + (p.totalHealth || 0), 0);
@@ -1588,9 +1592,7 @@ export default function SimResultClient({ initialJob, shared = false }: SimResul
                   </p>
                 </div>
                 <div>
-                  <p className="text-2xs font-semibold text-zinc-400">
-                    Timer
-                  </p>
+                  <p className="text-2xs font-semibold text-zinc-400">Timer</p>
                   <p className="mt-1 text-lg font-semibold text-zinc-100">
                     {(() => {
                       const s = info.maxTime ? Number(info.maxTime) : 0;
@@ -1602,9 +1604,7 @@ export default function SimResultClient({ initialJob, shared = false }: SimResul
                   </p>
                 </div>
                 <div>
-                  <p className="text-2xs font-semibold text-zinc-400">
-                    Min. per DPS
-                  </p>
+                  <p className="text-2xs font-semibold text-zinc-400">Min. per DPS</p>
                   <p className="mt-1 text-lg font-semibold text-zinc-100">
                     {(() => {
                       const hp = info.pulls.reduce((sum, p) => sum + (p.totalHealth || 0), 0);
@@ -1675,9 +1675,7 @@ export default function SimResultClient({ initialJob, shared = false }: SimResul
 
                   return (
                     <div key={group.title}>
-                      <h3 className="mb-3 text-sm font-semibold text-zinc-200">
-                        {group.title}
-                      </h3>
+                      <h3 className="mb-3 text-sm font-semibold text-zinc-200">{group.title}</h3>
                       <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
                         {items.map((buff: any, idx) => {
                           const wowheadHref =
@@ -1747,7 +1745,7 @@ export default function SimResultClient({ initialJob, shared = false }: SimResul
                               </div>
                               <div className="min-w-0 flex-1">
                                 <div className="flex items-center gap-2">
-                                  <p className="truncate text-sm select-text leading-tight font-bold">
+                                  <p className="truncate text-sm leading-tight font-bold select-text">
                                     {(() => {
                                       const rawName = abilityDisplayName(buff.name);
                                       return rawName

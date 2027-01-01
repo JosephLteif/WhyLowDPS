@@ -118,8 +118,11 @@ impl Observer for Log {
         self.cancel_after
             .is_some_and(|count| self.progress.lock().unwrap().len() > count)
     }
-    fn may_spend(&self, usd: f64) -> bool {
-        self.limit.is_none_or(|limit| usd <= limit)
+    fn may_spend(&self, usd: f64) -> std::result::Result<(), String> {
+        match self.limit {
+            Some(limit) if usd > limit => Err("over the limit".into()),
+            _ => Ok(()),
+        }
     }
 }
 
@@ -131,7 +134,7 @@ fn input(count: usize) -> String {
     text
 }
 
-async fn run(modal: &FakeModal, log: &Log, input: &str) -> (Result<Value>, f64) {
+async fn run(modal: &FakeModal, log: &Log, input: &str) -> (Result<Value>, Spent) {
     let options = json!({ "iterations": 10000, "fight_style": "Patchwerk" });
     run_with(modal, log, input, options).await
 }
@@ -141,9 +144,10 @@ async fn run_with(
     log: &Log,
     input: &str,
     options: Value,
-) -> (Result<Value>, f64) {
+) -> (Result<Value>, Spent) {
     let spec = RunSpec {
-        job_id: "job",
+        run_id: "job",
+        continued: 0,
         input,
         options: &options,
         speed: Speed::Standard,
@@ -204,7 +208,8 @@ async fn every_candidate_comes_back_once_and_the_best_survive() {
         .iter()
         .all(|batch| batch.input.contains("head=,id=1\n")));
     assert!(
-        (cost - Speed::Standard.batches_cost(submitted.len(), 10.0 * submitted.len() as f64)).abs()
+        (cost.usd - Speed::Standard.batches_cost(submitted.len(), 10.0 * submitted.len() as f64))
+            .abs()
             < 1e-9
     );
 
@@ -389,8 +394,8 @@ async fn cancelling_and_the_limit_stop_all_batches() {
         ..Log::default()
     };
     let (result, cost) = run(&modal, &limited, &input(60)).await;
-    assert!(result.unwrap_err().to_string().contains("Modal limit"));
-    assert!(cost > 0.0);
+    assert!(result.unwrap_err().to_string().contains("over the limit"));
+    assert!(cost.usd > 0.0 && cost.finished_usd == 0.0);
     let mut stopped = modal.cancelled.lock().unwrap().clone();
     stopped.sort();
     let started: Vec<String> = modal.calls.lock().unwrap().keys().cloned().collect();
@@ -400,9 +405,47 @@ async fn cancelling_and_the_limit_stop_all_batches() {
 #[test]
 fn the_estimate_is_near_a_real_run() {
     let options = json!({ "iterations": 10000, "max_time": 300 });
-    let standard = estimate_usd(&input(234), &options, Speed::Standard);
-    // The same job on 2027-01-01: 839 seconds in 24 batches, $0.23 with overhead.
-    assert!((0.20..0.26).contains(&standard), "{standard}");
+    // On 2027-01-01, 234 items cost about $0.23 and took 236 seconds, or 773 on a PC with 16
+    // threads. 36 items took 53 to 68 seconds.
+    let big = forecast(234, &options, Speed::Standard);
+    assert!((0.20..0.26).contains(&big.usd), "{big:?}");
+    assert!((200.0..275.0).contains(&big.seconds), "{big:?}");
+    let pc = local_seconds(234, &options, 16, 1.0);
+    assert!((650.0..900.0).contains(&pc), "{pc}");
+    let small = forecast(36, &options, Speed::Standard);
+    assert!((45.0..80.0).contains(&small.seconds), "{small:?}");
+}
+
+#[tokio::test]
+async fn a_stopped_run_continues_with_what_it_paid_for() {
+    use std::sync::atomic::{AtomicBool, Ordering};
+    use std::sync::Arc;
+    // Stopped batches stay stopped, under the keys they had.
+    let stopped = Arc::new(AtomicBool::new(true));
+    let in_worker = stopped.clone();
+    let modal = FakeModal::new(move |batch, _| {
+        let first_try = batch.key.contains("/Medium/") && batch.key.ends_with("/0");
+        match (first_try, in_worker.load(Ordering::Relaxed)) {
+            (true, true) => Some(BatchStatus::Pending),
+            (true, false) => Some(BatchStatus::Failed("cancelled".into())),
+            _ => None,
+        }
+    });
+    let low = split(&candidates(&input(60)), 4).len() as f64;
+    let log = Log {
+        limit: Some(low * Speed::Standard.batches_cost(1, 10.0) + 1e-6),
+        ..Log::default()
+    };
+    let (result, first) = run(&modal, &log, &input(60)).await;
+    result.unwrap_err();
+    assert!(first.finished_usd > 0.0 && first.finished_usd < first.usd);
+
+    stopped.store(false, Ordering::Relaxed);
+    let (result, _) = run(&modal, &Log::default(), &input(60)).await;
+    assert_eq!(dps(&result.unwrap()).len(), 60);
+    let submitted = modal.submitted.lock().unwrap();
+    let low_batches = submitted.iter().filter(|b| b.key.contains("/Low/"));
+    assert_eq!(low_batches.count() as f64, low);
 }
 
 #[test]

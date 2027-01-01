@@ -202,6 +202,9 @@ def routes(start=start, status=status, cancel=cancel):
             return start(batch)
         except (KeyError, TypeError, ValueError) as error:
             raise HTTPException(422, str(error)) from error
+        except modal.exception.Error as error:
+            # Such as a spending limit. The app reads the reason.
+            raise HTTPException(503, f"{type(error).__name__}: {error}"[:300]) from error
 
     @web.get("/batches/{call_id}")
     def get_batch(call_id: str):

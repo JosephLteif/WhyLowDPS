@@ -91,5 +91,17 @@ class Calls(unittest.TestCase):
         self.assertEqual(check(RuntimeError("x")), "failed")
 
 
+class Routes(unittest.TestCase):
+    def test_says_why_modal_refused_a_batch(self):
+        from fastapi.testclient import TestClient
+
+        def start(batch):
+            raise modal.exception.ResourceExhaustedError("Workspace exceeded its spend limit")
+
+        answer = TestClient(worker.routes(start=start)).post("/batches", json={})
+        self.assertEqual(answer.status_code, 503)
+        self.assertIn("spend limit", answer.text)
+
+
 if __name__ == "__main__":
     unittest.main()

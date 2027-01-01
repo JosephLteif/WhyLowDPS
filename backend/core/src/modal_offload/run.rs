@@ -1,20 +1,28 @@
 //! Connects a remote run to the job, its controls and the monthly limit.
 
 use super::budget::{self, BudgetError, Ledger, Speed};
-use super::client::ModalClient;
+use super::client::{ModalClient, ACCOUNT_LIMIT};
 use super::connection::Settings;
-use super::coordinator::{estimate_usd, run_stages, Observer, RunSpec};
+use super::coordinator::{self, candidates, run_stages, Observer, RunSpec, Spent};
 use crate::error::{AppError, Result};
 use crate::models::{Job, JobStatus};
 use crate::simc_runner;
 use crate::storage::JobStorage;
 use crate::types::simc::SimcOutput;
-use serde_json::Value;
+use serde::Serialize;
+use serde_json::{json, Value};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 const LEDGER_KEY: &str = "modal_usage";
+const PC_RATE_KEY: &str = "pc_sim_rate";
+/// Set on a run that continues a stopped one.
+pub const CONTINUES: &str = "modal_continues";
+/// Modal keeps results for 7 days.
+const CONTINUE_WITHIN: chrono::Duration = chrono::Duration::days(6);
+const OVER_LIMIT: &str = "to stay within your monthly limit";
+pub const NOT_CONNECTED: &str = "Connect your Modal account before running sims there.";
 const POLL_EVERY: Duration = Duration::from_secs(1);
 
 /// Guards reading, changing and writing the stored ledger.
@@ -24,7 +32,15 @@ static RUNNING: tokio::sync::Semaphore = tokio::sync::Semaphore::const_new(1);
 
 /// Whether the player chose Modal for this job.
 pub fn is_requested(options: &Value) -> bool {
-    options.get("execution_mode").and_then(Value::as_str) == Some("modal")
+    options
+        .get("execution_mode")
+        .and_then(Value::as_str)
+        .is_some_and(is_mode)
+}
+
+/// Whether sims in this mode use Modal.
+pub fn is_mode(execution_mode: &str) -> bool {
+    execution_mode == "modal"
 }
 
 fn speed_of(options: &Value) -> Speed {
@@ -56,6 +72,115 @@ pub fn spent_this_month(store: &dyn JobStorage) -> f64 {
     with_ledger(store, |ledger| ledger.spent(&month()))
 }
 
+pub fn left_this_month(store: &dyn JobStorage, cap_usd: f64) -> f64 {
+    with_ledger(store, |ledger| ledger.left(&month(), cap_usd))
+}
+
+/// How much slower this PC is than a Modal core per thread. Learned from its own sims.
+pub fn pc_rate(store: &dyn JobStorage) -> f64 {
+    store
+        .get_cache(PC_RATE_KEY)
+        .and_then(|rate| rate.parse().ok())
+        .filter(|rate: &f64| (0.05..=20.0).contains(rate))
+        .unwrap_or(1.0)
+}
+
+/// Remembers how long a finished sim took here, for the next estimate.
+pub fn learn_pc_rate(store: &dyn JobStorage, options: &Value, combos: usize, seconds: f64) {
+    let threads = simc_runner::resolve_threads(options);
+    let expected = coordinator::local_seconds(combos, options, threads, 1.0);
+    // Short sims say more about starting SimC than about the speed of this PC.
+    if seconds < 20.0 || expected <= 0.0 {
+        return;
+    }
+    let rate = (seconds / expected).clamp(0.05, 20.0);
+    let rate = match store.get_cache(PC_RATE_KEY) {
+        Some(_) => (pc_rate(store) + rate) / 2.0,
+        None => rate,
+    };
+    store.set_cache(PC_RATE_KEY, rate.to_string());
+}
+
+/// Why a remote run ended without results, when the player can do something about it.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Stop {
+    /// The limit in WhyLowDps.
+    Limit,
+    /// The limit in the Modal account.
+    AccountLimit,
+    /// Modal could not be used at all, such as with a refused token.
+    Unavailable,
+}
+
+/// For the result page: why it stopped, and the words to show.
+pub fn stop_details(job: &Job) -> Option<Value> {
+    let error = job.error_message.as_deref()?;
+    // Errors of a run carry the name of the program that usually causes them.
+    let message = error.trim_start_matches("SimulationCraft error: ");
+    stop_reason(job).map(|reason| json!({ "reason": reason, "message": message }))
+}
+
+fn stop_reason(job: &Job) -> Option<Stop> {
+    if job.status != JobStatus::Failed || !job.options.as_ref().is_some_and(is_requested) {
+        return None;
+    }
+    let error = job.error_message.as_deref()?;
+    if error.contains(ACCOUNT_LIMIT) {
+        Some(Stop::AccountLimit)
+    } else if error.contains(OVER_LIMIT) || error.contains("is left this month.") {
+        Some(Stop::Limit)
+    } else if error.contains("Modal: ")
+        || error.contains("Modal could not be reached")
+        || error.contains(NOT_CONNECTED)
+    {
+        Some(Stop::Unavailable)
+    } else {
+        None
+    }
+}
+
+/// Lets a new run use the finished batches of a stopped one.
+pub fn continue_from(store: &dyn JobStorage, source: &Job, options: &mut Value) {
+    let recent = chrono::DateTime::parse_from_rfc3339(&source.created_at)
+        .is_ok_and(|created| chrono::Utc::now().signed_duration_since(created) < CONTINUE_WITHIN);
+    if !recent {
+        return;
+    }
+    let before = Continued::of(&source.id, source.options.as_ref().unwrap_or(&Value::Null));
+    options[CONTINUES] = json!({
+        "run": before.run,
+        "times": before.times + 1,
+        "paid_usd": store
+            .get_cache(&paid_key(&source.id))
+            .and_then(|paid| paid.parse::<f64>().ok())
+            .unwrap_or(0.0),
+    });
+}
+
+fn paid_key(job_id: &str) -> String {
+    format!("modal_paid_{job_id}")
+}
+
+struct Continued {
+    /// The job that started the batches.
+    run: String,
+    times: u32,
+    /// For batches that have a result. They come back for free, so they must not count twice.
+    paid_usd: f64,
+}
+
+impl Continued {
+    fn of(job_id: &str, options: &Value) -> Self {
+        let from = &options[CONTINUES];
+        Self {
+            run: from["run"].as_str().unwrap_or(job_id).to_string(),
+            times: from["times"].as_u64().unwrap_or(0).min(100) as u32,
+            paid_usd: from["paid_usd"].as_f64().unwrap_or(0.0).max(0.0),
+        }
+    }
+}
+
 /// Remote jobs that were running when the app closed. Money set aside for jobs that are gone counts
 /// as spent, because nobody can tell what they used.
 pub fn take_interrupted(store: &dyn JobStorage) -> Vec<Job> {
@@ -84,7 +209,7 @@ struct JobObserver<'a, P, S, L> {
     job_id: &'a str,
     cap_usd: f64,
     runaway_usd: f64,
-    /// From earlier tries of the same job.
+    /// From earlier tries of the same job. Below zero while a continued run finds paid batches.
     spent_before: f64,
     reserved: &'a Mutex<f64>,
     option_ignored: &'a AtomicBool,
@@ -118,17 +243,18 @@ where
         simc_runner::is_job_cancelled(self.job_id)
     }
 
-    fn may_spend(&self, usd: f64) -> bool {
+    fn may_spend(&self, usd: f64) -> std::result::Result<(), String> {
         let total = self.spent_before + usd;
         let mut reserved = self.reserved.lock().unwrap();
         if total <= *reserved {
-            return true;
+            return Ok(());
         }
+        let stopped = |why: &str| Err(format!("Stopped this sim at about ${total:.2} {why}."));
         if total > self.runaway_usd {
-            return false;
+            return stopped("because it cost far more than expected");
         }
         // The estimate was too low. Set aside more, as long as the month allows it.
-        [1.5, 1.1].into_iter().any(|factor| {
+        let grown = [1.5, 1.1].into_iter().any(|factor| {
             let wanted = total * factor;
             let fits = with_ledger(self.store, |ledger| {
                 ledger.reserve(&month(), self.cap_usd, self.job_id, wanted)
@@ -138,7 +264,12 @@ where
                 *reserved = wanted;
             }
             fits
-        })
+        });
+        if grown {
+            Ok(())
+        } else {
+            stopped(OVER_LIMIT)
+        }
     }
 }
 
@@ -160,14 +291,16 @@ pub async fn run_staged(
         ModalClient::new(&settings.url, &settings.key, &settings.secret).map_err(failed)?;
 
     let speed = speed_of(options);
-    let estimate = estimate_usd(simc_input, options, speed);
-    let reserve = budget::reserve_for(estimate);
+    let continued = Continued::of(job_id, options);
+    let estimate = coordinator::forecast(candidates(simc_input).len(), options, speed).usd;
+    // Even a run that finds everything paid has to look, and may run a batch again.
+    let reserve = budget::reserve_for((estimate - continued.paid_usd).max(estimate * 0.1));
     // Before waiting, because this is also how a restart finds the job again.
     with_ledger(store.as_ref(), |ledger| {
         ledger.reserve(&month(), settings.monthly_cap_usd, job_id, reserve)
     })
     .map_err(|error: BudgetError| {
-        failed(format!("{error} Run it on your PC, or raise the limit."))
+        failed(error.to_string())
     })?;
 
     let _turn = loop {
@@ -186,7 +319,10 @@ pub async fn run_staged(
     // Costs nothing, so it comes before the first batch.
     let revision = client.check().await;
     let reserved = Mutex::new(reserve);
-    let spent = Mutex::new(0.0);
+    let spent = Mutex::new(Spent {
+        usd: -continued.paid_usd,
+        finished_usd: 0.0,
+    });
     let result = match revision {
         Err(error) => Err(failed(format!("Modal: {error}"))),
         Ok(revision) => {
@@ -197,6 +333,7 @@ pub async fn run_staged(
             ));
             let option_ignored = AtomicBool::new(false);
             let (client, reserved, spent) = (&client, &reserved, &spent);
+            let continued = &continued;
             let (on_progress, on_stage, line) = (&on_progress, &on_stage, &on_line);
             let ignored = &option_ignored;
             simc_runner::with_expansion_trait_retries(
@@ -204,7 +341,7 @@ pub async fn run_staged(
                 &option_ignored,
                 &on_line,
                 |input, _skipped| async move {
-                    let spent_before = *spent.lock().unwrap();
+                    let spent_before = spent.lock().unwrap().usd;
                     let observer = JobObserver {
                         store: store.as_ref(),
                         job_id,
@@ -218,14 +355,19 @@ pub async fn run_staged(
                         on_line: line,
                     };
                     let spec = RunSpec {
-                        job_id,
+                        run_id: &continued.run,
+                        continued: continued.times,
                         input: &input,
                         options,
                         speed,
                         poll_every: POLL_EVERY,
                     };
                     let (report, cost) = run_stages(client, &spec, &observer).await;
-                    *spent.lock().unwrap() += cost;
+                    {
+                        let mut spent = spent.lock().unwrap();
+                        spent.usd += cost.usd;
+                        spent.finished_usd += cost.finished_usd;
+                    }
                     report.map(|json| SimcOutput {
                         json,
                         html_report: None,
@@ -237,7 +379,11 @@ pub async fn run_staged(
             .await
         }
     };
-    let spent = *spent.lock().unwrap();
+    let Spent { usd, finished_usd } = *spent.lock().unwrap();
+    let spent = usd.max(0.0);
+    if result.is_err() {
+        store.set_cache(&paid_key(job_id), finished_usd.to_string());
+    }
     with_ledger(store.as_ref(), |ledger| {
         ledger.settle(&month(), job_id, spent)
     });
@@ -308,9 +454,76 @@ mod tests {
             }
             .may_spend(usd)
         };
-        assert!(check(1.0, 0.1));
-        assert!(check(1.0, 0.4));
-        assert!(!check(0.3, 0.4));
-        assert!(!check(1.0, 0.7));
+        let ok = |cap_usd: f64, usd: f64| check(cap_usd, usd).is_ok();
+        assert!(ok(1.0, 0.1));
+        assert!(ok(1.0, 0.4));
+        assert!(check(0.3, 0.4).unwrap_err().contains(OVER_LIMIT));
+        assert!(!check(1.0, 0.7).unwrap_err().contains(OVER_LIMIT));
+    }
+
+    #[test]
+    fn a_continued_run_shares_its_batches_and_does_not_count_them_twice() {
+        let store = MemoryStorage::new();
+        job(&store, "first", JobStatus::Failed, "modal");
+        store.set_cache(&paid_key("first"), "0.25".into());
+        let mut options = json!({ "execution_mode": "modal" });
+        continue_from(&store, &store.get("first").unwrap(), &mut options);
+        let second = Continued::of("second", &options);
+        assert_eq!(
+            (&*second.run, second.times, second.paid_usd),
+            ("first", 1, 0.25)
+        );
+
+        // Stopped again: still the batches of the first one.
+        job(&store, "second", JobStatus::Failed, "modal");
+        let mut again = store.get("second").unwrap();
+        again.options = Some(options.clone());
+        continue_from(&store, &again, &mut options);
+        let third = Continued::of("third", &options);
+        assert_eq!((&*third.run, third.times), ("first", 2));
+
+        again.created_at = "2026-01-01T00:00:00+00:00".into();
+        let mut late = json!({});
+        continue_from(&store, &again, &mut late);
+        assert_eq!(Continued::of("late", &late).run, "late");
+    }
+
+    #[test]
+    fn says_why_a_run_stopped() {
+        let store = MemoryStorage::new();
+        job(&store, "a", JobStatus::Failed, "modal");
+        let reason = |error: &str| {
+            let mut job = store.get("a").unwrap();
+            job.error_message = Some(format!("SimC error: {error}"));
+            stop_reason(&job)
+        };
+        let refused = BudgetError::DoesNotFit {
+            needed: 1.0,
+            left: 0.5,
+        };
+        assert_eq!(reason(&refused.to_string()), Some(Stop::Limit));
+        assert_eq!(reason(&format!("Stopped {OVER_LIMIT}.")), Some(Stop::Limit));
+        assert_eq!(
+            reason(&format!("Modal: {ACCOUNT_LIMIT}")),
+            Some(Stop::AccountLimit)
+        );
+        assert_eq!(
+            reason("Modal: The token was refused"),
+            Some(Stop::Unavailable)
+        );
+        assert_eq!(reason("simc failed (exit Some(1)): bad gear"), None);
+    }
+
+    #[test]
+    fn learns_how_fast_this_pc_is() {
+        let store = MemoryStorage::new();
+        let options = json!({ "iterations": 10000, "threads": 1 });
+        let expected = coordinator::local_seconds(100, &options, 1, 1.0);
+        learn_pc_rate(&store, &options, 100, expected * 2.0);
+        assert!((pc_rate(&store) - 2.0).abs() < 1e-6);
+        learn_pc_rate(&store, &options, 100, expected);
+        assert!((pc_rate(&store) - 1.5).abs() < 1e-6);
+        learn_pc_rate(&store, &options, 100, 1.0);
+        assert!((pc_rate(&store) - 1.5).abs() < 1e-6);
     }
 }

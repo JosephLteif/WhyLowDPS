@@ -10,7 +10,7 @@ use crate::error::{AppError, Result};
 use crate::simc_runner::{
     compute_stage_keep_and_eliminated, filter_simc_input, format_simc_failure_message,
     get_profileset_results, merge_eliminated_profilesets, precision_of, remote_sim_args,
-    stage_keep_count, MIN_STAGED_COMBOS, STAGES, STAGE_RANGES,
+    stage_keep_count, Precision, MIN_STAGED_COMBOS, STAGES, STAGE_RANGES,
 };
 use once_cell::sync::Lazy;
 use regex::Regex;
@@ -26,6 +26,8 @@ const MIN_BATCH_SIZE: usize = 4;
 const MAX_ATTEMPTS: u32 = 3;
 /// How long Modal may be unreachable before the run gives up.
 const MAX_OFFLINE: Duration = Duration::from_secs(10 * 60);
+/// Starting the workers, at the start of each stage. They stop soon after running out of work.
+const WORKER_START_SECONDS: f64 = 6.0;
 /// Baselines of different batches must agree within this many standard errors.
 const BASELINE_TOLERANCE: f64 = 6.0;
 
@@ -33,7 +35,10 @@ static PROFILESET: Lazy<Regex> =
     Lazy::new(|| Regex::new(r#"^\s*profileset\."([^"]+)""#).expect("valid pattern"));
 
 pub struct RunSpec<'a> {
-    pub job_id: &'a str,
+    /// Runs with the same id and input share their batches.
+    pub run_id: &'a str,
+    /// How often this run was continued. Each time may have left cancelled batches behind.
+    pub continued: u32,
     pub input: &'a str,
     pub options: &'a Value,
     pub speed: Speed,
@@ -46,8 +51,8 @@ pub trait Observer: Sync {
     fn stage_done(&self, summary: &str);
     fn note(&self, line: &str);
     fn is_cancelled(&self) -> bool;
-    /// The run has cost this much so far. False stops it.
-    fn may_spend(&self, usd: f64) -> bool;
+    /// The run has cost this much so far. An error says why it has to stop.
+    fn may_spend(&self, usd: f64) -> std::result::Result<(), String>;
 }
 
 /// The candidates in the input, in order.
@@ -61,10 +66,14 @@ pub(crate) fn candidates(input: &str) -> Vec<String> {
         .collect()
 }
 
+fn batch_count(candidates: usize, workers: u32) -> usize {
+    (workers as usize * BATCHES_PER_WORKER)
+        .min(candidates.div_ceil(MIN_BATCH_SIZE))
+        .max(1)
+}
+
 pub(crate) fn split(names: &[String], workers: u32) -> Vec<Vec<String>> {
-    let count = (workers as usize * BATCHES_PER_WORKER)
-        .min(names.len().div_ceil(MIN_BATCH_SIZE))
-        .max(1);
+    let count = batch_count(names.len(), workers);
     // Neighbours are often similar items, so deal them out like cards.
     (0..count)
         .map(|batch| names.iter().skip(batch).step_by(count).cloned().collect())
@@ -79,20 +88,57 @@ fn stage_count(candidates: usize) -> usize {
     }
 }
 
-/// What the whole job should cost.
-pub(crate) fn estimate_usd(input: &str, options: &Value, speed: Speed) -> f64 {
-    let mut left = candidates(input).len();
-    let stages = stage_count(left);
-    let mut seconds = 0.0;
-    let mut total_batches = 0;
-    for (index, stage) in STAGES.iter().enumerate().take(stages) {
-        let batches = split(&vec![String::new(); left], speed.workers()).len();
-        let precision = precision_of(options, (stages > 1).then_some(index));
-        seconds += budget::worker_seconds(left + batches, precision, options, speed);
+/// How many candidates each stage compares, and how precisely.
+fn stages_of(candidates: usize, options: &Value) -> Vec<(usize, Precision)> {
+    let stages = stage_count(candidates);
+    let mut left = candidates;
+    STAGES
+        .iter()
+        .enumerate()
+        .take(stages)
+        .map(|(index, stage)| {
+            let count = left;
+            left = stage_keep_count(left, stage.keep_top, stage.min_keep).min(left);
+            (count, precision_of(options, (stages > 1).then_some(index)))
+        })
+        .collect()
+}
+
+/// What a whole job should take and cost.
+#[derive(Debug, Clone, Copy, PartialEq, serde::Serialize)]
+pub struct Forecast {
+    pub seconds: f64,
+    pub usd: f64,
+}
+
+pub fn forecast(candidates: usize, options: &Value, speed: Speed) -> Forecast {
+    let workers = speed.workers();
+    let (mut seconds, mut busy, mut total_batches) = (0.0, 0.0, 0);
+    for (count, precision) in stages_of(candidates, options) {
+        let batches = batch_count(count, workers);
+        let stage = budget::worker_seconds(count + batches, precision, options, speed);
+        // Even with a worker for each batch, a stage takes as long as its largest one.
+        let largest = count.div_ceil(batches) + 1;
+        let largest = budget::worker_seconds(largest, precision, options, speed);
+        seconds += WORKER_START_SECONDS + largest.max(stage / f64::from(workers));
+        busy += stage;
         total_batches += batches;
-        left = stage_keep_count(left, stage.keep_top, stage.min_keep).min(left);
     }
-    speed.batches_cost(total_batches, seconds)
+    Forecast {
+        seconds,
+        usd: speed.batches_cost(total_batches, busy),
+    }
+}
+
+/// How long this PC should take. `rate` is how much slower it is than a Modal core per thread.
+pub fn local_seconds(candidates: usize, options: &Value, threads: u32, rate: f64) -> f64 {
+    stages_of(candidates, options)
+        .into_iter()
+        .map(|(count, precision)| {
+            budget::BATCH_START_SECONDS
+                + budget::core_seconds(count + 1, precision, options) * rate / f64::from(threads)
+        })
+        .sum()
 }
 
 fn failed(message: impl Into<String>) -> AppError {
@@ -183,13 +229,21 @@ struct Batch {
     finished: Option<Finished>,
 }
 
+/// What a run cost.
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub struct Spent {
+    pub usd: f64,
+    /// The part for batches with a result. Continuing the run does not pay for these again.
+    pub finished_usd: f64,
+}
+
 struct Run<'a, T, O> {
     transport: &'a T,
     spec: &'a RunSpec<'a>,
     observer: &'a O,
     /// Identifies this input, so a run with changed input never takes old results.
     fingerprint: String,
-    spent_usd: f64,
+    spent: Spent,
     stage_started: Instant,
     /// Worker time of the finished batches in this stage.
     stage_seconds: f64,
@@ -234,13 +288,8 @@ impl<T: Transport, O: Observer> Run<'_, T, O> {
         let workers = f64::from(self.spec.speed.workers());
         let possible = self.stage_started.elapsed().as_secs_f64() * workers - self.stage_seconds;
         let seconds = running.iter().sum::<f64>().min(possible.max(0.0));
-        let total = self.spent_usd + self.spec.speed.batches_cost(running.len(), seconds);
-        if self.observer.may_spend(total) {
-            return Ok(());
-        }
-        Err(failed(format!(
-            "Stopped this run at about ${total:.2} to stay within your Modal limit"
-        )))
+        let total = self.spent.usd + self.spec.speed.batches_cost(running.len(), seconds);
+        self.observer.may_spend(total).map_err(failed)
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -268,7 +317,7 @@ impl<T: Transport, O: Observer> Run<'_, T, O> {
                     let request = BatchRequest {
                         key: format!(
                             "{}/{}/{stage}/{index}/{}",
-                            self.spec.job_id, self.fingerprint, batch.attempt
+                            self.spec.run_id, self.fingerprint, batch.attempt
                         ),
                         speed: self.spec.speed,
                         input: filter_simc_input(input, &names),
@@ -289,7 +338,7 @@ impl<T: Transport, O: Observer> Run<'_, T, O> {
                 let problem = match self.online(answer)? {
                     None | Some(BatchStatus::Pending) => continue,
                     Some(BatchStatus::Failed(error)) => {
-                        self.spent_usd += self.spec.speed.batches_cost(
+                        self.spent.usd += self.spec.speed.batches_cost(
                             1,
                             batch
                                 .started
@@ -301,7 +350,9 @@ impl<T: Transport, O: Observer> Run<'_, T, O> {
                     }
                     Some(BatchStatus::Done(output)) => {
                         self.stage_seconds += output.elapsed_seconds;
-                        self.spent_usd += self.spec.speed.batches_cost(1, output.elapsed_seconds);
+                        let cost = self.spec.speed.batches_cost(1, output.elapsed_seconds);
+                        self.spent.usd += cost;
+                        self.spent.finished_usd += cost;
                         for note in &output.notes {
                             self.observer.note(note);
                         }
@@ -327,7 +378,7 @@ impl<T: Transport, O: Observer> Run<'_, T, O> {
                 };
                 batch.call_id = None;
                 batch.attempt += 1;
-                if batch.attempt >= MAX_ATTEMPTS {
+                if batch.attempt >= MAX_ATTEMPTS + self.spec.continued {
                     return Err(failed(problem));
                 }
                 self.observer
@@ -457,7 +508,7 @@ impl<T: Transport, O: Observer> Run<'_, T, O> {
         }
         seconds.sort_by(|a, b| b.total_cmp(a));
         seconds.truncate(self.spec.speed.workers() as usize);
-        self.spent_usd += self
+        self.spent.usd += self
             .spec
             .speed
             .batches_cost(seconds.len(), seconds.iter().sum());
@@ -482,22 +533,22 @@ pub async fn run_stages<T: Transport, O: Observer>(
     transport: &T,
     spec: &RunSpec<'_>,
     observer: &O,
-) -> (Result<Value>, f64) {
+) -> (Result<Value>, Spent) {
     if let Err(error) = crate::simc_input_guard::check(spec.input) {
-        return (Err(failed(error)), 0.0);
+        return (Err(failed(error)), Spent::default());
     }
     let mut run = Run {
         transport,
         spec,
         observer,
         fingerprint: fingerprint(spec),
-        spent_usd: 0.0,
+        spent: Spent::default(),
         stage_started: Instant::now(),
         stage_seconds: 0.0,
         offline_since: None,
     };
     let result = run.run().await;
-    (result, run.spent_usd)
+    (result, run.spent)
 }
 
 #[cfg(test)]

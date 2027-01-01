@@ -6,6 +6,7 @@ use std::sync::Arc;
 
 use super::types::*;
 use crate::log_buffer::LogBuffer;
+use crate::modal_offload::run::{continue_from, is_requested, stop_details, CONTINUES};
 use crate::models::{Job, JobStatus};
 use crate::simc_runner;
 use crate::storage::JobStorage;
@@ -57,9 +58,17 @@ fn configured_cpu_cores(simc_input: &str) -> u32 {
 }
 
 fn is_remote(job: &Job) -> bool {
-    job.options
-        .as_ref()
-        .is_some_and(crate::modal_offload::run::is_requested)
+    job.options.as_ref().is_some_and(is_requested)
+}
+
+#[derive(Deserialize, Default)]
+pub(super) struct RerunQuery {
+    /// `pc` runs a sim from Modal here instead.
+    #[serde(default)]
+    run_on: String,
+    /// Use what a stopped sim on Modal already finished.
+    #[serde(default)]
+    resume: bool,
 }
 
 fn rerun_options(job: &Job) -> Value {
@@ -81,6 +90,7 @@ pub(super) async fn rerun_sim(
     req: HttpRequest,
     auth: web::Data<Arc<crate::server::auth_handlers::BlizzardAuthState>>,
     path: web::Path<String>,
+    query: web::Query<RerunQuery>,
     store: web::Data<Arc<dyn JobStorage>>,
     simc_path: web::Data<PathBuf>,
     log_buffer: web::Data<Arc<LogBuffer>>,
@@ -91,11 +101,22 @@ pub(super) async fn rerun_sim(
         return HttpResponse::NotFound().json(json!({ "detail": "Job not found" }));
     };
 
-    if is_remote(&source) && !super::modal_handlers::is_this_pc(&req) {
-        return HttpResponse::Forbidden()
-            .json(json!({ "detail": super::modal_handlers::ONLY_HERE }));
+    let mut options = rerun_options(&source);
+    if let Some(options) = options.as_object_mut() {
+        options.remove(CONTINUES);
+        if query.run_on == "pc" {
+            options.remove("execution_mode");
+        }
     }
-    let options = rerun_options(&source);
+    if is_requested(&options) {
+        if !super::modal_handlers::is_this_pc(&req) {
+            return HttpResponse::Forbidden()
+                .json(json!({ "detail": super::modal_handlers::ONLY_HERE }));
+        }
+        if query.resume && source.status == JobStatus::Failed {
+            continue_from(store.get_ref().as_ref(), &source, &mut options);
+        }
+    }
     let simc = match super::helpers::resolve_simc_for(&options, simc_path.get_ref()) {
         Ok(path) => path,
         Err(detail) => return HttpResponse::BadRequest().json(json!({ "detail": detail })),
@@ -560,6 +581,7 @@ pub(super) async fn get_sim_status(
         "queue_position": queue_position,
         "result": parsed_result,
         "error": job.error_message,
+        "modal_stop": stop_details(&job),
         "iterations": job.iterations,
         "iterations_completed": iterations_completed,
         "fight_style": job.fight_style,
@@ -1128,6 +1150,7 @@ mod tests {
             test_request(),
             test_auth(),
             path,
+            web::Query(super::RerunQuery::default()),
             store,
             simc_path,
             log_buffer,
@@ -1352,10 +1375,13 @@ mod tests {
 
         let pending = make_job("pending", JobStatus::Pending, "2026-01-04T00:00:00Z");
         store.insert(pending);
-        let pending_resp = get_sim_status(web::Path::from("pending".to_string()), store.clone()).await;
+        let pending_resp =
+            get_sim_status(web::Path::from("pending".to_string()), store.clone()).await;
         let pending_payload = json_body(pending_resp).await;
         assert_eq!(
-            pending_payload.get("queue_position").and_then(Value::as_u64),
+            pending_payload
+                .get("queue_position")
+                .and_then(Value::as_u64),
             Some(1)
         );
 

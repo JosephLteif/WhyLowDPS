@@ -1,0 +1,161 @@
+'use client';
+
+import Link from 'next/link';
+import { useEffect, useState, type ReactNode } from 'react';
+import SimRunButton, { type SimTarget, type SimTargetOption } from '../components/SimRunButton';
+import { API_URL, fetchJson } from '../lib/api';
+import {
+  formatSimTime,
+  formatUsd,
+  limitResetDate,
+  useSimEstimate,
+  type ModalSpeed,
+} from '../lib/modal-estimate';
+import { getPresetThreads, SIMULATION_PERFORMANCE_PRESETS } from '../lib/sim-performance';
+
+export interface LaunchChoice {
+  threadsOverride?: number;
+  payload?: Record<string, unknown>;
+}
+
+interface DropLaunchButtonProps {
+  children: ReactNode;
+  onSubmit: (choice: LaunchChoice) => void;
+  disabled: boolean;
+  submitting: boolean;
+  dataTour?: string;
+  setups: number;
+  runs: Record<string, unknown>[];
+  /** The saved default, where 0 means all. */
+  threads: number;
+}
+
+const DEFAULT = 'default';
+
+/** Starts the sim here or in the user's Modal account. Always back to this PC on a new visit, so
+ * nobody spends money without choosing to. */
+export default function DropLaunchButton(props: DropLaunchButtonProps) {
+  const [target, setTarget] = useState<SimTarget>('pc');
+  const [speed, setSpeed] = useState<ModalSpeed>('standard');
+  const [processorUse, setProcessorUse] = useState<string>(DEFAULT);
+  const [maxThreads, setMaxThreads] = useState(0);
+
+  useEffect(() => {
+    let current = true;
+    fetchJson<{ threads?: number }>(`${API_URL}/health`)
+      .then((health) => {
+        if (current) setMaxThreads(health?.threads ?? 0);
+      })
+      // Without it there is only the saved default.
+      .catch(() => {});
+    return () => {
+      current = false;
+    };
+  }, []);
+
+  const preset = SIMULATION_PERFORMANCE_PRESETS.find(({ label }) => label === processorUse);
+  const threadsOverride =
+    preset && maxThreads ? getPresetThreads(maxThreads, preset.pct) : undefined;
+  const threads = threadsOverride ?? props.threads;
+  const estimate = useSimEstimate(
+    props.disabled
+      ? null
+      : { setups: props.setups, runs: props.runs.map((run) => ({ ...run, threads })) }
+  );
+  const modal = estimate?.modal;
+
+  const options: SimTargetOption[] = [
+    {
+      value: 'pc',
+      label: 'This PC',
+      time: estimate ? formatSimTime(estimate.pc_seconds) : undefined,
+      cost: 'free',
+      setting:
+        maxThreads > 0
+          ? {
+              label: 'Processor use',
+              value: processorUse,
+              onChange: setProcessorUse,
+              choices: [
+                { value: DEFAULT, label: 'Your default' },
+                ...SIMULATION_PERFORMANCE_PRESETS.map(({ label, pct }) => ({
+                  value: label,
+                  label: `${label}, ${getPresetThreads(maxThreads, pct)} threads`,
+                })),
+              ],
+            }
+          : undefined,
+    },
+  ];
+  // Standard is the cheaper one, so without room for it there is none for the other.
+  const full = modal && !modal.standard.fits;
+  const unavailable = !full
+    ? undefined
+    : modal.spent_usd >= modal.monthly_cap_usd
+      ? 'Limit reached'
+      : 'Not enough left';
+  const chosenSpeed = modal?.[speed].fits ? speed : 'standard';
+  if (modal) {
+    options.push({
+      value: 'modal',
+      label: 'Modal',
+      time: formatSimTime(modal[chosenSpeed].seconds),
+      cost: formatUsd(modal[chosenSpeed].usd),
+      unavailable,
+      setting: {
+        label: 'Speed',
+        value: chosenSpeed,
+        onChange: (value) => setSpeed(value as ModalSpeed),
+        choices: [
+          { value: 'standard', label: 'Standard' },
+          ...(modal.fast.fits ? [{ value: 'fast', label: 'Fast, costs more' }] : []),
+        ],
+      },
+    });
+  }
+  const chosen = options.find((option) => option.value === target && !option.unavailable);
+
+  const link = (text: string) => (
+    <Link href="/settings?tab=modal" className="text-gold underline">
+      {text}
+    </Link>
+  );
+  let note: ReactNode = null;
+  if (modal) {
+    const used = `$${modal.spent_usd.toFixed(2)} of $${modal.monthly_cap_usd.toFixed(2)} used`;
+    note = full ? (
+      <>
+        {used}. The limit starts over on {limitResetDate()}. {link('Change limit')}
+      </>
+    ) : (
+      <>
+        {modal.standard.seconds > estimate.pc_seconds * 0.8 &&
+          'Modal is hardly faster for a sim this small. '}
+        {used} on Modal this month.
+      </>
+    );
+  } else if (estimate?.this_pc) {
+    note = <>{link('Connect Modal')} to run big sims faster.</>;
+  }
+
+  return (
+    <SimRunButton
+      onSubmit={() =>
+        props.onSubmit(
+          chosen?.value === 'modal'
+            ? { payload: { execution_mode: 'modal', modal_speed: chosenSpeed } }
+            : { threadsOverride }
+        )
+      }
+      disabled={props.disabled}
+      submitting={props.submitting}
+      dataTour={props.dataTour}
+      target={chosen?.value ?? 'pc'}
+      options={options}
+      onTargetChange={setTarget}
+      note={note}
+    >
+      {props.children}
+    </SimRunButton>
+  );
+}

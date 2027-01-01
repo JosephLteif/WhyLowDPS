@@ -1,10 +1,13 @@
 //! Connecting the user's Modal account. Only from the PC that runs WhyLowDps, because the
 //! connection belongs to its owner and sims there cost money.
 
+use crate::modal_offload::budget::{reserve_for, Speed};
 use crate::modal_offload::client::ModalClient;
+use crate::modal_offload::coordinator::{forecast, local_seconds};
 use crate::modal_offload::{connection, run};
 use crate::storage::JobStorage;
 use actix_web::{web, HttpRequest, HttpResponse};
+use serde::Deserialize;
 use serde_json::{json, Value};
 use std::net::IpAddr;
 use std::sync::Arc;
@@ -82,6 +85,86 @@ pub async fn connect(
     let mut status = status_json(store.get_ref().as_ref());
     status["opened"] = json!(opened);
     HttpResponse::Ok().json(status)
+}
+
+#[derive(Deserialize)]
+pub struct Limit {
+    monthly_cap_usd: f64,
+}
+
+pub async fn set_limit(
+    req: HttpRequest,
+    body: web::Json<Limit>,
+    store: web::Data<Arc<dyn JobStorage>>,
+) -> HttpResponse {
+    if !is_this_pc(&req) {
+        return refused();
+    }
+    let bad = |detail: String| HttpResponse::BadRequest().json(json!({ "detail": detail }));
+    let cap = (body.monthly_cap_usd * 100.0).round() / 100.0;
+    if !(0.0..=100_000.0).contains(&cap) {
+        return bad("Enter an amount of 0 or more.".into());
+    }
+    if connection::cap_is_fixed() {
+        return bad("The limit is set in the environment of the server. Change it there.".into());
+    }
+    let Some(path) = connection::file() else {
+        return bad("Your home folder could not be found.".into());
+    };
+    if let Err(error) = connection::save_monthly_cap(&path, cap) {
+        return HttpResponse::InternalServerError()
+            .json(json!({ "detail": format!("Could not save {}: {error}", path.display()) }));
+    }
+    HttpResponse::Ok().json(status_json(store.get_ref().as_ref()))
+}
+
+/// The sims that one press of the launch button would start.
+#[derive(Deserialize)]
+pub struct EstimateRequest {
+    setups: usize,
+    /// The sim settings of each fight.
+    runs: Vec<Value>,
+}
+
+/// How long the sims would take here and on Modal, and what Modal would cost.
+pub async fn estimate(
+    req: HttpRequest,
+    body: web::Json<EstimateRequest>,
+    store: web::Data<Arc<dyn JobStorage>>,
+) -> HttpResponse {
+    let store = store.get_ref().as_ref();
+    let setups = body.setups.min(100_000);
+    let runs = &body.runs[..body.runs.len().min(100)];
+    let rate = run::pc_rate(store);
+    let pc_seconds: f64 = runs
+        .iter()
+        .map(|options| {
+            let threads = crate::simc_runner::resolve_threads(options);
+            local_seconds(setups, options, threads, rate)
+        })
+        .sum();
+    let this_pc = is_this_pc(&req);
+    let modal = connection::settings().filter(|_| this_pc).map(|settings| {
+        let left = run::left_this_month(store, settings.monthly_cap_usd);
+        let on_modal = |speed: Speed| {
+            let all = runs.iter().map(|options| forecast(setups, options, speed));
+            let (seconds, usd) = all.fold((0.0, 0.0), |sum: (f64, f64), one| {
+                (sum.0 + one.seconds, sum.1 + one.usd)
+            });
+            json!({ "seconds": seconds, "usd": usd, "fits": reserve_for(usd) <= left })
+        };
+        json!({
+            "standard": on_modal(Speed::Standard),
+            "fast": on_modal(Speed::Fast),
+            "spent_usd": run::spent_this_month(store),
+            "monthly_cap_usd": settings.monthly_cap_usd,
+        })
+    });
+    HttpResponse::Ok().json(json!({
+        "this_pc": this_pc,
+        "pc_seconds": pc_seconds,
+        "modal": modal,
+    }))
 }
 
 /// Asks the worker for its version. Runs no sim.
@@ -164,6 +247,12 @@ mod tests {
         let answer = connect(lan(), web::Json(json!({})), web::Data::new(store)).await;
         assert_eq!(answer.status(), StatusCode::FORBIDDEN);
         let answer = test_connection(lan(), web::Json(json!({}))).await;
+        assert_eq!(answer.status(), StatusCode::FORBIDDEN);
+        let store: Arc<dyn JobStorage> = Arc::new(crate::storage::MemoryStorage::new());
+        let limit = web::Json(Limit {
+            monthly_cap_usd: 99.0,
+        });
+        let answer = set_limit(lan(), limit, web::Data::new(store)).await;
         assert_eq!(answer.status(), StatusCode::FORBIDDEN);
     }
 }

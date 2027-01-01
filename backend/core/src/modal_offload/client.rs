@@ -15,6 +15,16 @@ pub struct ModalClient {
     secret: String,
 }
 
+/// How Modal refuses work once the account reached the limit that the user set there.
+pub(crate) const ACCOUNT_LIMIT: &str = "Your Modal account reached its own limit.";
+
+fn is_account_limit(answer: &str) -> bool {
+    let answer = answer.to_lowercase();
+    ["spend limit", "spending limit", "usage limit", "budget"]
+        .iter()
+        .any(|phrase| answer.contains(phrase))
+}
+
 fn is_local(url: &Url) -> bool {
     matches!(url.host_str(), Some("localhost" | "127.0.0.1" | "[::1]"))
 }
@@ -63,6 +73,9 @@ impl ModalClient {
                 .map_err(|_| TransportError::Temporary("Modal sent an unreadable answer".into()));
         }
         let detail: String = body.chars().take(300).collect();
+        if status == StatusCode::PAYMENT_REQUIRED || is_account_limit(&detail) {
+            return Err(TransportError::Permanent(ACCOUNT_LIMIT.into()));
+        }
         Err(match status {
             StatusCode::UNAUTHORIZED | StatusCode::FORBIDDEN => TransportError::Permanent(
                 "The token was refused. Check that it is complete, and that Modal allows it \
@@ -111,12 +124,15 @@ impl Transport for ModalClient {
             Some("done") => serde_json::from_value(answer["output"].take())
                 .map(|output| BatchStatus::Done(Box::new(output)))
                 .or_else(|error| Ok(BatchStatus::Failed(format!("Unreadable result: {error}")))),
-            Some("failed") => Ok(BatchStatus::Failed(
-                answer["error"]
+            Some("failed") => {
+                let error = answer["error"]
                     .as_str()
-                    .unwrap_or("The Modal worker failed")
-                    .to_string(),
-            )),
+                    .unwrap_or("The Modal worker failed");
+                if is_account_limit(error) {
+                    return Err(TransportError::Permanent(ACCOUNT_LIMIT.into()));
+                }
+                Ok(BatchStatus::Failed(error.to_string()))
+            }
             Some("lost") => Ok(BatchStatus::Failed("Modal no longer has the result".into())),
             _ => Err(TransportError::Temporary(
                 "Modal sent an unknown status".into(),
@@ -134,6 +150,12 @@ impl Transport for ModalClient {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn recognizes_the_limit_of_the_account() {
+        assert!(is_account_limit("Workspace exceeded its spend limit"));
+        assert!(!is_account_limit("429: too many requests, rate limited"));
+    }
 
     #[test]
     fn the_token_only_travels_encrypted() {

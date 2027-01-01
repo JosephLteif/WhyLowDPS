@@ -23,7 +23,9 @@ const answer = (answers: Record<string, unknown>) =>
   });
 
 describe('ModalSettingsSection', () => {
-  beforeEach(() => mocks.fetchJson.mockReset());
+  beforeEach(() => {
+    mocks.fetchJson.mockReset();
+  });
   afterEach(cleanup);
 
   it('creates the file on Connect, then shows what is still missing', async () => {
@@ -62,6 +64,24 @@ describe('ModalSettingsSection', () => {
     await waitFor(() => expect(test).toBeEnabled());
     fireEvent.click(test);
     expect(await screen.findByRole('alert')).toHaveTextContent('The Modal token was refused');
+  });
+
+  it('saves a new limit and shows when a full one starts over', async () => {
+    answer({
+      '/api/modal': status({ spent_usd: 30 }),
+      '/api/modal/limit': status({ spent_usd: 30, monthly_cap_usd: 40 }),
+    });
+    render(<ModalSettingsSection />);
+    expect(await screen.findByText(/Limit reached\. It starts over on/)).toBeInTheDocument();
+    const field = screen.getByLabelText('Monthly limit in dollars');
+    fireEvent.change(field, { target: { value: '-1' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save limit' }));
+    expect(screen.getByRole('alert')).toHaveTextContent('0 or more');
+
+    fireEvent.change(field, { target: { value: '40' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save limit' }));
+    expect(await screen.findByText('$10.00 left')).toBeInTheDocument();
+    expect(JSON.parse(mocks.fetchJson.mock.lastCall![1].body)).toEqual({ monthly_cap_usd: 40 });
   });
 
   it('offers nothing on other devices', async () => {

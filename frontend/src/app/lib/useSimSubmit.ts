@@ -11,6 +11,7 @@ import { simResultHref } from './routes';
 import { simulationTypeRoute } from './simulation-routes';
 import { trackSimulations } from './sim-tracking';
 import { buildFightStylePayload } from './fight-style';
+import { SIM_PRECISION } from './sim-performance';
 import { effectiveRotation } from './rotation';
 import { normalizeLiveCharacterStats } from './stat-snapshot';
 import { DEFAULT_SIM_IDLE_TIMEOUT_SECONDS, DEFAULT_SIM_TIMEOUT_SECONDS } from './sim-timeout';
@@ -42,7 +43,10 @@ interface UseSimSubmitOptions {
 
 export type SimSubmitOptions = {
   threadsOverride?: number;
+  /** Extra fields for this one launch. */
+  payload?: Record<string, unknown>;
 };
+
 
 export interface ScenarioSubmissionFailure {
   scenario: FightScenario;
@@ -245,7 +249,7 @@ export function useSimSubmit({ endpoint, buildPayload, validate, simAgain }: Use
   }, [lightMode, simcInput]);
 
   const submit = useCallback(
-    async ({ threadsOverride }: SimSubmitOptions = {}) => {
+    async ({ threadsOverride, payload }: SimSubmitOptions = {}) => {
       setError('');
       setSubmissionStatus(null);
 
@@ -302,8 +306,8 @@ export function useSimSubmit({ endpoint, buildPayload, validate, simAgain }: Use
 
         const sharedPayload = {
           ...pagePayload,
-          iterations: 10000,
-          target_error: 0.1,
+          ...payload,
+          ...SIM_PRECISION,
           threads: threadsOverride ?? threads,
           sim_timeout_seconds: simTimeoutSeconds ?? DEFAULT_SIM_TIMEOUT_SECONDS,
           sim_idle_timeout_seconds: simIdleTimeoutSeconds ?? DEFAULT_SIM_IDLE_TIMEOUT_SECONDS,

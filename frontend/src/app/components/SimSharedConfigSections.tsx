@@ -180,7 +180,7 @@ export function CharacterInfoBar({
               type="button"
               onClick={onToggleChange}
               aria-expanded={changing}
-              className="border-border bg-surface-2 ml-1 rounded-lg border px-3 py-1.5 text-xs font-semibold text-zinc-100 transition-colors hover:border-zinc-500"
+              className="btn-sm ml-1"
             >
               {changing ? 'Done' : 'Change character'}
             </button>

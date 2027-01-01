@@ -64,7 +64,7 @@ export default function SetupSection({
           id={contentId}
           data-tour={dataTour ? `${dataTour}-content` : undefined}
           hidden={!open}
-          className="border-border order-1 -mx-4 mt-1 w-[calc(100%+2rem)] border-t px-5 pt-5 pb-2"
+          className="border-border order-1 -mx-4 mt-1 w-[calc(100%+2rem)] border-t px-4 pt-4 pb-2"
         >
           {content}
           {actions ? <div className="mt-4 flex gap-2">{actions}</div> : null}

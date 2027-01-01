@@ -965,7 +965,7 @@ export default function TopGearPage() {
           onDismiss={() => setReturnNotice(null)}
         />
       ) : null}
-      <div data-tour="top-gear-options" className="card space-y-4 p-4 sm:p-5">
+      <div data-tour="top-gear-options" className="card space-y-4 p-4">
         <div className="flex items-center justify-between gap-3">
           <h2 className="section-title">Gear options</h2>
           <button

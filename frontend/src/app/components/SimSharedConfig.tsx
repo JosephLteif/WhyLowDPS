@@ -409,7 +409,7 @@ export default function SimSharedConfig() {
       {banner && (
         <ClipboardBanner message={banner.text} onDismiss={() => setBanner(null)} />
       )}
-      <div data-tour="simc-input" className="card flex flex-col gap-3 px-5 pt-3 pb-4">
+      <div data-tour="simc-input" className="card flex flex-col gap-3 p-4">
         {detectedCharacterInfo && (
           <CharacterInfoBar
             info={detectedCharacterInfo}

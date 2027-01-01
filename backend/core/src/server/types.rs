@@ -516,6 +516,9 @@ mod tests {
         let options = sim_options(json!({ "execution_mode": "modal", "modal_speed": "fast" }));
         let requested = crate::modal_offload::run::is_requested;
         assert!(requested(&options.to_droptimizer_json()));
+        let both = sim_options(json!({ "execution_mode": "both" }));
+        assert!(requested(&both.to_droptimizer_json()));
+        assert!(!requested(&both.to_json()));
         assert!(!requested(&options.to_json()));
         for sim_type in ["top_gear", "droptimizer", "consumable_matrix"] {
             assert!(!requested(&options.to_json_with_sim_type(sim_type)));

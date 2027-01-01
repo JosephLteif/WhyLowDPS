@@ -594,6 +594,14 @@ pub fn cleanup_job_control(job_id: &str) {
     }
 }
 
+/// After a local batch was dropped, which also ended its process.
+pub(crate) fn forget_process(job_id: &str) {
+    RUNNING_PROCESSES.lock().unwrap().remove(job_id);
+    if let Some(control) = JOB_CONTROLS.lock().unwrap().get(job_id) {
+        control.detach_process();
+    }
+}
+
 /// Clears the controls of a job that ran somewhere else when it ends.
 pub(crate) struct JobCleanup<'a> {
     _control: JobControlGuard,
@@ -1326,7 +1334,9 @@ async fn run_simc_subprocess(
     cmd.args(args);
 
     cmd.stdout(std::process::Stdio::piped())
-        .stderr(std::process::Stdio::piped());
+        .stderr(std::process::Stdio::piped())
+        // A batch next to Modal is dropped when the run ends early.
+        .kill_on_drop(true);
 
     let mut child = cmd
         .spawn()
@@ -1763,6 +1773,50 @@ async fn run_simc_once(
         true,
         timeouts,
         on_p,
+        on_l,
+    )
+    .await
+}
+
+/// Runs one part of a staged sim. Must match `remote_sim_args`.
+pub(crate) async fn run_batch(
+    simc_path: &Path,
+    job_id: &str,
+    simc_input: &str,
+    options: &Value,
+    precision: Precision,
+    on_l: impl Fn(&str),
+) -> Result<SimcOutput> {
+    let text = |key: &str, default: &'static str| {
+        options
+            .get(key)
+            .and_then(Value::as_str)
+            .unwrap_or(default)
+            .to_string()
+    };
+    let flag =
+        |key: &str, default: bool| options.get(key).and_then(Value::as_bool).unwrap_or(default);
+    run_simc_subprocess(
+        simc_path,
+        job_id,
+        simc_input,
+        &text("fight_style", "Patchwerk"),
+        precision.target_error,
+        precision.iterations,
+        resolve_threads(options),
+        option_u32(options, "desired_targets", 1),
+        option_u32(options, "max_time", 300),
+        false,
+        None,
+        flag("single_actor_batch", true),
+        should_apply_default_overrides(
+            &text("sim_type", "top_gear"),
+            flag("raid_buff_customized", false),
+        ),
+        "batch",
+        false,
+        resolve_sim_timeouts(options),
+        |_, _| {},
         on_l,
     )
     .await

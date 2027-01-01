@@ -9,6 +9,7 @@ vi.mock('../lib/api', () => ({ API_URL: '', fetchJson: mocks.fetchJson }));
 const modal = (changes = {}) => ({
   standard: { seconds: 240, usd: 0.23, fits: true },
   fast: { seconds: 130, usd: 0.35, fits: true },
+  both: { seconds: 190, usd: 0.17, fits: true, same_simc: true },
   spent_usd: 0.5,
   monthly_cap_usd: 30,
   ...changes,
@@ -68,6 +69,30 @@ describe('DropLaunchButton', () => {
     expect(onSubmit).toHaveBeenLastCalledWith({
       payload: { execution_mode: 'modal', modal_speed: 'fast' },
     });
+  });
+
+  it('runs on both with the chosen part of the processor', async () => {
+    const onSubmit = show(estimateOf());
+    await openMenu(/Runs on This PC, 13 min/);
+    fireEvent.click(screen.getByRole('radio', { name: /Both/ }));
+    expect(screen.getByRole('button', { name: /Runs on Both, 3 min, \$0\.17/ })).toBeVisible();
+    expect(screen.queryByLabelText('Speed')).not.toBeInTheDocument();
+    fireEvent.change(await screen.findByLabelText('Processor use'), {
+      target: { value: 'Maximum' },
+    });
+    launch();
+    expect(onSubmit).toHaveBeenLastCalledWith({
+      threadsOverride: 14,
+      payload: { execution_mode: 'both', modal_speed: 'standard' },
+    });
+  });
+
+  it('does not share a sim between different SimC versions', async () => {
+    const both = { seconds: 190, usd: 0.17, fits: true, same_simc: false };
+    show(estimateOf({ modal: modal({ both }) }));
+    await openMenu(/Runs on This PC, 13 min/);
+    expect(screen.getByRole('radio', { name: /Both ?Different SimC versions/ })).toBeDisabled();
+    expect(screen.getByRole('radio', { name: /Modal/ })).toBeEnabled();
   });
 
   it('uses the chosen part of the processor, for the estimate too', async () => {

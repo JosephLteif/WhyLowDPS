@@ -3,13 +3,14 @@
 
 use crate::modal_offload::budget::{reserve_for, Speed};
 use crate::modal_offload::client::ModalClient;
-use crate::modal_offload::coordinator::{forecast, local_seconds};
+use crate::modal_offload::coordinator::{forecast, forecast_both, local_seconds, Forecast};
 use crate::modal_offload::{connection, run};
 use crate::storage::JobStorage;
 use actix_web::{web, HttpRequest, HttpResponse};
 use serde::Deserialize;
 use serde_json::{json, Value};
 use std::net::IpAddr;
+use std::path::PathBuf;
 use std::sync::Arc;
 
 pub(super) const ONLY_HERE: &str =
@@ -131,6 +132,7 @@ pub async fn estimate(
     req: HttpRequest,
     body: web::Json<EstimateRequest>,
     store: web::Data<Arc<dyn JobStorage>>,
+    simc_path: web::Data<PathBuf>,
 ) -> HttpResponse {
     let store = store.get_ref().as_ref();
     let setups = body.setups.min(100_000);
@@ -146,16 +148,22 @@ pub async fn estimate(
     let this_pc = is_this_pc(&req);
     let modal = connection::settings().filter(|_| this_pc).map(|settings| {
         let left = run::left_this_month(store, settings.monthly_cap_usd);
-        let on_modal = |speed: Speed| {
-            let all = runs.iter().map(|options| forecast(setups, options, speed));
-            let (seconds, usd) = all.fold((0.0, 0.0), |sum: (f64, f64), one| {
-                (sum.0 + one.seconds, sum.1 + one.usd)
+        let all = |one: &dyn Fn(&Value) -> Forecast| {
+            let (seconds, usd) = runs.iter().map(one).fold((0.0, 0.0), |sum, run| {
+                (sum.0 + run.seconds, sum.1 + run.usd)
             });
             json!({ "seconds": seconds, "usd": usd, "fits": reserve_for(usd) <= left })
         };
+        let on_modal = |speed: Speed| all(&|options| forecast(setups, options, speed));
+        let mut both = all(&|options| {
+            let threads = crate::simc_runner::resolve_threads(options);
+            forecast_both(setups, options, Speed::Standard, threads, rate)
+        });
+        both["same_simc"] = json!(!run::builds_differ(store, simc_path.get_ref()));
         json!({
             "standard": on_modal(Speed::Standard),
             "fast": on_modal(Speed::Fast),
+            "both": both,
             "spent_usd": run::spent_this_month(store),
             "monthly_cap_usd": settings.monthly_cap_usd,
         })
@@ -168,7 +176,11 @@ pub async fn estimate(
 }
 
 /// Asks the worker for its version. Runs no sim.
-pub async fn test_connection(req: HttpRequest, _body: web::Json<Value>) -> HttpResponse {
+pub async fn test_connection(
+    req: HttpRequest,
+    _body: web::Json<Value>,
+    store: web::Data<Arc<dyn JobStorage>>,
+) -> HttpResponse {
     if !is_this_pc(&req) {
         return refused();
     }
@@ -181,7 +193,10 @@ pub async fn test_connection(req: HttpRequest, _body: web::Json<Value>) -> HttpR
         Err(error) => return bad(error),
     };
     match client.check().await {
-        Ok(revision) => HttpResponse::Ok().json(json!({ "simc_revision": revision })),
+        Ok(revision) => {
+            run::remember_modal_build(store.get_ref().as_ref(), &revision);
+            HttpResponse::Ok().json(json!({ "simc_revision": revision }))
+        }
         Err(error) => bad(error.to_string()),
     }
 }
@@ -246,9 +261,10 @@ mod tests {
         let lan = || request("192.168.1.20:1", None);
         let answer = connect(lan(), web::Json(json!({})), web::Data::new(store)).await;
         assert_eq!(answer.status(), StatusCode::FORBIDDEN);
-        let answer = test_connection(lan(), web::Json(json!({}))).await;
-        assert_eq!(answer.status(), StatusCode::FORBIDDEN);
         let store: Arc<dyn JobStorage> = Arc::new(crate::storage::MemoryStorage::new());
+        let answer =
+            test_connection(lan(), web::Json(json!({})), web::Data::new(store.clone())).await;
+        assert_eq!(answer.status(), StatusCode::FORBIDDEN);
         let limit = web::Json(Limit {
             monthly_cap_usd: 99.0,
         });

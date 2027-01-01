@@ -16,7 +16,13 @@ export interface SimEstimate {
   pc_seconds: number;
   /** Null until the user connects an account. */
   modal:
-    (Record<ModalSpeed, ModalForecast> & { spent_usd: number; monthly_cap_usd: number }) | null;
+    | (Record<ModalSpeed, ModalForecast> & {
+        /** The PC and Modal together. Needs the same SimC version on both. */
+        both: ModalForecast & { same_simc: boolean };
+        spent_usd: number;
+        monthly_cap_usd: number;
+      })
+    | null;
 }
 
 export interface EstimateRequest {

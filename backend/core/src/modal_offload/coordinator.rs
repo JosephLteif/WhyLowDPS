@@ -43,6 +43,33 @@ pub struct RunSpec<'a> {
     pub options: &'a Value,
     pub speed: Speed,
     pub poll_every: Duration,
+    /// Also runs batches, next to the workers on Modal.
+    pub(crate) pc: Option<&'a dyn Pc>,
+}
+
+/// This PC as one more worker. It is free, and runs one batch at a time.
+pub(crate) trait Pc: Send + Sync {
+    /// How long a batch with this many setups should take.
+    fn seconds(&self, setups: usize, precision: Precision) -> f64;
+    fn start(&self, input: String, precision: Precision);
+    /// The result of the started batch, once.
+    fn poll(&self) -> Option<BatchOutput>;
+    fn stop(&self);
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+enum Place {
+    Modal,
+    Pc,
+}
+
+/// Whether the PC should take one of the batches that wait. Not when Modal would finish all of
+/// them well before the PC finishes this one, because then the whole stage waits for the PC.
+/// `pc` and `modal` are the seconds for one batch, `modal` without starting SimC.
+fn pc_helps(pc: f64, modal: f64, waiting: usize, running: usize, workers: u32) -> bool {
+    let modal = budget::BATCH_START_SECONDS + modal;
+    let rounds = (waiting as f64 + running as f64 / 2.0) / f64::from(workers);
+    pc <= modal * rounds.max(1.0)
 }
 
 /// What a run tells the rest of the app, and what it asks.
@@ -66,10 +93,31 @@ pub(crate) fn candidates(input: &str) -> Vec<String> {
         .collect()
 }
 
+/// How many share a stage: the workers on Modal, and the PC if it is about as fast as one.
+/// A slower one can still take a batch that waits for a second round.
+fn lanes(
+    candidates: usize,
+    precision: Precision,
+    options: &Value,
+    speed: Speed,
+    pc: impl Fn(usize) -> f64,
+) -> u32 {
+    let workers = speed.workers();
+    let batches = batch_count(candidates, workers + 1);
+    let setups = candidates.div_ceil(batches) + 1;
+    let on_modal = budget::worker_seconds(setups, precision, options, speed);
+    workers + u32::from(pc_helps(pc(setups), on_modal, 0, 0, workers))
+}
+
 fn batch_count(candidates: usize, workers: u32) -> usize {
-    (workers as usize * BATCHES_PER_WORKER)
-        .min(candidates.div_ceil(MIN_BATCH_SIZE))
-        .max(1)
+    let workers = workers as usize;
+    let count = candidates.div_ceil(MIN_BATCH_SIZE).max(1);
+    if count >= workers * BATCHES_PER_WORKER {
+        workers * BATCHES_PER_WORKER
+    } else {
+        // A few batches more than workers would keep most of them waiting for a second round.
+        count.min(workers)
+    }
 }
 
 pub(crate) fn split(names: &[String], workers: u32) -> Vec<Vec<String>> {
@@ -130,14 +178,66 @@ pub fn forecast(candidates: usize, options: &Value, speed: Speed) -> Forecast {
     }
 }
 
+/// The PC and Modal together, scheduled the way `run_batches` does it.
+pub fn forecast_both(
+    candidates: usize,
+    options: &Value,
+    speed: Speed,
+    threads: u32,
+    rate: f64,
+) -> Forecast {
+    let workers = speed.workers();
+    let (mut seconds, mut busy, mut paid_batches) = (0.0, 0.0, 0);
+    for (count, precision) in stages_of(candidates, options) {
+        let pc = |setups| pc_seconds(setups, precision, options, threads, rate);
+        let batches = batch_count(count, lanes(count, precision, options, speed, pc));
+        let setups = count.div_ceil(batches) + 1;
+        let on_modal = budget::worker_seconds(setups, precision, options, speed);
+        let on_pc = pc(setups);
+        let mut free = vec![WORKER_START_SECONDS; workers as usize];
+        let mut pc_free = Some(0.0);
+        let mut end: f64 = 0.0;
+        for waiting in (1..=batches).rev() {
+            free.sort_by(f64::total_cmp);
+            if let Some(now) = pc_free.filter(|now| *now <= free[0]) {
+                let running = free.iter().filter(|until| **until > now).count();
+                let running = if waiting == batches { 0 } else { running };
+                if pc_helps(on_pc, on_modal, waiting, running, workers) {
+                    pc_free = Some(now + on_pc);
+                    end = end.max(now + on_pc);
+                    continue;
+                }
+                pc_free = None;
+            }
+            free[0] += on_modal;
+            end = end.max(free[0]);
+            busy += on_modal;
+            paid_batches += 1;
+        }
+        seconds += end;
+    }
+    Forecast {
+        seconds,
+        usd: speed.batches_cost(paid_batches, busy),
+    }
+}
+
+pub(crate) fn pc_seconds(
+    setups: usize,
+    precision: Precision,
+    options: &Value,
+    threads: u32,
+    rate: f64,
+) -> f64 {
+    budget::BATCH_START_SECONDS
+        + budget::core_seconds(setups, precision, options) * rate / f64::from(threads)
+}
+
 /// How long this PC should take. `rate` is how much slower it is than a Modal core per thread.
 pub fn local_seconds(candidates: usize, options: &Value, threads: u32, rate: f64) -> f64 {
     stages_of(candidates, options)
         .into_iter()
-        .map(|(count, precision)| {
-            budget::BATCH_START_SECONDS
-                + budget::core_seconds(count + 1, precision, options) * rate / f64::from(threads)
-        })
+        .map(|(count, precision)| pc_seconds(count + 1, precision, options, threads, rate))
         .sum()
 }
 
@@ -171,18 +271,16 @@ fn check_report(report: Value, expected: &[String]) -> std::result::Result<Finis
     for row in &rows {
         let name = row["name"].as_str().unwrap_or_default();
         if !missing.remove(name) {
-            return Err(format!(
-                "Modal returned an unexpected result for \"{name}\""
-            ));
+            return Err(format!("SimC returned an unexpected result for \"{name}\""));
         }
         let usable = |key: &str| row[key].as_f64().is_some_and(|value| value.is_finite());
         if !usable("mean") || row["mean"].as_f64() <= Some(0.0) || !usable("mean_error") {
-            return Err(format!("Modal returned no usable DPS for \"{name}\""));
+            return Err(format!("SimC returned no usable DPS for \"{name}\""));
         }
     }
     if !missing.is_empty() {
         return Err(format!(
-            "Modal left out {} of {} results",
+            "SimC left out {} of {} results",
             missing.len(),
             expected.len()
         ));
@@ -201,10 +299,10 @@ fn check_comparable(finished: &[Finished]) -> std::result::Result<(), String> {
     let expected = baseline(first);
     for Finished { report, .. } in finished {
         if report["git_revision"] != first["git_revision"] || report["git_revision"].is_null() {
-            return Err("Modal workers ran different SimulationCraft builds".into());
+            return Err("The batches ran on different SimulationCraft builds".into());
         }
         if report["sim"]["profilesets"]["metric"] != first["sim"]["profilesets"]["metric"] {
-            return Err("Modal workers ranked by different numbers".into());
+            return Err("The batches were ranked by different numbers".into());
         }
         let found = baseline(report);
         let error = expected
@@ -213,7 +311,7 @@ fn check_comparable(finished: &[Finished]) -> std::result::Result<(), String> {
             .hypot(found.error.unwrap_or(0.0));
         if found.mean <= 0.0 || (found.mean - expected.mean).abs() > BASELINE_TOLERANCE * error {
             return Err(format!(
-                "Your equipped gear gave different DPS on different Modal workers ({:.0} and {:.0})",
+                "Your equipped gear gave different DPS in different batches ({:.0} and {:.0})",
                 expected.mean, found.mean
             ));
         }
@@ -224,6 +322,8 @@ fn check_comparable(finished: &[Finished]) -> std::result::Result<(), String> {
 struct Batch {
     names: Vec<String>,
     attempt: u32,
+    place: Option<Place>,
+    /// Set while it runs on Modal.
     call_id: Option<String>,
     started: Instant,
     finished: Option<Finished>,
@@ -235,6 +335,17 @@ pub struct Spent {
     pub usd: f64,
     /// The part for batches with a result. Continuing the run does not pay for these again.
     pub finished_usd: f64,
+}
+
+impl Batch {
+    /// Waits for a worker.
+    fn waits(&self) -> bool {
+        self.place.is_none() && self.finished.is_none()
+    }
+
+    fn runs_on(&self, place: Place) -> bool {
+        self.place == Some(place) && self.finished.is_none()
+    }
 }
 
 struct Run<'a, T, O> {
@@ -292,36 +403,77 @@ impl<T: Transport, O: Observer> Run<'_, T, O> {
         self.observer.may_spend(total).map_err(failed)
     }
 
+    /// Where the next batch goes, or nothing while everyone is busy.
+    fn next_place(&self, batches: &[Batch], precision: Precision) -> Option<Place> {
+        let Some(pc) = self.spec.pc else {
+            return Some(Place::Modal);
+        };
+        let workers = self.spec.speed.workers();
+        let running = batches.iter().filter(|b| b.runs_on(Place::Modal)).count();
+        let waiting = batches.iter().filter(|batch| batch.waits()).count();
+        if !batches.iter().any(|batch| batch.runs_on(Place::Pc)) {
+            let setups = batches[0].names.len() + 1;
+            let (options, speed) = (self.spec.options, self.spec.speed);
+            let on_modal = budget::worker_seconds(setups, precision, options, speed);
+            if pc_helps(
+                pc.seconds(setups, precision),
+                on_modal,
+                waiting,
+                running,
+                workers,
+            ) {
+                return Some(Place::Pc);
+            }
+        }
+        (running < workers as usize).then_some(Place::Modal)
+    }
+
     #[allow(clippy::too_many_arguments)]
     async fn run_batches(
         &mut self,
         batches: &mut [Batch],
         stage: &str,
         input: &str,
-        args: &[String],
+        precision: Precision,
         timeout: u32,
         full_report: bool,
         on_count: &(dyn Fn(usize) + Sync),
     ) -> Result<()> {
+        let speed = self.spec.speed;
+        let args = remote_sim_args(input, self.spec.options, precision, speed.cores());
+        // With the PC a second try can keep other candidates, because the PC sims its part again.
+        let fingerprint = match self.spec.pc {
+            Some(_) => short_hash([self.fingerprint.as_str(), input]),
+            None => self.fingerprint.clone(),
+        };
         loop {
             for index in 0..batches.len() {
                 if self.observer.is_cancelled() {
                     return Err(failed("Job cancelled"));
                 }
-                let batch = &mut batches[index];
-                if batch.finished.is_some() {
-                    continue;
+                if batches[index].waits() {
+                    batches[index].place = self.next_place(batches, precision);
+                    if batches[index].place == Some(Place::Pc) {
+                        let names = batches[index].names.iter().cloned().collect();
+                        let pc = self.spec.pc.expect("only chosen when there is one");
+                        pc.start(filter_simc_input(input, &names), precision);
+                        continue;
+                    }
                 }
-                let Some(call_id) = batch.call_id.clone() else {
+                let batch = &mut batches[index];
+                let Some(place) = batch.place.filter(|_| batch.finished.is_none()) else {
+                    continue;
+                };
+                if place == Place::Modal && batch.call_id.is_none() {
                     let names = batch.names.iter().cloned().collect();
                     let request = BatchRequest {
                         key: format!(
-                            "{}/{}/{stage}/{index}/{}",
-                            self.spec.run_id, self.fingerprint, batch.attempt
+                            "{}/{fingerprint}/{stage}/{index}/{}",
+                            self.spec.run_id, batch.attempt
                         ),
                         speed: self.spec.speed,
                         input: filter_simc_input(input, &names),
-                        options: args.to_vec(),
+                        options: args.clone(),
                         timeout_seconds: timeout,
                         // One complete report is enough. The others only add their candidates.
                         full_report: full_report && index == 0,
@@ -333,9 +485,17 @@ impl<T: Transport, O: Observer> Run<'_, T, O> {
                     batch.started = Instant::now();
                     batch.call_id = self.online(answer)?;
                     continue;
+                }
+                let status = match &batch.call_id {
+                    Some(call_id) => {
+                        let answer = self.transport.poll(call_id).await;
+                        self.online(answer)?
+                    }
+                    None => (self.spec.pc)
+                        .and_then(|pc| pc.poll())
+                        .map(|output| BatchStatus::Done(Box::new(output))),
                 };
-                let answer = self.transport.poll(&call_id).await;
-                let problem = match self.online(answer)? {
+                let problem = match status {
                     None | Some(BatchStatus::Pending) => continue,
                     Some(BatchStatus::Failed(error)) => {
                         self.spent.usd += self.spec.speed.batches_cost(
@@ -349,15 +509,18 @@ impl<T: Transport, O: Observer> Run<'_, T, O> {
                         error
                     }
                     Some(BatchStatus::Done(output)) => {
-                        self.stage_seconds += output.elapsed_seconds;
-                        let cost = self.spec.speed.batches_cost(1, output.elapsed_seconds);
-                        self.spent.usd += cost;
-                        self.spent.finished_usd += cost;
+                        if place == Place::Modal {
+                            self.stage_seconds += output.elapsed_seconds;
+                            let cost = speed.batches_cost(1, output.elapsed_seconds);
+                            self.spent.usd += cost;
+                            self.spent.finished_usd += cost;
+                        }
                         for note in &output.notes {
                             self.observer.note(note);
                         }
                         if let Some(error) = simc_failure(&output) {
                             batch.call_id = None;
+                            batch.place = None;
                             return Err(error);
                         }
                         match check_report(output.report.unwrap_or_default(), &batch.names) {
@@ -377,12 +540,13 @@ impl<T: Transport, O: Observer> Run<'_, T, O> {
                     }
                 };
                 batch.call_id = None;
+                batch.place = None;
                 batch.attempt += 1;
                 if batch.attempt >= MAX_ATTEMPTS + self.spec.continued {
                     return Err(failed(problem));
                 }
                 self.observer
-                    .note(&format!("A Modal batch failed and runs again: {problem}"));
+                    .note(&format!("A batch failed and runs again: {problem}"));
             }
             self.check_spending(batches, timeout)?;
             if batches.iter().all(|batch| batch.finished.is_some()) {
@@ -417,12 +581,18 @@ impl<T: Transport, O: Observer> Run<'_, T, O> {
                 .progress(start, &title, &format!("{total} combos{label}"));
 
             let precision = precision_of(self.spec.options, staged.then_some(index));
-            let args = remote_sim_args(&input, self.spec.options, precision, speed.cores());
-            let mut batches: Vec<Batch> = split(&names, speed.workers())
+            let workers = match self.spec.pc {
+                Some(pc) => lanes(names.len(), precision, self.spec.options, speed, |setups| {
+                    pc.seconds(setups, precision)
+                }),
+                None => speed.workers(),
+            };
+            let mut batches: Vec<Batch> = split(&names, workers)
                 .into_iter()
                 .map(|names| Batch {
                     names,
                     attempt: 0,
+                    place: None,
                     call_id: None,
                     started: Instant::now(),
                     finished: None,
@@ -440,7 +610,7 @@ impl<T: Transport, O: Observer> Run<'_, T, O> {
                     &mut batches,
                     if staged { STAGES[index].name } else { "Only" },
                     &input,
-                    &args,
+                    precision,
                     timeout,
                     is_last,
                     &|count| {
@@ -490,6 +660,9 @@ impl<T: Transport, O: Observer> Run<'_, T, O> {
 
     /// Stop what is still running, so a failed or cancelled run costs nothing more.
     async fn stop(&mut self, batches: &[Batch], timeout: u32) {
+        if let Some(pc) = self.spec.pc {
+            pc.stop();
+        }
         let running = batches
             .iter()
             .filter(|batch| batch.finished.is_none())
@@ -518,12 +691,17 @@ impl<T: Transport, O: Observer> Run<'_, T, O> {
 /// Changes with anything SimC is told. Not with the options themselves: a job read back after a
 /// restart words them differently, and would pay for all its batches again.
 fn fingerprint(spec: &RunSpec<'_>) -> String {
-    let mut digest = Sha256::new();
-    digest.update(spec.input);
-    for stage in [None, Some(0), Some(1), Some(2)] {
+    let args = [None, Some(0), Some(1), Some(2)].map(|stage| {
         let precision = precision_of(spec.options, stage);
-        let args = remote_sim_args(spec.input, spec.options, precision, spec.speed.cores());
-        digest.update(args.join("\n"));
+        remote_sim_args(spec.input, spec.options, precision, spec.speed.cores()).join("\n")
+    });
+    short_hash(std::iter::once(spec.input).chain(args.iter().map(String::as_str)))
+}
+
+fn short_hash<'a>(parts: impl IntoIterator<Item = &'a str>) -> String {
+    let mut digest = Sha256::new();
+    for part in parts {
+        digest.update(part);
     }
     hex::encode(&digest.finalize()[..8])
 }

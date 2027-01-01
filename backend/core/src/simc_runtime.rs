@@ -290,14 +290,7 @@ pub fn validate_simc_binary(path: &Path) -> Result<(), String> {
         }
     }
 
-    let mut command = Command::new(path);
-    #[cfg(windows)]
-    {
-        use std::os::windows::process::CommandExt;
-
-        command.creation_flags(0x08000000 | 0x00004000);
-    }
-    let output = command
+    let output = quiet_command(path)
         .arg("display_build=2")
         .output()
         .map_err(|error| format!("failed to start SimC at {}: {error}", path.display()))?;
@@ -322,6 +315,42 @@ pub fn validate_simc_binary(path: &Path) -> Result<(), String> {
             detail
         ))
     }
+}
+
+fn quiet_command(path: &Path) -> Command {
+    let mut command = Command::new(path);
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+
+        command.creation_flags(0x08000000 | 0x00004000);
+    }
+    command
+}
+
+/// The commit this SimC was built from, as short as SimC shows it.
+pub fn git_revision(path: &Path) -> Option<String> {
+    // SimC names its commit only when it gets a character, and then stops because this one has
+    // no gear.
+    let character = ["warrior=build", "level=80", "spec=arms"];
+    let output = quiet_command(path)
+        .args(character)
+        .args(["iterations=1", "threads=1"])
+        .output()
+        .ok()?;
+    revision_in(&String::from_utf8_lossy(&output.stdout))
+}
+
+/// Such as `git build midnight 75d9aed)`.
+fn revision_in(text: &str) -> Option<String> {
+    let (_, build) = text.split_once("git build ")?;
+    let revision: String = build
+        .split_whitespace()
+        .nth(1)?
+        .chars()
+        .take_while(char::is_ascii_hexdigit)
+        .collect();
+    (revision.len() >= 7).then_some(revision)
 }
 
 pub fn current_platform() -> &'static str {
@@ -728,6 +757,14 @@ mod tests {
     use std::io::Write;
     use std::path::PathBuf;
     use std::time::Duration;
+
+    #[test]
+    fn reads_the_commit_of_a_build() {
+        let line = "SimulationCraft 1210-01 for World of Warcraft 12.1.7.71586 Live \
+                    (hotfix 2026-12-18/71586, git build midnight 75d9aed)";
+        assert_eq!(revision_in(line).as_deref(), Some("75d9aed"));
+        assert_eq!(revision_in("SimulationCraft 1210-01"), None);
+    }
 
     #[test]
     fn channel_parsing_accepts_supported_values_and_defaults_to_weekly() {

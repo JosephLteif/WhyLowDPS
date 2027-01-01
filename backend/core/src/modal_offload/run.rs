@@ -3,7 +3,8 @@
 use super::budget::{self, BudgetError, Ledger, Speed};
 use super::client::{ModalClient, ACCOUNT_LIMIT};
 use super::connection::Settings;
-use super::coordinator::{self, candidates, run_stages, Observer, RunSpec, Spent};
+use super::coordinator::{self, candidates, run_stages, Observer, Pc, RunSpec, Spent};
+use super::this_pc::ThisPc;
 use crate::error::{AppError, Result};
 use crate::models::{Job, JobStatus};
 use crate::simc_runner;
@@ -11,12 +12,14 @@ use crate::storage::JobStorage;
 use crate::types::simc::SimcOutput;
 use serde::Serialize;
 use serde_json::{json, Value};
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 const LEDGER_KEY: &str = "modal_usage";
 const PC_RATE_KEY: &str = "pc_sim_rate";
+const MODAL_BUILD_KEY: &str = "modal_simc_build";
 /// Set on a run that continues a stopped one.
 pub const CONTINUES: &str = "modal_continues";
 /// Modal keeps results for 7 days.
@@ -40,7 +43,50 @@ pub fn is_requested(options: &Value) -> bool {
 
 /// Whether sims in this mode use Modal.
 pub fn is_mode(execution_mode: &str) -> bool {
-    execution_mode == "modal"
+    matches!(execution_mode, "modal" | "both")
+}
+
+/// Whether this PC works on the job too.
+pub fn uses_pc(options: &Value) -> bool {
+    options.get("execution_mode").and_then(Value::as_str) == Some("both")
+}
+
+/// Another SimC version gives other numbers, so its results cannot be ranked with these.
+/// Modal names the whole commit, and SimC only the start of it.
+fn same_build(modal: &str, pc: &str) -> bool {
+    !pc.is_empty() && modal.starts_with(pc)
+}
+
+const OTHER_BUILD: &str = "Your PC and Modal have different SimulationCraft versions, so they \
+    cannot share a sim. Run it on one of them.";
+
+/// Whether the PC and Modal are known to have different versions. The one on Modal is the one it
+/// had when the app last asked.
+pub fn builds_differ(store: &dyn JobStorage, simc: &Path) -> bool {
+    let Some(modal) = store.get_cache(MODAL_BUILD_KEY) else {
+        return false;
+    };
+    !same_build(&modal, &pc_build(simc).unwrap_or_default())
+}
+
+pub fn remember_modal_build(store: &dyn JobStorage, revision: &str) {
+    store.set_cache(MODAL_BUILD_KEY, revision.to_string());
+}
+
+/// Asks SimC only when its file changed.
+fn pc_build(simc: &Path) -> Option<String> {
+    type Known = (PathBuf, std::time::SystemTime, Option<String>);
+    static KNOWN: Mutex<Option<Known>> = Mutex::new(None);
+    let changed = std::fs::metadata(simc).ok()?.modified().ok()?;
+    let mut known = KNOWN.lock().unwrap_or_else(|error| error.into_inner());
+    match known.as_ref() {
+        Some((path, time, build)) if path == simc && *time == changed => build.clone(),
+        _ => {
+            let build = crate::simc_runtime::git_revision(simc);
+            *known = Some((simc.to_path_buf(), changed, build.clone()));
+            build
+        }
+    }
 }
 
 fn speed_of(options: &Value) -> Speed {
@@ -90,10 +136,13 @@ pub fn learn_pc_rate(store: &dyn JobStorage, options: &Value, combos: usize, sec
     let threads = simc_runner::resolve_threads(options);
     let expected = coordinator::local_seconds(combos, options, threads, 1.0);
     // Short sims say more about starting SimC than about the speed of this PC.
-    if seconds < 20.0 || expected <= 0.0 {
-        return;
+    if seconds >= 20.0 && expected > 0.0 {
+        remember_pc_rate(store, seconds / expected);
     }
-    let rate = (seconds / expected).clamp(0.05, 20.0);
+}
+
+fn remember_pc_rate(store: &dyn JobStorage, rate: f64) {
+    let rate = rate.clamp(0.05, 20.0);
     let rate = match store.get_cache(PC_RATE_KEY) {
         Some(_) => (pc_rate(store) + rate) / 2.0,
         None => rate,
@@ -133,6 +182,7 @@ fn stop_reason(job: &Job) -> Option<Stop> {
     } else if error.contains("Modal: ")
         || error.contains("Modal could not be reached")
         || error.contains(NOT_CONNECTED)
+        || error.contains(OTHER_BUILD)
     {
         Some(Stop::Unavailable)
     } else {
@@ -273,11 +323,12 @@ where
     }
 }
 
-/// Like `run_simc_staged`, in the user's Modal account.
+/// Like `run_simc_staged`, in the user's Modal account, and on this PC too if they chose both.
 #[allow(clippy::too_many_arguments)]
 pub async fn run_staged(
     settings: &Settings,
     store: &Arc<dyn JobStorage>,
+    simc: &Path,
     job_id: &str,
     simc_input: &str,
     options: &Value,
@@ -292,16 +343,24 @@ pub async fn run_staged(
 
     let speed = speed_of(options);
     let continued = Continued::of(job_id, options);
-    let estimate = coordinator::forecast(candidates(simc_input).len(), options, speed).usd;
+    let setups = candidates(simc_input).len();
+    let rate = pc_rate(store.as_ref());
+    let pc = uses_pc(options).then(|| ThisPc::new(simc.to_path_buf(), job_id, options, rate));
+    let estimate = match &pc {
+        Some(_) => {
+            let threads = simc_runner::resolve_threads(options);
+            coordinator::forecast_both(setups, options, speed, threads, rate)
+        }
+        None => coordinator::forecast(setups, options, speed),
+    }
+    .usd;
     // Even a run that finds everything paid has to look, and may run a batch again.
     let reserve = budget::reserve_for((estimate - continued.paid_usd).max(estimate * 0.1));
     // Before waiting, because this is also how a restart finds the job again.
     with_ledger(store.as_ref(), |ledger| {
         ledger.reserve(&month(), settings.monthly_cap_usd, job_id, reserve)
     })
-    .map_err(|error: BudgetError| {
-        failed(error.to_string())
-    })?;
+    .map_err(|error: BudgetError| failed(error.to_string()))?;
 
     let _turn = loop {
         if simc_runner::is_job_cancelled(job_id) {
@@ -317,23 +376,40 @@ pub async fn run_staged(
     };
 
     // Costs nothing, so it comes before the first batch.
-    let revision = client.check().await;
+    let mut revision = client
+        .check()
+        .await
+        .map_err(|error| format!("Modal: {error}"));
+    if let Ok(modal) = &revision {
+        remember_modal_build(store.as_ref(), modal);
+        let path = simc.to_path_buf();
+        let build = match pc {
+            Some(_) => tokio::task::spawn_blocking(move || pc_build(&path))
+                .await
+                .ok(),
+            None => None,
+        };
+        if build.is_some_and(|build| !same_build(modal, &build.unwrap_or_default())) {
+            revision = Err(OTHER_BUILD.into());
+        }
+    }
     let reserved = Mutex::new(reserve);
     let spent = Mutex::new(Spent {
         usd: -continued.paid_usd,
         finished_usd: 0.0,
     });
     let result = match revision {
-        Err(error) => Err(failed(format!("Modal: {error}"))),
+        Err(error) => Err(failed(error)),
         Ok(revision) => {
             on_line(&format!(
-                "Running on Modal: {} x {} cores, SimC {revision}, about ${estimate:.2}",
+                "Running on {}Modal: {} x {} cores, SimC {revision}, about ${estimate:.2}",
+                if pc.is_some() { "this PC and " } else { "" },
                 speed.workers(),
                 speed.cores()
             ));
             let option_ignored = AtomicBool::new(false);
             let (client, reserved, spent) = (&client, &reserved, &spent);
-            let continued = &continued;
+            let (continued, pc) = (&continued, &pc);
             let (on_progress, on_stage, line) = (&on_progress, &on_stage, &on_line);
             let ignored = &option_ignored;
             simc_runner::with_expansion_trait_retries(
@@ -361,6 +437,7 @@ pub async fn run_staged(
                         options,
                         speed,
                         poll_every: POLL_EVERY,
+                        pc: pc.as_ref().map(|pc| pc as &dyn Pc),
                     };
                     let (report, cost) = run_stages(client, &spec, &observer).await;
                     {
@@ -379,6 +456,9 @@ pub async fn run_staged(
             .await
         }
     };
+    if let Some(rate) = pc.as_ref().and_then(ThisPc::measured_rate) {
+        remember_pc_rate(store.as_ref(), rate);
+    }
     let Spent { usd, finished_usd } = *spent.lock().unwrap();
     let spent = usd.max(0.0);
     if result.is_err() {
@@ -512,6 +592,15 @@ mod tests {
             Some(Stop::Unavailable)
         );
         assert_eq!(reason("simc failed (exit Some(1)): bad gear"), None);
+    }
+
+    #[test]
+    fn only_the_same_build_may_share_a_sim() {
+        let modal = "75d9aed5cea43212684dc3a05ee7f008ae2c40b7";
+        assert!(same_build(modal, "75d9aed"));
+        assert!(!same_build(modal, "0cf5cba"));
+        assert!(!same_build(modal, ""));
+        assert!(!same_build("", "75d9aed"));
     }
 
     #[test]

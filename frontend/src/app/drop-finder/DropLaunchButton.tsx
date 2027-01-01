@@ -64,36 +64,34 @@ export default function DropLaunchButton(props: DropLaunchButtonProps) {
   );
   const modal = estimate?.modal;
 
+  const processorSetting =
+    maxThreads > 0
+      ? {
+          label: 'Processor use',
+          value: processorUse,
+          onChange: setProcessorUse,
+          choices: [
+            { value: DEFAULT, label: 'Your default' },
+            ...SIMULATION_PERFORMANCE_PRESETS.map(({ label, pct }) => ({
+              value: label,
+              label: `${label}, ${getPresetThreads(maxThreads, pct)} threads`,
+            })),
+          ],
+        }
+      : undefined;
   const options: SimTargetOption[] = [
     {
       value: 'pc',
       label: 'This PC',
       time: estimate ? formatSimTime(estimate.pc_seconds) : undefined,
       cost: 'free',
-      setting:
-        maxThreads > 0
-          ? {
-              label: 'Processor use',
-              value: processorUse,
-              onChange: setProcessorUse,
-              choices: [
-                { value: DEFAULT, label: 'Your default' },
-                ...SIMULATION_PERFORMANCE_PRESETS.map(({ label, pct }) => ({
-                  value: label,
-                  label: `${label}, ${getPresetThreads(maxThreads, pct)} threads`,
-                })),
-              ],
-            }
-          : undefined,
+      setting: processorSetting,
     },
   ];
   // Standard is the cheaper one, so without room for it there is none for the other.
   const full = modal && !modal.standard.fits;
-  const unavailable = !full
-    ? undefined
-    : modal.spent_usd >= modal.monthly_cap_usd
-      ? 'Limit reached'
-      : 'Not enough left';
+  const noRoom =
+    modal && modal.spent_usd >= modal.monthly_cap_usd ? 'Limit reached' : 'Not enough left';
   const chosenSpeed = modal?.[speed].fits ? speed : 'standard';
   if (modal) {
     options.push({
@@ -101,7 +99,7 @@ export default function DropLaunchButton(props: DropLaunchButtonProps) {
       label: 'Modal',
       time: formatSimTime(modal[chosenSpeed].seconds),
       cost: formatUsd(modal[chosenSpeed].usd),
-      unavailable,
+      unavailable: full ? noRoom : undefined,
       setting: {
         label: 'Speed',
         value: chosenSpeed,
@@ -111,6 +109,18 @@ export default function DropLaunchButton(props: DropLaunchButtonProps) {
           ...(modal.fast.fits ? [{ value: 'fast', label: 'Fast, costs more' }] : []),
         ],
       },
+    });
+    options.push({
+      value: 'both',
+      label: 'Both',
+      time: formatSimTime(modal.both.seconds),
+      cost: formatUsd(modal.both.usd),
+      unavailable: !modal.both.same_simc
+        ? 'Different SimC versions'
+        : modal.both.fits
+          ? undefined
+          : noRoom,
+      setting: processorSetting,
     });
   }
   const chosen = options.find((option) => option.value === target && !option.unavailable);
@@ -138,15 +148,15 @@ export default function DropLaunchButton(props: DropLaunchButtonProps) {
     note = <>{link('Connect Modal')} to run big sims faster.</>;
   }
 
+  const choices: Record<SimTarget, LaunchChoice> = {
+    pc: { threadsOverride },
+    modal: { payload: { execution_mode: 'modal', modal_speed: chosenSpeed } },
+    both: { threadsOverride, payload: { execution_mode: 'both', modal_speed: 'standard' } },
+  };
+
   return (
     <SimRunButton
-      onSubmit={() =>
-        props.onSubmit(
-          chosen?.value === 'modal'
-            ? { payload: { execution_mode: 'modal', modal_speed: chosenSpeed } }
-            : { threadsOverride }
-        )
-      }
+      onSubmit={() => props.onSubmit(choices[chosen?.value ?? 'pc'])}
       disabled={props.disabled}
       submitting={props.submitting}
       dataTour={props.dataTour}

@@ -152,6 +152,7 @@ async fn run_with(
         options: &options,
         speed: Speed::Standard,
         poll_every: Duration::from_millis(1),
+        pc: None,
     };
     run_stages(modal, &spec, log).await
 }
@@ -400,6 +401,173 @@ async fn cancelling_and_the_limit_stop_all_batches() {
     stopped.sort();
     let started: Vec<String> = modal.calls.lock().unwrap().keys().cloned().collect();
     assert_eq!(stopped, started);
+}
+
+/// A PC that finishes a batch after a few looks at it.
+struct FakePc {
+    seconds: f64,
+    looks: u32,
+    fail: Option<&'static str>,
+    running: Mutex<Option<(String, u32)>>,
+    done: Mutex<Vec<Vec<String>>>,
+    stopped: Mutex<bool>,
+}
+
+impl FakePc {
+    fn new(seconds: f64, looks: u32) -> Self {
+        Self {
+            seconds,
+            looks,
+            fail: None,
+            running: Mutex::default(),
+            done: Mutex::default(),
+            stopped: Mutex::default(),
+        }
+    }
+}
+
+impl Pc for FakePc {
+    fn seconds(&self, _: usize, _: Precision) -> f64 {
+        self.seconds
+    }
+    fn start(&self, input: String, _: Precision) {
+        let before = self.running.lock().unwrap().replace((input, 0));
+        assert!(before.is_none(), "the PC runs one batch at a time");
+    }
+    fn poll(&self) -> Option<BatchOutput> {
+        let mut running = self.running.lock().unwrap();
+        let (input, looks) = running.as_mut()?;
+        *looks += 1;
+        if *looks <= self.looks {
+            return None;
+        }
+        let names = candidates(input);
+        *running = None;
+        self.done.lock().unwrap().push(names.clone());
+        Some(BatchOutput {
+            elapsed_seconds: 10.0,
+            report: self.fail.is_none().then(|| report(&names)),
+            error: self.fail.map(str::to_string),
+            exit_code: None,
+            notes: vec![],
+        })
+    }
+    fn stop(&self) {
+        *self.stopped.lock().unwrap() = true;
+    }
+}
+
+async fn run_both(
+    modal: &FakeModal,
+    pc: &FakePc,
+    log: &Log,
+    count: usize,
+) -> (Result<Value>, Spent) {
+    let input = input(count);
+    let options = json!({ "iterations": 10000 });
+    let spec = RunSpec {
+        run_id: "job",
+        continued: 0,
+        input: &input,
+        options: &options,
+        speed: Speed::Standard,
+        poll_every: Duration::from_millis(1),
+        pc: Some(pc),
+    };
+    run_stages(modal, &spec, log).await
+}
+
+#[tokio::test]
+async fn the_pc_and_modal_share_a_sim_and_only_modal_costs_money() {
+    let (modal, pc) = (FakeModal::good(), FakePc::new(1.0, 1));
+    let (result, cost) = run_both(&modal, &pc, &Log::default(), 100).await;
+    let expected: BTreeMap<String, f64> = (1..=100)
+        .map(|index| (format!("Combo {index}"), 1000.0 + index as f64))
+        .collect();
+    assert_eq!(dps(&result.unwrap()), expected);
+
+    let paid = modal.submitted.lock().unwrap();
+    let on_pc = pc.done.lock().unwrap();
+    assert!(!paid.is_empty() && on_pc.len() >= 3);
+    // 100, 50 and 15 candidates, each simmed in one place.
+    let on_modal: usize = paid.iter().map(|b| candidates(&b.input).len()).sum();
+    assert_eq!(on_modal + on_pc.iter().map(Vec::len).sum::<usize>(), 165);
+    let expected = Speed::Standard.batches_cost(paid.len(), 10.0 * paid.len() as f64);
+    assert!((cost.usd - expected).abs() < 1e-9);
+}
+
+#[tokio::test]
+async fn a_slow_pc_does_not_hold_up_modal() {
+    let (modal, pc) = (FakeModal::good(), FakePc::new(100_000.0, 1));
+    run_both(&modal, &pc, &Log::default(), 60).await.0.unwrap();
+    assert!(pc.done.lock().unwrap().is_empty());
+}
+
+#[tokio::test]
+async fn modal_gets_no_more_batches_than_it_has_workers() {
+    // The rest waits, so the PC can still take it.
+    let modal = FakeModal::new(|_, _| Some(BatchStatus::Pending));
+    let pc = FakePc::new(1.0, 3);
+    let log = Log {
+        cancel_after: Some(2),
+        ..Log::default()
+    };
+    let error = run_both(&modal, &pc, &log, 100).await.0.unwrap_err();
+    assert!(error.to_string().contains("cancelled"));
+    assert_eq!(modal.submitted.lock().unwrap().len(), 4);
+    assert_eq!(modal.cancelled.lock().unwrap().len(), 4);
+    assert!(*pc.stopped.lock().unwrap());
+}
+
+#[tokio::test]
+async fn an_error_from_simc_on_the_pc_ends_the_run() {
+    let modal = FakeModal::new(|_, _| Some(BatchStatus::Pending));
+    let pc = FakePc {
+        fail: Some("simc failed (exit Some(80)): Error: bad gear"),
+        ..FakePc::new(1.0, 0)
+    };
+    let error = run_both(&modal, &pc, &Log::default(), 60).await.0;
+    assert!(error.unwrap_err().to_string().contains("bad gear"));
+    assert_eq!(modal.cancelled.lock().unwrap().len(), 4);
+}
+
+#[test]
+fn an_equally_fast_pc_helps_with_short_batches_too() {
+    let options = json!({ "iterations": 10000 });
+    let low = precision_of(&options, Some(0));
+    let modal = budget::worker_seconds(6, low, &options, Speed::Standard);
+    let pc = pc_seconds(6, low, &options, 16, 1.0);
+    assert!(pc_helps(pc, modal, 10, 0, 4));
+    assert!(!pc_helps(pc * 10.0, modal, 10, 0, 4));
+}
+
+#[test]
+fn both_is_never_much_slower_than_modal_alone() {
+    let options = json!({ "iterations": 10000, "max_time": 300 });
+    for candidates in [10, 36, 48, 73, 100, 150, 234, 400] {
+        let modal = forecast(candidates, &options, Speed::Standard);
+        for rate in [0.5, 1.0, 2.0, 5.0] {
+            let both = forecast_both(candidates, &options, Speed::Standard, 16, rate);
+            let (both_s, modal_s) = (both.seconds, modal.seconds);
+            assert!(both.usd <= modal.usd * 1.1);
+            assert!(
+                both_s <= modal_s * 1.1,
+                "{candidates} x{rate}: {both_s} {modal_s}"
+            );
+        }
+    }
+}
+
+#[test]
+fn both_is_faster_and_cheaper_than_modal_alone() {
+    let options = json!({ "iterations": 10000, "max_time": 300 });
+    let modal = forecast(234, &options, Speed::Standard);
+    let both = forecast_both(234, &options, Speed::Standard, 16, 1.0);
+    assert!(both.usd < modal.usd * 0.9, "{both:?} {modal:?}");
+    assert!(both.seconds < modal.seconds, "{both:?} {modal:?}");
+    // A PC that is far too slow changes little.
+    let slow = forecast_both(234, &options, Speed::Standard, 1, 20.0);
+    assert!((slow.usd / modal.usd - 1.0).abs() < 0.15, "{slow:?}");
 }
 
 #[test]

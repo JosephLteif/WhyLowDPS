@@ -55,6 +55,9 @@ pub(super) fn resolve_simc_for(options: &Value, simc_path: &Path) -> Result<Path
     if modal_offload::connection::settings().is_none() {
         return Err(modal_offload::run::NOT_CONNECTED.to_string());
     }
+    if modal_offload::run::uses_pc(options) {
+        return resolve_simc_binary_for_request(simc_path);
+    }
     Ok(simc_path.to_path_buf())
 }
 
@@ -649,7 +652,7 @@ pub(super) fn spawn_staged_sim(
     simc_runner::register_job_control(&job_id);
     tokio::spawn(async move {
         let remote = modal_offload::run::is_requested(&options);
-        let admission = if remote {
+        let admission = if remote && !modal_offload::run::uses_pc(&options) {
             prepare_remote_run(&store, &job_id).await.then_some(None)
         } else {
             prepare_job_run(&store, &job_id).await.map(Some)
@@ -702,6 +705,7 @@ pub(super) fn spawn_staged_sim(
                 modal_offload::run::run_staged(
                     &settings,
                     &store,
+                    &simc,
                     &job_id,
                     &prepared.input,
                     &options,

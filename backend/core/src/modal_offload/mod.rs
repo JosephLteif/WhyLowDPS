@@ -5,6 +5,7 @@ pub mod client;
 pub mod connection;
 pub mod coordinator;
 pub mod run;
+pub mod this_pc;
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;

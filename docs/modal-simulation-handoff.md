@@ -22,7 +22,7 @@ Local presets count logical processors. On the benchmark PC with 8 physical core
 
 1. "Connect Modal" opens Modal in the browser. The user signs in and approves, and the app receives a token. It never uses the browser session or password. The token stays on the PC, and the user can revoke it on Modal.
 2. WhyLowDps deploys [its worker](../backend/modal/whylowdps_modal.py) into the account. Modal's deploy tool needs Python, so the app has to supply that. The worker shuts down when idle.
-3. The app creates a proxy token for calling the worker over HTTPS. Modal has SDKs for Python, JavaScript and Go but not Rust, so the backend uses plain HTTP.
+3. The app creates a proxy token for calling the worker over HTTPS. A new token can be scoped, and Modal then refuses it until it is allowed in the worker's environment: `modal workspace proxy-tokens allow <token ID> main`. Modal has SDKs for Python, JavaScript and Go but not Rust, so the backend uses plain HTTP.
 4. Setup links to Modal's budget page and asks the user to set the workspace budget to $30.
 5. The app asks whether a payment method is attached. Without one, the test account got **$1** in its first month and a usage limit of **$0** in the next, so nothing runs. Modal offered **$29** more for adding one. Setup should treat a payment method as required.
 
@@ -62,7 +62,7 @@ Start with Droptimizer. Reuse it for Top Gear after Droptimizer passes parity ch
 | [Modal worker](../backend/modal/whylowdps_modal.py) | Deployed in the test account and tested there. |
 | [Batching, cutoff, retries, resume, cancel, merge](../backend/core/src/modal_offload/coordinator.rs) | Done. |
 | [Estimate, monthly cap](../backend/core/src/modal_offload/budget.rs) and [job handling](../backend/core/src/modal_offload/run.rs) | Done. The cap is stored in the database. |
-| [HTTPS client](../backend/core/src/modal_offload/client.rs) | Done. Modal refuses calls without a valid proxy token. A call with a valid one has not been tried. |
+| [HTTPS client](../backend/core/src/modal_offload/client.rs) | Done. Works with a proxy token, and Modal refuses calls without a valid one. |
 | Droptimizer | `POST /api/droptimizer/sim` takes `"execution_mode": "modal"` and `"modal_speed": "standard"` or `"fast"`. |
 | [Connection file](../backend/core/src/modal_offload/connection.rs) and the [Modal tab in Settings](../frontend/src/app/settings/components/ModalSettingsSection.tsx) | Done. "Connect Modal" creates `.whylowdps-modal.env` in the home folder and opens it. The user pastes the address and the proxy token. Environment variables with the same names win over the file. |
 | [Who may use it](../backend/core/src/server/modal_handlers.rs) | Only this PC, because runs cost its owner money. Behind the Next.js server the app can only see the host a visitor asked for. Browsers cannot fake it, but other tools on the LAN can. |
@@ -90,7 +90,9 @@ Checked on 2027-01-01 with SimC `75d9aed`, 10,000 iterations.
 - For the raid drops, the differences were 0.69–1.04 standard errors (RMS), as between two local runs. For the 234 candidates they were 1.11, with one setup at 3.57. That is slightly more than chance suggests, from one run on each side. It did not change the top 10.
 - A cancel during the last stage stopped both running batches on Modal.
 
-Still open: calling the deployed address with a valid proxy token, and Fast.
+**Straight from the app**, over HTTPS with a proxy token and no SDK, the 36 raid drops took 53 s. Setups, item details and the top 5 order matched both local runs, and the finalists were within 0.09%.
+
+Still open: Fast.
 
 ## Benchmark
 

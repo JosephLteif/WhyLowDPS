@@ -65,13 +65,82 @@ enum Place {
     Pc,
 }
 
-/// Whether the PC should take one of the batches that wait. Not when Modal would finish all of
-/// them well before the PC finishes this one, because then the whole stage waits for the PC.
-/// `pc` and `modal` are the seconds for one batch, `modal` without starting SimC.
-fn pc_helps(pc: f64, modal: f64, waiting: usize, running: usize, workers: u32) -> bool {
-    let modal = budget::BATCH_START_SECONDS + modal;
-    let rounds = (waiting as f64 + running as f64 / 2.0) / f64::from(workers);
-    pc <= modal * rounds.max(1.0)
+/// A share that takes this much longer than the fastest one is fine when Modal then costs less.
+const SLOWER_IF_CHEAPER: f64 = 1.02;
+
+/// How a stage is divided between the PC and Modal, and what that should take.
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct Share {
+    on_pc: usize,
+    seconds: f64,
+    usd: f64,
+}
+
+/// The share of the PC with which both sides finish at about the same time. Modal alone is one of
+/// the choices, so the PC never makes a stage slower.
+fn share_of_pc(
+    candidates: usize,
+    precision: Precision,
+    options: &Value,
+    speed: Speed,
+    pc: impl Fn(usize) -> f64,
+) -> Share {
+    // Both grow evenly with the number of setups.
+    let (pc_start, pc_each) = (pc(0), pc(1) - pc(0));
+    let modal_each = budget::worker_seconds(1, precision, options, speed);
+    let share = |on_pc: usize| {
+        let pc_seconds = match on_pc {
+            0 => 0.0,
+            _ => pc_start + pc_each * (on_pc + 1) as f64,
+        };
+        let modal = on_modal(candidates - on_pc, modal_each, speed);
+        Share {
+            on_pc,
+            seconds: pc_seconds.max(modal.seconds),
+            usd: speed.batches_cost(modal.batches, modal.busy),
+        }
+    };
+    let alone = share(0);
+    let fastest = (0..=candidates).map(|on_pc| share(on_pc).seconds);
+    let fastest = fastest.fold(f64::INFINITY, f64::min);
+    let limit = (fastest * SLOWER_IF_CHEAPER).min(alone.seconds);
+    (0..=candidates)
+        .map(share)
+        .filter(|share| share.seconds <= limit)
+        .min_by(|a, b| {
+            a.usd
+                .total_cmp(&b.usd)
+                .then(a.seconds.total_cmp(&b.seconds))
+        })
+        .unwrap_or(alone)
+}
+
+struct OnModal {
+    seconds: f64,
+    /// Worker time, baselines included.
+    busy: f64,
+    batches: usize,
+}
+
+/// One stage on Modal. `each` is the time for one setup on one worker.
+fn on_modal(candidates: usize, each: f64, speed: Speed) -> OnModal {
+    if candidates == 0 {
+        return OnModal {
+            seconds: 0.0,
+            busy: 0.0,
+            batches: 0,
+        };
+    }
+    let workers = speed.workers();
+    let batches = batch_count(candidates, workers);
+    let busy = each * (candidates + batches) as f64;
+    // Even with a worker for each batch, a stage takes as long as its largest one.
+    let largest = each * (candidates.div_ceil(batches) + 1) as f64;
+    OnModal {
+        seconds: WORKER_START_SECONDS + largest.max(busy / f64::from(workers)),
+        busy,
+        batches,
+    }
 }
 
 /// What a run tells the rest of the app, and what it asks.
@@ -95,22 +164,6 @@ pub(crate) fn candidates(input: &str) -> Vec<String> {
         .collect()
 }
 
-/// How many share a stage: the workers on Modal, and the PC if it is about as fast as one.
-/// A slower one can still take a batch that waits for a second round.
-fn lanes(
-    candidates: usize,
-    precision: Precision,
-    options: &Value,
-    speed: Speed,
-    pc: impl Fn(usize) -> f64,
-) -> u32 {
-    let workers = speed.workers();
-    let batches = batch_count(candidates, workers + 1);
-    let setups = candidates.div_ceil(batches) + 1;
-    let on_modal = budget::worker_seconds(setups, precision, options, speed);
-    workers + u32::from(pc_helps(pc(setups), on_modal, 0, 0, workers))
-}
-
 fn batch_count(candidates: usize, workers: u32) -> usize {
     let workers = workers as usize;
     let count = candidates.div_ceil(MIN_BATCH_SIZE).max(1);
@@ -123,11 +176,28 @@ fn batch_count(candidates: usize, workers: u32) -> usize {
 }
 
 pub(crate) fn split(names: &[String], workers: u32) -> Vec<Vec<String>> {
+    if names.is_empty() {
+        return Vec::new();
+    }
     let count = batch_count(names.len(), workers);
     // Neighbours are often similar items, so deal them out like cards.
     (0..count)
         .map(|batch| names.iter().skip(batch).step_by(count).cloned().collect())
         .collect()
+}
+
+/// Takes `count` names for the PC, spread over the whole list. The rest is for Modal.
+fn deal(names: &[String], count: usize) -> (Vec<String>, Vec<String>) {
+    let taken = |index: usize| index * count / names.len();
+    let mut dealt = (Vec::new(), Vec::new());
+    for (index, name) in names.iter().enumerate() {
+        if taken(index + 1) > taken(index) {
+            dealt.0.push(name.clone());
+        } else {
+            dealt.1.push(name.clone());
+        }
+    }
+    dealt
 }
 
 fn stage_count(candidates: usize) -> usize {
@@ -162,25 +232,21 @@ pub struct Forecast {
 }
 
 pub fn forecast(candidates: usize, options: &Value, speed: Speed) -> Forecast {
-    let workers = speed.workers();
-    let (mut seconds, mut busy, mut total_batches) = (0.0, 0.0, 0);
+    let (mut seconds, mut busy, mut batches) = (0.0, 0.0, 0);
     for (count, precision) in stages_of(candidates, options) {
-        let batches = batch_count(count, workers);
-        let stage = budget::worker_seconds(count + batches, precision, options, speed);
-        // Even with a worker for each batch, a stage takes as long as its largest one.
-        let largest = count.div_ceil(batches) + 1;
-        let largest = budget::worker_seconds(largest, precision, options, speed);
-        seconds += WORKER_START_SECONDS + largest.max(stage / f64::from(workers));
-        busy += stage;
-        total_batches += batches;
+        let each = budget::worker_seconds(1, precision, options, speed);
+        let stage = on_modal(count, each, speed);
+        seconds += stage.seconds;
+        busy += stage.busy;
+        batches += stage.batches;
     }
     Forecast {
         seconds,
-        usd: speed.batches_cost(total_batches, busy),
+        usd: speed.batches_cost(batches, busy),
     }
 }
 
-/// The PC and Modal together, scheduled the way `run_batches` does it.
+/// The PC and Modal together.
 pub fn forecast_both(
     candidates: usize,
     options: &Value,
@@ -188,40 +254,17 @@ pub fn forecast_both(
     threads: u32,
     rate: f64,
 ) -> Forecast {
-    let workers = speed.workers();
-    let (mut seconds, mut busy, mut paid_batches) = (0.0, 0.0, 0);
+    let mut total = Forecast {
+        seconds: 0.0,
+        usd: 0.0,
+    };
     for (count, precision) in stages_of(candidates, options) {
         let pc = |setups| pc_seconds(setups, precision, options, threads, rate);
-        let batches = batch_count(count, lanes(count, precision, options, speed, pc));
-        let setups = count.div_ceil(batches) + 1;
-        let on_modal = budget::worker_seconds(setups, precision, options, speed);
-        let on_pc = pc(setups);
-        let mut free = vec![WORKER_START_SECONDS; workers as usize];
-        let mut pc_free = Some(0.0);
-        let mut end: f64 = 0.0;
-        for waiting in (1..=batches).rev() {
-            free.sort_by(f64::total_cmp);
-            if let Some(now) = pc_free.filter(|now| *now <= free[0]) {
-                let running = free.iter().filter(|until| **until > now).count();
-                let running = if waiting == batches { 0 } else { running };
-                if pc_helps(on_pc, on_modal, waiting, running, workers) {
-                    pc_free = Some(now + on_pc);
-                    end = end.max(now + on_pc);
-                    continue;
-                }
-                pc_free = None;
-            }
-            free[0] += on_modal;
-            end = end.max(free[0]);
-            busy += on_modal;
-            paid_batches += 1;
-        }
-        seconds += end;
+        let stage = share_of_pc(count, precision, options, speed, pc);
+        total.seconds += stage.seconds;
+        total.usd += stage.usd;
     }
-    Forecast {
-        seconds,
-        usd: speed.batches_cost(paid_batches, busy),
-    }
+    total
 }
 
 pub(crate) fn pc_seconds(
@@ -332,6 +375,8 @@ fn check_comparable(finished: &[Finished]) -> std::result::Result<(), String> {
 struct Batch {
     names: Vec<String>,
     attempt: u32,
+    /// The share of the PC.
+    for_pc: bool,
     place: Option<Place>,
     /// Set while it runs on Modal.
     call_id: Option<String>,
@@ -351,10 +396,6 @@ impl Batch {
     /// Waits for a worker.
     fn waits(&self) -> bool {
         self.place.is_none() && self.finished.is_none()
-    }
-
-    fn runs_on(&self, place: Place) -> bool {
-        self.place == Some(place) && self.finished.is_none()
     }
 }
 
@@ -413,31 +454,6 @@ impl<T: Transport, O: Observer> Run<'_, T, O> {
         self.observer.may_spend(total).map_err(failed)
     }
 
-    /// Where the next batch goes, or nothing while everyone is busy.
-    fn next_place(&self, batches: &[Batch], precision: Precision) -> Option<Place> {
-        let Some(pc) = self.spec.pc else {
-            return Some(Place::Modal);
-        };
-        let workers = self.spec.speed.workers();
-        let running = batches.iter().filter(|b| b.runs_on(Place::Modal)).count();
-        let waiting = batches.iter().filter(|batch| batch.waits()).count();
-        if !batches.iter().any(|batch| batch.runs_on(Place::Pc)) {
-            let setups = batches[0].names.len() + 1;
-            let (options, speed) = (self.spec.options, self.spec.speed);
-            let on_modal = budget::worker_seconds(setups, precision, options, speed);
-            if pc_helps(
-                pc.seconds(setups, precision),
-                on_modal,
-                waiting,
-                running,
-                workers,
-            ) {
-                return Some(Place::Pc);
-            }
-        }
-        (running < workers as usize).then_some(Place::Modal)
-    }
-
     #[allow(clippy::too_many_arguments)]
     async fn run_batches(
         &mut self,
@@ -451,31 +467,38 @@ impl<T: Transport, O: Observer> Run<'_, T, O> {
     ) -> Result<()> {
         let speed = self.spec.speed;
         let args = remote_sim_args(input, self.spec.options, precision, speed.cores());
-        // With the PC a second try can keep other candidates, because the PC sims its part again.
-        let fingerprint = match self.spec.pc {
-            Some(_) => short_hash([self.fingerprint.as_str(), input]),
-            None => self.fingerprint.clone(),
-        };
+        // Later stages depend on what the PC found, and that differs a little each time.
+        let first_stage = ![STAGES[1].name, STAGES[2].name].contains(&stage);
+        let can_find_again = self.spec.pc.is_none() || first_stage;
         loop {
             for index in 0..batches.len() {
                 if self.observer.is_cancelled() {
                     return Err(failed("Job cancelled"));
                 }
-                if batches[index].waits() {
-                    batches[index].place = self.next_place(batches, precision);
-                    if batches[index].place == Some(Place::Pc) {
-                        let names = batches[index].names.iter().cloned().collect();
-                        let pc = self.spec.pc.expect("only chosen when there is one");
+                let batch = &mut batches[index];
+                if batch.waits() {
+                    // Modal takes over what failed on the PC.
+                    let pc = (self.spec.pc).filter(|_| batch.for_pc && batch.attempt == 0);
+                    if let Some(pc) = pc {
+                        batch.place = Some(Place::Pc);
+                        let names = batch.names.iter().cloned().collect();
                         pc.start(filter_simc_input(input, &names), precision);
                         continue;
                     }
+                    batch.place = Some(Place::Modal);
                 }
-                let batch = &mut batches[index];
                 let Some(place) = batch.place.filter(|_| batch.finished.is_none()) else {
                     continue;
                 };
                 if place == Place::Modal && batch.call_id.is_none() {
                     let names = batch.names.iter().cloned().collect();
+                    let batch_input = filter_simc_input(input, &names);
+                    // With the PC a second try can keep and divide the candidates differently,
+                    // because the PC sims its part again.
+                    let fingerprint = match self.spec.pc {
+                        Some(_) => short_hash([self.fingerprint.as_str(), &batch_input]),
+                        None => self.fingerprint.clone(),
+                    };
                     let request = BatchRequest {
                         key: format!(
                             "{}/{fingerprint}/{stage}/{index}/{}",
@@ -483,7 +506,7 @@ impl<T: Transport, O: Observer> Run<'_, T, O> {
                         ),
                         speed: self.spec.speed,
                         revision: self.spec.revision.to_string(),
-                        input: filter_simc_input(input, &names),
+                        input: batch_input,
                         options: args.clone(),
                         timeout_seconds: timeout,
                         // One complete report is enough. The others only add their candidates.
@@ -524,7 +547,9 @@ impl<T: Transport, O: Observer> Run<'_, T, O> {
                             self.stage_seconds += output.elapsed_seconds;
                             let cost = speed.batches_cost(1, output.elapsed_seconds);
                             self.spent.usd += cost;
-                            self.spent.finished_usd += cost;
+                            if can_find_again {
+                                self.spent.finished_usd += cost;
+                            }
                         }
                         for note in &output.notes {
                             self.observer.note(note);
@@ -592,16 +617,23 @@ impl<T: Transport, O: Observer> Run<'_, T, O> {
                 .progress(start, &title, &format!("{total} combos{label}"));
 
             let precision = precision_of(self.spec.options, staged.then_some(index));
-            let workers = match self.spec.pc {
-                Some(pc) => lanes(names.len(), precision, self.spec.options, speed, |setups| {
-                    pc.seconds(setups, precision)
-                }),
-                None => speed.workers(),
-            };
-            let mut batches: Vec<Batch> = split(&names, workers)
+            let on_pc = self.spec.pc.map_or(0, |pc| {
+                let seconds = |setups| pc.seconds(setups, precision);
+                share_of_pc(total, precision, self.spec.options, speed, seconds).on_pc
+            });
+            let (for_pc, for_modal) = deal(&names, on_pc);
+            let for_pc = Some(for_pc).filter(|names| !names.is_empty());
+            let mut batches: Vec<Batch> = for_pc
                 .into_iter()
-                .map(|names| Batch {
+                .map(|names| (names, true))
+                .chain(
+                    split(&for_modal, speed.workers())
+                        .into_iter()
+                        .map(|names| (names, false)),
+                )
+                .map(|(names, for_pc)| Batch {
                     names,
+                    for_pc,
                     attempt: 0,
                     place: None,
                     call_id: None,
@@ -611,7 +643,8 @@ impl<T: Transport, O: Observer> Run<'_, T, O> {
                 .collect();
             self.stage_started = Instant::now();
             self.stage_seconds = 0.0;
-            let largest = batches[0].names.len() + 1;
+            let largest = batches.iter().map(|batch| batch.names.len()).max();
+            let largest = largest.unwrap_or_default() + 1;
             let timeout =
                 budget::batch_timeout_seconds(largest, precision, self.spec.options, speed);
             let observer = self.observer;

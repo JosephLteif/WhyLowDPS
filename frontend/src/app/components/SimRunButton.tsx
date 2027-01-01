@@ -7,6 +7,13 @@ import { registerBottomBar } from './shared/NotificationDock';
 
 export type SimTarget = 'pc' | 'modal' | 'both';
 
+export interface SimTargetSetting {
+  label: string;
+  value: string;
+  choices: { value: string; label: string }[];
+  onChange: (value: string) => void;
+}
+
 export interface SimTargetOption {
   value: SimTarget;
   label: string;
@@ -17,12 +24,7 @@ export interface SimTargetOption {
   /** Why it cannot be used now. */
   unavailable?: string;
   /** Shown under the option while it is chosen. */
-  setting?: {
-    label: string;
-    value: string;
-    choices: { value: string; label: string }[];
-    onChange: (value: string) => void;
-  };
+  settings?: SimTargetSetting[];
 }
 
 interface SimRunButtonProps {
@@ -102,7 +104,6 @@ export default function SimRunButton(props: SimRunButtonProps) {
             <legend className="px-3 pt-1 pb-2 text-xs font-semibold text-zinc-400">Run on</legend>
             {options.map((option) => {
               const active = option.value === target;
-              const setting = option.setting;
               return (
                 <div key={option.value} className={`rounded-lg ${active ? 'bg-surface-3' : ''}`}>
                   <label
@@ -132,11 +133,14 @@ export default function SimRunButton(props: SimRunButtonProps) {
                       {option.unavailable ?? [option.time, option.cost].filter(Boolean).join(', ')}
                     </span>
                   </label>
-                  {active && setting && (
-                    <div className="flex items-center justify-between gap-3 px-3 pb-3 text-xs text-zinc-300">
-                      <label htmlFor={`${id}-setting`}>{setting.label}</label>
+                  {(active ? (option.settings ?? []) : []).map((setting) => (
+                    <div
+                      key={setting.label}
+                      className="flex items-center justify-between gap-3 px-3 pb-3 text-xs text-zinc-300"
+                    >
+                      <label htmlFor={`${id}-${setting.label}`}>{setting.label}</label>
                       <select
-                        id={`${id}-setting`}
+                        id={`${id}-${setting.label}`}
                         value={setting.value}
                         onChange={(event) => setting.onChange(event.target.value)}
                         className="field-sm w-auto"
@@ -148,7 +152,7 @@ export default function SimRunButton(props: SimRunButtonProps) {
                         ))}
                       </select>
                     </div>
-                  )}
+                  ))}
                 </div>
               );
             })}

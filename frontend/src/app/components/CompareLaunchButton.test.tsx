@@ -18,7 +18,10 @@ vi.mock('./SimContext', () => ({
 const modal = (changes = {}) => ({
   standard: { seconds: 240, usd: 0.23, fits: true },
   fast: { seconds: 130, usd: 0.35, fits: true },
-  both: { seconds: 190, usd: 0.17, fits: true },
+  both: {
+    standard: { seconds: 190, usd: 0.17, fits: true },
+    fast: { seconds: 60, usd: 0.34, fits: true },
+  },
   simc: { state: 'ready', pc: '75d9aed', usable: true, error: null },
   spent_usd: 0.5,
   monthly_cap_usd: 30,
@@ -82,7 +85,6 @@ describe('CompareLaunchButton', () => {
     await openMenu(/Runs on This PC, 13 min/);
     fireEvent.click(screen.getByRole('radio', { name: /Both/ }));
     expect(screen.getByRole('button', { name: /Runs on Both, 3 min, \$0\.17/ })).toBeVisible();
-    expect(screen.queryByLabelText('Speed')).not.toBeInTheDocument();
     fireEvent.change(await screen.findByLabelText('Processor use'), {
       target: { value: 'Maximum' },
     });
@@ -90,6 +92,15 @@ describe('CompareLaunchButton', () => {
     expect(onSubmit).toHaveBeenLastCalledWith({
       threadsOverride: 14,
       payload: { execution_mode: 'both', modal_speed: 'standard' },
+    });
+
+    await openMenu(/Runs on Both/);
+    fireEvent.change(screen.getByLabelText('Modal speed'), { target: { value: 'fast' } });
+    expect(screen.getByRole('button', { name: /Runs on Both, 1 min, \$0\.34/ })).toBeVisible();
+    launch();
+    expect(onSubmit).toHaveBeenLastCalledWith({
+      threadsOverride: 14,
+      payload: { execution_mode: 'both', modal_speed: 'fast' },
     });
   });
 

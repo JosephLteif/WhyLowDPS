@@ -4,7 +4,11 @@ import Link from 'next/link';
 import { useEffect, useState, type ReactNode } from 'react';
 import ModalIcon from './shared/ModalIcon';
 import { useSimContext } from './SimContext';
-import SimRunButton, { type SimTarget, type SimTargetOption } from './SimRunButton';
+import SimRunButton, {
+  type SimTarget,
+  type SimTargetOption,
+  type SimTargetSetting,
+} from './SimRunButton';
 import { API_URL, fetchJson } from '../lib/api';
 import { buildFightStylePayload } from '../lib/fight-style';
 import {
@@ -12,6 +16,7 @@ import {
   formatUsd,
   limitResetDate,
   useSimEstimate,
+  type ModalForecast,
   type ModalSimc,
   type ModalSpeed,
 } from '../lib/modal-estimate';
@@ -94,61 +99,69 @@ export default function CompareLaunchButton(props: CompareLaunchButtonProps) {
   );
   const modal = estimate?.modal;
 
-  const processorSetting =
+  const processorSettings: SimTargetSetting[] =
     maxThreads > 0
-      ? {
-          label: 'Processor use',
-          value: processorUse,
-          onChange: setProcessorUse,
-          choices: [
-            { value: DEFAULT, label: 'Your default' },
-            ...SIMULATION_PERFORMANCE_PRESETS.map(({ label, pct }) => ({
-              value: label,
-              label: `${label}, ${getPresetThreads(maxThreads, pct)} threads`,
-            })),
-          ],
-        }
-      : undefined;
+      ? [
+          {
+            label: 'Processor use',
+            value: processorUse,
+            onChange: setProcessorUse,
+            choices: [
+              { value: DEFAULT, label: 'Your default' },
+              ...SIMULATION_PERFORMANCE_PRESETS.map(({ label, pct }) => ({
+                value: label,
+                label: `${label}, ${getPresetThreads(maxThreads, pct)} threads`,
+              })),
+            ],
+          },
+        ]
+      : [];
   const options: SimTargetOption[] = [
     {
       value: 'pc',
       label: 'This PC',
       time: estimate ? formatSimTime(estimate.pc_seconds) : undefined,
       cost: 'free',
-      setting: processorSetting,
+      settings: processorSettings,
     },
   ];
-  // Standard is the cheaper one, so without room for it there is none for the other.
-  const full = modal && !modal.standard.fits;
+  /** Standard is the cheaper speed, so without room for it there is none for the other. */
+  const chosenSpeed = (forecasts: Record<ModalSpeed, ModalForecast>) =>
+    forecasts[speed].fits ? speed : 'standard';
+  const speedSetting = (
+    label: string,
+    forecasts: Record<ModalSpeed, ModalForecast>
+  ): SimTargetSetting => ({
+    label,
+    value: chosenSpeed(forecasts),
+    onChange: (value) => setSpeed(value as ModalSpeed),
+    choices: [
+      { value: 'standard', label: SPEED_LABEL.standard },
+      ...(forecasts.fast.fits ? [{ value: 'fast', label: SPEED_LABEL.fast }] : []),
+    ],
+  });
   const noRoom =
     modal && modal.spent_usd >= modal.monthly_cap_usd ? 'Limit reached' : 'Not enough left';
-  const chosenSpeed = modal?.[speed].fits ? speed : 'standard';
   if (modal) {
+    const alone = modal[chosenSpeed(modal)];
+    const both = modal.both[chosenSpeed(modal.both)];
     const simcLabel = modal.simc.state === 'ready' ? undefined : SIMC_LABEL[modal.simc.state];
     options.push({
       value: 'modal',
       label: 'Modal',
       icon: <ModalIcon />,
-      time: formatSimTime(modal[chosenSpeed].seconds),
-      cost: formatUsd(modal[chosenSpeed].usd),
-      unavailable: full ? noRoom : modal.simc.usable ? undefined : simcLabel,
-      setting: {
-        label: 'Speed',
-        value: chosenSpeed,
-        onChange: (value) => setSpeed(value as ModalSpeed),
-        choices: [
-          { value: 'standard', label: SPEED_LABEL.standard },
-          ...(modal.fast.fits ? [{ value: 'fast', label: SPEED_LABEL.fast }] : []),
-        ],
-      },
+      time: formatSimTime(alone.seconds),
+      cost: formatUsd(alone.usd),
+      unavailable: !alone.fits ? noRoom : modal.simc.usable ? undefined : simcLabel,
+      settings: [speedSetting('Speed', modal)],
     });
     options.push({
       value: 'both',
       label: 'Both',
-      time: formatSimTime(modal.both.seconds),
-      cost: formatUsd(modal.both.usd),
-      unavailable: modal.both.fits ? simcLabel : noRoom,
-      setting: processorSetting,
+      time: formatSimTime(both.seconds),
+      cost: formatUsd(both.usd),
+      unavailable: both.fits ? simcLabel : noRoom,
+      settings: [speedSetting('Modal speed', modal.both), ...processorSettings],
     });
   }
   const chosen = options.find((option) => option.value === target && !option.unavailable);
@@ -161,7 +174,7 @@ export default function CompareLaunchButton(props: CompareLaunchButtonProps) {
   let note: ReactNode = null;
   if (modal) {
     const used = `$${modal.spent_usd.toFixed(2)} of $${modal.monthly_cap_usd.toFixed(2)} used`;
-    note = full ? (
+    note = !modal.standard.fits ? (
       <>
         {used}. The limit starts over on {limitResetDate()}. {link('Change limit')}
       </>
@@ -186,10 +199,14 @@ export default function CompareLaunchButton(props: CompareLaunchButtonProps) {
     );
   }
 
+  const onModal = (mode: 'modal' | 'both', forecasts?: Record<ModalSpeed, ModalForecast>) => ({
+    execution_mode: mode,
+    modal_speed: forecasts ? chosenSpeed(forecasts) : 'standard',
+  });
   const choices: Record<SimTarget, SimSubmitOptions> = {
     pc: { threadsOverride },
-    modal: { payload: { execution_mode: 'modal', modal_speed: chosenSpeed } },
-    both: { threadsOverride, payload: { execution_mode: 'both', modal_speed: 'standard' } },
+    modal: { payload: onModal('modal', modal ?? undefined) },
+    both: { threadsOverride, payload: onModal('both', modal?.both) },
   };
 
   return (

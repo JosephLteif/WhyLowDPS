@@ -30,7 +30,7 @@ export interface SimEstimate {
   modal:
     | (Record<ModalSpeed, ModalForecast> & {
         /** The PC and Modal together. Needs the same SimC version on both. */
-        both: ModalForecast;
+        both: Record<ModalSpeed, ModalForecast>;
         simc: ModalSimc;
         spent_usd: number;
         monthly_cap_usd: number;

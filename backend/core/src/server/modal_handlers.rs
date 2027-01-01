@@ -196,14 +196,19 @@ pub async fn estimate(
             json!({ "seconds": seconds, "usd": usd, "fits": reserve_for(usd) <= left })
         };
         let on_modal = |speed: Speed| all(&|options| forecast(setups, options, speed));
-        let both = all(&|options| {
-            let threads = crate::simc_runner::resolve_threads(options);
-            forecast_both(setups, options, Speed::Standard, threads, rate)
-        });
+        let on_both = |speed: Speed| {
+            all(&|options| {
+                let threads = crate::simc_runner::resolve_threads(options);
+                forecast_both(setups, options, speed, threads, rate)
+            })
+        };
         json!({
             "standard": on_modal(Speed::Standard),
             "fast": on_modal(Speed::Fast),
-            "both": both,
+            "both": {
+                "standard": on_both(Speed::Standard),
+                "fast": on_both(Speed::Fast),
+            },
             "simc": simc_versions::sync(all_storage, &settings, simc_path.get_ref()),
             "spent_usd": run::spent_this_month(store),
             "monthly_cap_usd": settings.monthly_cap_usd,

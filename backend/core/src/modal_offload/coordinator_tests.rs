@@ -406,7 +406,7 @@ async fn cancelling_and_the_limit_stop_all_batches() {
 
 /// A PC that finishes a batch after a few looks at it.
 struct FakePc {
-    seconds: f64,
+    rate: f64,
     looks: u32,
     fail: Option<&'static str>,
     running: Mutex<Option<(String, u32)>>,
@@ -415,9 +415,9 @@ struct FakePc {
 }
 
 impl FakePc {
-    fn new(seconds: f64, looks: u32) -> Self {
+    fn new(rate: f64, looks: u32) -> Self {
         Self {
-            seconds,
+            rate,
             looks,
             fail: None,
             running: Mutex::default(),
@@ -428,8 +428,14 @@ impl FakePc {
 }
 
 impl Pc for FakePc {
-    fn seconds(&self, _: usize, _: Precision) -> f64 {
-        self.seconds
+    fn seconds(&self, setups: usize, precision: Precision) -> f64 {
+        pc_seconds(
+            setups,
+            precision,
+            &json!({ "iterations": 10000 }),
+            16,
+            self.rate,
+        )
     }
     fn start(&self, input: String, _: Precision) {
         let before = self.running.lock().unwrap().replace((input, 0));
@@ -496,6 +502,8 @@ async fn the_pc_and_modal_share_a_sim_and_only_modal_costs_money() {
     assert_eq!(on_modal + on_pc.iter().map(Vec::len).sum::<usize>(), 165);
     let expected = Speed::Standard.batches_cost(paid.len(), 10.0 * paid.len() as f64);
     assert!((cost.usd - expected).abs() < 1e-9);
+    // Only the first stage is the same in a second try.
+    assert!(cost.finished_usd > 0.0 && cost.finished_usd < cost.usd);
 }
 
 #[tokio::test]
@@ -506,18 +514,18 @@ async fn a_slow_pc_does_not_hold_up_modal() {
 }
 
 #[tokio::test]
-async fn modal_gets_no_more_batches_than_it_has_workers() {
-    // The rest waits, so the PC can still take it.
+async fn cancelling_stops_the_pc_and_modal() {
     let modal = FakeModal::new(|_, _| Some(BatchStatus::Pending));
     let pc = FakePc::new(1.0, 3);
     let log = Log {
-        cancel_after: Some(2),
+        cancel_after: Some(1),
         ..Log::default()
     };
     let error = run_both(&modal, &pc, &log, 100).await.0.unwrap_err();
     assert!(error.to_string().contains("cancelled"));
-    assert_eq!(modal.submitted.lock().unwrap().len(), 4);
-    assert_eq!(modal.cancelled.lock().unwrap().len(), 4);
+    let started = modal.submitted.lock().unwrap().len();
+    assert!(started > 0);
+    assert_eq!(modal.cancelled.lock().unwrap().len(), started);
     assert!(*pc.stopped.lock().unwrap());
 }
 
@@ -530,32 +538,56 @@ async fn an_error_from_simc_on_the_pc_ends_the_run() {
     };
     let error = run_both(&modal, &pc, &Log::default(), 60).await.0;
     assert!(error.unwrap_err().to_string().contains("bad gear"));
-    assert_eq!(modal.cancelled.lock().unwrap().len(), 4);
+    let started = modal.submitted.lock().unwrap().len();
+    assert_eq!(modal.cancelled.lock().unwrap().len(), started);
 }
 
 #[test]
-fn an_equally_fast_pc_helps_with_short_batches_too() {
+fn a_faster_pc_gets_a_larger_share() {
     let options = json!({ "iterations": 10000 });
-    let low = precision_of(&options, Some(0));
-    let modal = budget::worker_seconds(6, low, &options, Speed::Standard);
-    let pc = pc_seconds(6, low, &options, 16, 1.0);
-    assert!(pc_helps(pc, modal, 10, 0, 4));
-    assert!(!pc_helps(pc * 10.0, modal, 10, 0, 4));
+    let high = precision_of(&options, Some(2));
+    let share = |threads, rate| {
+        let pc = |setups| pc_seconds(setups, high, &options, threads, rate);
+        share_of_pc(60, high, &options, Speed::Standard, pc).on_pc
+    };
+    let shares = [(4, 1.0), (16, 1.0), (32, 1.0), (32, 0.5)].map(|(t, rate)| share(t, rate));
+    assert!(
+        shares[0] > 0 && shares.is_sorted_by(|a, b| a < b),
+        "{shares:?}"
+    );
+    // Nearly as fast as four workers together, so nearly half.
+    assert!((24..=34).contains(&shares[3]), "{shares:?}");
 }
 
 #[test]
-fn both_is_never_much_slower_than_modal_alone() {
+fn the_pc_and_modal_get_every_name_once() {
+    for count in 1..40 {
+        let names = candidates(&input(count));
+        for on_pc in 0..=count {
+            let (pc, modal) = deal(&names, on_pc);
+            assert_eq!(pc.len(), on_pc);
+            let mut all = [pc, modal].concat();
+            all.sort();
+            let mut names = names.clone();
+            names.sort();
+            assert_eq!(all, names);
+        }
+    }
+}
+
+#[test]
+fn both_is_never_slower_or_more_expensive_than_modal_alone() {
     let options = json!({ "iterations": 10000, "max_time": 300 });
-    for candidates in [10, 36, 48, 73, 100, 150, 234, 400] {
-        let modal = forecast(candidates, &options, Speed::Standard);
-        for rate in [0.5, 1.0, 2.0, 5.0] {
-            let both = forecast_both(candidates, &options, Speed::Standard, 16, rate);
-            let (both_s, modal_s) = (both.seconds, modal.seconds);
-            assert!(both.usd <= modal.usd * 1.1);
-            assert!(
-                both_s <= modal_s * 1.1,
-                "{candidates} x{rate}: {both_s} {modal_s}"
-            );
+    for speed in [Speed::Standard, Speed::Fast] {
+        for candidates in [1, 7, 10, 36, 48, 73, 100, 150, 234, 400] {
+            let modal = forecast(candidates, &options, speed);
+            for (threads, rate) in [(4, 5.0), (14, 1.0), (16, 2.0), (28, 1.0), (32, 0.5)] {
+                let both = forecast_both(candidates, &options, speed, threads, rate);
+                let context =
+                    format!("{speed:?} {candidates} {threads} x{rate}: {both:?} {modal:?}");
+                assert!(both.usd <= modal.usd + 1e-9, "{context}");
+                assert!(both.seconds <= modal.seconds + 1e-9, "{context}");
+            }
         }
     }
 }

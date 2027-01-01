@@ -326,18 +326,26 @@ pub async fn run_staged(
     let speed = speed_of(options);
     let continued = Continued::of(job_id, options);
     let setups = candidates(simc_input).len();
-    let rate = pc_rate(store.as_ref());
+    // A continued run divides the first stage as before, or it could not find the paid batches.
+    let rate_key = format!("modal_pc_rate_{}", continued.run);
+    let known = store
+        .get_cache(&rate_key)
+        .and_then(|rate| rate.parse().ok());
+    let rate = known.unwrap_or_else(|| pc_rate(store.as_ref()));
+    if uses_pc(options) && known.is_none() {
+        store.set_cache(&rate_key, rate.to_string());
+    }
     let pc = uses_pc(options).then(|| ThisPc::new(simc.to_path_buf(), job_id, options, rate));
+    let modal_alone = coordinator::forecast(setups, options, speed).usd;
     let estimate = match &pc {
         Some(_) => {
             let threads = simc_runner::resolve_threads(options);
-            coordinator::forecast_both(setups, options, speed, threads, rate)
+            coordinator::forecast_both(setups, options, speed, threads, rate).usd
         }
-        None => coordinator::forecast(setups, options, speed),
-    }
-    .usd;
+        None => modal_alone,
+    };
     // Even a run that finds everything paid has to look, and may run a batch again.
-    let reserve = budget::reserve_for((estimate - continued.paid_usd).max(estimate * 0.1));
+    let reserve = budget::reserve_for((estimate - continued.paid_usd).max(modal_alone * 0.1));
     // Before waiting, because this is also how a restart finds the job again.
     with_ledger(store.as_ref(), |ledger| {
         ledger.reserve(&month(), settings.monthly_cap_usd, job_id, reserve)
@@ -402,7 +410,7 @@ pub async fn run_staged(
                         store: store.as_ref(),
                         job_id,
                         cap_usd: settings.monthly_cap_usd,
-                        runaway_usd: budget::runaway_limit(estimate),
+                        runaway_usd: budget::runaway_limit(modal_alone),
                         spent_before,
                         reserved,
                         option_ignored: ignored,

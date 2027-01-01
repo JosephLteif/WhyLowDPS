@@ -15,7 +15,7 @@ WhyLowDps keeps running simulations locally out of the box. Users who want a fas
 | --- | --- |
 | Local | The current SimC runner and saved CPU preset. The default, and works without Modal credentials or connectivity. |
 | Modal | Opt in per run. All stages run in Modal on the existing job page. The local CPU preset is unchanged. |
-| Local + Modal ("Both") | Opt in per run, at Standard speed. The PC and Modal each take the next batch when free. The PC leaves a batch to Modal when it would hold up the stage. A hosted browser would need a paired desktop worker to use the user's PC. |
+| Local + Modal ("Both") | Opt in per run, at Standard or Fast speed. Each stage gives the PC one batch, sized to its learned speed so that both sides finish together. When the PC would only hold up a stage, Modal gets all of it. A hosted browser would need a paired desktop worker to use the user's PC. |
 
 Local presets count logical processors. On the benchmark PC with 8 physical cores and 16 logical processors, Balanced requests 5 threads, Performance requests 10, Maximum requests 14, and Auto requests 16. Saved reports confirmed 10, 14, and 16. A saved 5-thread job was unavailable for end-to-end verification.
 
@@ -117,12 +117,23 @@ Checked on 2027-01-01 with SimC `75d9aed`, 10,000 iterations.
 | First 150 of the 234 candidates | 139 s (132 s) | $0.134, forecast $0.15 on Modal alone | Same top 8 order as the saved local run. Finalists within 0.20%, 1.11 standard errors (RMS). |
 
 - Each job ran once. The 150 candidates have not run on Modal alone, so the saving there is a forecast.
-- The gain depends on the PC. Forecasts for 234 candidates: 181 s and $0.18 with a PC like this one, 230 s and $0.21 with one half as fast, against 215 s and $0.22 on Modal alone. The PC mostly saves money, not time.
+- These runs used batches of equal size. Since then the PC gets a share that fits its speed, so its time forecast is never longer than Modal's alone. The new split only ran with the stand-in: 47 Crest Upgrades setups at both speeds, same setups, 0.46 and 0.53 standard errors (RMS).
+- The gain depends on the PC. Forecasts for 234 candidates, where a thread is as fast as a Modal core unless noted:
+
+| PC | Both, Standard | Both, Fast |
+| --- | ---: | ---: |
+| None (Modal alone) | 215 s, $0.22 | 72 s, $0.36 |
+| 14 threads | 183 s, $0.18 | 71 s, $0.35 |
+| 28 threads | 151 s, $0.16 | 65 s, $0.34 |
+| 32 threads | 149 s, $0.15 | 64 s, $0.34 |
+| 32 threads, twice as fast | 114 s, $0.13 | 62 s, $0.31 |
+
+- Continuing a stopped run reuses the paid batches of the first stage only. Later stages depend on what the PC found.
 - Cancelling ends SimC on the PC too. Checked with the stand-in.
 
 **With SimC from the volume**, the 36 raid drops took 56 s on both and cost $0.035. Same top 6 order, finalists within 0.10%.
 
-Still open: Fast.
+Still open on Modal itself: Fast, and the new split.
 
 ## Benchmark
 

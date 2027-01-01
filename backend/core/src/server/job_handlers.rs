@@ -56,6 +56,12 @@ fn configured_cpu_cores(simc_input: &str) -> u32 {
         .unwrap_or(default)
 }
 
+fn is_remote(job: &Job) -> bool {
+    job.options
+        .as_ref()
+        .is_some_and(crate::modal_offload::run::is_requested)
+}
+
 fn rerun_options(job: &Job) -> Value {
     let mut options = job
         .options
@@ -86,7 +92,7 @@ pub(super) async fn rerun_sim(
     };
 
     let options = rerun_options(&source);
-    let simc = match super::helpers::resolve_simc_binary_for_request(simc_path.get_ref()) {
+    let simc = match super::helpers::resolve_simc_for(&options, simc_path.get_ref()) {
         Ok(path) => path,
         Err(detail) => return HttpResponse::BadRequest().json(json!({ "detail": detail })),
     };
@@ -560,7 +566,7 @@ pub(super) async fn get_sim_status(
         "cpu_cores": cpu_cores,
         "max_cpu_cores": max_cpu_cores,
         "cores_available": cores_available,
-        "pause_available": control_available && matches!(job.status, JobStatus::Pending | JobStatus::Running),
+        "pause_available": control_available && !is_remote(&job) && matches!(job.status, JobStatus::Pending | JobStatus::Running),
         "resume_available": control_available && job.status == JobStatus::Paused,
         "linked_region": job.linked_region,
         "linked_realm": job.linked_realm,
@@ -581,6 +587,11 @@ pub(super) async fn pause_sim(
     };
     if !matches!(job.status, JobStatus::Pending | JobStatus::Running) {
         return HttpResponse::BadRequest().json(json!({"detail": "Job is not running"}));
+    }
+    if is_remote(&job) {
+        return HttpResponse::Conflict().json(json!({
+            "detail": "Sims on Modal cannot be paused. Cancel it to stop the cost."
+        }));
     }
     if simc_runner::control_status(&job_id).is_none() {
         return HttpResponse::Conflict().json(json!({

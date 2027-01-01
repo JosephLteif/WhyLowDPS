@@ -1,0 +1,416 @@
+use super::*;
+use serde_json::json;
+use std::collections::BTreeMap;
+use std::sync::Mutex;
+
+/// What a fake worker does with a batch.
+type Worker = dyn Fn(&BatchRequest, &mut Value) -> Option<BatchStatus> + Send + Sync;
+
+/// Stands in for Modal. Candidate N has N DPS over the baseline of 1000.
+struct FakeModal {
+    calls: Mutex<BTreeMap<String, BatchRequest>>,
+    submitted: Mutex<Vec<BatchRequest>>,
+    cancelled: Mutex<Vec<String>>,
+    polls: Mutex<HashMap<String, u32>>,
+    worker: Box<Worker>,
+}
+
+fn number(name: &str) -> f64 {
+    name.trim_start_matches("Combo ").parse().unwrap()
+}
+
+fn report(names: &[String]) -> Value {
+    let rows: Vec<Value> = names
+        .iter()
+        .map(|name| {
+            json!({ "name": name, "mean": 1000.0 + number(name), "mean_error": 1.0,
+                    "mean_stddev": 0.5, "iterations": 100 })
+        })
+        .collect();
+    json!({
+        "git_revision": "abc",
+        "sim": {
+            "players": [{ "name": "A", "collected_data": { "dps": { "mean": 1000.0, "mean_std_dev": 0.5 } } }],
+            "profilesets": { "metric": "Damage per Second", "results": rows },
+        },
+    })
+}
+
+impl FakeModal {
+    fn new(
+        worker: impl Fn(&BatchRequest, &mut Value) -> Option<BatchStatus> + Send + Sync + 'static,
+    ) -> Self {
+        Self {
+            calls: Mutex::default(),
+            submitted: Mutex::default(),
+            cancelled: Mutex::default(),
+            polls: Mutex::default(),
+            worker: Box::new(worker),
+        }
+    }
+
+    fn good() -> Self {
+        Self::new(|_, _| None)
+    }
+}
+
+impl Transport for FakeModal {
+    async fn submit(&self, batch: &BatchRequest) -> std::result::Result<String, TransportError> {
+        // The call id is the key, which is how the real worker finds a batch again.
+        let mut calls = self.calls.lock().unwrap();
+        if calls.insert(batch.key.clone(), batch.clone()).is_none() {
+            self.submitted.lock().unwrap().push(batch.clone());
+        }
+        Ok(batch.key.clone())
+    }
+
+    async fn poll(&self, call_id: &str) -> std::result::Result<BatchStatus, TransportError> {
+        let batch = self.calls.lock().unwrap()[call_id].clone();
+        let polls = {
+            let mut polls = self.polls.lock().unwrap();
+            let count = polls.entry(call_id.to_string()).or_insert(0);
+            *count += 1;
+            *count
+        };
+        // Batches finish at different times.
+        if polls == 1 && call_id.contains("/1/") {
+            return Ok(BatchStatus::Pending);
+        }
+        let mut report = report(&candidates(&batch.input));
+        if let Some(status) = (self.worker)(&batch, &mut report) {
+            return Ok(status);
+        }
+        Ok(BatchStatus::Done(Box::new(BatchOutput {
+            elapsed_seconds: 10.0,
+            report: Some(report),
+            error: None,
+            exit_code: Some(0),
+            notes: vec![],
+        })))
+    }
+
+    async fn cancel(&self, call_id: &str) -> std::result::Result<(), TransportError> {
+        self.cancelled.lock().unwrap().push(call_id.to_string());
+        Ok(())
+    }
+}
+
+#[derive(Default)]
+struct Log {
+    progress: Mutex<Vec<(u8, String, String)>>,
+    stages: Mutex<Vec<String>>,
+    cancel_after: Option<usize>,
+    limit: Option<f64>,
+}
+
+impl Observer for Log {
+    fn progress(&self, percent: u8, stage: &str, detail: &str) {
+        self.progress
+            .lock()
+            .unwrap()
+            .push((percent, stage.into(), detail.into()));
+    }
+    fn stage_done(&self, summary: &str) {
+        self.stages.lock().unwrap().push(summary.into());
+    }
+    fn note(&self, _: &str) {}
+    fn is_cancelled(&self) -> bool {
+        self.cancel_after
+            .is_some_and(|count| self.progress.lock().unwrap().len() > count)
+    }
+    fn may_spend(&self, usd: f64) -> bool {
+        self.limit.is_none_or(|limit| usd <= limit)
+    }
+}
+
+fn input(count: usize) -> String {
+    let mut text = "monk=\"A\"\nhead=,id=1\n".to_string();
+    for index in 1..=count {
+        text += &format!("### Combo {index}\nprofileset.\"Combo {index}\"+=head=,id={index}\n");
+    }
+    text
+}
+
+async fn run(modal: &FakeModal, log: &Log, input: &str) -> (Result<Value>, f64) {
+    let options = json!({ "iterations": 10000, "fight_style": "Patchwerk" });
+    run_with(modal, log, input, options).await
+}
+
+async fn run_with(
+    modal: &FakeModal,
+    log: &Log,
+    input: &str,
+    options: Value,
+) -> (Result<Value>, f64) {
+    let spec = RunSpec {
+        job_id: "job",
+        input,
+        options: &options,
+        speed: Speed::Standard,
+        poll_every: Duration::from_millis(1),
+    };
+    run_stages(modal, &spec, log).await
+}
+
+fn dps(report: &Value) -> BTreeMap<String, f64> {
+    get_profileset_results(report)
+        .iter()
+        .map(|row| {
+            (
+                row["name"].as_str().unwrap().to_string(),
+                row["mean"].as_f64().unwrap(),
+            )
+        })
+        .collect()
+}
+
+#[tokio::test]
+async fn every_candidate_comes_back_once_and_the_best_survive() {
+    let (modal, log) = (FakeModal::good(), Log::default());
+    let (result, cost) = run(&modal, &log, &input(100)).await;
+    let result = result.unwrap();
+
+    assert_eq!(get_profileset_results(&result).len(), 100);
+    let expected: BTreeMap<String, f64> = (1..=100)
+        .map(|index| (format!("Combo {index}"), 1000.0 + index as f64))
+        .collect();
+    assert_eq!(dps(&result), expected);
+    assert_eq!(
+        *log.stages.lock().unwrap(),
+        ["Low · kept 50", "Medium · kept 15", "High · done"]
+    );
+
+    let submitted = modal.submitted.lock().unwrap();
+    let in_stage = |stage: &str| -> Vec<f64> {
+        let mut found: Vec<f64> = submitted
+            .iter()
+            .filter(|batch| batch.key.contains(stage))
+            .flat_map(|batch| candidates(&batch.input))
+            .map(|name| number(&name))
+            .collect();
+        found.sort_by(f64::total_cmp);
+        found
+    };
+    // The cutoff looks at the whole stage, not at each batch.
+    assert_eq!(
+        in_stage("/High/"),
+        (86..=100).map(f64::from).collect::<Vec<_>>()
+    );
+    assert_eq!(
+        submitted.iter().filter(|batch| batch.full_report).count(),
+        1
+    );
+    assert!(submitted
+        .iter()
+        .all(|batch| batch.input.contains("head=,id=1\n")));
+    assert!((cost - Speed::Standard.worker_cost(10.0 * submitted.len() as f64)).abs() < 1e-9);
+
+    let progress = log.progress.lock().unwrap();
+    assert!(progress.windows(2).all(|pair| pair[0].0 <= pair[1].0));
+    assert!(progress
+        .iter()
+        .any(|entry| entry.2 == "100/100 profilesets · Low"));
+}
+
+#[tokio::test]
+async fn a_few_candidates_run_in_one_stage() {
+    let (modal, log) = (FakeModal::good(), Log::default());
+    let report = run(&modal, &log, &input(3)).await.0.unwrap();
+    assert_eq!(dps(&report).len(), 3);
+    assert_eq!(modal.submitted.lock().unwrap().len(), 1);
+}
+
+#[tokio::test]
+async fn running_again_finds_the_same_batches() {
+    let modal = FakeModal::good();
+    let first = run(&modal, &Log::default(), &input(60)).await.0.unwrap();
+    let paid = modal.submitted.lock().unwrap().len();
+    let second = run(&modal, &Log::default(), &input(60)).await.0.unwrap();
+    assert_eq!(dps(&first), dps(&second));
+    assert_eq!(modal.submitted.lock().unwrap().len(), paid);
+
+    // Other gear must never take these results.
+    run(&modal, &Log::default(), &input(61)).await.0.unwrap();
+    assert!(modal.submitted.lock().unwrap().len() > paid);
+}
+
+#[tokio::test]
+async fn options_read_back_from_the_database_find_the_same_batches() {
+    let modal = FakeModal::good();
+    run(&modal, &Log::default(), &input(60)).await.0.unwrap();
+    let paid = modal.submitted.lock().unwrap().len();
+
+    let mut stored = json!({
+        "sim_type": "droptimizer", "fight_style": "Patchwerk", "iterations": 10000, "threads": 5
+    });
+    run_with(&modal, &Log::default(), &input(60), stored.clone())
+        .await
+        .0
+        .unwrap();
+    assert_eq!(modal.submitted.lock().unwrap().len(), paid);
+
+    stored["max_time"] = json!(200);
+    run_with(&modal, &Log::default(), &input(60), stored)
+        .await
+        .0
+        .unwrap();
+    assert!(modal.submitted.lock().unwrap().len() > paid);
+}
+
+#[tokio::test]
+async fn a_batch_with_wrong_results_runs_again() {
+    type Damage = fn(&mut Vec<Value>);
+    let damages: [Damage; 5] = [
+        |rows| {
+            rows.pop();
+        },
+        |rows| rows.push(rows[0].clone()),
+        |rows| rows[0]["name"] = json!("Combo 999"),
+        |rows| rows[0]["mean"] = json!(0.0),
+        |rows| rows[0]["mean_error"] = Value::Null,
+    ];
+    for damage in damages {
+        let modal = FakeModal::new(move |batch, report| {
+            if batch.key.ends_with("/Medium/1/0") {
+                damage(
+                    report["sim"]["profilesets"]["results"]
+                        .as_array_mut()
+                        .unwrap(),
+                );
+            }
+            None
+        });
+        let report = run(&modal, &Log::default(), &input(60)).await.0.unwrap();
+        assert_eq!(dps(&report)["Combo 60"], 1060.0);
+        assert_eq!(get_profileset_results(&report).len(), 60);
+        let calls = modal.calls.lock().unwrap();
+        assert!(calls.keys().any(|key| key.ends_with("/Medium/1/1")));
+    }
+}
+
+#[tokio::test]
+async fn a_worker_that_keeps_failing_ends_the_run() {
+    let modal = FakeModal::new(|batch, _| {
+        batch
+            .key
+            .contains("/Low/0/")
+            .then(|| BatchStatus::Failed("worker died".into()))
+    });
+    let error = run(&modal, &Log::default(), &input(60))
+        .await
+        .0
+        .unwrap_err();
+    assert!(error.to_string().contains("worker died"));
+    let calls = modal.calls.lock().unwrap();
+    assert_eq!(
+        calls.keys().filter(|key| key.contains("/Low/0/")).count(),
+        3
+    );
+    assert!(!calls.keys().any(|key| key.contains("/Medium/")));
+}
+
+#[tokio::test]
+async fn results_that_cannot_be_compared_are_refused() {
+    type Change = fn(&mut Value);
+    let changes: [(Change, &str); 3] = [
+        (
+            |report| report["git_revision"] = json!("other"),
+            "different SimulationCraft builds",
+        ),
+        (
+            |report| report["sim"]["players"][0]["collected_data"]["dps"]["mean"] = json!(1030.0),
+            "different DPS",
+        ),
+        (
+            |report| report["sim"]["profilesets"]["metric"] = json!("Healing"),
+            "different numbers",
+        ),
+    ];
+    for (change, message) in changes {
+        let modal = FakeModal::new(move |batch, report| {
+            if batch.key.contains("/Low/2/") {
+                change(report);
+            }
+            None
+        });
+        let error = run(&modal, &Log::default(), &input(60))
+            .await
+            .0
+            .unwrap_err();
+        assert!(error.to_string().contains(message), "{error}");
+    }
+}
+
+#[tokio::test]
+async fn simc_errors_are_not_paid_for_twice() {
+    let modal = FakeModal::new(|_, _| {
+        Some(BatchStatus::Done(Box::new(BatchOutput {
+            elapsed_seconds: 1.0,
+            report: None,
+            error: Some("Error: Unable to find expansion talent '5'.".into()),
+            exit_code: Some(80),
+            notes: vec![],
+        })))
+    });
+    let error = run(&modal, &Log::default(), &input(60))
+        .await
+        .0
+        .unwrap_err()
+        .to_string();
+    // The expansion trait retry has to recognize it.
+    assert!(error.contains("simc failed (exit Some(80))"));
+    assert!(crate::expansion_traits::guard::problem_of(Some(&error), false).is_some());
+    assert!(modal
+        .calls
+        .lock()
+        .unwrap()
+        .keys()
+        .all(|key| key.ends_with("/0")));
+}
+
+#[tokio::test]
+async fn cancelling_and_the_limit_stop_all_batches() {
+    let forever = || FakeModal::new(|_, _| Some(BatchStatus::Pending));
+    let cancelled = Log {
+        cancel_after: Some(0),
+        ..Log::default()
+    };
+    let modal = forever();
+    let error = run(&modal, &cancelled, &input(60)).await.0.unwrap_err();
+    assert!(error.to_string().contains("cancelled"));
+    assert!(modal.submitted.lock().unwrap().is_empty());
+
+    let modal = forever();
+    let limited = Log {
+        limit: Some(0.0),
+        ..Log::default()
+    };
+    let (result, cost) = run(&modal, &limited, &input(60)).await;
+    assert!(result.unwrap_err().to_string().contains("Modal limit"));
+    assert!(cost > 0.0);
+    let mut stopped = modal.cancelled.lock().unwrap().clone();
+    stopped.sort();
+    let started: Vec<String> = modal.calls.lock().unwrap().keys().cloned().collect();
+    assert_eq!(stopped, started);
+}
+
+#[test]
+fn the_estimate_is_near_the_benchmark() {
+    let options = json!({ "iterations": 10000, "max_time": 300 });
+    let standard = estimate_usd(&input(234), &options, Speed::Standard);
+    assert!((0.13..0.20).contains(&standard), "{standard}");
+}
+
+#[test]
+fn batches_cover_all_names_once() {
+    for count in 1..120 {
+        let names = candidates(&input(count));
+        let batches = split(&names, 4);
+        assert!(batches.len() <= 8 && batches.iter().all(|batch| !batch.is_empty()));
+        let mut all: Vec<String> = batches.concat();
+        all.sort();
+        let mut names = names;
+        names.sort();
+        assert_eq!(all, names);
+    }
+}

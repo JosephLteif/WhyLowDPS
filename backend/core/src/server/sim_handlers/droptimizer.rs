@@ -50,6 +50,11 @@ pub(in crate::server) async fn create_droptimizer_sim(
         return resp;
     }
 
+    let simc_binary = resolve_simc_for(&req.options.to_json(), simc_path.get_ref());
+    if let (Err(detail), "modal") = (&simc_binary, req.options.execution_mode.as_str()) {
+        return HttpResponse::BadRequest().json(json!({ "detail": detail }));
+    }
+
     let mut job = Job::new(
         generated_input.clone(),
         "droptimizer".to_string(),
@@ -75,7 +80,7 @@ pub(in crate::server) async fn create_droptimizer_sim(
     job.batch_id = req.options.batch_id.clone();
     store.insert(job);
 
-    let simc_binary = match resolve_simc_binary_for_request(simc_path.get_ref()) {
+    let simc_binary = match simc_binary {
         Ok(path) => path,
         Err(detail) => return HttpResponse::BadRequest().json(json!({ "detail": detail })),
     };

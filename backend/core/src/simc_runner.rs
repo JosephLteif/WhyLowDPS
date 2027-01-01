@@ -549,6 +549,11 @@ pub fn set_job_cores(job_id: &str, cores: u32) -> std::result::Result<JobCoreSet
     control.set_cores(cores)
 }
 
+/// Whether the player cancelled this job.
+pub(crate) fn is_job_cancelled(job_id: &str) -> bool {
+    CANCELLED_JOBS.lock().unwrap().contains(job_id)
+}
+
 pub fn start_job_control(job_id: &str) -> bool {
     get_or_register_job_control(job_id).start_execution()
 }
@@ -586,6 +591,23 @@ pub fn resume_job(job_id: &str) -> std::result::Result<JobControlState, String> 
 pub fn cleanup_job_control(job_id: &str) {
     if let Some(control) = JOB_CONTROLS.lock().unwrap().remove(job_id) {
         control.finish();
+    }
+}
+
+/// Clears the controls of a job that ran somewhere else when it ends.
+pub(crate) struct JobCleanup<'a> {
+    _control: JobControlGuard,
+    _cancellation: CancellationGuard<'a>,
+}
+
+impl<'a> JobCleanup<'a> {
+    pub(crate) fn new(job_id: &'a str) -> Self {
+        Self {
+            _control: JobControlGuard {
+                job_id: job_id.to_string(),
+            },
+            _cancellation: CancellationGuard::new(job_id),
+        }
     }
 }
 
@@ -969,7 +991,7 @@ const SIM_OPTIONS: &[&str] = &[
     "scale_only=strength,intellect,agility,crit,mastery,vers,haste,weapon_dps,weapon_offhand_dps",
 ];
 
-const STAGES: &[Stage] = &[
+pub(crate) const STAGES: &[Stage] = &[
     Stage {
         name: "Low",
         target_error: 1.0,
@@ -990,11 +1012,96 @@ const STAGES: &[Stage] = &[
     },
 ];
 
-struct Stage {
-    name: &'static str,
+/// Below this many combos a sim runs once instead of in stages.
+pub(crate) const MIN_STAGED_COMBOS: usize = 10;
+
+/// The part of the progress bar each stage fills.
+pub(crate) const STAGE_RANGES: [(u8, u8); 3] = [(10, 40), (40, 70), (70, 95)];
+
+fn stage_iterations(user_iterations: u32) -> [u32; 3] {
+    [
+        std::cmp::max(100, user_iterations / 10),
+        std::cmp::max(500, user_iterations / 2),
+        user_iterations,
+    ]
+}
+
+/// What one SimC run of a job is asked to do.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) struct Precision {
+    pub iterations: u32,
+    pub target_error: f64,
+}
+
+/// The precision of a stage, or of the only run when `stage` is `None`.
+pub(crate) fn precision_of(options: &Value, stage: Option<usize>) -> Precision {
+    let iterations = option_u32(options, "iterations", 1000);
+    match stage {
+        Some(stage) => Precision {
+            iterations: stage_iterations(iterations)[stage],
+            target_error: STAGES[stage].target_error,
+        },
+        None => Precision {
+            iterations,
+            target_error: options
+                .get("target_error")
+                .and_then(Value::as_f64)
+                .unwrap_or(0.2),
+        },
+    }
+}
+
+fn option_u32(options: &Value, key: &str, default: u32) -> u32 {
+    options
+        .get(key)
+        .and_then(Value::as_u64)
+        .map_or(default, |value| value as u32)
+}
+
+/// The SimC settings a local run of this job would use, without the file paths.
+pub(crate) fn remote_sim_args(
+    simc_input: &str,
+    options: &Value,
+    precision: Precision,
+    threads: u32,
+) -> Vec<String> {
+    let text = |key: &str, default: &'static str| {
+        options
+            .get(key)
+            .and_then(Value::as_str)
+            .unwrap_or(default)
+            .to_string()
+    };
+    let flag =
+        |key: &str, default: bool| options.get(key).and_then(Value::as_bool).unwrap_or(default);
+    let args = build_simc_cli_args(
+        Path::new("input"),
+        Path::new("output"),
+        None,
+        &text("fight_style", "Patchwerk"),
+        precision.target_error,
+        precision.iterations,
+        threads,
+        option_u32(options, "desired_targets", 1),
+        option_u32(options, "max_time", 300),
+        false,
+        None,
+        flag("single_actor_batch", true),
+        should_apply_default_overrides(
+            &text("sim_type", "top_gear"),
+            flag("raid_buff_customized", false),
+        ),
+        is_dungeon_route_input(simc_input),
+    );
+    // The first two are the input file and the report file.
+    args.into_iter().skip(2).collect()
+}
+
+pub(crate) struct Stage {
+    pub name: &'static str,
     target_error: f64,
-    keep_top: f64,
-    min_keep: usize,
+    pub keep_top: f64,
+    pub min_keep: usize,
 }
 
 fn should_apply_default_overrides(sim_type: &str, raid_buff_customized: bool) -> bool {
@@ -1069,7 +1176,7 @@ fn build_simc_cli_args(
     args
 }
 
-fn stage_keep_count(total: usize, keep_top: f64, min_keep: usize) -> usize {
+pub(crate) fn stage_keep_count(total: usize, keep_top: f64, min_keep: usize) -> usize {
     std::cmp::max(min_keep, (total as f64 * keep_top) as usize)
 }
 
@@ -1091,7 +1198,7 @@ fn sort_profilesets_descending(results: &[Value]) -> Vec<Value> {
     sorted
 }
 
-fn compute_stage_keep_and_eliminated(
+pub(crate) fn compute_stage_keep_and_eliminated(
     profilesets: &[Value],
     keep_count: usize,
 ) -> (HashSet<String>, HashMap<String, Value>) {
@@ -1117,7 +1224,10 @@ fn compute_stage_keep_and_eliminated(
     (keep_set, eliminated)
 }
 
-fn merge_eliminated_profilesets(final_json: &mut Value, eliminated: HashMap<String, Value>) {
+pub(crate) fn merge_eliminated_profilesets(
+    final_json: &mut Value,
+    eliminated: HashMap<String, Value>,
+) {
     if eliminated.is_empty() {
         return;
     }
@@ -1434,7 +1544,7 @@ pub fn ignored_option(line: &str) -> Option<&str> {
     rest.trim_end().ends_with("ignoring").then_some(name)
 }
 
-fn format_simc_failure_message(message: String) -> String {
+pub(crate) fn format_simc_failure_message(message: String) -> String {
     // The notice below is harmless when SimC stopped for another reason, so lead with that one.
     if let Some(cause) = message
         .lines()
@@ -1452,7 +1562,7 @@ fn format_simc_failure_message(message: String) -> String {
     message
 }
 
-fn get_profileset_results(raw: &Value) -> Vec<Value> {
+pub(crate) fn get_profileset_results(raw: &Value) -> Vec<Value> {
     raw.get("sim")
         .and_then(|s| s.get("profilesets"))
         .and_then(|p| p.get("results"))
@@ -1491,7 +1601,7 @@ pub fn filter_simc_input(input: &str, keep: &HashSet<String>) -> String {
 }
 
 /// Runs a sim, and again when SimC could not use the expansion trait choices.
-async fn with_expansion_trait_retries<F, Fut>(
+pub(crate) async fn with_expansion_trait_retries<F, Fut>(
     simc_input: &str,
     option_ignored: &AtomicBool,
     on_l: impl Fn(&str),
@@ -1746,7 +1856,7 @@ async fn run_simc_staged_once(
         .unwrap_or(false);
     let apply_default_overrides = should_apply_default_overrides(sim_type, raid_buff_customized);
 
-    if combo_count < 10 {
+    if combo_count < MIN_STAGED_COMBOS {
         on_p(5, "Simulating", &format!("{} combos", combo_count));
         let error = options
             .get("target_error")
@@ -1786,15 +1896,10 @@ async fn run_simc_staged_once(
     let mut result = None;
     let mut eliminated = HashMap::new();
 
-    let stage_iters = [
-        std::cmp::max(100, user_iter / 10),
-        std::cmp::max(500, user_iter / 2),
-        user_iter,
-    ];
-    let stage_ranges = [(10, 40), (40, 70), (70, 95)];
+    let stage_iters = stage_iterations(user_iter);
 
     for (idx, stage) in STAGES.iter().enumerate() {
-        let (start, end) = stage_ranges[idx];
+        let (start, end) = STAGE_RANGES[idx];
         on_p(
             start,
             &format!("Stage {} of {}", idx + 1, STAGES.len()),

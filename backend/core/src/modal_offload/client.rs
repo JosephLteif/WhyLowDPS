@@ -1,0 +1,144 @@
+//! HTTPS calls to the worker in the user's Modal account.
+
+use super::{BatchRequest, BatchStatus, Transport, TransportError};
+use reqwest::{Client, Method, RequestBuilder, StatusCode, Url};
+use serde_json::Value;
+use std::time::Duration;
+
+/// Must match `PROTOCOL` in `backend/modal/whylowdps_modal.py`.
+const PROTOCOL: u64 = 1;
+
+pub struct ModalClient {
+    http: Client,
+    base: Url,
+    key: String,
+    secret: String,
+}
+
+fn is_local(url: &Url) -> bool {
+    matches!(url.host_str(), Some("localhost" | "127.0.0.1" | "[::1]"))
+}
+
+impl ModalClient {
+    pub fn new(url: &str, key: &str, secret: &str) -> Result<Self, String> {
+        let base = Url::parse(url.trim()).map_err(|_| "The Modal address is not valid")?;
+        // The token goes with every request.
+        if base.scheme() != "https" && !is_local(&base) {
+            return Err("The Modal address must start with https://".into());
+        }
+        let http = Client::builder()
+            .connect_timeout(Duration::from_secs(15))
+            .timeout(Duration::from_secs(90))
+            // A redirect could take the token to another host.
+            .redirect(reqwest::redirect::Policy::none())
+            .build()
+            .map_err(|error| error.to_string())?;
+        Ok(Self {
+            http,
+            base,
+            key: key.trim().to_string(),
+            secret: secret.trim().to_string(),
+        })
+    }
+
+    fn request(&self, method: Method, path: &[&str]) -> RequestBuilder {
+        let mut url = self.base.clone();
+        if let Ok(mut segments) = url.path_segments_mut() {
+            segments.pop_if_empty().extend(path);
+        }
+        self.http
+            .request(method, url)
+            .header("Modal-Key", &self.key)
+            .header("Modal-Secret", &self.secret)
+    }
+
+    async fn send(request: RequestBuilder) -> Result<Value, TransportError> {
+        let temporary =
+            |error: reqwest::Error| TransportError::Temporary(error.without_url().to_string());
+        let response = request.send().await.map_err(temporary)?;
+        let status = response.status();
+        let body = response.text().await.map_err(temporary)?;
+        if status.is_success() {
+            return serde_json::from_str(&body)
+                .map_err(|_| TransportError::Temporary("Modal sent an unreadable answer".into()));
+        }
+        let detail: String = body.chars().take(300).collect();
+        Err(match status {
+            StatusCode::UNAUTHORIZED | StatusCode::FORBIDDEN => {
+                TransportError::Permanent("The Modal token was refused".into())
+            }
+            StatusCode::REQUEST_TIMEOUT | StatusCode::TOO_MANY_REQUESTS => {
+                TransportError::Temporary(format!("{status}: {detail}"))
+            }
+            _ if status.is_client_error() => {
+                TransportError::Permanent(format!("{status}: {detail}"))
+            }
+            _ => TransportError::Temporary(format!("{status}: {detail}")),
+        })
+    }
+
+    /// Checks the connection, the token and that the deployed worker fits this app.
+    /// Returns the SimC revision it runs.
+    pub async fn check(&self) -> Result<String, TransportError> {
+        let answer = Self::send(self.request(Method::GET, &["version"])).await?;
+        if answer["protocol"].as_u64() != Some(PROTOCOL) {
+            return Err(TransportError::Permanent(
+                "The worker on Modal is from another WhyLowDps version. Deploy it again.".into(),
+            ));
+        }
+        Ok(answer["simc_revision"]
+            .as_str()
+            .unwrap_or_default()
+            .to_string())
+    }
+}
+
+impl Transport for ModalClient {
+    async fn submit(&self, batch: &BatchRequest) -> Result<String, TransportError> {
+        let answer = Self::send(self.request(Method::POST, &["batches"]).json(batch)).await?;
+        answer["call_id"]
+            .as_str()
+            .map(str::to_string)
+            .ok_or_else(|| TransportError::Temporary("Modal did not start the batch".into()))
+    }
+
+    async fn poll(&self, call_id: &str) -> Result<BatchStatus, TransportError> {
+        let mut answer = Self::send(self.request(Method::GET, &["batches", call_id])).await?;
+        match answer["status"].as_str() {
+            Some("pending") => Ok(BatchStatus::Pending),
+            Some("done") => serde_json::from_value(answer["output"].take())
+                .map(|output| BatchStatus::Done(Box::new(output)))
+                .or_else(|error| Ok(BatchStatus::Failed(format!("Unreadable result: {error}")))),
+            Some("failed") => Ok(BatchStatus::Failed(
+                answer["error"]
+                    .as_str()
+                    .unwrap_or("The Modal worker failed")
+                    .to_string(),
+            )),
+            Some("lost") => Ok(BatchStatus::Failed("Modal no longer has the result".into())),
+            _ => Err(TransportError::Temporary(
+                "Modal sent an unknown status".into(),
+            )),
+        }
+    }
+
+    async fn cancel(&self, call_id: &str) -> Result<(), TransportError> {
+        Self::send(self.request(Method::DELETE, &["batches", call_id]))
+            .await
+            .map(|_| ())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_token_only_travels_encrypted() {
+        assert!(ModalClient::new("http://example.modal.run", "k", "s").is_err());
+        assert!(ModalClient::new("http://localhost.example.com", "k", "s").is_err());
+        assert!(ModalClient::new("nonsense", "k", "s").is_err());
+        assert!(ModalClient::new("https://example.modal.run", "k", "s").is_ok());
+        assert!(ModalClient::new("http://127.0.0.1:8123", "k", "s").is_ok());
+    }
+}

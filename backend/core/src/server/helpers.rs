@@ -6,6 +6,7 @@ use std::sync::{Arc, Mutex};
 use super::types::SimOptions;
 use crate::expansion_traits;
 use crate::log_buffer::LogBuffer;
+use crate::modal_offload;
 use crate::models::{Job, JobStatus};
 use crate::result_parser;
 use crate::simc_runner;
@@ -44,6 +45,17 @@ pub(super) fn resolve_simc_binary_for_request(simc_path: &Path) -> Result<PathBu
             Err(format!("simc binary not found at: {}", simc_path.display()))
         }
     }
+}
+
+/// A sim on Modal needs a connection instead of a local SimC.
+pub(super) fn resolve_simc_for(options: &Value, simc_path: &Path) -> Result<PathBuf, String> {
+    if !modal_offload::run::is_requested(options) {
+        return resolve_simc_binary_for_request(simc_path);
+    }
+    if modal_offload::run::settings().is_none() {
+        return Err("Connect your Modal account before running sims there.".to_string());
+    }
+    Ok(simc_path.to_path_buf())
 }
 
 /// Sanitize user-provided custom SimC input by stripping dangerous directives.
@@ -540,6 +552,31 @@ pub(super) async fn prepare_job_run(
     }
 }
 
+/// Move a remote job to running. It uses no local CPU, so it does not wait for a local slot.
+async fn prepare_remote_run(store: &Arc<dyn JobStorage>, job_id: &str) -> bool {
+    while let Some(job) = store.get(job_id) {
+        match job.status {
+            JobStatus::Pending => {
+                if store.transition_status(job_id, JobStatus::Pending, JobStatus::Running) {
+                    simc_runner::start_job_control(job_id);
+                    return true;
+                }
+            }
+            JobStatus::Paused => {
+                if simc_runner::wait_until_resumed(job_id).await.is_err() {
+                    return false;
+                }
+            }
+            JobStatus::Running => {
+                simc_runner::start_job_control(job_id);
+                return true;
+            }
+            JobStatus::Done | JobStatus::Failed | JobStatus::Cancelled => return false,
+        }
+    }
+    false
+}
+
 fn recovered_combo_count(job: &Job) -> usize {
     job.combo_metadata_json
         .as_deref()
@@ -565,7 +602,12 @@ pub(super) fn recover_pending_jobs(
     simc: PathBuf,
     log_buffer: Arc<LogBuffer>,
 ) {
-    for job in store.list_pending_jobs() {
+    // A remote sim kept going while the app was closed. The same batches are found again.
+    let interrupted = modal_offload::run::take_interrupted(store.as_ref());
+    for job in &interrupted {
+        store.transition_status(&job.id, JobStatus::Paused, JobStatus::Running);
+    }
+    for job in store.list_pending_jobs().into_iter().chain(interrupted) {
         let job_id = job.id.clone();
         let options = job.options.clone().unwrap_or_else(|| json!({}));
         let combo_count = recovered_combo_count(&job);
@@ -606,7 +648,13 @@ pub(super) fn spawn_staged_sim(
 ) {
     simc_runner::register_job_control(&job_id);
     tokio::spawn(async move {
-        let Some(_admission) = prepare_job_run(&store, &job_id).await else {
+        let remote = modal_offload::run::is_requested(&options);
+        let admission = if remote {
+            prepare_remote_run(&store, &job_id).await.then_some(None)
+        } else {
+            prepare_job_run(&store, &job_id).await.map(Some)
+        };
+        let Some(_admission) = admission else {
             simc_runner::cleanup_job_control(&job_id);
             log_buffer.remove(&job_id);
             return;
@@ -622,32 +670,69 @@ pub(super) fn spawn_staged_sim(
         let ignored_options = Arc::new(Mutex::new(BTreeSet::new()));
         let ignored_options_seen = ignored_options.clone();
         let prepared = expansion_traits::guard::prepare(&simc_input, &expansion_traits::current());
-        match simc_runner::run_simc_staged(
-            &simc,
-            &job_id,
-            &prepared.input,
-            &options,
-            prepared.remaining_combos(combo_count),
-            move |pct, stage, detail| {
-                store_progress.update_progress(&jid_progress, pct, stage, detail);
-            },
-            move |summary| {
-                store_stages.complete_stage(&jid_stages, summary);
-            },
-            move |line| {
-                unknown_items_seen
-                    .lock()
-                    .unwrap()
-                    .extend(simc_runner::unknown_item_id(line));
-                ignored_options_seen
-                    .lock()
-                    .unwrap()
-                    .extend(simc_runner::ignored_option(line).map(str::to_string));
-                logs.push_line(&jid_logs, line.to_string());
-            },
-        )
-        .await
-        {
+        // After a restart a remote sim goes through its finished stages again, in a moment.
+        let shown = store.get(&job_id).filter(|_| remote);
+        let shown_percent = shown.as_ref().map_or(0, |job| job.progress_pct);
+        let shown_stages = shown.map(|job| job.stages_completed).unwrap_or_default();
+        let on_progress = move |pct: u8, stage: &str, detail: &str| {
+            if pct < shown_percent {
+                return;
+            }
+            store_progress.update_progress(&jid_progress, pct, stage, detail);
+        };
+        let on_stage = move |summary: &str| {
+            if shown_stages.iter().any(|shown| shown == summary) {
+                return;
+            }
+            store_stages.complete_stage(&jid_stages, summary);
+        };
+        let on_line = move |line: &str| {
+            unknown_items_seen
+                .lock()
+                .unwrap()
+                .extend(simc_runner::unknown_item_id(line));
+            ignored_options_seen
+                .lock()
+                .unwrap()
+                .extend(simc_runner::ignored_option(line).map(str::to_string));
+            logs.push_line(&jid_logs, line.to_string());
+        };
+        let result = match modal_offload::run::settings() {
+            Some(settings) if remote => {
+                modal_offload::run::run_staged(
+                    &settings,
+                    &store,
+                    &job_id,
+                    &prepared.input,
+                    &options,
+                    on_progress,
+                    on_stage,
+                    on_line,
+                )
+                .await
+            }
+            // Running here instead would surprise a player who wants the PC free.
+            None if remote => {
+                simc_runner::cleanup_job_control(&job_id);
+                Err(crate::error::AppError::SimcError(
+                    "Connect your Modal account before running sims there.".to_string(),
+                ))
+            }
+            _ => {
+                simc_runner::run_simc_staged(
+                    &simc,
+                    &job_id,
+                    &prepared.input,
+                    &options,
+                    prepared.remaining_combos(combo_count),
+                    on_progress,
+                    on_stage,
+                    on_line,
+                )
+                .await
+            }
+        };
+        match result {
             Ok(output) => {
                 let job_snap = store.get(&job_id);
                 let combo_meta_val: Option<Value> = job_snap

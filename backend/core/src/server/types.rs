@@ -36,6 +36,12 @@ pub struct SimOptions {
     pub spec_override: String,
     #[serde(default = "default_simc_channel")]
     pub simc_channel: String,
+    /// `modal` runs the sim in the user's Modal account. Anything else runs it here.
+    #[serde(default)]
+    pub execution_mode: String,
+    /// `standard` or `fast`.
+    #[serde(default)]
+    pub modal_speed: String,
     /// Custom APL and SimC expansion options (e.g., actions=..., midnight.*, use_blizzard_action_list).
     #[serde(default)]
     pub custom_apl: String,
@@ -195,6 +201,10 @@ impl SimOptions {
             "consumable_matrix_raid_buffs": self.consumable_matrix_raid_buffs,
         });
         v["rotation"] = json!(self.rotation);
+        if self.execution_mode == "modal" {
+            v["execution_mode"] = json!(self.execution_mode);
+            v["modal_speed"] = json!(self.modal_speed);
+        }
         v["heatmap_include_legacy_trinkets"] = json!(self.heatmap_include_legacy_trinkets);
         if let Some(stats) = &self.baseline_live_stats {
             v["baseline_live_stats"] = stats.clone();

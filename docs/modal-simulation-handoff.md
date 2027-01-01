@@ -1,0 +1,121 @@
+# WhyLowDps simulation offload handoff
+
+WhyLowDps keeps running simulations locally out of the box. Users who want a faster run, or less load on their PC, can connect their own Modal account and choose it per run. **Local + Modal** is the goal: the PC does part of the work, which makes the Modal credit last longer. It is built on top of Modal-only.
+
+## Decisions
+
+- **Each user connects their own Modal account.** Sign-up, payment method and billing stay on Modal. WhyLowDps ships no shared token and never sees a card.
+- **The cap is in dollars, $30 a month by default.** Minutes cost more at higher speeds, so the app shows minutes or runs left as an estimate only.
+- **There are two speeds.** Standard is 4 × 16 cores and Fast is 8 × 32 cores. 4 × 8 takes twice as long as Standard and saves 2%, so there is no slower option.
+- **Small jobs stay local by default.** Jobs under 10 candidates have no stages and gain little from Modal. They do work there.
+- **Hybrid comes after Modal-only,** once matching input is shown to give matching DPS on both sides.
+
+| Mode | Behavior |
+| --- | --- |
+| Local | The current SimC runner and saved CPU preset. The default, and works without Modal credentials or connectivity. |
+| Modal | Opt in per run. All stages run in Modal on the existing job page. The local CPU preset is unchanged. |
+| Local + Modal | Opt in per run. The PC and Modal each take the next batch when free. A hosted browser would need a paired desktop worker to use the user's PC. |
+
+Local presets count logical processors. On the benchmark PC with 8 physical cores and 16 logical processors, Balanced requests 5 threads, Performance requests 10, Maximum requests 14, and Auto requests 16. Saved reports confirmed 10, 14, and 16. A saved 5-thread job was unavailable for end-to-end verification.
+
+## Connecting an account
+
+1. "Connect Modal" opens Modal in the browser. The user signs in and approves, and the app receives a token. It never uses the browser session or password. The token stays on the PC, and the user can revoke it on Modal.
+2. WhyLowDps deploys [its worker](../backend/modal/whylowdps_modal.py) into the account. Modal's deploy tool needs Python, so the app has to supply that. The worker shuts down when idle.
+3. The app creates a proxy token for calling the worker over HTTPS. Modal has SDKs for Python, JavaScript and Go but not Rust, so the backend uses plain HTTP.
+4. Setup links to Modal's budget page and asks the user to set the workspace budget to $30.
+5. The app asks whether a payment method is attached. Without one, Modal gives **$1** a month. Adding one unlocks the other **$29**. The cap is $1 in the first case.
+
+The worker has to be deployed again when SimC updates, or cloud and local results will differ.
+
+## Limiting spend
+
+Two limits are needed, because the app cannot see or stop everything.
+
+**The app's cap**
+- Before a run, set aside 2 × the estimate. Refuse the run if it does not fit, and offer to run it locally.
+- During a run, set aside more if the estimate was too low. Cancel all remote work when the month has no room, or at 6 × the estimate.
+- Money set aside for a run that disappeared counts as spent.
+- Give every batch a time limit that Modal enforces, and limit the number of containers. Both still hold when WhyLowDps closes or crashes.
+
+**Modal's workspace budget**
+- It covers what the app cannot see: bugs, a leaked token, and other projects in the account. With a $30 budget and $30 of credit, the user should pay about $0.
+- It limits usage before credits. A separate spend limit covers out-of-pocket charges. Storage can still add charges after either is reached.
+- No way to set it from the app was found.
+
+The app's number is an estimate. Modal documents its billing API for Team and Enterprise only, so check what a Starter token can read.
+
+## Implementation
+
+Start with Droptimizer. Reuse it for Top Gear after Droptimizer passes parity checks.
+
+1. **Route the job.** Store an execution mode with the job and default older jobs to Local. Hook into the existing [staged dispatch](../backend/core/src/server/helpers.rs#L597). A cloud-only run must not need a local SimC binary or take a local simulation slot.
+2. **Run the stages.** One coordinator handles Low, Medium and High. It sends small batches, so a slow or interrupted worker costs little. Modal can stop a worker at any time and start its batch again. Every candidate must return exactly once, from the same SimC build, before ranking across the whole stage with the [existing survivor rules](../backend/core/src/simc_runner.rs).
+3. **Build the final report.** Use one baseline, and check that the baselines of all batches agree. Keep the full candidate data the [result parser](../backend/core/src/result_parser.rs#L925) needs, and use the [existing result assembly](../backend/core/src/server/helpers.rs#L653). Test the real Drop Finder page, which the benchmark did not.
+4. **Keep the job live.** Feed the [existing job view](../frontend/src/app/sim/%5Bid%5D/SimResultClient.tsx#L1338). Count each candidate once. Show provisional rankings separately from the final report.
+5. **Survive restarts.** Every batch has a key made from the job, its input and its place in the stage. The worker starts a key once and returns the same call after that. A restarted app therefore sends the same batches and gets the results that were already paid for. No batch state is stored in the app. Modal keeps results for 7 days.
+
+### Progress
+
+| Part | State |
+| --- | --- |
+| [Modal worker](../backend/modal/whylowdps_modal.py) | Written and tested on a PC. **Not deployed:** Modal refuses new work in the test account because of its spend limit. |
+| [Batching, cutoff, retries, resume, cancel, merge](../backend/core/src/modal_offload/coordinator.rs) | Done. |
+| [Estimate, monthly cap](../backend/core/src/modal_offload/budget.rs) and [job handling](../backend/core/src/modal_offload/run.rs) | Done. The cap is stored in the database. |
+| [HTTPS client](../backend/core/src/modal_offload/client.rs) | Done. Proxy tokens have not been tried against Modal. |
+| Droptimizer | `POST /api/droptimizer/sim` takes `"execution_mode": "modal"` and `"modal_speed": "standard"` or `"fast"`. |
+| Settings page, "Connect Modal", mode choice in the UI | Not started. The connection comes from `WHYLOWDPS_MODAL_URL`, `_KEY`, `_SECRET` and `_MONTHLY_CAP_USD`. |
+| Top Gear and the matrix sims | Not offered yet. They share the staged dispatch but need their own parity check. |
+| Hybrid | Not started. |
+
+### Are the results right?
+
+Checked on 2027-01-01 with SimC `75d9aed`, 10,000 iterations.
+
+- **Batches against a normal run:** 36 heroic raid drops (48 setups), run twice each way through the real server. [The stand-in](../backend/modal/local_stand_in.py) served the worker's code from the PC. All setups came back, with the same top 5 in the same order and identical item details. Across all pairs the differences were 0.85–1.03 standard errors (RMS). Two normal runs differ by 0.99.
+- **Modal's Linux machines against the PC:** the December input gave the same DPS on the PC within 0.02–0.12% for four candidates. The earlier 3% gap came from the removed Omnium line.
+- **Refused results:** missing, extra, repeated or empty results make a batch run again. Different SimC builds, metrics or baselines end the run with an error.
+- **Failures on the real server:** closing the app mid-run, cancelling, a full monthly cap, a wrong address and a missing connection. After a restart the run finished with 16 batches, none sent twice.
+
+Still open until the worker is deployed: the same drop test on Modal itself, real cost and speed with small batches, and proxy token sign-in.
+
+## Benchmark
+
+The saved Droptimizer job `15cda80f-56b3-4966-a230-b0b58254fa0e` evaluated 234 candidates plus the equipped baseline, then 117 and 35. It took **12m 53s** locally with 14 SimC threads. Modal used SimC revision `75d9aed`. Each worker requested 1 GiB and ran one thread per physical core. Costs are Modal CPU and memory charges before credits. They exclude the SimC build, which cost $0.043 once. [Raw data and scripts](modal-benchmarks/2026-12-31/README.md) are in the repo.
+
+| Workers × physical cores | End to end | Billed per job | Simulating only | Jobs per $30 |
+| --- | ---: | ---: | ---: | ---: |
+| 1 × 32 | 6m 32s | $0.1623 | $0.1623 | 184 |
+| 4 × 8 | 5m 58s | $0.1514 | $0.1420 | 198 |
+| **4 × 16 (Standard)** | 3m 08s | $0.1547 | $0.1107 | 193 |
+| 8 × 8 | 3m 30s | $0.1768 | $0.1427 | 169 |
+| **8 × 32 (Fast)** | 1m 21s | $0.2672 | $0.2127 | 112 |
+
+"Simulating only" is the workers' SimC time at list price.
+
+- **Idle time:** 28% of the 4 × 16 bill was not simulation. In Medium, one worker took 80 s and the others 45–50 s. Small batches and a shorter idle window than Modal's 60 s default should recover part of it.
+- **High always hits its iteration limit.** Every candidate ran 10,000 iterations and ended near 0.105% error, so the 0.05% target was never reached.
+- **Ranking noise:** all runs agreed on the winner and the top-10 set, but not the order. Second and third place swap between runs. Only 95–101 of the 117 Low survivors matched the 1 × 32 run.
+- **The input did not match the local run.** The benchmark removed the whole Omnium line, while the local run kept four of its five choices. This is why local DPS was about 3% higher. With the same input, both agree.
+
+The original target was 300 runs for $30, or $0.10 per run. Each configuration ran once, so treat small differences as noise. Of the 22 jobs in the benchmark PC's history, 3 had more than 200 candidates and most had under 12, so a typical mix should cost less per run.
+
+If Hybrid shared the work perfectly, this PC would take about 20% of it and bring a Standard run to about 2m 30s and $0.125. That is a calculation, not a measurement.
+
+### Next benchmark
+
+Run one configuration at a time and stop at $0.80, because the account has $1 a month.
+
+1. The drop test above, on Modal. Compare it with the local runs.
+2. The 234-candidate job with small batches, for cost and speed.
+3. Two SimC threads per core. Modal bills physical cores, and each has two hardware threads.
+
+## Acceptance checks
+
+- A default Local run works with Modal disabled and honors the saved preset and per-run override.
+- The same saved input gives complete drop and gear details through Local and Modal. Compare the winner, top-10 set, survivor counts and DPS errors. Record any drift or near-tie reorder.
+- Each stage shows a completed count that never goes back. Reloading the page keeps progress and finished-stage previews.
+- Cancelling or retrying a batch neither duplicates a result nor lets an incomplete stage advance.
+- Closing and reopening WhyLowDps during a remote run reconnects to it without paying twice.
+- A run that does not fit the cap never starts, and one that reaches the cap is cancelled.
+- Hybrid ships only after it shows a measured benefit under the user's CPU cap.

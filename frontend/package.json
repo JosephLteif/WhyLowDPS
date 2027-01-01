@@ -55,7 +55,7 @@
     "cross-env": "^10.1.0",
     "eslint": "^10.14.0",
     "eslint-config-next": "^16.3.3",
-    "jsdom": "^30.0.1",
+    "jsdom": "^31.3.0",
     "npm-check-updates": "^23.1.1",
     "postcss": "^8.5.32",
     "prettier": "^3.10.3",

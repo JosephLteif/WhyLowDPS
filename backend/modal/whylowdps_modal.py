@@ -1,29 +1,41 @@
 """WhyLowDps simulation worker for a user's own Modal account.
 
-Deploy with `modal deploy whylowdps_modal.py`. Set WHYLOWDPS_SIMC_REV to build another SimC revision.
+Deploy with `modal deploy whylowdps_modal.py`. SimC is not part of the deployment. The app asks for
+the version its PC has, and the worker builds that once and keeps it in a volume.
 
 The app sends batches over HTTPS:
   POST   /batches       start a batch, returns {"call_id": ...}
   GET    /batches/{id}  {"status": "pending" | "done" | "failed" | "lost", ...}
   DELETE /batches/{id}  stop a batch
-  GET    /version       protocol and SimC revision
+  GET    /version       protocol and the SimC revisions that are ready, newest first
+  POST   /simc/{rev}    build a SimC revision if it is missing, returns
+                        {"status": "ready" | "building" | "failed", ...}
 
 Every route needs a Modal proxy token, which Modal checks before a request gets here.
 """
 
 import json
-import os
 import re
+import shutil
 import subprocess
 import tempfile
 import time
+from datetime import datetime, timezone
 from pathlib import Path
 
 import modal
 
-PROTOCOL = 1
-SIMC_REV = os.environ.get("WHYLOWDPS_SIMC_REV", "75d9aed5cea43212684dc3a05ee7f008ae2c40b7")
-SIMC = "/opt/simc/build/simc"
+PROTOCOL = 2
+SIMC_SOURCE = "https://github.com/simulationcraft/simc.git"
+SIMC_FOLDER = Path("/simc")
+FULL_REVISION = re.compile(r"[0-9a-f]{40}")
+SHORT_REVISION = re.compile(r"[0-9a-f]{7,40}")
+# A run that is under way keeps its version while newer ones arrive.
+KEEP_REVISIONS = 3
+# Cores, memory and time must match `BUILD_` in backend/core/src/modal_offload/budget.rs.
+BUILD_CORES = 16
+BUILD_GIB = 16
+BUILD_SECONDS = 900
 
 # Cores and containers must match `Speed` in backend/core/src/modal_offload/budget.rs.
 SPEEDS = {"standard": (16, 4), "fast": (32, 8)}
@@ -64,7 +76,7 @@ def slim(report):
     }
 
 
-def run_batch(batch, simc=SIMC):
+def run_batch(batch, simc):
     """Run SimC once. SimC errors are part of the result, so Modal does not run them again."""
     started = time.monotonic()
 
@@ -106,23 +118,15 @@ def run_batch(batch, simc=SIMC):
 
 app = modal.App("whylowdps-sim")
 calls = modal.Dict.from_name("whylowdps-sim-calls", create_if_missing=True)
+versions = modal.Volume.from_name("whylowdps-simc", create_if_missing=True)
 
-simc_image = (
-    modal.Image.from_registry("ubuntu:24.04", add_python="3.12")
-    .apt_install("build-essential", "cmake", "git", "ca-certificates", "libcurl4-openssl-dev")
-    .run_commands(
-        "git init /opt/simc && cd /opt/simc"
-        " && git remote add origin https://github.com/simulationcraft/simc.git"
-        f" && git fetch --depth 1 origin {SIMC_REV} && git checkout -B midnight FETCH_HEAD",
-        "cmake -S /opt/simc -B /opt/simc/build -DCMAKE_BUILD_TYPE=Release -DBUILD_GUI=OFF"
-        " -DBUILD_TESTING=OFF && cmake --build /opt/simc/build --target simc -j 4",
-    )
-    .env({"WHYLOWDPS_SIMC_REV": SIMC_REV})
+ubuntu = modal.Image.from_registry("ubuntu:24.04", add_python="3.12")
+simc_image = ubuntu.apt_install("ca-certificates", "libcurl4t64")
+build_image = ubuntu.apt_install(
+    "build-essential", "cmake", "git", "ca-certificates", "libcurl4-openssl-dev"
 )
-web_image = (
-    modal.Image.debian_slim(python_version="3.12")
-    .pip_install("fastapi[standard]>=0.115,<1")
-    .env({"WHYLOWDPS_SIMC_REV": SIMC_REV})
+web_image = modal.Image.debian_slim(python_version="3.12").pip_install(
+    "fastapi[standard]>=0.115,<1"
 )
 
 
@@ -130,6 +134,7 @@ def worker_settings(speed):
     cores, containers = SPEEDS[speed]
     return dict(
         image=simc_image,
+        volumes={str(SIMC_FOLDER): versions},
         cpu=(cores, cores),
         memory=1024,
         max_containers=containers,
@@ -139,14 +144,79 @@ def worker_settings(speed):
     )
 
 
+def simc_for(revision):
+    """SimC on the disk of this worker, which is faster to start than from the volume."""
+    local = Path(f"/tmp/simc-{revision}")
+    if not local.exists():
+        source = SIMC_FOLDER / revision
+        if not source.exists():
+            # Built after this worker started.
+            versions.reload()
+        unfinished = local.with_suffix(".part")
+        shutil.copyfile(source, unfinished)
+        unfinished.chmod(0o755)
+        unfinished.rename(local)
+    return str(local)
+
+
 @app.function(**worker_settings("standard"))
 def standard(batch):
-    return run_batch(batch)
+    return run_batch(batch, simc_for(batch["revision"]))
 
 
 @app.function(**worker_settings("fast"))
 def fast(batch):
-    return run_batch(batch)
+    return run_batch(batch, simc_for(batch["revision"]))
+
+
+@app.function(
+    image=build_image,
+    volumes={str(SIMC_FOLDER): versions},
+    cpu=(BUILD_CORES, BUILD_CORES),
+    memory=BUILD_GIB * 1024,
+    max_containers=1,
+    timeout=BUILD_SECONDS,
+    scaledown_window=2,
+    retries=0,
+)
+def build(revision):
+    """Build one SimC revision, which may be short, and put it in the volume."""
+    started = time.monotonic()
+
+    def run(*command):
+        process = subprocess.run(command, capture_output=True, text=True, errors="replace")
+        if process.returncode != 0:
+            raise RuntimeError(f"{command[0]}: {(process.stderr or process.stdout).strip()[-500:]}")
+        return process.stdout.strip()
+
+    # Only the list of commits, to find the whole name of a short one.
+    history = "/tmp/history.git"
+    run("git", "clone", "--bare", "--filter=tree:0", "--single-branch", SIMC_SOURCE, history)
+    branch = run("git", "-C", history, "symbolic-ref", "--short", "HEAD")
+    full = run("git", "-C", history, "rev-parse", "--verify", f"{revision}^{{commit}}")
+
+    source = "/tmp/source"
+    run("git", "init", source)
+    run("git", "-C", source, "fetch", "--depth", "1", SIMC_SOURCE, full)
+    # SimC reports the name of the branch.
+    run("git", "-C", source, "checkout", "-B", branch, "FETCH_HEAD")
+    options = ["-DCMAKE_BUILD_TYPE=Release", "-DBUILD_GUI=OFF", "-DBUILD_TESTING=OFF"]
+    run("cmake", "-S", source, "-B", f"{source}/build", *options)
+    run("cmake", "--build", f"{source}/build", "--target", "simc", "-j", str(BUILD_CORES))
+    binary = f"{source}/build/simc"
+    run("strip", binary)
+    run(binary, "display_build=2")
+
+    # Modal may save the volume at any moment, so the real name comes last.
+    unfinished = SIMC_FOLDER / f"{full}.part"
+    shutil.copyfile(binary, unfinished)
+    unfinished.rename(SIMC_FOLDER / full)
+    others = [file for file in SIMC_FOLDER.iterdir() if file.name != full]
+    others.sort(key=lambda file: file.stat().st_mtime, reverse=True)
+    for old in others[KEEP_REVISIONS - 1 :]:
+        old.unlink()
+    versions.commit()
+    return {"revision": full, "seconds": time.monotonic() - started}
 
 
 WORKERS = {"standard": standard, "fast": fast}
@@ -155,6 +225,8 @@ WORKERS = {"standard": standard, "fast": fast}
 def start(batch, workers=WORKERS, known=calls):
     """Start a batch once. Sending it again after a lost reply returns the same call."""
     check_options(batch["options"])
+    if not FULL_REVISION.fullmatch(batch["revision"]):
+        raise ValueError("The batch names no SimC revision")
     worker = workers[batch["speed"]]
     key = str(batch["key"])
     call_id = known.get(key)
@@ -186,7 +258,35 @@ def cancel(call_id):
         pass
 
 
-def routes(start=start, status=status, cancel=cancel):
+def installed(volume=versions):
+    """The SimC revisions that are ready, newest first."""
+    files = [file for file in volume.listdir("/") if FULL_REVISION.fullmatch(file.path.strip("/"))]
+    files.sort(key=lambda file: file.mtime, reverse=True)
+    return [file.path.strip("/") for file in files]
+
+
+def prepare(revision, build=build, installed=installed, status=status, known=calls):
+    """Build a revision unless it is there. A failed build starts again on the next day at most."""
+    if not SHORT_REVISION.fullmatch(revision):
+        raise ValueError("Not a SimC revision")
+    key = f"simc/{revision}/{datetime.now(timezone.utc):%Y-%m-%d}"
+    call_id = known.get(key)
+    ready = next((name for name in installed() if name.startswith(revision)), None)
+    if call_id is None:
+        if ready:
+            return {"status": "ready", "revision": ready}
+        call_id = build.spawn(revision).object_id
+        known.put(key, call_id)
+    call = status(call_id)
+    if ready:
+        seconds = call["output"]["seconds"] if call["status"] == "done" else None
+        return {"status": "ready", "revision": ready, "seconds": seconds}
+    if call["status"] == "pending":
+        return {"status": "building"}
+    return {"status": "failed", "error": call.get("error", "The built SimC is gone")}
+
+
+def routes(start=start, status=status, cancel=cancel, installed=installed, prepare=prepare):
     from fastapi import Body, FastAPI, HTTPException
 
     web = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
@@ -194,17 +294,24 @@ def routes(start=start, status=status, cancel=cancel):
     # Plain functions, so FastAPI runs the blocking Modal calls in threads.
     @web.get("/version")
     def version():
-        return {"protocol": PROTOCOL, "simc_revision": SIMC_REV}
+        return {"protocol": PROTOCOL, "simc_revisions": installed()}
 
-    @web.post("/batches")
-    def post_batch(batch: dict = Body(...)):
+    @web.post("/simc/{revision}")
+    def post_simc(revision: str):
+        return refusing(lambda: prepare(revision))
+
+    def refusing(action):
         try:
-            return start(batch)
+            return action()
         except (KeyError, TypeError, ValueError) as error:
             raise HTTPException(422, str(error)) from error
         except modal.exception.Error as error:
             # Such as a spending limit. The app reads the reason.
             raise HTTPException(503, f"{type(error).__name__}: {error}"[:300]) from error
+
+    @web.post("/batches")
+    def post_batch(batch: dict = Body(...)):
+        return refusing(lambda: start(batch))
 
     @web.get("/batches/{call_id}")
     def get_batch(call_id: str):

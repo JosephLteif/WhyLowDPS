@@ -4,13 +4,13 @@
 use crate::modal_offload::budget::{reserve_for, Speed};
 use crate::modal_offload::client::ModalClient;
 use crate::modal_offload::coordinator::{forecast, forecast_both, local_seconds, Forecast};
-use crate::modal_offload::{connection, run};
+use crate::modal_offload::{connection, run, simc_versions};
 use crate::storage::JobStorage;
 use actix_web::{web, HttpRequest, HttpResponse};
 use serde::Deserialize;
 use serde_json::{json, Value};
 use std::net::IpAddr;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 pub(super) const ONLY_HERE: &str =
@@ -49,19 +49,26 @@ fn refused() -> HttpResponse {
     HttpResponse::Forbidden().json(json!({ "detail": ONLY_HERE }))
 }
 
-fn status_json(store: &dyn JobStorage) -> Value {
+/// Also brings SimC on Modal up to date.
+fn status_json(store: &Arc<dyn JobStorage>, simc: &Path) -> Value {
     let mut status = json!(connection::overview());
     status["available"] = json!(true);
     status["path"] = json!(connection::file());
-    status["spent_usd"] = json!(run::spent_this_month(store));
+    status["spent_usd"] = json!(run::spent_this_month(store.as_ref()));
+    status["simc"] =
+        json!(connection::settings().map(|settings| simc_versions::sync(store, &settings, simc)));
     status
 }
 
-pub async fn get_status(req: HttpRequest, store: web::Data<Arc<dyn JobStorage>>) -> HttpResponse {
+pub async fn get_status(
+    req: HttpRequest,
+    store: web::Data<Arc<dyn JobStorage>>,
+    simc_path: web::Data<PathBuf>,
+) -> HttpResponse {
     if !is_this_pc(&req) {
         return HttpResponse::Ok().json(json!({ "available": false }));
     }
-    HttpResponse::Ok().json(status_json(store.get_ref().as_ref()))
+    HttpResponse::Ok().json(status_json(store.get_ref(), simc_path.get_ref()))
 }
 
 /// Creates the connection file when there is none, and opens it. The JSON body makes browsers
@@ -70,6 +77,7 @@ pub async fn connect(
     req: HttpRequest,
     _body: web::Json<Value>,
     store: web::Data<Arc<dyn JobStorage>>,
+    simc_path: web::Data<PathBuf>,
 ) -> HttpResponse {
     if !is_this_pc(&req) {
         return refused();
@@ -83,7 +91,7 @@ pub async fn connect(
         return failed(format!("Could not create {}: {error}", path.display()));
     }
     let opened = connection::open(&path).is_ok();
-    let mut status = status_json(store.get_ref().as_ref());
+    let mut status = status_json(store.get_ref(), simc_path.get_ref());
     status["opened"] = json!(opened);
     HttpResponse::Ok().json(status)
 }
@@ -97,6 +105,7 @@ pub async fn set_limit(
     req: HttpRequest,
     body: web::Json<Limit>,
     store: web::Data<Arc<dyn JobStorage>>,
+    simc_path: web::Data<PathBuf>,
 ) -> HttpResponse {
     if !is_this_pc(&req) {
         return refused();
@@ -116,7 +125,8 @@ pub async fn set_limit(
         return HttpResponse::InternalServerError()
             .json(json!({ "detail": format!("Could not save {}: {error}", path.display()) }));
     }
-    HttpResponse::Ok().json(status_json(store.get_ref().as_ref()))
+    simc_versions::forget_failure();
+    HttpResponse::Ok().json(status_json(store.get_ref(), simc_path.get_ref()))
 }
 
 /// The sims that one press of the launch button would start.
@@ -134,7 +144,8 @@ pub async fn estimate(
     store: web::Data<Arc<dyn JobStorage>>,
     simc_path: web::Data<PathBuf>,
 ) -> HttpResponse {
-    let store = store.get_ref().as_ref();
+    let all_storage = store.get_ref();
+    let store = all_storage.as_ref();
     let setups = body.setups.min(100_000);
     let runs = &body.runs[..body.runs.len().min(100)];
     let rate = run::pc_rate(store);
@@ -155,15 +166,15 @@ pub async fn estimate(
             json!({ "seconds": seconds, "usd": usd, "fits": reserve_for(usd) <= left })
         };
         let on_modal = |speed: Speed| all(&|options| forecast(setups, options, speed));
-        let mut both = all(&|options| {
+        let both = all(&|options| {
             let threads = crate::simc_runner::resolve_threads(options);
             forecast_both(setups, options, Speed::Standard, threads, rate)
         });
-        both["same_simc"] = json!(!run::builds_differ(store, simc_path.get_ref()));
         json!({
             "standard": on_modal(Speed::Standard),
             "fast": on_modal(Speed::Fast),
             "both": both,
+            "simc": simc_versions::sync(all_storage, &settings, simc_path.get_ref()),
             "spent_usd": run::spent_this_month(store),
             "monthly_cap_usd": settings.monthly_cap_usd,
         })
@@ -193,9 +204,10 @@ pub async fn test_connection(
         Err(error) => return bad(error),
     };
     match client.check().await {
-        Ok(revision) => {
-            run::remember_modal_build(store.get_ref().as_ref(), &revision);
-            HttpResponse::Ok().json(json!({ "simc_revision": revision }))
+        Ok(revisions) => {
+            simc_versions::remember(store.get_ref().as_ref(), &settings.url, &revisions);
+            simc_versions::forget_failure();
+            HttpResponse::Ok().json(json!({ "simc_revisions": revisions }))
         }
         Err(error) => bad(error.to_string()),
     }
@@ -259,7 +271,8 @@ mod tests {
     async fn other_devices_cannot_connect_or_test() {
         let store: Arc<dyn JobStorage> = Arc::new(crate::storage::MemoryStorage::new());
         let lan = || request("192.168.1.20:1", None);
-        let answer = connect(lan(), web::Json(json!({})), web::Data::new(store)).await;
+        let simc = || web::Data::new(PathBuf::new());
+        let answer = connect(lan(), web::Json(json!({})), web::Data::new(store), simc()).await;
         assert_eq!(answer.status(), StatusCode::FORBIDDEN);
         let store: Arc<dyn JobStorage> = Arc::new(crate::storage::MemoryStorage::new());
         let answer =
@@ -268,7 +281,7 @@ mod tests {
         let limit = web::Json(Limit {
             monthly_cap_usd: 99.0,
         });
-        let answer = set_limit(lan(), limit, web::Data::new(store)).await;
+        let answer = set_limit(lan(), limit, web::Data::new(store), simc()).await;
         assert_eq!(answer.status(), StatusCode::FORBIDDEN);
     }
 }

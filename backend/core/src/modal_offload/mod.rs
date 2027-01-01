@@ -5,6 +5,7 @@ pub mod client;
 pub mod connection;
 pub mod coordinator;
 pub mod run;
+pub mod simc_versions;
 pub mod this_pc;
 
 use serde::{Deserialize, Serialize};
@@ -17,6 +18,8 @@ pub struct BatchRequest {
     /// The worker starts a batch once per key, so sending it again never pays twice.
     pub key: String,
     pub speed: budget::Speed,
+    /// The SimC commit to run.
+    pub revision: String,
     pub input: String,
     pub options: Vec<String>,
     pub timeout_seconds: u32,

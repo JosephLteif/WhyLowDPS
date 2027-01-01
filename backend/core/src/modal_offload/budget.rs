@@ -67,6 +67,26 @@ impl Speed {
     }
 }
 
+/// Cores, memory and time must match `BUILD_` in `backend/modal/whylowdps_modal.py`.
+const BUILD_CORES: f64 = 16.0;
+const BUILD_GIB: f64 = 16.0;
+pub(crate) const BUILD_SECONDS: f64 = 900.0;
+
+/// The price of building a SimC version on Modal.
+pub(crate) fn simc_build_cost(seconds: f64) -> f64 {
+    let seconds = if seconds > 0.0 {
+        seconds.min(BUILD_SECONDS) + BATCH_OVERHEAD_SECONDS
+    } else {
+        0.0
+    };
+    seconds * (BUILD_CORES * USD_PER_CORE_SECOND + BUILD_GIB * USD_PER_GIB_SECOND)
+}
+
+/// When Modal stops a build at its time limit.
+pub(crate) fn most_for_simc_build() -> f64 {
+    simc_build_cost(BUILD_SECONDS)
+}
+
 /// Time on one worker to sim this many setups, baselines included.
 pub(crate) fn worker_seconds(
     setups: usize,

@@ -66,6 +66,19 @@ describe('ModalSettingsSection', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('The Modal token was refused');
   });
 
+  it.each([
+    ['ready', /same SimC version as this PC \(75d9aed\)/, false],
+    ['updating', /is getting the SimC version/, false],
+    ['limit', /leaves no room/, true],
+    ['failed', /could not get .* no such commit/, true],
+  ])('says where SimC on Modal stands (%s)', async (state, text, older) => {
+    const error = state === 'failed' ? 'no such commit' : null;
+    answer({ '/api/modal': status({ simc: { state, pc: '75d9aed', usable: true, error } }) });
+    render(<ModalSettingsSection />);
+    expect(await screen.findByText(text)).toBeInTheDocument();
+    expect(Boolean(screen.queryByText(/still works with its older version/))).toBe(older);
+  });
+
   it('saves a new limit and shows when a full one starts over', async () => {
     answer({
       '/api/modal': status({ spent_usd: 30 }),

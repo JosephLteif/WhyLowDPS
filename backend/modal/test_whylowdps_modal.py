@@ -11,6 +11,7 @@ import modal
 
 import whylowdps_modal as worker
 
+FULL = "75d9aed5cea43212684dc3a05ee7f008ae2c40b7"
 REPORT = {
     "git_revision": "75d9aed",
     "sim": {
@@ -67,7 +68,7 @@ class Calls(unittest.TestCase):
 
         known = {}
         store = SimpleNamespace(get=known.get, put=known.__setitem__)
-        batch = {"key": "job/0/1", "speed": "fast", "options": []}
+        batch = {"key": "job/0/1", "speed": "fast", "revision": FULL, "options": []}
         workers = {"fast": SimpleNamespace(spawn=spawn)}
         self.assertEqual(worker.start(batch, workers, store), {"call_id": "fc-1"})
         self.assertEqual(worker.start(batch, workers, store), {"call_id": "fc-1"})
@@ -101,6 +102,55 @@ class Routes(unittest.TestCase):
         answer = TestClient(worker.routes(start=start)).post("/batches", json={})
         self.assertEqual(answer.status_code, 503)
         self.assertIn("spend limit", answer.text)
+
+    def test_reports_the_versions_and_refuses_odd_names(self):
+        from fastapi.testclient import TestClient
+
+        web = TestClient(worker.routes(installed=lambda: [FULL], prepare=worker.prepare))
+        self.assertEqual(
+            web.get("/version").json(), {"protocol": worker.PROTOCOL, "simc_revisions": [FULL]}
+        )
+        self.assertEqual(web.post("/simc/master").status_code, 422)
+        self.assertEqual(web.post("/simc/..%2F..%2Fetc").status_code, 404)
+
+
+class Versions(unittest.TestCase):
+    def test_lists_finished_versions_newest_first(self):
+        files = [
+            SimpleNamespace(path=path, mtime=mtime)
+            for path, mtime in [("a" * 40, 1), ("b" * 40, 3), ("c" * 40 + ".part", 9), ("x", 8)]
+        ]
+        volume = SimpleNamespace(listdir=lambda _: files)
+        self.assertEqual(worker.installed(volume), ["b" * 40, "a" * 40])
+
+    def test_builds_a_missing_version_once(self):
+        ready, known, started = [], {}, []
+        call = {"status": "pending"}
+
+        def spawn(revision):
+            started.append(revision)
+            return SimpleNamespace(object_id="fc-1")
+
+        def prepare():
+            return worker.prepare(
+                "75d9aed",
+                build=SimpleNamespace(spawn=spawn),
+                installed=lambda: ready,
+                status=lambda _: call,
+                known=SimpleNamespace(get=known.get, put=known.__setitem__),
+            )
+
+        self.assertEqual(prepare(), {"status": "building"})
+        self.assertEqual(prepare(), {"status": "building"})
+        call.update(status="failed", error="no such commit")
+        self.assertEqual(prepare(), {"status": "failed", "error": "no such commit"})
+        self.assertEqual(started, ["75d9aed"])
+        call.update(status="done", output={"revision": FULL, "seconds": 200})
+        ready.append(FULL)
+        self.assertEqual(prepare(), {"status": "ready", "revision": FULL, "seconds": 200})
+        known.clear()
+        self.assertEqual(prepare(), {"status": "ready", "revision": FULL})
+        self.assertEqual(len(started), 1)
 
 
 if __name__ == "__main__":

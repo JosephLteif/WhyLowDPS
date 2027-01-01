@@ -1,7 +1,7 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import DropLaunchButton from './DropLaunchButton';
-import { formatSimTime, limitResetDate } from '../lib/modal-estimate';
+import { formatSimTime, limitResetDate, SIMC_CHECK_MS } from '../lib/modal-estimate';
 
 const mocks = vi.hoisted(() => ({ fetchJson: vi.fn() }));
 vi.mock('../lib/api', () => ({ API_URL: '', fetchJson: mocks.fetchJson }));
@@ -9,7 +9,8 @@ vi.mock('../lib/api', () => ({ API_URL: '', fetchJson: mocks.fetchJson }));
 const modal = (changes = {}) => ({
   standard: { seconds: 240, usd: 0.23, fits: true },
   fast: { seconds: 130, usd: 0.35, fits: true },
-  both: { seconds: 190, usd: 0.17, fits: true, same_simc: true },
+  both: { seconds: 190, usd: 0.17, fits: true },
+  simc: { state: 'ready', pc: '75d9aed', usable: true, error: null },
   spent_usd: 0.5,
   monthly_cap_usd: 30,
   ...changes,
@@ -87,12 +88,33 @@ describe('DropLaunchButton', () => {
     });
   });
 
-  it('does not share a sim between different SimC versions', async () => {
-    const both = { seconds: 190, usd: 0.17, fits: true, same_simc: false };
-    show(estimateOf({ modal: modal({ both }) }));
+  it.each([
+    ['updating', 'Updating SimC'],
+    ['failed', 'SimC is out of date'],
+    ['limit', 'SimC is out of date'],
+  ])('does not share a sim while SimC on Modal is %s', async (state, label) => {
+    const simc = { state, pc: '75d9aed', usable: true, error: null };
+    show(estimateOf({ modal: modal({ simc }) }));
     await openMenu(/Runs on This PC, 13 min/);
-    expect(screen.getByRole('radio', { name: /Both ?Different SimC versions/ })).toBeDisabled();
+    expect(screen.getByRole('radio', { name: new RegExp(`Both ?${label}`) })).toBeDisabled();
     expect(screen.getByRole('radio', { name: /Modal/ })).toBeEnabled();
+  });
+
+  it('offers Modal once its first SimC version is ready', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      const simc = { state: 'updating', pc: '75d9aed', usable: false, error: null };
+      show(estimateOf({ modal: modal({ simc }) }));
+      await openMenu(/Runs on This PC, 13 min/);
+      expect(screen.getByRole('radio', { name: /Modal ?Updating SimC/ })).toBeDisabled();
+      mocks.fetchJson.mockResolvedValue(estimateOf());
+      await act(() => vi.advanceTimersByTimeAsync(SIMC_CHECK_MS));
+      await act(() => vi.advanceTimersByTimeAsync(500));
+      expect(screen.getByRole('radio', { name: /Modal/ })).toBeEnabled();
+      expect(screen.getByRole('radio', { name: /Both/ })).toBeEnabled();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('uses the chosen part of the processor, for the estimate too', async () => {

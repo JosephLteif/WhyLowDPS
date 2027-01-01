@@ -9,6 +9,7 @@ import {
   formatUsd,
   limitResetDate,
   useSimEstimate,
+  type ModalSimc,
   type ModalSpeed,
 } from '../lib/modal-estimate';
 import { getPresetThreads, SIMULATION_PERFORMANCE_PRESETS } from '../lib/sim-performance';
@@ -31,6 +32,13 @@ interface DropLaunchButtonProps {
 }
 
 const DEFAULT = 'default';
+
+/** Why the PC and Modal cannot share a sim, or Modal cannot sim yet. */
+const SIMC_LABEL: Record<Exclude<ModalSimc['state'], 'ready'>, string> = {
+  updating: 'Updating SimC',
+  limit: 'SimC is out of date',
+  failed: 'SimC is out of date',
+};
 
 /** Starts the sim here or in the user's Modal account. Always back to this PC on a new visit, so
  * nobody spends money without choosing to. */
@@ -94,12 +102,13 @@ export default function DropLaunchButton(props: DropLaunchButtonProps) {
     modal && modal.spent_usd >= modal.monthly_cap_usd ? 'Limit reached' : 'Not enough left';
   const chosenSpeed = modal?.[speed].fits ? speed : 'standard';
   if (modal) {
+    const simcLabel = modal.simc.state === 'ready' ? undefined : SIMC_LABEL[modal.simc.state];
     options.push({
       value: 'modal',
       label: 'Modal',
       time: formatSimTime(modal[chosenSpeed].seconds),
       cost: formatUsd(modal[chosenSpeed].usd),
-      unavailable: full ? noRoom : undefined,
+      unavailable: full ? noRoom : modal.simc.usable ? undefined : simcLabel,
       setting: {
         label: 'Speed',
         value: chosenSpeed,
@@ -115,11 +124,7 @@ export default function DropLaunchButton(props: DropLaunchButtonProps) {
       label: 'Both',
       time: formatSimTime(modal.both.seconds),
       cost: formatUsd(modal.both.usd),
-      unavailable: !modal.both.same_simc
-        ? 'Different SimC versions'
-        : modal.both.fits
-          ? undefined
-          : noRoom,
+      unavailable: modal.both.fits ? simcLabel : noRoom,
       setting: processorSetting,
     });
   }
@@ -139,6 +144,11 @@ export default function DropLaunchButton(props: DropLaunchButtonProps) {
       </>
     ) : (
       <>
+        {modal.simc.state === 'updating' &&
+          'Modal is getting the SimC version of this PC, which takes a few minutes. '}
+        {(modal.simc.state === 'failed' || modal.simc.state === 'limit') && (
+          <>Modal does not have the SimC version of this PC. {link('See why')}. </>
+        )}
         {modal.standard.seconds > estimate.pc_seconds * 0.8 &&
           'Modal is hardly faster for a sim this small. '}
         {used} on Modal this month.

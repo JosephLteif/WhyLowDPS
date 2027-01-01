@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { limitResetDate } from '../../lib/modal-estimate';
+import { limitResetDate, SIMC_CHECK_MS, type ModalSimc } from '../../lib/modal-estimate';
 import { API_URL, fetchJson } from '../../lib/api';
 
 type ModalStatus =
@@ -13,6 +13,8 @@ type ModalStatus =
       problems: string[];
       monthly_cap_usd: number;
       spent_usd: number;
+      /** Null until an account is connected. */
+      simc: ModalSimc | null;
       opened?: boolean;
     };
 
@@ -136,6 +138,33 @@ function MonthlyLimit({
   );
 }
 
+function SimcVersion({ simc }: { simc: ModalSimc }) {
+  const version = simc.pc ? ` (${simc.pc})` : '';
+  const text = {
+    ready: `Modal has the same SimC version as this PC${version}.`,
+    updating: `Modal is getting the SimC version of this PC${version}. This takes a few minutes.`,
+    limit: `Modal needs the SimC version of this PC${version}, but the monthly limit leaves no room for it.`,
+    failed: `Modal could not get the SimC version of this PC${version}. ${simc.error ?? ''}`.trim(),
+  }[simc.state];
+  const problem = simc.state === 'limit' || simc.state === 'failed';
+  return (
+    <div className="max-w-xl space-y-1 text-xs">
+      <p role="status" className={problem ? 'text-amber-200' : 'text-zinc-300'}>
+        {text}
+      </p>
+      {problem && simc.usable && (
+        <p className="text-zinc-300">
+          Modal still works with its older version, whose DPS can differ a little.
+        </p>
+      )}
+      <p className="text-zinc-400">
+        WhyLowDps updates SimC on Modal when the version on this PC changes. Each update costs about
+        $0.05 and counts toward your limit.
+      </p>
+    </div>
+  );
+}
+
 export default function ModalSettingsSection() {
   const [status, setStatus] = useState<ModalStatus | null>(null);
   const [busy, setBusy] = useState<'connect' | 'test' | null>(null);
@@ -159,6 +188,13 @@ export default function ModalSettingsSection() {
     window.addEventListener('focus', onFocus);
     return () => window.removeEventListener('focus', onFocus);
   }, [refresh]);
+
+  const updating = status?.available && status.simc?.state === 'updating';
+  useEffect(() => {
+    if (!updating) return;
+    const timer = setInterval(() => void refresh(), SIMC_CHECK_MS);
+    return () => clearInterval(timer);
+  }, [updating, refresh]);
 
   const connect = async () => {
     setBusy('connect');
@@ -270,6 +306,7 @@ export default function ModalSettingsSection() {
         <MessageText message={message} />
       </div>
 
+      {status?.available && status.simc && <SimcVersion simc={status.simc} />}
       {filledIn && status?.available && (
         <MonthlyLimit spent={status.spent_usd} cap={status.monthly_cap_usd} onSaved={setStatus} />
       )}

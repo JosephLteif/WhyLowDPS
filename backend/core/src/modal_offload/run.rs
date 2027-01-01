@@ -4,6 +4,7 @@ use super::budget::{self, BudgetError, Ledger, Speed};
 use super::client::{ModalClient, ACCOUNT_LIMIT};
 use super::connection::Settings;
 use super::coordinator::{self, candidates, run_stages, Observer, Pc, RunSpec, Spent};
+use super::simc_versions;
 use super::this_pc::ThisPc;
 use crate::error::{AppError, Result};
 use crate::models::{Job, JobStatus};
@@ -12,14 +13,13 @@ use crate::storage::JobStorage;
 use crate::types::simc::SimcOutput;
 use serde::Serialize;
 use serde_json::{json, Value};
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 const LEDGER_KEY: &str = "modal_usage";
 const PC_RATE_KEY: &str = "pc_sim_rate";
-const MODAL_BUILD_KEY: &str = "modal_simc_build";
 /// Set on a run that continues a stopped one.
 pub const CONTINUES: &str = "modal_continues";
 /// Modal keeps results for 7 days.
@@ -51,41 +51,22 @@ pub fn uses_pc(options: &Value) -> bool {
     options.get("execution_mode").and_then(Value::as_str) == Some("both")
 }
 
-/// Another SimC version gives other numbers, so its results cannot be ranked with these.
-/// Modal names the whole commit, and SimC only the start of it.
-fn same_build(modal: &str, pc: &str) -> bool {
-    !pc.is_empty() && modal.starts_with(pc)
-}
+const OTHER_BUILD: &str =
+    "Modal does not have the SimulationCraft version of this PC yet, so they \
+    cannot share a sim. WhyLowDps is adding it, which takes a few minutes.";
+const NO_BUILD: &str = "Modal is still getting SimulationCraft ready. Try again in a few minutes.";
 
-const OTHER_BUILD: &str = "Your PC and Modal have different SimulationCraft versions, so they \
-    cannot share a sim. Run it on one of them.";
-
-/// Whether the PC and Modal are known to have different versions. The one on Modal is the one it
-/// had when the app last asked.
-pub fn builds_differ(store: &dyn JobStorage, simc: &Path) -> bool {
-    let Some(modal) = store.get_cache(MODAL_BUILD_KEY) else {
-        return false;
-    };
-    !same_build(&modal, &pc_build(simc).unwrap_or_default())
-}
-
-pub fn remember_modal_build(store: &dyn JobStorage, revision: &str) {
-    store.set_cache(MODAL_BUILD_KEY, revision.to_string());
-}
-
-/// Asks SimC only when its file changed.
-fn pc_build(simc: &Path) -> Option<String> {
-    type Known = (PathBuf, std::time::SystemTime, Option<String>);
-    static KNOWN: Mutex<Option<Known>> = Mutex::new(None);
-    let changed = std::fs::metadata(simc).ok()?.modified().ok()?;
-    let mut known = KNOWN.lock().unwrap_or_else(|error| error.into_inner());
-    match known.as_ref() {
-        Some((path, time, build)) if path == simc && *time == changed => build.clone(),
-        _ => {
-            let build = crate::simc_runtime::git_revision(simc);
-            *known = Some((simc.to_path_buf(), changed, build.clone()));
-            build
-        }
+/// The SimC version on Modal for a run: the one this PC has, or the newest when only Modal sims.
+fn version_for(
+    revisions: &[String],
+    on_pc: Option<&str>,
+    shared: bool,
+) -> std::result::Result<String, String> {
+    match simc_versions::find(revisions, on_pc) {
+        Some(same) => Ok(same.clone()),
+        None if revisions.is_empty() => Err(NO_BUILD.into()),
+        None if shared => Err(OTHER_BUILD.into()),
+        None => Ok(revisions[0].clone()),
     }
 }
 
@@ -96,11 +77,11 @@ fn speed_of(options: &Value) -> Speed {
         .unwrap_or(Speed::Standard)
 }
 
-fn month() -> String {
+pub(super) fn month() -> String {
     chrono::Utc::now().format("%Y-%m").to_string()
 }
 
-fn with_ledger<R>(store: &dyn JobStorage, change: impl FnOnce(&mut Ledger) -> R) -> R {
+pub(super) fn with_ledger<R>(store: &dyn JobStorage, change: impl FnOnce(&mut Ledger) -> R) -> R {
     let _guard = LEDGER.lock().unwrap_or_else(|error| error.into_inner());
     let mut ledger = store
         .get_cache(LEDGER_KEY)
@@ -183,6 +164,7 @@ fn stop_reason(job: &Job) -> Option<Stop> {
         || error.contains("Modal could not be reached")
         || error.contains(NOT_CONNECTED)
         || error.contains(OTHER_BUILD)
+        || error.contains(NO_BUILD)
     {
         Some(Stop::Unavailable)
     } else {
@@ -376,23 +358,21 @@ pub async fn run_staged(
     };
 
     // Costs nothing, so it comes before the first batch.
-    let mut revision = client
-        .check()
+    let path = simc.to_path_buf();
+    let on_pc = tokio::task::spawn_blocking(move || simc_versions::on_this_pc(&path))
         .await
-        .map_err(|error| format!("Modal: {error}"));
-    if let Ok(modal) = &revision {
-        remember_modal_build(store.as_ref(), modal);
-        let path = simc.to_path_buf();
-        let build = match pc {
-            Some(_) => tokio::task::spawn_blocking(move || pc_build(&path))
-                .await
-                .ok(),
-            None => None,
-        };
-        if build.is_some_and(|build| !same_build(modal, &build.unwrap_or_default())) {
-            revision = Err(OTHER_BUILD.into());
+        .unwrap_or_default();
+    let revision = match client.check().await {
+        Ok(revisions) => {
+            simc_versions::remember(store.as_ref(), &settings.url, &revisions);
+            let version = version_for(&revisions, on_pc.as_deref(), pc.is_some());
+            if simc_versions::find(&revisions, on_pc.as_deref()).is_none() {
+                simc_versions::sync(store, settings, simc);
+            }
+            version
         }
-    }
+        Err(error) => Err(format!("Modal: {error}")),
+    };
     let reserved = Mutex::new(reserve);
     let spent = Mutex::new(Spent {
         usd: -continued.paid_usd,
@@ -409,7 +389,7 @@ pub async fn run_staged(
             ));
             let option_ignored = AtomicBool::new(false);
             let (client, reserved, spent) = (&client, &reserved, &spent);
-            let (continued, pc) = (&continued, &pc);
+            let (continued, pc, revision) = (&continued, &pc, revision.as_str());
             let (on_progress, on_stage, line) = (&on_progress, &on_stage, &on_line);
             let ignored = &option_ignored;
             simc_runner::with_expansion_trait_retries(
@@ -435,6 +415,7 @@ pub async fn run_staged(
                         continued: continued.times,
                         input: &input,
                         options,
+                        revision,
                         speed,
                         poll_every: POLL_EVERY,
                         pc: pc.as_ref().map(|pc| pc as &dyn Pc),
@@ -595,12 +576,16 @@ mod tests {
     }
 
     #[test]
-    fn only_the_same_build_may_share_a_sim() {
-        let modal = "75d9aed5cea43212684dc3a05ee7f008ae2c40b7";
-        assert!(same_build(modal, "75d9aed"));
-        assert!(!same_build(modal, "0cf5cba"));
-        assert!(!same_build(modal, ""));
-        assert!(!same_build("", "75d9aed"));
+    fn a_shared_sim_needs_the_version_of_this_pc() {
+        let (new, old) = ("b".repeat(40), "a".repeat(40));
+        let both = vec![new.clone(), old.clone()];
+        assert_eq!(version_for(&both, Some("aaaaaaa"), true), Ok(old.clone()));
+        assert_eq!(version_for(&both, Some("aaaaaaa"), false), Ok(old));
+        assert!(version_for(&both, Some("ccccccc"), true).is_err());
+        assert!(version_for(&both, None, true).is_err());
+        // Modal alone works without it.
+        assert_eq!(version_for(&both, Some("ccccccc"), false), Ok(new));
+        assert!(version_for(&[], Some("aaaaaaa"), false).is_err());
     }
 
     #[test]

@@ -10,6 +10,18 @@ export interface ModalForecast {
   fits: boolean;
 }
 
+/** The SimC version on Modal, compared with the one on this PC. */
+export interface ModalSimc {
+  state: 'ready' | 'updating' | 'limit' | 'failed';
+  /** The commit on this PC. */
+  pc: string | null;
+  /** Whether sims can run there at all, maybe with another version. */
+  usable: boolean;
+  error: string | null;
+}
+
+export const SIMC_CHECK_MS = 15_000;
+
 export interface SimEstimate {
   /** False on other devices, where Modal cannot be used. */
   this_pc: boolean;
@@ -18,7 +30,8 @@ export interface SimEstimate {
   modal:
     | (Record<ModalSpeed, ModalForecast> & {
         /** The PC and Modal together. Needs the same SimC version on both. */
-        both: ModalForecast & { same_simc: boolean };
+        both: ModalForecast;
+        simc: ModalSimc;
         spent_usd: number;
         monthly_cap_usd: number;
       })
@@ -35,6 +48,13 @@ export interface EstimateRequest {
 export function useSimEstimate(request: EstimateRequest | null): SimEstimate | null {
   const [estimate, setEstimate] = useState<SimEstimate | null>(null);
   const body = request && request.setups > 0 ? JSON.stringify(request) : null;
+  const updating = estimate?.modal?.simc.state === 'updating';
+  const [check, setCheck] = useState(0);
+  useEffect(() => {
+    if (!updating) return;
+    const timer = setInterval(() => setCheck((count) => count + 1), SIMC_CHECK_MS);
+    return () => clearInterval(timer);
+  }, [updating]);
   useEffect(() => {
     if (!body) return;
     let current = true;
@@ -52,7 +72,7 @@ export function useSimEstimate(request: EstimateRequest | null): SimEstimate | n
       current = false;
       clearTimeout(timer);
     };
-  }, [body]);
+  }, [body, check]);
   return estimate;
 }
 

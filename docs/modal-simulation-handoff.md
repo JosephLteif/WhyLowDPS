@@ -27,7 +27,17 @@ Local presets count logical processors. On the benchmark PC with 8 physical core
 4. Setup links to Modal's budget page and asks the user to set the workspace budget to $30.
 5. The app asks whether a payment method is attached. Without one, the test account got **$1** in its first month and a usage limit of **$0** in the next, so nothing runs. Modal offered **$29** more for adding one. Setup should treat a payment method as required.
 
-The worker has to be deployed again when SimC updates, or cloud and local results will differ. The local build follows a weekly channel and the worker is pinned, so "Both" stops working after each local update until the worker is deployed again. SimC only prints its commit when it gets a character, so the app gives it one without gear and reads the first line.
+### Keeping SimC the same on both sides
+
+SimC is not part of the deployed worker. The app reads the commit of this PC's SimC and asks the worker for the same one. The worker builds it once and keeps the three newest in a Modal volume, `whylowdps-simc`. So a SimC update needs no deploy and no Python on the PC.
+
+- **When:** while an account is connected, opening Drop Finder or the Modal settings starts a missing update in the background.
+- **Cost:** two builds on 16 cores took 145 s and about 90 s, $0.04 and $0.02. The app started the second one by itself. It counts toward the monthly limit, and sets aside its worst case of $0.22 first. Without room for that, it does not start.
+- **Meanwhile:** Modal alone keeps running its newest version. "Both" waits until the versions match. Before the first build, neither is offered.
+- **After a failure:** the worker tries a version once a day at most, and the app shows the reason in Settings.
+- **Reading the commit:** SimC only prints it when it gets a character, so the app gives it one without gear.
+
+The worker itself still has to be deployed again when its own code changes. The app says so when the protocol number differs.
 
 ## Limiting spend
 
@@ -67,10 +77,11 @@ Start with Droptimizer. Reuse it for Top Gear after Droptimizer passes parity ch
 | Droptimizer | `POST /api/droptimizer/sim` takes `"execution_mode": "modal"` or `"both"` and `"modal_speed": "standard"` or `"fast"`. |
 | [Connection file](../backend/core/src/modal_offload/connection.rs) and the [Modal tab in Settings](../frontend/src/app/settings/components/ModalSettingsSection.tsx) | Done. "Connect Modal" creates `.whylowdps-modal.env` in the home folder and opens it. The user pastes the address and the proxy token. Environment variables with the same names win over the file. |
 | [Who may use it](../backend/core/src/server/modal_handlers.rs) | Only this PC, because runs cost its owner money. Behind the Next.js server the app can only see the host a visitor asked for. Browsers cannot fake it, but other tools on the LAN can. |
-| Deploying the worker and filling in its address from the app | Not started. Every account has its own address, so the file starts without one. |
+| [SimC updates on Modal](../backend/core/src/modal_offload/simc_versions.rs) | Done, see above. |
+| Deploying the worker and filling in its address from the app | Not started. This still needs Python once per account. Every account has its own address, so the file starts without one. |
 | [Choosing where to run in Drop Finder](../frontend/src/app/drop-finder/DropLaunchButton.tsx) | Done. The right side of the launch button shows the place, time and cost, and opens one menu. `POST /api/modal/estimate` gives the numbers. It learns this PC's speed from finished sims. |
 | Limit reached | Done. The menu shows when the limit starts over. A stopped sim can run on this PC, or continue after raising the limit without paying for finished batches again. |
-| Modal's own limit | The worker passes Modal's reason on. That change is **not deployed yet**, and Modal's exact wording is untested. |
+| Modal's own limit | The worker passes Modal's reason on. Modal's exact wording is untested. |
 | Top Gear and the matrix sims | Not offered yet. They share the staged dispatch but need their own parity check. |
 | [Local + Modal](../backend/core/src/modal_offload/this_pc.rs) | Done. The PC is one more worker for the same coordinator. Its batches are free and are not reused after a restart. |
 
@@ -106,7 +117,9 @@ Checked on 2027-01-01 with SimC `75d9aed`, 10,000 iterations.
 - The gain depends on the PC. Forecasts for 234 candidates: 181 s and $0.18 with a PC like this one, 230 s and $0.21 with one half as fast, against 215 s and $0.22 on Modal alone. The PC mostly saves money, not time.
 - Cancelling ends SimC on the PC too. Checked with the stand-in.
 
-Still open: Fast, and deploying the worker that passes on Modal's own limit.
+**With SimC from the volume**, the 36 raid drops took 56 s on both and cost $0.035. Same top 6 order, finalists within 0.10%.
+
+Still open: Fast.
 
 ## Benchmark
 

@@ -6,7 +6,18 @@ use serde_json::Value;
 use std::time::Duration;
 
 /// Must match `PROTOCOL` in `backend/modal/whylowdps_modal.py`.
-const PROTOCOL: u64 = 1;
+const PROTOCOL: u64 = 2;
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum Preparing {
+    Ready {
+        revision: String,
+        /// How long the build took, if it was a recent one.
+        seconds: Option<f64>,
+    },
+    Building,
+    Failed(String),
+}
 
 pub struct ModalClient {
     http: Client,
@@ -93,18 +104,36 @@ impl ModalClient {
     }
 
     /// Checks the connection, the token and that the deployed worker fits this app.
-    /// Returns the SimC revision it runs.
-    pub async fn check(&self) -> Result<String, TransportError> {
+    /// Returns the SimC revisions it has, newest first.
+    pub async fn check(&self) -> Result<Vec<String>, TransportError> {
         let answer = Self::send(self.request(Method::GET, &["version"])).await?;
         if answer["protocol"].as_u64() != Some(PROTOCOL) {
             return Err(TransportError::Permanent(
                 "The worker on Modal is from another WhyLowDps version. Deploy it again.".into(),
             ));
         }
-        Ok(answer["simc_revision"]
-            .as_str()
-            .unwrap_or_default()
-            .to_string())
+        serde_json::from_value(answer["simc_revisions"].clone())
+            .map_err(|_| TransportError::Temporary("Modal sent an unreadable answer".into()))
+    }
+
+    /// Has the worker build a SimC revision if it is missing. Asking again never builds twice.
+    pub async fn prepare(&self, revision: &str) -> Result<Preparing, TransportError> {
+        let answer = Self::send(self.request(Method::POST, &["simc", revision])).await?;
+        let text = |key: &str| answer[key].as_str().unwrap_or_default().to_string();
+        match answer["status"].as_str() {
+            Some("ready") => Ok(Preparing::Ready {
+                revision: text("revision"),
+                seconds: answer["seconds"].as_f64(),
+            }),
+            Some("building") => Ok(Preparing::Building),
+            Some("failed") if is_account_limit(&text("error")) => {
+                Err(TransportError::Permanent(ACCOUNT_LIMIT.into()))
+            }
+            Some("failed") => Ok(Preparing::Failed(text("error"))),
+            _ => Err(TransportError::Temporary(
+                "Modal sent an unknown status".into(),
+            )),
+        }
     }
 }
 

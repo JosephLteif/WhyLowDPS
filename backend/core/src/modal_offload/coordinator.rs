@@ -41,6 +41,8 @@ pub struct RunSpec<'a> {
     pub continued: u32,
     pub input: &'a str,
     pub options: &'a Value,
+    /// The SimC commit for the workers on Modal.
+    pub revision: &'a str,
     pub speed: Speed,
     pub poll_every: Duration,
     /// Also runs batches, next to the workers on Modal.
@@ -292,13 +294,21 @@ fn baseline(report: &Value) -> Measured {
     Ranking::new(&report["sim"], &report["sim"]["players"][0]).baseline
 }
 
+/// SimC shortens its commit, and not always to the same length.
+fn same_revision(a: &Value, b: &Value) -> bool {
+    let (Some(a), Some(b)) = (a.as_str(), b.as_str()) else {
+        return false;
+    };
+    a == b || (a.len().min(b.len()) >= 7 && (a.starts_with(b) || b.starts_with(a)))
+}
+
 /// All batches must come from the same SimC build, in the same metric, with the same baseline.
 /// Otherwise their candidates cannot be ranked against each other.
 fn check_comparable(finished: &[Finished]) -> std::result::Result<(), String> {
     let first = &finished[0].report;
     let expected = baseline(first);
     for Finished { report, .. } in finished {
-        if report["git_revision"] != first["git_revision"] || report["git_revision"].is_null() {
+        if !same_revision(&report["git_revision"], &first["git_revision"]) {
             return Err("The batches ran on different SimulationCraft builds".into());
         }
         if report["sim"]["profilesets"]["metric"] != first["sim"]["profilesets"]["metric"] {
@@ -472,6 +482,7 @@ impl<T: Transport, O: Observer> Run<'_, T, O> {
                             self.spec.run_id, batch.attempt
                         ),
                         speed: self.spec.speed,
+                        revision: self.spec.revision.to_string(),
                         input: filter_simc_input(input, &names),
                         options: args.clone(),
                         timeout_seconds: timeout,
@@ -695,7 +706,11 @@ fn fingerprint(spec: &RunSpec<'_>) -> String {
         let precision = precision_of(spec.options, stage);
         remote_sim_args(spec.input, spec.options, precision, spec.speed.cores()).join("\n")
     });
-    short_hash(std::iter::once(spec.input).chain(args.iter().map(String::as_str)))
+    short_hash(
+        [spec.input, spec.revision]
+            .into_iter()
+            .chain(args.iter().map(String::as_str)),
+    )
 }
 
 fn short_hash<'a>(parts: impl IntoIterator<Item = &'a str>) -> String {

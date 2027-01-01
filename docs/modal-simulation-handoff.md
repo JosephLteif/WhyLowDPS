@@ -24,7 +24,7 @@ Local presets count logical processors. On the benchmark PC with 8 physical core
 2. WhyLowDps deploys [its worker](../backend/modal/whylowdps_modal.py) into the account. Modal's deploy tool needs Python, so the app has to supply that. The worker shuts down when idle.
 3. The app creates a proxy token for calling the worker over HTTPS. Modal has SDKs for Python, JavaScript and Go but not Rust, so the backend uses plain HTTP.
 4. Setup links to Modal's budget page and asks the user to set the workspace budget to $30.
-5. The app asks whether a payment method is attached. Without one, Modal gives **$1** a month. Adding one unlocks the other **$29**. The cap is $1 in the first case.
+5. The app asks whether a payment method is attached. Without one, the test account got **$1** in its first month and a usage limit of **$0** in the next, so nothing runs. Modal offered **$29** more for adding one. Setup should treat a payment method as required.
 
 The worker has to be deployed again when SimC updates, or cloud and local results will differ.
 
@@ -59,7 +59,7 @@ Start with Droptimizer. Reuse it for Top Gear after Droptimizer passes parity ch
 
 | Part | State |
 | --- | --- |
-| [Modal worker](../backend/modal/whylowdps_modal.py) | Written and tested on a PC. **Not deployed:** Modal refuses new work in the test account because of its spend limit. |
+| [Modal worker](../backend/modal/whylowdps_modal.py) | Written and tested on a PC. **Not deployed:** Modal refuses new work in the test account because its usage limit is $0 without a payment method. |
 | [Batching, cutoff, retries, resume, cancel, merge](../backend/core/src/modal_offload/coordinator.rs) | Done. |
 | [Estimate, monthly cap](../backend/core/src/modal_offload/budget.rs) and [job handling](../backend/core/src/modal_offload/run.rs) | Done. The cap is stored in the database. |
 | [HTTPS client](../backend/core/src/modal_offload/client.rs) | Done. Proxy tokens have not been tried against Modal. |
@@ -104,7 +104,7 @@ If Hybrid shared the work perfectly, this PC would take about 20% of it and brin
 
 ### Next benchmark
 
-Run one configuration at a time and stop at $0.80, because the account has $1 a month.
+Needs a payment method on the test account. Run one configuration at a time and stop at $0.80.
 
 1. The drop test above, on Modal. Compare it with the local runs.
 2. The 234-candidate job with small batches, for cost and speed.

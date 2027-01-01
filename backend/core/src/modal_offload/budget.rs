@@ -10,8 +10,6 @@ const USD_PER_GIB_SECOND: f64 = 0.00000222;
 const WORKER_GIB: f64 = 1.0;
 
 pub const DEFAULT_MONTHLY_CAP_USD: f64 = 30.0;
-/// What Modal gives an account without a payment method.
-pub const NO_CARD_MONTHLY_CAP_USD: f64 = 1.0;
 
 /// What a run sets aside compared to its estimate. Specs differ a lot in how long they take.
 const RESERVE_FACTOR: f64 = 2.0;

@@ -54,9 +54,7 @@ import {
 } from './types';
 import { parseCharacterInfo } from '@/lib/simc-parser';
 import { buildWishlistOwnerKey, loadDropWishlist, toggleWishlistEntry } from '../lib/wishlist';
-import { buildFightStylePayload } from '../lib/fight-style';
-import { SIM_PRECISION } from '../lib/sim-performance';
-import DropLaunchButton, { type LaunchChoice } from './DropLaunchButton';
+import CompareLaunchButton from '../components/CompareLaunchButton';
 import { registerBottomBar } from '../components/shared/NotificationDock';
 
 type Category = 'raids' | string;
@@ -117,8 +115,7 @@ function SelectionSummary({ label, chips }: { label: string; chips: string[] }) 
 // --- Page ---
 
 export default function DropFinderPage() {
-  const { simcInput, maxCombinations, scenarios, fightStyle, targetCount, fightLength, threads } =
-    useSimContext();
+  const { simcInput, maxCombinations } = useSimContext();
   const characterDefaultsKey = getCharacterDefaultsKeyFromSimcInput(simcInput);
   // Spec selection: main spec on by default, off-specs toggleable
   const parsedCharacter = useMemo(() => parseCharacterInfo(simcInput), [simcInput]);
@@ -898,20 +895,6 @@ export default function DropFinderPage() {
     },
   });
 
-  const handleSubmit = useCallback(
-    (choice: LaunchChoice) => {
-      void submit(choice);
-    },
-    [submit]
-  );
-
-  const launchRuns = (
-    scenarios.length > 0 ? scenarios : [{ fightStyle, targetCount, fightLength }]
-  ).map((fight) => ({
-    ...SIM_PRECISION,
-    ...buildFightStylePayload(fight.fightStyle, fight.targetCount, fight.fightLength),
-  }));
-
   const submitLabel = !hasCharacter
     ? 'Paste SimC export to simulate'
     : selectedCount === 0
@@ -1343,12 +1326,10 @@ export default function DropFinderPage() {
 
           <div className="mobile-safe-bottom sticky bottom-0 z-50 -mx-4 bg-gradient-to-t from-[#111] via-[#111] to-transparent px-4 pt-6 pb-4 sm:-mx-6 sm:px-6">
             <div ref={registerBottomBar}>
-              <DropLaunchButton
-                onSubmit={handleSubmit}
+              <CompareLaunchButton
+                onSubmit={(choice) => void submit(choice)}
                 dataTour="drop-finder-submit"
                 setups={Math.max(0, estimatedComboCount - 1)}
-                runs={launchRuns}
-                threads={threads}
                 submitting={submitting}
                 disabled={selectedCount === 0 || !hasCharacter || loadingDrops}
               >
@@ -1360,7 +1341,7 @@ export default function DropFinderPage() {
                 ) : (
                   submitLabel
                 )}
-              </DropLaunchButton>
+              </CompareLaunchButton>
             </div>
           </div>
         </>

@@ -2,8 +2,11 @@
 
 import Link from 'next/link';
 import { useEffect, useState, type ReactNode } from 'react';
-import SimRunButton, { type SimTarget, type SimTargetOption } from '../components/SimRunButton';
+import ModalIcon from './shared/ModalIcon';
+import { useSimContext } from './SimContext';
+import SimRunButton, { type SimTarget, type SimTargetOption } from './SimRunButton';
 import { API_URL, fetchJson } from '../lib/api';
+import { buildFightStylePayload } from '../lib/fight-style';
 import {
   formatSimTime,
   formatUsd,
@@ -12,23 +15,21 @@ import {
   type ModalSimc,
   type ModalSpeed,
 } from '../lib/modal-estimate';
-import { getPresetThreads, SIMULATION_PERFORMANCE_PRESETS } from '../lib/sim-performance';
+import {
+  getPresetThreads,
+  SIM_PRECISION,
+  SIMULATION_PERFORMANCE_PRESETS,
+} from '../lib/sim-performance';
+import type { SimSubmitOptions } from '../lib/useSimSubmit';
 
-export interface LaunchChoice {
-  threadsOverride?: number;
-  payload?: Record<string, unknown>;
-}
-
-interface DropLaunchButtonProps {
+interface CompareLaunchButtonProps {
   children: ReactNode;
-  onSubmit: (choice: LaunchChoice) => void;
+  onSubmit: (choice: SimSubmitOptions) => void;
   disabled: boolean;
   submitting: boolean;
   dataTour?: string;
+  /** How many setups the sim compares with the equipped gear, for the estimate. */
   setups: number;
-  runs: Record<string, unknown>[];
-  /** The saved default, where 0 means all. */
-  threads: number;
 }
 
 const DEFAULT = 'default';
@@ -40,9 +41,16 @@ const SIMC_LABEL: Record<Exclude<ModalSimc['state'], 'ready'>, string> = {
   failed: 'SimC is out of date',
 };
 
-/** Starts the sim here or in the user's Modal account. Always back to this PC on a new visit, so
+/** Starts a sim that compares setups, here or in the user's Modal account. Always back to this PC on a new visit, so
  * nobody spends money without choosing to. */
-export default function DropLaunchButton(props: DropLaunchButtonProps) {
+export default function CompareLaunchButton(props: CompareLaunchButtonProps) {
+  const {
+    scenarios,
+    fightStyle,
+    targetCount,
+    fightLength,
+    threads: savedThreads,
+  } = useSimContext();
   const [target, setTarget] = useState<SimTarget>('pc');
   const [speed, setSpeed] = useState<ModalSpeed>('standard');
   const [processorUse, setProcessorUse] = useState<string>(DEFAULT);
@@ -64,11 +72,19 @@ export default function DropLaunchButton(props: DropLaunchButtonProps) {
   const preset = SIMULATION_PERFORMANCE_PRESETS.find(({ label }) => label === processorUse);
   const threadsOverride =
     preset && maxThreads ? getPresetThreads(maxThreads, preset.pct) : undefined;
-  const threads = threadsOverride ?? props.threads;
+  const threads = threadsOverride ?? savedThreads;
+  const fights = scenarios.length > 0 ? scenarios : [{ fightStyle, targetCount, fightLength }];
   const estimate = useSimEstimate(
     props.disabled
       ? null
-      : { setups: props.setups, runs: props.runs.map((run) => ({ ...run, threads })) }
+      : {
+          setups: props.setups,
+          runs: fights.map((fight) => ({
+            ...SIM_PRECISION,
+            ...buildFightStylePayload(fight.fightStyle, fight.targetCount, fight.fightLength),
+            threads,
+          })),
+        }
   );
   const modal = estimate?.modal;
 
@@ -106,6 +122,7 @@ export default function DropLaunchButton(props: DropLaunchButtonProps) {
     options.push({
       value: 'modal',
       label: 'Modal',
+      icon: <ModalIcon />,
       time: formatSimTime(modal[chosenSpeed].seconds),
       cost: formatUsd(modal[chosenSpeed].usd),
       unavailable: full ? noRoom : modal.simc.usable ? undefined : simcLabel,
@@ -155,10 +172,15 @@ export default function DropLaunchButton(props: DropLaunchButtonProps) {
       </>
     );
   } else if (estimate?.this_pc) {
-    note = <>{link('Connect Modal')} to run big sims faster.</>;
+    note = (
+      <>
+        <ModalIcon className="mr-1.5 inline h-4 w-4" />
+        {link('Connect Modal')} to run big sims faster, on computers you rent there.
+      </>
+    );
   }
 
-  const choices: Record<SimTarget, LaunchChoice> = {
+  const choices: Record<SimTarget, SimSubmitOptions> = {
     pc: { threadsOverride },
     modal: { payload: { execution_mode: 'modal', modal_speed: chosenSpeed } },
     both: { threadsOverride, payload: { execution_mode: 'both', modal_speed: 'standard' } },

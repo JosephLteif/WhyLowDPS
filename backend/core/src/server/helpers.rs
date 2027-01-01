@@ -1,3 +1,4 @@
+use actix_web::{HttpRequest, HttpResponse};
 use serde_json::{json, Value};
 use std::collections::{BTreeSet, HashMap};
 use std::path::{Path, PathBuf};
@@ -59,6 +60,31 @@ pub(super) fn resolve_simc_for(options: &Value, simc_path: &Path) -> Result<Path
         return resolve_simc_binary_for_request(simc_path);
     }
     Ok(simc_path.to_path_buf())
+}
+
+/// How a sim that compares setups runs.
+pub(super) struct Launch {
+    pub options: Value,
+    pub simc: Result<PathBuf, String>,
+}
+
+/// Where a staged sim runs. Refuses Modal to other devices, and while no account is connected.
+pub(super) fn launch_staged(
+    req: &HttpRequest,
+    options: &SimOptions,
+    sim_type: &str,
+    simc_path: &Path,
+) -> Result<Launch, HttpResponse> {
+    let options = options.to_staged_json(sim_type);
+    let remote = modal_offload::run::is_requested(&options);
+    if remote && !super::modal_handlers::is_this_pc(req) {
+        let detail = super::modal_handlers::ONLY_HERE;
+        return Err(HttpResponse::Forbidden().json(json!({ "detail": detail })));
+    }
+    match resolve_simc_for(&options, simc_path) {
+        Err(detail) if remote => Err(HttpResponse::BadRequest().json(json!({ "detail": detail }))),
+        simc => Ok(Launch { options, simc }),
+    }
 }
 
 /// Sanitize user-provided custom SimC input by stripping dangerous directives.

@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { limitResetDate, SIMC_CHECK_MS, type ModalSimc } from '../../lib/modal-estimate';
 import { API_URL, fetchJson } from '../../lib/api';
+import ModalIcon from '../../components/shared/ModalIcon';
 import { ModalCosts, ModalSetupSteps, type ModalSetupProgress } from './ModalSetup';
 
 const SETUP_CHECK_MS = 1000;
@@ -257,7 +258,10 @@ export default function ModalSettingsSection() {
   if (status && !status.available) {
     return (
       <section className="border-border/70 bg-surface rounded-lg border px-4 py-4">
-        <h2 className="text-sm font-semibold text-zinc-200">Modal</h2>
+        <h2 className="flex items-center gap-2 text-sm font-semibold text-zinc-200">
+          <ModalIcon className="h-5 w-5" />
+          Modal
+        </h2>
         <p className="mt-1 text-xs text-zinc-400">
           Modal can only be set up on the PC that runs WhyLowDps.
         </p>
@@ -270,10 +274,22 @@ export default function ModalSettingsSection() {
   return (
     <section className="border-border/70 bg-surface space-y-4 rounded-lg border px-4 py-4">
       <div>
-        <h2 className="text-sm font-semibold text-zinc-200">Modal</h2>
+        <h2 className="flex items-center gap-2 text-sm font-semibold text-zinc-200">
+          <ModalIcon className="h-5 w-5" />
+          Modal
+        </h2>
         <p className="mt-1 max-w-2xl text-xs text-zinc-400">
-          Run big Drop Finder sims on rented computers, in your own Modal account. Modal charges you
-          for the time they run.
+          <a
+            href="https://modal.com"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-zinc-200 underline"
+          >
+            Modal
+          </a>{' '}
+          is a separate service that rents out fast computers. Connect your own account to run big
+          sims there, such as Top Gear, Drop Finder and Trinket Matrix. Modal charges you for the
+          time they run. You choose where each sim runs when you start it.
         </p>
       </div>
 
@@ -286,7 +302,7 @@ export default function ModalSettingsSection() {
                 ? 'Connecting stopped. Nothing on this PC changed.'
                 : 'What happens when you connect:'}
           </p>
-          <ModalSetupSteps setup={settingUp || failed ? setup : null} path={status.path} />
+          <ModalSetupSteps setup={settingUp || failed ? setup : null} />
           <ModalCosts cap={status.monthly_cap_usd} />
         </>
       )}
@@ -314,8 +330,9 @@ export default function ModalSettingsSection() {
                 type="button"
                 onClick={() => void runSetup('setup')}
                 disabled={!status || busy !== null}
-                className="bg-gold/10 text-gold hover:bg-gold/20 rounded-lg px-5 py-2.5 text-sm font-semibold transition-colors disabled:opacity-50"
+                className="btn-modal px-5 py-2.5 text-sm"
               >
+                {!failed && <ModalIcon />}
                 {failed ? 'Try again' : 'Connect Modal'}
               </button>
             )}
@@ -360,8 +377,9 @@ export default function ModalSettingsSection() {
             {filledIn && !failed && (
               <div className="space-y-2">
                 <p>
-                  Set up again to update WhyLowDps on Modal, or to use another Modal account. You
-                  sign in on Modal&apos;s website once more.
+                  You only need this to use another Modal account, if you deleted the key on Modal,
+                  or when WhyLowDps asks for it after an update. You sign in on Modal&apos;s website
+                  once more.
                 </p>
                 <button
                   type="button"

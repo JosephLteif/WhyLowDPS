@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Loader2 } from 'lucide-react';
 import ErrorAlert from '../components/ErrorAlert';
-import SimulationLaunchButton from '../components/SimulationLaunchButton';
+import CompareLaunchButton from '../components/CompareLaunchButton';
 import { useSimContext } from '../components/SimContext';
 import TopGearItemSelector from '../components/TopGearItemSelector';
 import {
@@ -943,9 +943,6 @@ export default function TopGearPage() {
     },
   });
 
-  const handleSubmit = useCallback((threadsOverride?: number) => {
-    void submit({ threadsOverride });
-  }, [submit]);
   const hasSimcInput = simcInput.trim().length >= 10;
   const submitDisabled =
     submitting ||
@@ -1106,8 +1103,9 @@ export default function TopGearPage() {
           }}
         >
           <div className="pointer-events-auto bg-gradient-to-t from-[#111] via-[#111] to-transparent pt-6">
-            <div ref={registerBottomBar}><SimulationLaunchButton
-              onSubmit={handleSubmit}
+            <div ref={registerBottomBar}><CompareLaunchButton
+              onSubmit={(choice) => void submit(choice)}
+              setups={comboCount}
               dataTour="top-gear-submit"
               disabled={submitDisabled}
               submitting={submitting}
@@ -1126,7 +1124,7 @@ export default function TopGearPage() {
               ) : (
                 'Find Top Gear'
               )}
-            </SimulationLaunchButton></div>
+            </CompareLaunchButton></div>
           </div>
         </div>
       </div>

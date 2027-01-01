@@ -1,7 +1,7 @@
 use actix_web::{web, HttpResponse};
 use serde_json::{json, Value};
 use std::collections::{HashMap, HashSet};
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::sync::Arc;
 
 use super::helpers::*;
@@ -14,30 +14,6 @@ use crate::models::Job;
 use crate::profileset_generator;
 use crate::storage::JobStorage;
 
-fn resolve_simc_binary_for_request(
-    simc_path: &Path,
-    _options: &SimOptions,
-) -> Result<PathBuf, String> {
-    #[cfg(feature = "desktop")]
-    {
-        if simc_path.exists() {
-            return Ok(simc_path.to_path_buf());
-        }
-        Err(
-            "Bundled SimulationCraft is missing from this app build. Reinstall the app or switch to another release channel build."
-                .to_string(),
-        )
-    }
-
-    #[cfg(not(feature = "desktop"))]
-    {
-        if simc_path.exists() {
-            Ok(simc_path.to_path_buf())
-        } else {
-            Err(format!("simc binary not found at: {}", simc_path.display()))
-        }
-    }
-}
 use crate::types::{ResolveGearResponse, ResolvedItem};
 
 /// Shared prep: parse SimC input, extract upgrade budget, build upgrade options per slot.
@@ -554,6 +530,11 @@ pub(super) async fn create_upgrade_compare_sim(
         return resp;
     }
 
+    let launch = match launch_staged(&http_req, &req.options, "top_gear", simc_path.get_ref()) {
+        Ok(launch) => launch,
+        Err(refused) => return refused,
+    };
+
     let mut job = Job::new(
         generated_input.clone(),
         "top_gear".to_string(), // Reuse top_gear result format
@@ -562,7 +543,7 @@ pub(super) async fn create_upgrade_compare_sim(
         req.options.target_error,
     );
     job.owner_id = owner_id;
-    job.options = Some(req.options.to_json_with_sim_type("top_gear"));
+    job.options = Some(launch.options.clone());
     let job_id = job.id.clone();
     let created_at = job.created_at.clone();
 
@@ -580,7 +561,7 @@ pub(super) async fn create_upgrade_compare_sim(
     job.batch_id = req.options.batch_id.clone();
     store.insert(job);
 
-    let simc_binary = match resolve_simc_binary_for_request(simc_path.get_ref(), &req.options) {
+    let simc_binary = match launch.simc {
         Ok(path) => path,
         Err(detail) => return HttpResponse::BadRequest().json(json!({ "detail": detail })),
     };
@@ -589,7 +570,7 @@ pub(super) async fn create_upgrade_compare_sim(
         store.get_ref().clone(),
         auth.get_ref().clone(),
         simc_binary,
-        req.options.to_json(),
+        launch.options,
         job_id.clone(),
         generated_input,
         combo_count,
@@ -678,26 +659,6 @@ mod tests {
 
     fn test_simc_path() -> web::Data<PathBuf> {
         web::Data::new(PathBuf::from("C:/nonexistent/simc.exe"))
-    }
-
-    #[test]
-    fn resolve_simc_binary_uses_existing_path_and_rejects_missing_binary() {
-        let temp = tempfile::tempdir().expect("temp dir");
-        let existing = temp.path().join("simc.exe");
-        std::fs::write(&existing, "binary").expect("write simc");
-
-        let options: SimOptions = serde_json::from_value(json!({})).expect("sim options");
-        assert_eq!(
-            resolve_simc_binary_for_request(&existing, &options).expect("existing simc"),
-            existing
-        );
-
-        let missing = temp.path().join("missing-simc.exe");
-        let err = resolve_simc_binary_for_request(&missing, &options).expect_err("missing simc");
-        #[cfg(feature = "desktop")]
-        assert!(err.contains("Bundled SimulationCraft is missing"));
-        #[cfg(not(feature = "desktop"))]
-        assert!(err.contains("simc binary not found at:"));
     }
 
     #[test]
@@ -1084,7 +1045,8 @@ mod tests {
             .get("detail")
             .and_then(Value::as_str)
             .unwrap_or_default();
-        assert!(detail.contains("simc binary not found") || detail.contains("missing"));
+        let missing = resolve_simc_binary_for_request(&test_simc_path()).unwrap_err();
+        assert_eq!(detail, missing);
 
         // The sim uses the consumables and raid buffs chosen on the page, for every combo.
         let jobs = store.list_recent(10, None, None, false, false, false);

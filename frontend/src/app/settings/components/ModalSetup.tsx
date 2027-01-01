@@ -22,15 +22,15 @@ const TITLES: Record<ModalSetupProgress['step'], string> = {
   check: 'Test the connection',
 };
 
-const explain = (path: string | null): Record<ModalSetupProgress['step'], string> => ({
+const EXPLANATIONS: Record<ModalSetupProgress['step'], string> = {
   tools: 'Downloads about 50 MB to a temporary folder, which is deleted at the end.',
   sign_in:
     'Modal opens in your browser. Sign in, or create an account and add a card there. WhyLowDps never sees your password or card.',
   worker:
     'Adds an app called whylowdps-sim, which runs your sims. It costs nothing while no sim runs. The first time can take a few minutes.',
-  key: `The key can start sims but cannot change your account. It is saved in ${path ?? 'a private file'} on this PC. WhyLowDps then gives up its access to the rest of your account.`,
+  key: 'The key can start sims but cannot change your account. It is saved with the app on this PC. WhyLowDps then gives up its access to the rest of your account.',
   check: 'Asks the new app on Modal for its version. No sim runs.',
-});
+};
 
 const LOOKS: Record<Look, { mark: string; markClass: string; titleClass: string; label: string }> =
   {
@@ -81,15 +81,8 @@ function SignIn({ url, code }: { url: string; code: string | null }) {
 }
 
 /** What connecting does, step by step: before it starts, while it runs, and where it failed. */
-export function ModalSetupSteps({
-  setup,
-  path,
-}: {
-  setup: ModalSetupProgress | null;
-  path: string | null;
-}) {
+export function ModalSetupSteps({ setup }: { setup: ModalSetupProgress | null }) {
   const at = setup ? STEPS.indexOf(setup.step) : -1;
-  const explanations = explain(path);
   return (
     <ol className="max-w-2xl space-y-3" aria-label="Steps to connect Modal">
       {STEPS.map((step, index) => {
@@ -119,7 +112,7 @@ export function ModalSetupSteps({
                 {TITLES[step]}
                 {label && <span className="sr-only"> ({label})</span>}
               </p>
-              {look !== 'done' && <p className="text-zinc-400">{explanations[step]}</p>}
+              {look !== 'done' && <p className="text-zinc-400">{EXPLANATIONS[step]}</p>}
               {look === 'running' && setup?.detail && (
                 <p className="text-zinc-100 tabular-nums">{setup.detail}…</p>
               )}

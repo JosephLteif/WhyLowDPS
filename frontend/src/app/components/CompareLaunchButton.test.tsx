@@ -1,10 +1,19 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import DropLaunchButton from './DropLaunchButton';
+import CompareLaunchButton from './CompareLaunchButton';
 import { formatSimTime, limitResetDate, SIMC_CHECK_MS } from '../lib/modal-estimate';
 
-const mocks = vi.hoisted(() => ({ fetchJson: vi.fn() }));
+const mocks = vi.hoisted(() => ({ fetchJson: vi.fn(), scenarios: [] as object[] }));
 vi.mock('../lib/api', () => ({ API_URL: '', fetchJson: mocks.fetchJson }));
+vi.mock('./SimContext', () => ({
+  useSimContext: () => ({
+    scenarios: mocks.scenarios,
+    fightStyle: 'Patchwerk',
+    targetCount: 2,
+    fightLength: 300,
+    threads: 0,
+  }),
+}));
 
 const modal = (changes = {}) => ({
   standard: { seconds: 240, usd: 0.23, fits: true },
@@ -31,16 +40,9 @@ const show = (estimate: unknown) => {
   });
   const onSubmit = vi.fn();
   render(
-    <DropLaunchButton
-      onSubmit={onSubmit}
-      disabled={false}
-      submitting={false}
-      setups={234}
-      runs={[{ max_time: 300 }]}
-      threads={0}
-    >
+    <CompareLaunchButton onSubmit={onSubmit} disabled={false} submitting={false} setups={234}>
       Find Upgrades
-    </DropLaunchButton>
+    </CompareLaunchButton>
   );
   return onSubmit;
 };
@@ -49,9 +51,10 @@ const launch = () => fireEvent.click(screen.getByRole('button', { name: 'Find Up
 const openMenu = (name: RegExp) =>
   screen.findByRole('button', { name }).then((button) => fireEvent.click(button));
 
-describe('DropLaunchButton', () => {
+describe('CompareLaunchButton', () => {
   beforeEach(() => {
     mocks.fetchJson.mockReset();
+    mocks.scenarios = [];
   });
   afterEach(cleanup);
 
@@ -128,6 +131,32 @@ describe('DropLaunchButton', () => {
     await waitFor(() =>
       expect(JSON.parse(mocks.fetchJson.mock.lastCall![1].body).runs[0].threads).toBe(14)
     );
+  });
+
+  it('estimates every fight that the button starts', async () => {
+    const body = () => JSON.parse(mocks.fetchJson.mock.lastCall![1].body);
+    show(estimateOf());
+    await openMenu(/Runs on This PC, 13 min/);
+    expect(body().setups).toBe(234);
+    expect(body().runs).toMatchObject([{ iterations: 10000, desired_targets: 2, max_time: 300 }]);
+    cleanup();
+    mocks.scenarios = [60, 120].map((fightLength) => ({
+      fightStyle: 'Patchwerk',
+      targetCount: 1,
+      fightLength,
+    }));
+    show(estimateOf());
+    await openMenu(/Runs on This PC, 13 min/);
+    expect(body().runs.map((run: { max_time: number }) => run.max_time)).toEqual([60, 120]);
+  });
+
+  it('does not start a sim when Enter is pressed on a choice', async () => {
+    show(estimateOf());
+    await openMenu(/Runs on This PC, 13 min/);
+    const pressed = fireEvent.keyDown(screen.getByRole('radio', { name: /Modal/ }), {
+      key: 'Enter',
+    });
+    expect(pressed).toBe(false);
   });
 
   it.each([

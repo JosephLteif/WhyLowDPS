@@ -1,5 +1,5 @@
-//! Where the user's Modal connection comes from: the environment, or a private file in their
-//! home folder that the app creates for them.
+//! Where the user's Modal connection comes from: the environment, or a private file in the data
+//! folder of the app.
 
 use super::budget;
 use std::collections::HashMap;
@@ -55,7 +55,36 @@ pub fn file() -> Option<PathBuf> {
     if cfg!(test) {
         return None;
     }
-    std::env::home_dir().map(|home| home.join(".whylowdps-modal.env"))
+    let home = std::env::home_dir()?;
+    let path = app_folder(&home).join("modal.env");
+    move_old(&home.join(".whylowdps-modal.env"), &path);
+    Some(path)
+}
+
+/// Where the desktop app keeps its data. The other ways to run it on this PC use the same account.
+fn app_folder(home: &Path) -> PathBuf {
+    let from = |name: &str| std::env::var_os(name).filter(|value| !value.is_empty());
+    let data = if cfg!(target_os = "windows") {
+        from("APPDATA").map_or_else(|| home.join("AppData/Roaming"), PathBuf::from)
+    } else if cfg!(target_os = "macos") {
+        home.join("Library/Application Support")
+    } else {
+        from("XDG_DATA_HOME").map_or_else(|| home.join(".local/share"), PathBuf::from)
+    };
+    data.join("com.whylowdps")
+}
+
+/// The file was in the home folder first. Never replaces a newer one.
+fn move_old(old: &Path, new: &Path) {
+    if new.exists() || !old.exists() {
+        return;
+    }
+    if let Some(folder) = new.parent() {
+        let _ = std::fs::create_dir_all(folder);
+    }
+    if let Err(error) = std::fs::rename(old, new) {
+        eprintln!("Could not move {} to the app: {error}", old.display());
+    }
 }
 
 fn parse(text: &str) -> Values {
@@ -205,6 +234,9 @@ pub fn account_is_fixed() -> bool {
 
 /// Creates the file for the user to fill in. Never touches one that is already there.
 pub fn create(path: &Path) -> std::io::Result<()> {
+    if let Some(folder) = path.parent() {
+        std::fs::create_dir_all(folder)?;
+    }
     let mut options = std::fs::OpenOptions::new();
     options.write(true).create_new(true);
     #[cfg(unix)]
@@ -249,6 +281,24 @@ mod tests {
         assert_eq!(problems(&values).len(), 3);
         assert!(read(&values).is_none());
         assert_eq!(monthly_cap(&values), budget::DEFAULT_MONTHLY_CAP_USD);
+    }
+
+    #[test]
+    fn the_old_file_moves_to_the_app_once() {
+        let folder = tempfile::tempdir().unwrap();
+        let (old, new) = (
+            folder.path().join("old.env"),
+            folder.path().join("app/modal.env"),
+        );
+        move_old(&old, &new);
+        assert!(!new.exists());
+        std::fs::write(&old, FILLED).unwrap();
+        move_old(&old, &new);
+        assert!(!old.exists());
+        assert_eq!(std::fs::read_to_string(&new).unwrap(), FILLED);
+        std::fs::write(&old, "other").unwrap();
+        move_old(&old, &new);
+        assert_eq!(std::fs::read_to_string(&new).unwrap(), FILLED);
     }
 
     #[test]

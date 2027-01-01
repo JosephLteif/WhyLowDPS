@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import ErrorAlert from '../../components/ErrorAlert';
 import ChoiceChips from '../../components/shared/ChoiceChips';
-import SimulationLaunchButton from '../../components/SimulationLaunchButton';
+import CompareLaunchButton from '../../components/CompareLaunchButton';
 import SimReturnNotice from '../../components/shared/SimReturnNotice';
 import { useSimContext } from '../../components/SimContext';
 import { API_URL } from '../../lib/api';
@@ -747,9 +747,6 @@ export default function UpgradeTrinketsPage() {
     },
   });
 
-  const handleSubmit = useCallback((threadsOverride?: number) => {
-    void submit({ threadsOverride });
-  }, [submit]);
 
   const lockLabel = useCallback(
     (t: ParsedTrinket, fallback: string) => {
@@ -789,7 +786,7 @@ export default function UpgradeTrinketsPage() {
     <form
       onSubmit={(e) => {
         e.preventDefault();
-        handleSubmit();
+        void submit();
       }}
       className="space-y-6"
     >
@@ -898,14 +895,15 @@ export default function UpgradeTrinketsPage() {
         from {(poolLoading ? 0 : expectedStats.trinketCount).toLocaleString()} trinkets
       </p>
 
-      <SimulationLaunchButton
-        onSubmit={handleSubmit}
+      <CompareLaunchButton
+        onSubmit={(choice) => void submit(choice)}
+        setups={poolLoading ? 0 : expectedStats.combos}
         dataTour="trinket-submit"
         submitting={submitting}
         disabled={simcInput.trim().length < 10}
       >
         {submitting ? 'Running...' : buttonLabel('Run Trinket Matrix')}
-      </SimulationLaunchButton>
+      </CompareLaunchButton>
     </form>
   );
 }

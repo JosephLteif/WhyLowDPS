@@ -10,6 +10,7 @@ export type SimTarget = 'pc' | 'modal' | 'both';
 export interface SimTargetOption {
   value: SimTarget;
   label: string;
+  icon?: ReactNode;
   /** Unknown until the estimate arrives. */
   time?: string;
   cost: string;
@@ -89,6 +90,12 @@ export default function SimRunButton(props: SimRunButtonProps) {
         <div
           id={id}
           ref={registerBottomBar}
+          onKeyDown={(event) => {
+            // Inside a form, Enter on a choice would start the sim right away, on this PC.
+            if (event.key === 'Enter' && event.target instanceof HTMLInputElement) {
+              event.preventDefault();
+            }
+          }}
           className="border-border bg-surface-2 absolute right-0 bottom-full z-50 mb-2 w-[min(22rem,calc(100vw-2rem))] rounded-xl border p-2 shadow-xl"
         >
           <fieldset>
@@ -113,6 +120,7 @@ export default function SimRunButton(props: SimRunButtonProps) {
                       onChange={() => props.onTargetChange(option.value)}
                       className="accent-gold"
                     />
+                    {option.icon}
                     <span
                       className={`font-semibold ${option.unavailable ? 'text-zinc-400' : 'text-zinc-100'}`}
                     >

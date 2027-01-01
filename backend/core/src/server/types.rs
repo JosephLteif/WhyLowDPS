@@ -214,10 +214,10 @@ impl SimOptions {
         v
     }
 
-    /// Droptimizer options, and the only ones that keep the choice to run on Modal. That handler
-    /// checks who may spend the owner's money. The others do not.
-    pub(super) fn to_droptimizer_json(&self) -> Value {
-        let mut v = self.to_json_with_sim_type("droptimizer");
+    /// The only options that keep the choice to run on Modal. Only `launch_staged` uses them,
+    /// because it checks who may spend the owner's money.
+    pub(super) fn to_staged_json(&self, sim_type: &str) -> Value {
+        let mut v = self.to_json_with_sim_type(sim_type);
         if crate::modal_offload::run::is_mode(&self.execution_mode) {
             v["execution_mode"] = json!(self.execution_mode);
             v["modal_speed"] = json!(self.modal_speed);
@@ -512,12 +512,12 @@ mod tests {
     }
 
     #[test]
-    fn only_droptimizer_options_keep_the_choice_to_run_on_modal() {
+    fn only_staged_options_keep_the_choice_to_run_on_modal() {
         let options = sim_options(json!({ "execution_mode": "modal", "modal_speed": "fast" }));
         let requested = crate::modal_offload::run::is_requested;
-        assert!(requested(&options.to_droptimizer_json()));
+        assert!(requested(&options.to_staged_json("top_gear")));
         let both = sim_options(json!({ "execution_mode": "both" }));
-        assert!(requested(&both.to_droptimizer_json()));
+        assert!(requested(&both.to_staged_json("top_gear")));
         assert!(!requested(&both.to_json()));
         assert!(!requested(&options.to_json()));
         for sim_type in ["top_gear", "droptimizer", "consumable_matrix"] {

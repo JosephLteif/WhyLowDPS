@@ -883,7 +883,12 @@ fn difficulty_entries(
     ["lfr", "normal", "heroic", "mythic"]
         .iter()
         .filter_map(|key| difficulty_info.get(*key)?.as_object())
-        .flat_map(|entry| [entry.get("replaces").and_then(Value::as_object), Some(entry)])
+        .flat_map(|entry| {
+            [
+                entry.get("replaces").and_then(Value::as_object),
+                Some(entry),
+            ]
+        })
         .flatten()
         .collect()
 }
@@ -1522,7 +1527,7 @@ pub(super) async fn create_trinket_tier_heatmap_sim(
     matrix_flags: (bool, bool),
     options: &SimOptions,
     store: web::Data<Arc<dyn JobStorage>>,
-    simc_path: web::Data<PathBuf>,
+    launch: Launch,
     log_buffer: web::Data<Arc<LogBuffer>>,
 ) -> HttpResponse {
     let (include_trinket_matrix, include_tier_matrix) = matrix_flags;
@@ -1571,7 +1576,7 @@ pub(super) async fn create_trinket_tier_heatmap_sim(
         options.target_error,
     );
     job.owner_id = owner_id;
-    job.options = Some(options.to_json_with_sim_type("trinket_tier_heatmap"));
+    job.options = Some(launch.options.clone());
     job.batch_id = options.batch_id.clone();
     let job_id = job.id.clone();
     let created_at = job.created_at.clone();
@@ -1584,7 +1589,7 @@ pub(super) async fn create_trinket_tier_heatmap_sim(
     job.combo_metadata_json = Some(meta_json);
     store.insert(job);
 
-    let simc_binary = match resolve_simc_binary_for_request(simc_path.get_ref()) {
+    let simc_binary = match launch.simc {
         Ok(path) => path,
         Err(detail) => return HttpResponse::BadRequest().json(json!({ "detail": detail })),
     };
@@ -1593,7 +1598,7 @@ pub(super) async fn create_trinket_tier_heatmap_sim(
         store.get_ref().clone(),
         auth,
         simc_binary,
-        options.to_json_with_sim_type("trinket_tier_heatmap"),
+        launch.options,
         job_id.clone(),
         generated_input,
         combo_count,

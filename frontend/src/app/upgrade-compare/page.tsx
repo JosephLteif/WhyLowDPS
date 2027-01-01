@@ -5,7 +5,7 @@ import { Loader2 } from 'lucide-react';
 import ErrorAlert from '../components/ErrorAlert';
 import ComboSummary from '../components/ComboSummary';
 import GearItemRow from '../components/GearItemRow';
-import SimulationLaunchButton from '../components/SimulationLaunchButton';
+import CompareLaunchButton from '../components/CompareLaunchButton';
 import StickyPageHeader from '../components/StickyPageHeader';
 import UpgradePlan from '../components/UpgradePlan';
 import { useSimContext } from '../components/SimContext';
@@ -379,9 +379,6 @@ export default function UpgradeComparePage() {
     },
   });
 
-  const handleSubmit = useCallback((threadsOverride?: number) => {
-    void submit({ threadsOverride });
-  }, [submit]);
 
   // Group candidates by primary upgrade currency
   const candidateGroups = useMemo(() => {
@@ -772,8 +769,9 @@ export default function UpgradeComparePage() {
       <ErrorAlert message={comboError || error} />
 
       <div className="mobile-safe-bottom sticky bottom-0 z-50 -mx-4 bg-gradient-to-t from-[#111] via-[#111] to-transparent px-4 pb-4 pt-6">
-        <div ref={registerBottomBar}><SimulationLaunchButton
-          onSubmit={handleSubmit}
+        <div ref={registerBottomBar}><CompareLaunchButton
+          onSubmit={(choice) => void submit(choice)}
+          setups={comboCount}
           dataTour="upgrade-submit"
           submitting={submitting}
           disabled={
@@ -793,7 +791,7 @@ export default function UpgradeComparePage() {
           ) : (
             submitLabel
           )}
-        </SimulationLaunchButton></div>
+        </CompareLaunchButton></div>
       </div>
     </div>
   );

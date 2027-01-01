@@ -1,5 +1,4 @@
 use super::*;
-use crate::server::modal_handlers;
 
 pub(in crate::server) async fn create_droptimizer_sim(
     http_req: HttpRequest,
@@ -51,15 +50,10 @@ pub(in crate::server) async fn create_droptimizer_sim(
         return resp;
     }
 
-    let options = req.options.to_droptimizer_json();
-    let remote = crate::modal_offload::run::is_requested(&options);
-    if remote && !modal_handlers::is_this_pc(&http_req) {
-        return HttpResponse::Forbidden().json(json!({ "detail": modal_handlers::ONLY_HERE }));
-    }
-    let simc_binary = resolve_simc_for(&options, simc_path.get_ref());
-    if let (Err(detail), true) = (&simc_binary, remote) {
-        return HttpResponse::BadRequest().json(json!({ "detail": detail }));
-    }
+    let launch = match launch_staged(&http_req, &req.options, "droptimizer", simc_path.get_ref()) {
+        Ok(launch) => launch,
+        Err(refused) => return refused,
+    };
 
     let mut job = Job::new(
         generated_input.clone(),
@@ -69,7 +63,7 @@ pub(in crate::server) async fn create_droptimizer_sim(
         req.options.target_error,
     );
     job.owner_id = owner_id;
-    job.options = Some(options.clone());
+    job.options = Some(launch.options.clone());
     let job_id = job.id.clone();
     let created_at = job.created_at.clone();
 
@@ -86,7 +80,7 @@ pub(in crate::server) async fn create_droptimizer_sim(
     job.batch_id = req.options.batch_id.clone();
     store.insert(job);
 
-    let simc_binary = match simc_binary {
+    let simc_binary = match launch.simc {
         Ok(path) => path,
         Err(detail) => return HttpResponse::BadRequest().json(json!({ "detail": detail })),
     };
@@ -95,7 +89,7 @@ pub(in crate::server) async fn create_droptimizer_sim(
         store.get_ref().clone(),
         auth.get_ref().clone(),
         simc_binary,
-        options,
+        launch.options,
         job_id.clone(),
         generated_input,
         combo_count,

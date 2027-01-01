@@ -79,7 +79,7 @@ Start with Droptimizer. Reuse it for Top Gear after Droptimizer passes parity ch
 | [Who may use it](../backend/core/src/server/modal_handlers.rs) | Only this PC, because runs cost its owner money. Behind the Next.js server the app can only see the host a visitor asked for. Browsers cannot fake it, but other tools on the LAN can. |
 | [SimC updates on Modal](../backend/core/src/modal_offload/simc_versions.rs) | Done, see above. |
 | [Guided setup](../backend/core/src/modal_offload/setup.rs) from "Connect Modal" | Done. The settings page lists the five steps and the cost beforehand, then shows which one runs, with the sign-in link and code, or which one failed and why. Tested on a real account from download to connection in 52 s, with an existing sign-in and key. Modal's real sign-in page was offered, but nobody has signed in through it yet, and creating a new key was only tested with stand-ins. |
-| [Choosing where to run](../frontend/src/app/components/CompareLaunchButton.tsx) | Done, on all of these pages. The right side of the launch button shows the place, time and cost, and opens one menu. `POST /api/modal/estimate` gives the numbers. It learns this PC's speed from finished sims. |
+| [Choosing where to run](../frontend/src/app/components/CompareLaunchButton.tsx) | Done, on all of these pages. The right side of the launch button shows the place, time and cost, and opens one menu. `POST /api/modal/estimate` gives the numbers. Times and costs are ranges, see [Forecast](#forecast). |
 | Limit reached | Done. The menu shows when the limit starts over. A stopped sim can run on this PC, or continue after raising the limit without paying for finished batches again. |
 | Sims that stay on the PC | Quick Sim, Quick Weights and Stat Plot are a single sim, which cannot be split. With the default settings they took 3, 14 and 33 s on the benchmark PC. |
 | Comparing the sim types | The five new types ran on the PC and through the [local stand-in](../backend/modal/local_stand_in.py), which costs nothing: same setups, and DPS differences as small as chance allows (z rms 0.45 to 0.57). Top Gear and Tier Slot Matrix also passed with "Both". Not yet run on Modal itself. |
@@ -118,15 +118,15 @@ Checked on 2027-01-01 with SimC `75d9aed`, 10,000 iterations.
 
 - Each job ran once. The 150 candidates have not run on Modal alone, so the saving there is a forecast.
 - These runs used batches of equal size. Since then the PC gets a share that fits its speed, so its time forecast is never longer than Modal's alone.
-- The gain depends on the PC. Forecasts for 234 candidates, where a thread is as fast as a Modal core unless noted:
+- The gain depends on the PC. Forecasts for 234 candidates, where a thread takes 1.2 × as long as a Modal core unless noted:
 
 | PC | Both, Standard | Both, Fast |
 | --- | ---: | ---: |
-| None (Modal alone) | 215 s, $0.22 | 72 s, $0.36 |
-| 14 threads | 183 s, $0.18 | 71 s, $0.35 |
-| 28 threads | 151 s, $0.16 | 65 s, $0.34 |
-| 32 threads | 149 s, $0.15 | 64 s, $0.34 |
-| 32 threads, twice as fast | 114 s, $0.13 | 62 s, $0.31 |
+| None (Modal alone) | 214 s, $0.22 | 119 s, $0.46 |
+| 14 threads | 188 s, $0.19 | 116 s, $0.38 |
+| 28 threads | 156 s, $0.14 | 103 s, $0.31 |
+| 32 threads | 150 s, $0.14 | 100 s, $0.30 |
+| 32 threads, twice as fast | 116 s, $0.10 | 90 s, $0.26 |
 
 - Continuing a stopped run reuses the paid batches of the first stage only. Later stages depend on what the PC found.
 - Cancelling ends SimC on the PC too. Checked with the stand-in.
@@ -143,9 +143,29 @@ Checked on 2027-01-01 with SimC `75d9aed`, 10,000 iterations.
 - Modal billed $0.546 for the hour with both runs. The app counted $0.617.
 - Fast was slow because the app sent its requests one after the other. Starting 16 batches took about 10 s in each of the first two stages, and asking for the results of all took about 4 s.
 - Requests now go out at the same time. With a pretend Modal that answers as slowly, a three-stage Fast run took 34 s instead of 48 s. Neither run simulated anything.
-- That saves about 15 s, so the Fast forecast is probably still too low.
+- A second Fast run with these requests was stopped after 130 s, $0.38 as the app counts it and $0.352 billed. Modal had finished every batch, and the PC was still on its last one. So Fast has no complete result yet.
+- That run was slow because Modal started the workers slowly. The first one began after 19 s instead of the usual 3 to 5, and at most 3 ran at once in Low. The app cannot change that.
 
-Still open on Modal itself: a complete Fast run, and both speeds with requests at the same time.
+Still open on Modal itself: a complete Fast run, and Standard with requests at the same time.
+
+## Forecast
+
+The menu shows a range for the time and cost. About four out of five sims should end inside it. That share follows from assumed spreads and has not been checked with enough runs.
+
+- **Formula:** [`budget.rs`](../backend/core/src/modal_offload/budget.rs) has the work per iteration, the iterations needed and the start time of a batch. There is one set for dungeon fights and one for the rest, both from batches of one Windwalker Monk.
+- **Learning:** [`learned.rs`](../backend/core/src/modal_offload/learned.rs) keeps the last 10 finished sims for each spec and fight style, on each Modal speed and on this PC. It also keeps how much longer whole Modal runs took than expected. Stopped sims teach nothing, except how fast the PC was.
+- **Range:** it starts at about half to twice the middle value. It narrows with more sims, and stays wide when they differ a lot.
+- **Limits:** money is still set aside and stopped as in [Limiting spend](#limiting-spend), from the middle value.
+
+| Real run | Time | Formula without learning |
+| --- | ---: | ---: |
+| 36 items, Modal, Standard | 53 to 68 s | 56 s |
+| 48 setups, Both, Standard | 52 s | 51 s |
+| 150 candidates, Both, Standard | 139 s, $0.134 | 135 s, $0.137 |
+| 234 candidates, Both, Standard | 199 s, $0.175 | 188 s, $0.193 |
+| 234 candidates, Both, Fast | More than 130 s | 116 s, range 72 to 183 s |
+
+The formula was set from these same runs, so they do not show how well it does for other specs.
 
 ## Benchmark
 

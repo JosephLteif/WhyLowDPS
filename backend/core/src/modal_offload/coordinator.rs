@@ -27,8 +27,6 @@ const MIN_BATCH_SIZE: usize = 4;
 const MAX_ATTEMPTS: u32 = 3;
 /// How long Modal may be unreachable before the run gives up.
 const MAX_OFFLINE: Duration = Duration::from_secs(10 * 60);
-/// Starting the workers, at the start of each stage. They stop soon after running out of work.
-const WORKER_START_SECONDS: f64 = 6.0;
 /// Baselines of different batches must agree within this many standard errors.
 const BASELINE_TOLERANCE: f64 = 6.0;
 
@@ -46,6 +44,8 @@ pub struct RunSpec<'a> {
     pub revision: &'a str,
     pub speed: Speed,
     pub poll_every: Duration,
+    /// How much more work than usual this kind of sim is.
+    pub work: f64,
     /// Also runs batches, next to the workers on Modal.
     pub(crate) pc: Option<&'a dyn Pc>,
 }
@@ -84,17 +84,19 @@ fn share_of_pc(
     precision: Precision,
     options: &Value,
     speed: Speed,
+    work: f64,
     pc: impl Fn(usize) -> f64,
 ) -> Share {
     // Both grow evenly with the number of setups.
     let (pc_start, pc_each) = (pc(0), pc(1) - pc(0));
-    let modal_each = budget::worker_seconds(1, precision, options, speed);
+    let modal_start = speed.start_seconds(options);
+    let modal_each = budget::worker_seconds(1, precision, options, speed) * work;
     let share = |on_pc: usize| {
         let pc_seconds = match on_pc {
             0 => 0.0,
             _ => pc_start + pc_each * (on_pc + 1) as f64,
         };
-        let modal = on_modal(candidates - on_pc, modal_each, speed);
+        let modal = on_modal(candidates - on_pc, modal_each, modal_start, speed);
         Share {
             on_pc,
             seconds: pc_seconds.max(modal.seconds),
@@ -123,8 +125,9 @@ struct OnModal {
     batches: usize,
 }
 
-/// One stage on Modal. `each` is the time for one setup on one worker.
-fn on_modal(candidates: usize, each: f64, speed: Speed) -> OnModal {
+/// One stage on Modal. `each` is the time for one setup on one worker, and `start`
+/// the time before the first one.
+fn on_modal(candidates: usize, each: f64, start: f64, speed: Speed) -> OnModal {
     if candidates == 0 {
         return OnModal {
             seconds: 0.0,
@@ -134,11 +137,11 @@ fn on_modal(candidates: usize, each: f64, speed: Speed) -> OnModal {
     }
     let workers = speed.workers();
     let batches = batch_count(candidates, workers);
-    let busy = each * (candidates + batches) as f64;
+    let busy = each * (candidates + batches) as f64 + start * batches as f64;
     // Even with a worker for each batch, a stage takes as long as its largest one.
-    let largest = each * (candidates.div_ceil(batches) + 1) as f64;
+    let largest = each * (candidates.div_ceil(batches) + 1) as f64 + start;
     OnModal {
-        seconds: WORKER_START_SECONDS + largest.max(busy / f64::from(workers)),
+        seconds: speed.wait_seconds() + largest.max(busy / f64::from(workers)),
         busy,
         batches,
     }
@@ -225,6 +228,15 @@ fn stages_of(candidates: usize, options: &Value) -> Vec<(usize, Precision)> {
         .collect()
 }
 
+/// How much slower sims are than the formula in `budget`.
+#[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct Rates {
+    /// On Modal.
+    pub work: f64,
+    /// On this PC, for each of its threads.
+    pub pc: f64,
+}
+
 /// What a whole job should take and cost.
 #[derive(Debug, Clone, Copy, PartialEq, serde::Serialize)]
 pub struct Forecast {
@@ -232,11 +244,11 @@ pub struct Forecast {
     pub usd: f64,
 }
 
-pub fn forecast(candidates: usize, options: &Value, speed: Speed) -> Forecast {
+pub fn forecast(candidates: usize, options: &Value, speed: Speed, work: f64) -> Forecast {
     let (mut seconds, mut busy, mut batches) = (0.0, 0.0, 0);
     for (count, precision) in stages_of(candidates, options) {
-        let each = budget::worker_seconds(1, precision, options, speed);
-        let stage = on_modal(count, each, speed);
+        let each = budget::worker_seconds(1, precision, options, speed) * work;
+        let stage = on_modal(count, each, speed.start_seconds(options), speed);
         seconds += stage.seconds;
         busy += stage.busy;
         batches += stage.batches;
@@ -253,15 +265,15 @@ pub fn forecast_both(
     options: &Value,
     speed: Speed,
     threads: u32,
-    rate: f64,
+    rates: Rates,
 ) -> Forecast {
     let mut total = Forecast {
         seconds: 0.0,
         usd: 0.0,
     };
     for (count, precision) in stages_of(candidates, options) {
-        let pc = |setups| pc_seconds(setups, precision, options, threads, rate);
-        let stage = share_of_pc(count, precision, options, speed, pc);
+        let pc = |setups| pc_seconds(setups, precision, options, threads, rates.pc);
+        let stage = share_of_pc(count, precision, options, speed, rates.work, pc);
         total.seconds += stage.seconds;
         total.usd += stage.usd;
     }
@@ -391,6 +403,16 @@ pub struct Spent {
     pub usd: f64,
     /// The part for batches with a result. Continuing the run does not pay for these again.
     pub finished_usd: f64,
+    /// Time the finished batches spent simulating, and what the formula says for them.
+    pub sim_seconds: f64,
+    pub formula_seconds: f64,
+}
+
+impl Spent {
+    /// How much more work this sim was than the formula says. Short sims say too little.
+    pub fn measured_work(&self) -> Option<f64> {
+        (self.formula_seconds >= 20.0).then(|| self.sim_seconds / self.formula_seconds)
+    }
 }
 
 impl Batch {
@@ -592,6 +614,17 @@ impl<T: Transport, O: Observer> Run<'_, T, O> {
                         }
                         match check_report(output.report.unwrap_or_default(), &batch.names) {
                             Ok(finished) => {
+                                if place == Place::Modal {
+                                    let setups = batch.names.len() + 1;
+                                    self.spent.sim_seconds += output.elapsed_seconds
+                                        - speed.start_seconds(self.spec.options);
+                                    self.spent.formula_seconds += budget::worker_seconds(
+                                        setups,
+                                        precision,
+                                        self.spec.options,
+                                        speed,
+                                    );
+                                }
                                 batch.finished = Some(finished);
                                 on_count(
                                     batches
@@ -650,7 +683,15 @@ impl<T: Transport, O: Observer> Run<'_, T, O> {
             let precision = precision_of(self.spec.options, staged.then_some(index));
             let on_pc = self.spec.pc.map_or(0, |pc| {
                 let seconds = |setups| pc.seconds(setups, precision);
-                share_of_pc(total, precision, self.spec.options, speed, seconds).on_pc
+                share_of_pc(
+                    total,
+                    precision,
+                    self.spec.options,
+                    speed,
+                    self.spec.work,
+                    seconds,
+                )
+                .on_pc
             });
             let (for_pc, for_modal) = deal(&names, on_pc);
             let for_pc = Some(for_pc).filter(|names| !names.is_empty());
@@ -676,8 +717,13 @@ impl<T: Transport, O: Observer> Run<'_, T, O> {
             self.stage_seconds = 0.0;
             let largest = batches.iter().map(|batch| batch.names.len()).max();
             let largest = largest.unwrap_or_default() + 1;
-            let timeout =
-                budget::batch_timeout_seconds(largest, precision, self.spec.options, speed);
+            let timeout = budget::batch_timeout_seconds(
+                largest,
+                precision,
+                self.spec.options,
+                speed,
+                self.spec.work.max(1.0),
+            );
             let observer = self.observer;
             let is_last = index + 1 == stages;
             let outcome = self

@@ -3,7 +3,8 @@
 use super::budget::{self, BudgetError, Ledger, Speed};
 use super::client::{ModalClient, ACCOUNT_LIMIT};
 use super::connection::Settings;
-use super::coordinator::{self, candidates, run_stages, Observer, Pc, RunSpec, Spent};
+use super::coordinator::{self, candidates, run_stages, Observer, Pc, Rates, RunSpec, Spent};
+use super::learned::{self, SimSpeed};
 use super::simc_versions;
 use super::this_pc::ThisPc;
 use crate::error::{AppError, Result};
@@ -16,10 +17,9 @@ use serde_json::{json, Value};
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 const LEDGER_KEY: &str = "modal_usage";
-const PC_RATE_KEY: &str = "pc_sim_rate";
 /// Set on a run that continues a stopped one.
 pub const CONTINUES: &str = "modal_continues";
 /// Modal keeps results for 7 days.
@@ -103,32 +103,20 @@ pub fn left_this_month(store: &dyn JobStorage, cap_usd: f64) -> f64 {
     with_ledger(store, |ledger| ledger.left(&month(), cap_usd))
 }
 
-/// How much slower this PC is than a Modal core per thread. Learned from its own sims.
-pub fn pc_rate(store: &dyn JobStorage) -> f64 {
-    store
-        .get_cache(PC_RATE_KEY)
-        .and_then(|rate| rate.parse().ok())
-        .filter(|rate: &f64| (0.05..=20.0).contains(rate))
-        .unwrap_or(1.0)
-}
-
 /// Remembers how long a finished sim took here, for the next estimate.
-pub fn learn_pc_rate(store: &dyn JobStorage, options: &Value, combos: usize, seconds: f64) {
+pub fn learn_pc_rate(
+    store: &dyn JobStorage,
+    simc_input: &str,
+    options: &Value,
+    combos: usize,
+    seconds: f64,
+) {
     let threads = simc_runner::resolve_threads(options);
     let expected = coordinator::local_seconds(combos, options, threads, 1.0);
     // Short sims say more about starting SimC than about the speed of this PC.
     if seconds >= 20.0 && expected > 0.0 {
-        remember_pc_rate(store, seconds / expected);
+        SimSpeed::of(store, simc_input, options).learn_pc(store, seconds / expected);
     }
-}
-
-fn remember_pc_rate(store: &dyn JobStorage, rate: f64) {
-    let rate = rate.clamp(0.05, 20.0);
-    let rate = match store.get_cache(PC_RATE_KEY) {
-        Some(_) => (pc_rate(store) + rate) / 2.0,
-        None => rate,
-    };
-    store.set_cache(PC_RATE_KEY, rate.to_string());
 }
 
 /// Why a remote run ended without results, when the player can do something about it.
@@ -327,21 +315,20 @@ pub async fn run_staged(
     let continued = Continued::of(job_id, options);
     let setups = candidates(simc_input).len();
     // A continued run divides the first stage as before, or it could not find the paid batches.
-    let rate_key = format!("modal_pc_rate_{}", continued.run);
+    let rates_key = format!("modal_rates_{}", continued.run);
     let known = store
-        .get_cache(&rate_key)
-        .and_then(|rate| rate.parse().ok());
-    let rate = known.unwrap_or_else(|| pc_rate(store.as_ref()));
+        .get_cache(&rates_key)
+        .and_then(|rates| serde_json::from_str::<Rates>(&rates).ok());
+    let sim_speed = SimSpeed::of(store.as_ref(), simc_input, options);
+    let rates = known.unwrap_or_else(|| sim_speed.rates(speed));
     if uses_pc(options) && known.is_none() {
-        store.set_cache(&rate_key, rate.to_string());
+        store.set_cache(&rates_key, json!(rates).to_string());
     }
-    let pc = uses_pc(options).then(|| ThisPc::new(simc.to_path_buf(), job_id, options, rate));
-    let modal_alone = coordinator::forecast(setups, options, speed).usd;
-    let estimate = match &pc {
-        Some(_) => {
-            let threads = simc_runner::resolve_threads(options);
-            coordinator::forecast_both(setups, options, speed, threads, rate).usd
-        }
+    let pc = uses_pc(options).then(|| ThisPc::new(simc.to_path_buf(), job_id, options, rates.pc));
+    let threads = pc.as_ref().map(|_| simc_runner::resolve_threads(options));
+    let modal_alone = coordinator::forecast(setups, options, speed, rates.work).usd;
+    let estimate = match threads {
+        Some(threads) => coordinator::forecast_both(setups, options, speed, threads, rates).usd,
         None => modal_alone,
     };
     // Even a run that finds everything paid has to look, and may run a batch again.
@@ -384,8 +371,10 @@ pub async fn run_staged(
     let reserved = Mutex::new(reserve);
     let spent = Mutex::new(Spent {
         usd: -continued.paid_usd,
-        finished_usd: 0.0,
+        ..Spent::default()
     });
+    // The time and work of the run that gave the result.
+    let measured = Mutex::new(None);
     let result = match revision {
         Err(error) => Err(failed(error)),
         Ok(revision) => {
@@ -396,7 +385,7 @@ pub async fn run_staged(
                 speed.cores()
             ));
             let option_ignored = AtomicBool::new(false);
-            let (client, reserved, spent) = (&client, &reserved, &spent);
+            let (client, reserved, spent, measured) = (&client, &reserved, &spent, &measured);
             let (continued, pc, revision) = (&continued, &pc, revision.as_str());
             let (on_progress, on_stage, line) = (&on_progress, &on_stage, &on_line);
             let ignored = &option_ignored;
@@ -426,9 +415,13 @@ pub async fn run_staged(
                         revision,
                         speed,
                         poll_every: POLL_EVERY,
+                        work: rates.work,
                         pc: pc.as_ref().map(|pc| pc as &dyn Pc),
                     };
+                    let started = Instant::now();
                     let (report, cost) = run_stages(client, &spec, &observer).await;
+                    *measured.lock().unwrap() =
+                        Some((started.elapsed().as_secs_f64(), cost.measured_work()));
                     {
                         let mut spent = spent.lock().unwrap();
                         spent.usd += cost.usd;
@@ -445,10 +438,31 @@ pub async fn run_staged(
             .await
         }
     };
-    if let Some(rate) = pc.as_ref().and_then(ThisPc::measured_rate) {
-        remember_pc_rate(store.as_ref(), rate);
+    let pc_rate = pc.as_ref().and_then(ThisPc::measured_rate);
+    if let Some(rate) = pc_rate {
+        sim_speed.learn_pc(store.as_ref(), rate);
     }
-    let Spent { usd, finished_usd } = *spent.lock().unwrap();
+    let measured = *measured.lock().unwrap();
+    if let (Ok(_), Some((seconds, Some(work)))) = (&result, measured) {
+        sim_speed.learn_work(store.as_ref(), speed, work);
+        // A continued run finds results instead of waiting for them.
+        if continued.times == 0 {
+            let pc = pc_rate.unwrap_or(rates.pc);
+            let real = Rates { work, pc };
+            learned::learn_wait(
+                store.as_ref(),
+                setups,
+                options,
+                speed,
+                threads,
+                real,
+                seconds,
+            );
+        }
+    }
+    let Spent {
+        usd, finished_usd, ..
+    } = *spent.lock().unwrap();
     let spent = usd.max(0.0);
     if result.is_err() {
         store.set_cache(&paid_key(job_id), finished_usd.to_string());
@@ -600,12 +614,21 @@ mod tests {
     fn learns_how_fast_this_pc_is() {
         let store = MemoryStorage::new();
         let options = json!({ "iterations": 10000, "threads": 1 });
+        let (monk, mage) = ("monk=\"A\"\nspec=windwalker", "mage=\"A\"\nspec=frost");
+        let rate = |input| {
+            SimSpeed::of(&store, input, &options)
+                .rates(Speed::Standard)
+                .pc
+        };
         let expected = coordinator::local_seconds(100, &options, 1, 1.0);
-        learn_pc_rate(&store, &options, 100, expected * 2.0);
-        assert!((pc_rate(&store) - 2.0).abs() < 1e-6);
-        learn_pc_rate(&store, &options, 100, expected);
-        assert!((pc_rate(&store) - 1.5).abs() < 1e-6);
-        learn_pc_rate(&store, &options, 100, 1.0);
-        assert!((pc_rate(&store) - 1.5).abs() < 1e-6);
+        let before = rate(monk);
+        learn_pc_rate(&store, monk, &options, 100, 1.0);
+        assert_eq!(rate(monk), before);
+        for _ in 0..5 {
+            learn_pc_rate(&store, monk, &options, 100, expected * 3.0);
+        }
+        assert!((2.7..3.0).contains(&rate(monk)), "{}", rate(monk));
+        // A slow PC is slow for other specs too.
+        assert!(rate(mage) > before * 1.5, "{}", rate(mage));
     }
 }

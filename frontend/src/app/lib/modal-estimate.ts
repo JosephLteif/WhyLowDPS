@@ -3,9 +3,14 @@ import { API_URL, fetchJson } from './api';
 
 export type ModalSpeed = 'standard' | 'fast';
 
+/** The lowest and highest value to expect, for about four out of five sims. */
+type Range = [low: number, high: number];
+
 export interface ModalForecast {
   seconds: number;
+  seconds_range: Range;
   usd: number;
+  usd_range: Range;
   /** Whether the sim can start within this month's limit. */
   fits: boolean;
 }
@@ -25,12 +30,14 @@ export const SIMC_CHECK_MS = 15_000;
 export interface SimEstimate {
   /** False on other devices, where Modal cannot be used. */
   this_pc: boolean;
-  pc_seconds: number;
+  pc: { seconds: number; seconds_range: Range };
   /** Null until the user connects an account. */
   modal:
     | (Record<ModalSpeed, ModalForecast> & {
         /** The PC and Modal together. Needs the same SimC version on both. */
         both: Record<ModalSpeed, ModalForecast>;
+        /** Whether sims like this ran on Modal before. Until then the ranges are wide. */
+        known: boolean;
         simc: ModalSimc;
         spent_usd: number;
         monthly_cap_usd: number;
@@ -42,6 +49,13 @@ export interface EstimateRequest {
   setups: number;
   /** The settings of each sim that one press of the button starts. */
   runs: Record<string, unknown>[];
+  /** The lines with the class and spec. */
+  character: string;
+}
+
+/** Only what the estimate needs, because a whole export is long. */
+export function classAndSpecLines(simcInput: string): string {
+  return (simcInput.match(/^\s*(?:[a-z_]+="[^"\n]*"|spec=\w+)/gim) ?? []).slice(0, 2).join('\n');
 }
 
 /** What the next sim would take. Null while unknown, and the button works without it. */
@@ -81,6 +95,19 @@ export function formatSimTime(seconds: number): string {
   if (minutes < 60) return `${minutes} min`;
   const rest = minutes % 60;
   return rest ? `${Math.floor(minutes / 60)} h ${rest} min` : `${minutes / 60} h`;
+}
+
+export function formatTimeRange([low, high]: Range): string {
+  const [from, to] = [low, high].map(formatSimTime);
+  if (from === to) return to;
+  // "2–4 min", but "50 min–1 h 10 min".
+  return high < 3570 ? `${from.replace(' min', '')}–${to}` : `${from}–${to}`;
+}
+
+export function formatUsdRange([low, high]: Range): string {
+  const [from, to] = [low, high].map(formatUsd);
+  if (from === to) return to;
+  return low < 0.01 ? `up to ${to}` : `${from}–${to.slice(1)}`;
 }
 
 export function formatUsd(usd: number): string {

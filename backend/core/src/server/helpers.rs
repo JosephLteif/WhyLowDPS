@@ -822,6 +822,7 @@ pub(super) fn spawn_staged_sim(
                     let seconds = job.stage_timings.iter().map(|stage| stage.elapsed).sum();
                     modal_offload::run::learn_pc_rate(
                         store.as_ref(),
+                        &simc_input,
                         &options,
                         combo_count,
                         seconds,

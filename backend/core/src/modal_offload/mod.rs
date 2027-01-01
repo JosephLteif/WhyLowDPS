@@ -4,6 +4,7 @@ pub mod budget;
 pub mod client;
 pub mod connection;
 pub mod coordinator;
+pub mod learned;
 pub mod run;
 pub mod setup;
 pub mod simc_versions;

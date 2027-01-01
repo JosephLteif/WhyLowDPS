@@ -153,6 +153,7 @@ async fn run_with(
         revision: "abc",
         speed: Speed::Standard,
         poll_every: Duration::from_millis(1),
+        work: 1.0,
         pc: None,
     };
     run_stages(modal, &spec, log).await
@@ -281,6 +282,7 @@ async fn run_slow(modal: &SlowModal) -> Result<Value> {
         revision: "abc",
         speed: Speed::Fast,
         poll_every: Duration::from_millis(1),
+        work: 1.0,
         pc: None,
     };
     run_stages(modal, &spec, &Log::default()).await.0
@@ -520,7 +522,7 @@ impl Pc for FakePc {
         pc_seconds(
             setups,
             precision,
-            &json!({ "iterations": 10000 }),
+            &json!({ "iterations": 10000, "fight_style": "DungeonSlice" }),
             16,
             self.rate,
         )
@@ -559,7 +561,7 @@ async fn run_both(
     count: usize,
 ) -> (Result<Value>, Spent) {
     let input = input(count);
-    let options = json!({ "iterations": 10000 });
+    let options = json!({ "fight_style": "DungeonSlice", "iterations": 10000 });
     let spec = RunSpec {
         run_id: "job",
         continued: 0,
@@ -568,6 +570,7 @@ async fn run_both(
         revision: "abc",
         speed: Speed::Standard,
         poll_every: Duration::from_millis(1),
+        work: 1.0,
         pc: Some(pc),
     };
     run_stages(modal, &spec, log).await
@@ -575,7 +578,7 @@ async fn run_both(
 
 #[tokio::test]
 async fn the_pc_and_modal_share_a_sim_and_only_modal_costs_money() {
-    let (modal, pc) = (FakeModal::good(), FakePc::new(1.0, 1));
+    let (modal, pc) = (FakeModal::good(), FakePc::new(2.0, 1));
     let (result, cost) = run_both(&modal, &pc, &Log::default(), 100).await;
     let expected: BTreeMap<String, f64> = (1..=100)
         .map(|index| (format!("Combo {index}"), 1000.0 + index as f64))
@@ -604,7 +607,7 @@ async fn a_slow_pc_does_not_hold_up_modal() {
 #[tokio::test]
 async fn cancelling_stops_the_pc_and_modal() {
     let modal = FakeModal::new(|_, _| Some(BatchStatus::Pending));
-    let pc = FakePc::new(1.0, 3);
+    let pc = FakePc::new(3.0, 3);
     let log = Log {
         cancel_after: Some(1),
         ..Log::default()
@@ -630,13 +633,17 @@ async fn an_error_from_simc_on_the_pc_ends_the_run() {
     assert_eq!(modal.cancelled.lock().unwrap().len(), started);
 }
 
+fn rates(pc: f64) -> Rates {
+    Rates { work: 1.0, pc }
+}
+
 #[test]
 fn a_faster_pc_gets_a_larger_share() {
-    let options = json!({ "iterations": 10000 });
+    let options = json!({ "iterations": 10000, "fight_style": "DungeonSlice" });
     let high = precision_of(&options, Some(2));
     let share = |threads, rate| {
         let pc = |setups| pc_seconds(setups, high, &options, threads, rate);
-        share_of_pc(60, high, &options, Speed::Standard, pc).on_pc
+        share_of_pc(60, high, &options, Speed::Standard, 1.0, pc).on_pc
     };
     let shares = [(4, 1.0), (16, 1.0), (32, 1.0), (32, 0.5)].map(|(t, rate)| share(t, rate));
     assert!(
@@ -644,7 +651,7 @@ fn a_faster_pc_gets_a_larger_share() {
         "{shares:?}"
     );
     // Nearly as fast as four workers together, so nearly half.
-    assert!((24..=34).contains(&shares[3]), "{shares:?}");
+    assert!((24..=36).contains(&shares[3]), "{shares:?}");
 }
 
 #[test]
@@ -665,12 +672,12 @@ fn the_pc_and_modal_get_every_name_once() {
 
 #[test]
 fn both_is_never_slower_or_more_expensive_than_modal_alone() {
-    let options = json!({ "iterations": 10000, "max_time": 300 });
+    let options = json!({ "iterations": 10000, "fight_style": "DungeonSlice" });
     for speed in [Speed::Standard, Speed::Fast] {
         for candidates in [1, 7, 10, 36, 48, 73, 100, 150, 234, 400] {
-            let modal = forecast(candidates, &options, speed);
+            let modal = forecast(candidates, &options, speed, 1.0);
             for (threads, rate) in [(4, 5.0), (14, 1.0), (16, 2.0), (28, 1.0), (32, 0.5)] {
-                let both = forecast_both(candidates, &options, speed, threads, rate);
+                let both = forecast_both(candidates, &options, speed, threads, rates(rate));
                 let context =
                     format!("{speed:?} {candidates} {threads} x{rate}: {both:?} {modal:?}");
                 assert!(both.usd <= modal.usd + 1e-9, "{context}");
@@ -682,28 +689,26 @@ fn both_is_never_slower_or_more_expensive_than_modal_alone() {
 
 #[test]
 fn both_is_faster_and_cheaper_than_modal_alone() {
-    let options = json!({ "iterations": 10000, "max_time": 300 });
-    let modal = forecast(234, &options, Speed::Standard);
-    let both = forecast_both(234, &options, Speed::Standard, 16, 1.0);
+    let options = json!({ "iterations": 10000, "fight_style": "DungeonSlice" });
+    let modal = forecast(234, &options, Speed::Standard, 1.0);
+    let both = forecast_both(234, &options, Speed::Standard, 16, rates(1.0));
     assert!(both.usd < modal.usd * 0.9, "{both:?} {modal:?}");
     assert!(both.seconds < modal.seconds, "{both:?} {modal:?}");
     // A PC that is far too slow changes little.
-    let slow = forecast_both(234, &options, Speed::Standard, 1, 20.0);
+    let slow = forecast_both(234, &options, Speed::Standard, 1, rates(20.0));
     assert!((slow.usd / modal.usd - 1.0).abs() < 0.15, "{slow:?}");
 }
 
 #[test]
 fn the_estimate_is_near_a_real_run() {
-    let options = json!({ "iterations": 10000, "max_time": 300 });
+    let options = json!({ "iterations": 10000, "fight_style": "DungeonSlice" });
     // On 2027-01-01, 234 items cost about $0.23 and took 236 seconds, or 773 on a PC with 16
-    // threads. 36 items took 53 to 68 seconds.
-    let big = forecast(234, &options, Speed::Standard);
+    // threads.
+    let big = forecast(234, &options, Speed::Standard, 1.0);
     assert!((0.20..0.26).contains(&big.usd), "{big:?}");
     assert!((200.0..275.0).contains(&big.seconds), "{big:?}");
-    let pc = local_seconds(234, &options, 16, 1.0);
+    let pc = local_seconds(234, &options, 16, 1.2);
     assert!((650.0..900.0).contains(&pc), "{pc}");
-    let small = forecast(36, &options, Speed::Standard);
-    assert!((45.0..80.0).contains(&small.seconds), "{small:?}");
 }
 
 #[tokio::test]

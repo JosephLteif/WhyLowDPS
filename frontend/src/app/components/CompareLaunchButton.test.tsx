@@ -1,7 +1,14 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import CompareLaunchButton from './CompareLaunchButton';
-import { formatSimTime, limitResetDate, SIMC_CHECK_MS } from '../lib/modal-estimate';
+import {
+  classAndSpecLines,
+  formatSimTime,
+  formatTimeRange,
+  formatUsdRange,
+  limitResetDate,
+  SIMC_CHECK_MS,
+} from '../lib/modal-estimate';
 
 const mocks = vi.hoisted(() => ({ fetchJson: vi.fn(), scenarios: [] as object[] }));
 vi.mock('../lib/api', () => ({ API_URL: '', fetchJson: mocks.fetchJson }));
@@ -12,16 +19,27 @@ vi.mock('./SimContext', () => ({
     targetCount: 2,
     fightLength: 300,
     threads: 0,
+    simcInput: 'monk="A"\nlevel=90\nspec=windwalker\nhead=,id=1',
   }),
 }));
 
+/** A range of 20% to both sides. */
+const forecast = (seconds: number, usd: number, fits = true) => ({
+  seconds,
+  seconds_range: [seconds * 0.8, seconds * 1.2],
+  usd,
+  usd_range: [usd * 0.8, usd * 1.2],
+  fits,
+});
+
 const modal = (changes = {}) => ({
-  standard: { seconds: 240, usd: 0.23, fits: true },
-  fast: { seconds: 130, usd: 0.35, fits: true },
+  standard: forecast(240, 0.23),
+  fast: forecast(130, 0.35),
   both: {
-    standard: { seconds: 190, usd: 0.17, fits: true },
-    fast: { seconds: 60, usd: 0.34, fits: true },
+    standard: forecast(190, 0.17),
+    fast: forecast(60, 0.34),
   },
+  known: true,
   simc: { state: 'ready', pc: '75d9aed', usable: true, error: null },
   spent_usd: 0.5,
   monthly_cap_usd: 30,
@@ -30,7 +48,7 @@ const modal = (changes = {}) => ({
 
 const estimateOf = (changes = {}) => ({
   this_pc: true,
-  pc_seconds: 780,
+  pc: { seconds: 780, seconds_range: [700, 860] },
   modal: modal(),
   ...changes,
 });
@@ -63,14 +81,16 @@ describe('CompareLaunchButton', () => {
 
   it('runs on this PC unless the user picks Modal', async () => {
     const onSubmit = show(estimateOf());
-    await openMenu(/Runs on This PC, 13 min/);
+    await openMenu(/Runs on This PC, 12–14 min/);
     launch();
     expect(onSubmit).toHaveBeenLastCalledWith({ threadsOverride: undefined });
 
     await openMenu(/Runs on This PC/);
     fireEvent.click(screen.getByRole('radio', { name: /Modal/ }));
     expect(onSubmit).toHaveBeenCalledTimes(1);
-    expect(screen.getByRole('button', { name: /Runs on Modal, 4 min, \$0\.23/ })).toBeVisible();
+    expect(
+      screen.getByRole('button', { name: /Runs on Modal, 3–5 min, \$0\.18–0\.28/ })
+    ).toBeVisible();
     expect(screen.getByRole('option', { name: 'Standard, 64 cores' })).toBeInTheDocument();
     expect(screen.getByRole('option', { name: 'Fast, 256 cores' })).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText('Speed'), { target: { value: 'fast' } });
@@ -82,9 +102,11 @@ describe('CompareLaunchButton', () => {
 
   it('runs on both with the chosen part of the processor', async () => {
     const onSubmit = show(estimateOf());
-    await openMenu(/Runs on This PC, 13 min/);
+    await openMenu(/Runs on This PC, 12–14 min/);
     fireEvent.click(screen.getByRole('radio', { name: /Both/ }));
-    expect(screen.getByRole('button', { name: /Runs on Both, 3 min, \$0\.17/ })).toBeVisible();
+    expect(
+      screen.getByRole('button', { name: /Runs on Both, 3–4 min, \$0\.14–0\.20/ })
+    ).toBeVisible();
     fireEvent.change(await screen.findByLabelText('Processor use'), {
       target: { value: 'Maximum' },
     });
@@ -96,7 +118,9 @@ describe('CompareLaunchButton', () => {
 
     await openMenu(/Runs on Both/);
     fireEvent.change(screen.getByLabelText('Modal speed'), { target: { value: 'fast' } });
-    expect(screen.getByRole('button', { name: /Runs on Both, 1 min, \$0\.34/ })).toBeVisible();
+    expect(
+      screen.getByRole('button', { name: /Runs on Both, 1 min, \$0\.27–0\.41/ })
+    ).toBeVisible();
     launch();
     expect(onSubmit).toHaveBeenLastCalledWith({
       threadsOverride: 14,
@@ -111,7 +135,7 @@ describe('CompareLaunchButton', () => {
   ])('does not share a sim while SimC on Modal is %s', async (state, label) => {
     const simc = { state, pc: '75d9aed', usable: true, error: null };
     show(estimateOf({ modal: modal({ simc }) }));
-    await openMenu(/Runs on This PC, 13 min/);
+    await openMenu(/Runs on This PC, 12–14 min/);
     expect(screen.getByRole('radio', { name: new RegExp(`Both ?${label}`) })).toBeDisabled();
     expect(screen.getByRole('radio', { name: /Modal/ })).toBeEnabled();
   });
@@ -121,7 +145,7 @@ describe('CompareLaunchButton', () => {
     try {
       const simc = { state: 'updating', pc: '75d9aed', usable: false, error: null };
       show(estimateOf({ modal: modal({ simc }) }));
-      await openMenu(/Runs on This PC, 13 min/);
+      await openMenu(/Runs on This PC, 12–14 min/);
       expect(screen.getByRole('radio', { name: /Modal ?Updating SimC/ })).toBeDisabled();
       mocks.fetchJson.mockResolvedValue(estimateOf());
       await act(() => vi.advanceTimersByTimeAsync(SIMC_CHECK_MS));
@@ -149,9 +173,12 @@ describe('CompareLaunchButton', () => {
   it('estimates every fight that the button starts', async () => {
     const body = () => JSON.parse(mocks.fetchJson.mock.lastCall![1].body);
     show(estimateOf());
-    await openMenu(/Runs on This PC, 13 min/);
+    await openMenu(/Runs on This PC, 12–14 min/);
     expect(body().setups).toBe(234);
-    expect(body().runs).toMatchObject([{ iterations: 10000, desired_targets: 2, max_time: 300 }]);
+    expect(body().runs).toMatchObject([
+      { fight_style: 'Patchwerk', iterations: 10000, desired_targets: 2, max_time: 300 },
+    ]);
+    expect(body().character).toBe('monk="A"\nspec=windwalker');
     cleanup();
     mocks.scenarios = [60, 120].map((fightLength) => ({
       fightStyle: 'Patchwerk',
@@ -159,13 +186,23 @@ describe('CompareLaunchButton', () => {
       fightLength,
     }));
     show(estimateOf());
-    await openMenu(/Runs on This PC, 13 min/);
+    await openMenu(/Runs on This PC, 12–14 min/);
     expect(body().runs.map((run: { max_time: number }) => run.max_time)).toEqual([60, 120]);
+  });
+
+  it('says when the estimate is rough', async () => {
+    show(estimateOf());
+    await openMenu(/Runs on This PC, 12–14 min/);
+    expect(screen.queryByText(/estimates are rough/)).not.toBeInTheDocument();
+    cleanup();
+    show(estimateOf({ modal: modal({ known: false }) }));
+    await openMenu(/Runs on This PC, 12–14 min/);
+    expect(screen.getByText(/estimates are rough/)).toBeInTheDocument();
   });
 
   it('does not start a sim when Enter is pressed on a choice', async () => {
     show(estimateOf());
-    await openMenu(/Runs on This PC, 13 min/);
+    await openMenu(/Runs on This PC, 12–14 min/);
     const pressed = fireEvent.keyDown(screen.getByRole('radio', { name: /Modal/ }), {
       key: 'Enter',
     });
@@ -176,9 +213,9 @@ describe('CompareLaunchButton', () => {
     [30, 'Limit reached'],
     [29.9, 'Not enough left'],
   ])('does not offer Modal when a sim no longer fits ($%d spent)', async (spent, label) => {
-    const none = { seconds: 240, usd: 0.23, fits: false };
+    const none = forecast(240, 0.23, false);
     show(estimateOf({ modal: modal({ standard: none, fast: none, spent_usd: spent }) }));
-    await openMenu(/Runs on This PC, 13 min/);
+    await openMenu(/Runs on This PC, 12–14 min/);
     expect(screen.getByRole('radio', { name: new RegExp(`Modal ?${label}`) })).toBeDisabled();
     expect(screen.getByText(/The limit starts over on/)).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Change limit' })).toBeInTheDocument();
@@ -186,11 +223,11 @@ describe('CompareLaunchButton', () => {
 
   it('points to the settings before an account is connected, but not on other devices', async () => {
     show(estimateOf({ modal: null }));
-    await openMenu(/Runs on This PC, 13 min/);
+    await openMenu(/Runs on This PC, 12–14 min/);
     expect(screen.getByRole('link', { name: 'Connect Modal' })).toBeInTheDocument();
     cleanup();
     show(estimateOf({ modal: null, this_pc: false }));
-    await openMenu(/Runs on This PC, 13 min/);
+    await openMenu(/Runs on This PC, 12–14 min/);
     expect(screen.queryByText(/Modal/)).not.toBeInTheDocument();
   });
 
@@ -203,6 +240,34 @@ describe('CompareLaunchButton', () => {
 });
 
 describe('estimate texts', () => {
+  it('formats ranges', () => {
+    const times: [number, number][] = [
+      [20, 70],
+      [110, 250],
+      [3000, 4200],
+    ];
+    expect(times.map(formatTimeRange)).toEqual(['1 min', '2–4 min', '50 min–1 h 10 min']);
+    const costs: [number, number][] = [
+      [0.121, 0.25],
+      [0.121, 0.123],
+      [0.004, 0.02],
+      [0.001, 0.002],
+    ];
+    expect(costs.map(formatUsdRange)).toEqual([
+      '$0.12–0.25',
+      '$0.12',
+      'up to $0.02',
+      'under $0.01',
+    ]);
+  });
+
+  it('finds the class and spec in an export', () => {
+    expect(classAndSpecLines('# A\ndeath_knight="A"\nlevel=90\nspec=frost\nhead=,id=1\n')).toBe(
+      'death_knight="A"\nspec=frost'
+    );
+    expect(classAndSpecLines('')).toBe('');
+  });
+
   it('formats times and the day the limit starts over', () => {
     expect([10, 780, 3600, 5400].map(formatSimTime)).toEqual([
       '1 min',

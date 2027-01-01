@@ -12,8 +12,9 @@ import SimRunButton, {
 import { API_URL, fetchJson } from '../lib/api';
 import { buildFightStylePayload } from '../lib/fight-style';
 import {
-  formatSimTime,
-  formatUsd,
+  classAndSpecLines,
+  formatTimeRange,
+  formatUsdRange,
   limitResetDate,
   useSimEstimate,
   type ModalForecast,
@@ -61,6 +62,7 @@ export default function CompareLaunchButton(props: CompareLaunchButtonProps) {
     targetCount,
     fightLength,
     threads: savedThreads,
+    simcInput,
   } = useSimContext();
   const [target, setTarget] = useState<SimTarget>('pc');
   const [speed, setSpeed] = useState<ModalSpeed>('standard');
@@ -90,8 +92,10 @@ export default function CompareLaunchButton(props: CompareLaunchButtonProps) {
       ? null
       : {
           setups: props.setups,
+          character: classAndSpecLines(simcInput),
           runs: fights.map((fight) => ({
             ...SIM_PRECISION,
+            fight_style: fight.fightStyle,
             ...buildFightStylePayload(fight.fightStyle, fight.targetCount, fight.fightLength),
             threads,
           })),
@@ -120,7 +124,7 @@ export default function CompareLaunchButton(props: CompareLaunchButtonProps) {
     {
       value: 'pc',
       label: 'This PC',
-      time: estimate ? formatSimTime(estimate.pc_seconds) : undefined,
+      time: estimate ? formatTimeRange(estimate.pc.seconds_range) : undefined,
       cost: 'free',
       settings: processorSettings,
     },
@@ -150,16 +154,16 @@ export default function CompareLaunchButton(props: CompareLaunchButtonProps) {
       value: 'modal',
       label: 'Modal',
       icon: <ModalIcon />,
-      time: formatSimTime(alone.seconds),
-      cost: formatUsd(alone.usd),
+      time: formatTimeRange(alone.seconds_range),
+      cost: formatUsdRange(alone.usd_range),
       unavailable: !alone.fits ? noRoom : modal.simc.usable ? undefined : simcLabel,
       settings: [speedSetting('Speed', modal)],
     });
     options.push({
       value: 'both',
       label: 'Both',
-      time: formatSimTime(both.seconds),
-      cost: formatUsd(both.usd),
+      time: formatTimeRange(both.seconds_range),
+      cost: formatUsdRange(both.usd_range),
       unavailable: both.fits ? simcLabel : noRoom,
       settings: [speedSetting('Modal speed', modal.both), ...processorSettings],
     });
@@ -185,8 +189,10 @@ export default function CompareLaunchButton(props: CompareLaunchButtonProps) {
         {(modal.simc.state === 'failed' || modal.simc.state === 'limit') && (
           <>Modal does not have the SimC version of this PC. {link('See why')}. </>
         )}
-        {modal.standard.seconds > estimate.pc_seconds * 0.8 &&
+        {modal.standard.seconds > estimate.pc.seconds * 0.8 &&
           'Modal is hardly faster for a sim this small. '}
+        {!modal.known &&
+          'These estimates are rough until a sim with this spec and fight style has run on Modal. '}
         {used} on Modal this month.
       </>
     );

@@ -16,12 +16,38 @@ const RESERVE_FACTOR: f64 = 2.0;
 /// A run that costs this many times its estimate is broken, and stops even with money left.
 const RUNAWAY_FACTOR: f64 = 6.0;
 
-/// Core-seconds for one iteration of a 300 second fight against one target, from the 234 item run
-/// on 2027-01-01. Runs in docs/modal-benchmarks/2026-12-31 needed 0.010 to 0.016.
-const CORE_SECONDS_PER_ITERATION: f64 = 0.0154;
-/// Iterations SimC needed for 0.2% error in the same run.
-const ITERATIONS_FOR_A_FIFTH_PERCENT: f64 = 2900.0;
-/// Starting SimC and loading its data, per batch.
+/// What sims need, from the batches that ran on Modal on 2027-01-01 with one spec. `learned`
+/// corrects it for others.
+struct Needs {
+    /// For one iteration of a 300 second fight.
+    core_seconds: f64,
+    /// To reach 0.2% error.
+    iterations: f64,
+    /// Starting SimC and loading its data at Standard speed, per batch.
+    start_seconds: f64,
+}
+
+/// 60 batches with 234 items. Many enemies, and damage that differs a lot between iterations.
+const DUNGEON: Needs = Needs {
+    core_seconds: 0.013,
+    iterations: 2750.0,
+    start_seconds: 4.5,
+};
+/// 24 batches with 36 and 48 items.
+const ONE_BOSS: Needs = Needs {
+    core_seconds: 0.0077,
+    iterations: 925.0,
+    start_seconds: 2.5,
+};
+
+fn needs(options: &Value) -> Needs {
+    match options["fight_style"].as_str() {
+        Some(style) if style.starts_with("Dungeon") => DUNGEON,
+        _ => ONE_BOSS,
+    }
+}
+
+/// Starting SimC and loading its data on this PC.
 pub(crate) const BATCH_START_SECONDS: f64 = 5.0;
 /// Modal also bills a worker while it starts and idles. On 2027-01-01, 56 batches ran SimC for
 /// 1,023 seconds and were billed for 1,330 to 1,600, so 5 to 10 seconds more each.
@@ -52,6 +78,24 @@ impl Speed {
             Speed::Standard => 4,
             Speed::Fast => 8,
         }
+    }
+
+    /// Starting the workers and waiting for answers, in each stage. Workers stop soon after running
+    /// out of work. Modal needs longer to find the larger ones, once 19 seconds for the first.
+    pub(crate) fn wait_seconds(self) -> f64 {
+        match self {
+            Speed::Standard => 8.0,
+            Speed::Fast => 12.0,
+        }
+    }
+
+    /// Starting SimC and loading its data, per batch. Takes longer with more threads.
+    pub(crate) fn start_seconds(self, options: &Value) -> f64 {
+        needs(options).start_seconds
+            * match self {
+                Speed::Standard => 1.0,
+                Speed::Fast => 1.7,
+            }
     }
 
     /// The price of `seconds` on one worker.
@@ -105,12 +149,12 @@ pub(crate) fn core_seconds(setups: usize, precision: Precision, options: &Value)
             .filter(|value| *value > 0.0)
             .unwrap_or(default)
     };
-    let for_error =
-        ITERATIONS_FOR_A_FIFTH_PERCENT * (0.2 / precision.target_error.max(0.001)).powi(2);
+    let needs = needs(options);
+    let for_error = needs.iterations * (0.2 / precision.target_error.max(0.001)).powi(2);
     let iterations = for_error.clamp(100.0, f64::from(precision.iterations.max(100)));
     let fight = number("max_time", 300.0) / 300.0;
     let targets = number("desired_targets", 1.0).sqrt();
-    setups as f64 * iterations * CORE_SECONDS_PER_ITERATION * fight * targets
+    setups as f64 * iterations * needs.core_seconds * fight * targets
 }
 
 /// When Modal stops a batch. This still holds when the app is closed.
@@ -119,8 +163,10 @@ pub(crate) fn batch_timeout_seconds(
     precision: Precision,
     options: &Value,
     speed: Speed,
+    work: f64,
 ) -> u32 {
-    let expected = BATCH_START_SECONDS + worker_seconds(setups, precision, options, speed);
+    let expected =
+        speed.start_seconds(options) + worker_seconds(setups, precision, options, speed) * work;
     (expected * RUNAWAY_FACTOR).clamp(MIN_BATCH_TIMEOUT, MAX_BATCH_TIMEOUT) as u32
 }
 

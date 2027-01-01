@@ -17,7 +17,7 @@ use crate::types::simc::SimcOutput;
 mod patterns {
     use super::*;
     pub static PROGRESS_RE: Lazy<Regex> = Lazy::new(|| Regex::new(r"(\d+)/(\d+)").unwrap());
-    pub static HEADER_RE: Lazy<Regex> = Lazy::new(|| Regex::new(r"^###\s+(Combo \d+)").unwrap());
+    pub static HEADER_RE: Lazy<Regex> = Lazy::new(|| Regex::new(r"^###\s+(.+?)\s*$").unwrap());
 }
 
 /// Read `current/total` from a SimC output line. The version line is not progress, but holds a
@@ -2669,6 +2669,26 @@ profileset."not attached to combo"+=bad=1
         assert!(!filtered.contains("profileset.\"Combo 2\""));
         assert!(filtered.contains("iterations=1000"));
         assert!(filtered.contains("profileset.\"not attached to combo\"+=bad=1"));
+    }
+
+    #[test]
+    fn filter_simc_input_knows_the_names_of_matrix_setups() {
+        let input = r#"
+mage="Tester"
+### Gear from Bags
+head=,id=1
+### Heatmap Tier 1 | 1p
+profileset."Heatmap Tier 1 | 1p"+=head=,id=2
+### Heatmap Tier 2 | 2p
+profileset."Heatmap Tier 2 | 2p"+=head=,id=3
+"#;
+
+        let keep = HashSet::from(["Heatmap Tier 2 | 2p".to_string()]);
+        let filtered = filter_simc_input(input, &keep);
+
+        assert!(filtered.contains("head=,id=1"));
+        assert!(!filtered.contains("Heatmap Tier 1 | 1p"));
+        assert!(filtered.contains("profileset.\"Heatmap Tier 2 | 2p\""));
     }
 
     #[test]

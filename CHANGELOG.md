@@ -6,7 +6,22 @@ The format is based on Keep a Changelog and this project uses semantic versionin
 
 ## [Unreleased]
 
-No unreleased changes yet.
+### Added
+
+- Sims that compare setups can now run in your own Modal account, which rents out fast computers. This works in Top Gear,
+  Drop Finder, Crest Upgrades, Trinket Matrix, Tier Slot Matrix and Consumable Matrix. Every sim still runs on this PC
+  unless you choose otherwise.
+- The launch button now has a menu to run on this PC, on Modal, or on both together, at two Modal speeds.
+- The launch menu shows how long a sim should take and what it should cost. It learns from your finished sims, including
+  the ones already in your history.
+- Settings > Modal connects an account step by step, keeps SimC on Modal at the version of this PC, and has a monthly
+  spending limit of $30 that you can change.
+- A sim that stops at the limit can continue after you raise it, without paying again for finished parts, or run on this
+  PC instead.
+
+### Fixed
+
+- Fixed matrix sims never dropping weak setups between stages, which made them slower and could list a setup twice.
 
 ## [6.4.1] - 2027-01-01
 

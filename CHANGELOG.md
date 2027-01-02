@@ -6,7 +6,25 @@ The format is based on Keep a Changelog and this project uses semantic versionin
 
 ## [Unreleased]
 
-No unreleased changes yet.
+### Added
+
+- The Trinket Matrix has separate Mythic+ and Mythic 0 sources. Mythic 0 includes dungeons outside the Mythic+ rotation,
+  at the item levels they can really reach.
+- The Trinket Matrix form and results now list the trinkets that are left out or that cannot reach the chosen item level.
+
+### Changed
+
+- The Trinket Matrix sims every trinket when you keep one of your own. Every pair works with up to 32 trinkets. With
+  more, each one gets a quick test first and the best 32 are paired.
+- The Trinket Matrix drops weak pairs after the first two stages, as Top Gear does, so it finishes much sooner.
+
+### Fixed
+
+- Fixed the Trinket Matrix skipping every trinket after the first 24 without saying so.
+- Fixed the Trinket Matrix never simming trinkets from Delves and PvP.
+- Fixed the number of combos on the Trinket Matrix form not matching the sim.
+- Fixed pairs showing up twice in Trinket Matrix results.
+- Fixed Crafted, Delves and PvP being unchecked when you edit an earlier Trinket Matrix sim.
 
 ## [6.4.1] - 2027-01-01
 

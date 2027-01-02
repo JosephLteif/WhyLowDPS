@@ -1,6 +1,43 @@
 {
-  "contentRevision": "v6.4.1-b7ace3d3cdf5",
+  "contentRevision": "Unreleased-4e8fb8e09caa",
   "releases": [
+    {
+      "version": "Unreleased",
+      "date": "",
+      "title": "Upcoming changes",
+      "entries": [
+        {
+          "category": "improvement",
+          "title": "The Trinket Matrix no longer skips trinkets",
+          "summary": "The sim used to stop at 24 trinkets without telling you, so a trinket late in the alphabet was never tried.",
+          "items": [
+            "Keep one of your trinkets, and every other trinket is simmed next to it.",
+            "With Every pair, up to 32 trinkets are all paired. With more, each one gets a quick test first and the best 32 are paired.",
+            "Trinkets that are left out are listed on the form and with the results."
+          ]
+        },
+        {
+          "category": "improvement",
+          "title": "Mythic+ and Mythic 0 are separate",
+          "summary": "Pick the trinkets from the Mythic+ rotation, from Mythic 0 dungeons, or both. Trinkets that only drop in Mythic 0 are simmed at the item level they can really reach."
+        },
+        {
+          "category": "improvement",
+          "title": "Faster Trinket Matrix sims",
+          "summary": "Weak pairs are now dropped early, so only the best ones get the longest and most precise stage."
+        },
+        {
+          "category": "fix",
+          "title": "Delves and PvP in the Trinket Matrix",
+          "summary": "Trinkets from Delves and PvP are now really simmed. They were counted on the form, but the sim never ran them."
+        },
+        {
+          "category": "fix",
+          "title": "Trinket Matrix counts and results",
+          "summary": "The number of combos on the form now matches the sim, and pairs no longer show up twice in the results. Editing an earlier sim keeps Crafted, Delves and PvP checked."
+        }
+      ]
+    },
     {
       "version": "v6.4.1",
       "date": "2027-01-01",

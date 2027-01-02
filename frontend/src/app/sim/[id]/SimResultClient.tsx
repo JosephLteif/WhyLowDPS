@@ -25,6 +25,7 @@ import SimStatus from '../../components/SimStatus';
 import StatPlotChart from '../../components/StatPlotChart';
 import StatWeightsTable from '../../components/StatWeightsTable';
 import TopGearResults from '../../components/TopGearResults';
+import TrinketMatrixNotes from '../../components/TrinketMatrixNotes';
 import TrinketTierHeatmap from '../../components/TrinketTierHeatmap';
 import ExternalBuffMatrixChart from '../../components/ExternalBuffMatrixChart';
 import ConsumableMatrixChart from '../../components/ConsumableMatrixChart';
@@ -1458,6 +1459,7 @@ export default function SimResultClient({ initialJob, shared = false }: SimResul
       {scenarioToolbar}
       <SkippedItemsWarning items={r.skipped_items} />
       <ResultNotes result={r} />
+      <TrinketMatrixNotes result={r} />
       <ExpansionTraitWarning warning={r.expansion_trait_warning} />
 
       {isTopGear && isTrinketTierHeatmap ? (

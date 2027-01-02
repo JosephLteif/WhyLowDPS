@@ -4,11 +4,13 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import ErrorAlert from '../../components/ErrorAlert';
 import ChoiceChips from '../../components/shared/ChoiceChips';
 import SimulationLaunchButton from '../../components/SimulationLaunchButton';
+import TrinketMatrixCount from '../../components/TrinketMatrixCount';
 import SimReturnNotice from '../../components/shared/SimReturnNotice';
 import { useSimContext } from '../../components/SimContext';
 import { API_URL } from '../../lib/api';
 import { getIconUrl, getWowheadData, useItemInfo } from '../../lib/useItemInfo';
 import { useSimSubmit } from '../../lib/useSimSubmit';
+import { useTrinketMatrixPreview } from '../../lib/useTrinketMatrixPreview';
 import { useGameContext } from '../../lib/useGameContext';
 import { useWowheadTooltips } from '../../lib/useWowheadTooltips';
 import { consumeSimAgainState, consumeSimReturnNotice, type SimReturnNotice as SimReturnNoticeType } from '../../lib/sim-return';
@@ -71,7 +73,12 @@ const UPGRADE_TRINKETS_SIM_AGAIN_KEY = 'upgrade-trinkets';
 interface UpgradeTrinketsSimAgainState {
   targetIlevel?: number;
   includeRaid?: boolean;
+  /** Mythic+. Older sims had one box for all dungeons. */
   includeDungeon?: boolean;
+  includeMythicZero?: boolean;
+  includeDelves?: boolean;
+  includePvp?: boolean;
+  includeCrafted?: boolean;
   simMode?: TrinketSimMode;
   usableBy?: UsableBy;
   includeLegacyTrinkets?: boolean;
@@ -242,15 +249,6 @@ function normalizeDropTag(raw: string) {
   return normalizeTrackName(raw);
 }
 
-function pickIlevel(candidates: number[], target: number): number {
-  const sorted = [...new Set(candidates)].sort((a, b) => a - b);
-  if (sorted.length === 0) return 0;
-  if (sorted.includes(target)) return target;
-  const lower = sorted.filter((n) => n <= target);
-  if (lower.length > 0) return lower[lower.length - 1];
-  return sorted[0];
-}
-
 function collectItemIlevels(item: DropItem): Array<{ ilevel: number; tag: string }> {
   const out: Array<{ ilevel: number; tag: string }> = [];
   if (item.ilevel && item.ilevel > 0) out.push({ ilevel: item.ilevel, tag: 'Base Drop' });
@@ -312,6 +310,7 @@ export default function UpgradeTrinketsPage() {
   const [selectedTier, setSelectedTier] = useState<string>('all');
   const [includeRaid, setIncludeRaid] = useState(true);
   const [includeDungeon, setIncludeDungeon] = useState(true);
+  const [includeMythicZero, setIncludeMythicZero] = useState(false);
   const [includeDelves, setIncludeDelves] = useState(false);
   const [includePvp, setIncludePvp] = useState(false);
   const [includeCrafted, setIncludeCrafted] = useState(false);
@@ -322,7 +321,6 @@ export default function UpgradeTrinketsPage() {
   const [sourceTypes, setSourceTypes] = useState<SourceKey[]>(DEFAULT_SOURCE_TYPES);
   const [dropsBySource, setDropsBySource] = useState<Record<SourceKey, DropItem[]>>({});
   const [upgradeTracks, setUpgradeTracks] = useState<Record<string, TrackRow[]>>({});
-  const [poolLoading, setPoolLoading] = useState(false);
   const [returnNotice, setReturnNotice] = useState<SimReturnNoticeType | null>(null);
 
   useEffect(() => {
@@ -337,6 +335,10 @@ export default function UpgradeTrinketsPage() {
     }
     if (typeof restored.includeRaid === 'boolean') setIncludeRaid(restored.includeRaid);
     if (typeof restored.includeDungeon === 'boolean') setIncludeDungeon(restored.includeDungeon);
+    setIncludeMythicZero(restored.includeMythicZero === true);
+    setIncludeDelves(restored.includeDelves === true);
+    setIncludePvp(restored.includePvp === true);
+    setIncludeCrafted(restored.includeCrafted === true);
     if (
       restored.simMode === 'matrix' ||
       restored.simMode === 'lock_trinket1' ||
@@ -373,6 +375,7 @@ export default function UpgradeTrinketsPage() {
     const map: Record<string, SourceKey[]> = {
       raid: [],
       dungeon: [],
+      mythicZero: [],
       delves: [],
       pvp: [],
       crafted: [],
@@ -380,7 +383,8 @@ export default function UpgradeTrinketsPage() {
     for (const src of sourceTypes) {
       const s = src.toLowerCase();
       if (s === 'raid') map.raid.push(src);
-      else if (s === 'dungeon' || s === 'expansion-dungeon' || s.includes('mplus')) map.dungeon.push(src);
+      else if (s === 'expansion-dungeon') map.mythicZero.push(src);
+      else if (s === 'dungeon' || s.includes('mplus')) map.dungeon.push(src);
       else if (s.includes('delve') || s.includes('prey')) map.delves.push(src);
       else if (s.includes('pvp')) map.pvp.push(src);
       else if (s.includes('profession')) map.crafted.push(src);
@@ -392,11 +396,20 @@ export default function UpgradeTrinketsPage() {
     const out: SourceKey[] = [];
     if (includeRaid) out.push(...sourceTypesByToggle.raid);
     if (includeDungeon) out.push(...sourceTypesByToggle.dungeon);
+    if (includeMythicZero) out.push(...sourceTypesByToggle.mythicZero);
     if (includeDelves) out.push(...sourceTypesByToggle.delves);
     if (includePvp) out.push(...sourceTypesByToggle.pvp);
     if (includeCrafted) out.push(...sourceTypesByToggle.crafted);
     return out;
-  }, [sourceTypesByToggle, includeRaid, includeDungeon, includeDelves, includePvp, includeCrafted]);
+  }, [
+    sourceTypesByToggle,
+    includeRaid,
+    includeDungeon,
+    includeMythicZero,
+    includeDelves,
+    includePvp,
+    includeCrafted,
+  ]);
 
   useEffect(() => {
     let cancelled = false;
@@ -428,44 +441,39 @@ export default function UpgradeTrinketsPage() {
   useEffect(() => {
     let cancelled = false;
     const fetchPoolData = async () => {
-      setPoolLoading(true);
-      try {
-        const query = new URLSearchParams();
-        // For "all trinkets regardless of spec drop", keep class scoping (so we still
-        // get class-relevant pools), but drop spec scoping.
-        if (className) query.set('class_name', className);
-        if (!ignoreSpecRestrictions && specName) query.set('spec', specName);
-        const shouldFetchDrops = Boolean(className && (ignoreSpecRestrictions || specName));
-        const sourcePromises = shouldFetchDrops
-          ? sourceTypes.map((source) =>
-              fetch(`${API_URL}/api/instances/type/${source}/drops?${query.toString()}`, {
-                credentials: 'include',
-              }).catch(() => null)
-            )
-          : sourceTypes.map(() => Promise.resolve(null));
-        const [tracksRes, ...sourceResponses] = await Promise.all([
-          fetch(`${API_URL}/api/upgrade-tracks`, { credentials: 'include' }),
-          ...sourcePromises,
-        ]);
+      const query = new URLSearchParams();
+      // For "all trinkets regardless of spec drop", keep class scoping (so we still
+      // get class-relevant pools), but drop spec scoping.
+      if (className) query.set('class_name', className);
+      if (!ignoreSpecRestrictions && specName) query.set('spec', specName);
+      const shouldFetchDrops = Boolean(className && (ignoreSpecRestrictions || specName));
+      const sourcePromises = shouldFetchDrops
+        ? sourceTypes.map((source) =>
+            fetch(`${API_URL}/api/instances/type/${source}/drops?${query.toString()}`, {
+              credentials: 'include',
+            }).catch(() => null)
+          )
+        : sourceTypes.map(() => Promise.resolve(null));
+      const [tracksRes, ...sourceResponses] = await Promise.all([
+        fetch(`${API_URL}/api/upgrade-tracks`, { credentials: 'include' }),
+        ...sourcePromises,
+      ]);
 
-        const tracksJson = tracksRes.ok ? await tracksRes.json() : [];
-        const nextTracks = normalizeUpgradeTracks(tracksJson);
-        const nextDrops: Record<SourceKey, DropItem[]> = {};
-        for (const source of sourceTypes) nextDrops[source] = [];
+      const tracksJson = tracksRes.ok ? await tracksRes.json() : [];
+      const nextTracks = normalizeUpgradeTracks(tracksJson);
+      const nextDrops: Record<SourceKey, DropItem[]> = {};
+      for (const source of sourceTypes) nextDrops[source] = [];
 
-        for (let i = 0; i < sourceTypes.length; i += 1) {
-          const source = sourceTypes[i];
-          const res = sourceResponses[i];
-          if (!res || !res.ok) continue;
-          const data = await res.json().catch(() => ({}));
-          nextDrops[source] = Array.isArray(data?.Trinket) ? (data.Trinket as DropItem[]) : [];
-        }
-        if (!cancelled) {
-          setUpgradeTracks(nextTracks);
-          setDropsBySource(nextDrops);
-        }
-      } finally {
-        if (!cancelled) setPoolLoading(false);
+      for (let i = 0; i < sourceTypes.length; i += 1) {
+        const source = sourceTypes[i];
+        const res = sourceResponses[i];
+        if (!res || !res.ok) continue;
+        const data = await res.json().catch(() => ({}));
+        nextDrops[source] = Array.isArray(data?.Trinket) ? (data.Trinket as DropItem[]) : [];
+      }
+      if (!cancelled) {
+        setUpgradeTracks(nextTracks);
+        setDropsBySource(nextDrops);
       }
     };
     fetchPoolData();
@@ -474,20 +482,21 @@ export default function UpgradeTrinketsPage() {
     };
   }, [className, specName, sourceTypes, ignoreSpecRestrictions]);
 
-  /** Normalize concrete instance types to abstract tokens the backend heatmap handler understands. */
-  const sourceScope = useMemo(() => {
-    const tokens = new Set<string>();
-    for (const src of selectedSources) {
-      const s = src.toLowerCase();
-      if (s === 'raid') tokens.add('raid');
-      else if (s === 'dungeon' || s === 'expansion-dungeon' || s.includes('mplus')) tokens.add('dungeon');
-      else if (s.includes('delve') || s.includes('prey')) tokens.add('delve');
-      else if (s.includes('pvp')) tokens.add('pvp');
-      else if (s.includes('profession')) tokens.add('profession');
-      else tokens.add(s);
-    }
-    return tokens.size > 0 ? [...tokens].join(',') : 'all';
-  }, [selectedSources]);
+  /** The source names the backend's heatmap handler understands. */
+  const sourceScope = useMemo(
+    () =>
+      [
+        includeRaid && 'raid',
+        includeDungeon && 'dungeon',
+        includeMythicZero && 'mythic0',
+        includeDelves && 'delve',
+        includePvp && 'pvp',
+        includeCrafted && 'profession',
+      ]
+        .filter(Boolean)
+        .join(','),
+    [includeRaid, includeDungeon, includeMythicZero, includeDelves, includePvp, includeCrafted]
+  );
   const selectedRoles = useMemo(
     () => selectedRoleSet(usableBy, activeSpecId),
     [usableBy, activeSpecId],
@@ -662,28 +671,6 @@ export default function UpgradeTrinketsPage() {
     }
   }, [targetIlevelOptions, targetIlevel]);
 
-  const expectedStats = useMemo(() => {
-    const variants = filteredPool
-      .map((item) => {
-        const levels = collectItemIlevels(item).map((x) => x.ilevel);
-        const chosen = pickIlevel(levels, targetIlevel);
-        return { itemId: item.item_id, chosen };
-      })
-      .filter((v) => v.itemId > 0 && v.chosen > 0);
-
-    const trinketCount = variants.length;
-    if (trinketCount <= 0) return { trinketCount: 0, combos: 0 };
-    if (simMode === 'lock_trinket1') {
-      const combos = variants.filter((v) => v.itemId !== equippedTrinket1.itemId).length;
-      return { trinketCount, combos };
-    }
-    if (simMode === 'lock_trinket2') {
-      const combos = variants.filter((v) => v.itemId !== equippedTrinket2.itemId).length;
-      return { trinketCount, combos };
-    }
-    return { trinketCount, combos: (trinketCount * (trinketCount - 1)) / 2 };
-  }, [filteredPool, targetIlevel, simMode, equippedTrinket1.itemId, equippedTrinket2.itemId]);
-
   const buildPayload = useCallback(
     () => ({
       simc_input: simcInput,
@@ -691,7 +678,7 @@ export default function UpgradeTrinketsPage() {
       include_trinket_matrix: true,
       include_tier_matrix: false,
       heatmap_target_ilevel: Math.max(1, Math.floor(targetIlevel || 289)),
-      heatmap_trinket_sources: sourceScope || 'all',
+      heatmap_trinket_sources: sourceScope,
       heatmap_lock_trinket_slot:
         simMode === 'lock_trinket1' ? 'trinket1' : simMode === 'lock_trinket2' ? 'trinket2' : '',
       // 'auto' would limit the sim to your spec's role.
@@ -714,7 +701,7 @@ export default function UpgradeTrinketsPage() {
   const validate = useCallback(() => {
     if (simcInput.trim().length < 10)
       return 'This SimC export is too short. In game, type /simc and paste all of the text.';
-    if (selectedSources.length === 0) return 'Pick at least one trinket source.';
+    if (!sourceScope) return 'Pick at least one trinket source.';
     if (simMode === 'lock_trinket1' && equippedTrinket1.itemId <= 0) {
       return 'Could not detect your equipped Trinket 1 from the SimC export.';
     }
@@ -724,11 +711,16 @@ export default function UpgradeTrinketsPage() {
     return null;
   }, [
     simcInput,
-    selectedSources.length,
+    sourceScope,
     simMode,
     equippedTrinket1.itemId,
     equippedTrinket2.itemId,
   ]);
+
+  const isCountable = simcInput.trim().length >= 10 && sourceScope !== '';
+  const { preview, loading: previewLoading } = useTrinketMatrixPreview(
+    isCountable ? buildPayload() : null
+  );
 
   const { submit, submitting, error, buttonLabel } = useSimSubmit({
     endpoint: '/api/sim',
@@ -740,6 +732,10 @@ export default function UpgradeTrinketsPage() {
         targetIlevel,
         includeRaid,
         includeDungeon,
+        includeMythicZero,
+        includeDelves,
+        includePvp,
+        includeCrafted,
         simMode,
         usableBy,
         includeLegacyTrinkets,
@@ -861,7 +857,18 @@ export default function UpgradeTrinketsPage() {
           type="checkbox"
           choices={[
             { key: 'raid', label: 'Raid', checked: includeRaid, onChange: setIncludeRaid },
-            { key: 'dungeon', label: 'Dungeon', checked: includeDungeon, onChange: setIncludeDungeon },
+            {
+              key: 'dungeon',
+              label: 'Mythic+',
+              checked: includeDungeon,
+              onChange: setIncludeDungeon,
+            },
+            {
+              key: 'mythicZero',
+              label: 'Mythic 0',
+              checked: includeMythicZero,
+              onChange: setIncludeMythicZero,
+            },
             { key: 'crafted', label: 'Crafted', checked: includeCrafted, onChange: setIncludeCrafted },
             { key: 'delves', label: 'Delves', checked: includeDelves, onChange: setIncludeDelves },
             { key: 'pvp', label: 'PvP', checked: includePvp, onChange: setIncludePvp },
@@ -891,12 +898,11 @@ export default function UpgradeTrinketsPage() {
         />
       </div>
 
-      <p className="!mb-2 text-sm text-zinc-300" role="status">
-        <span className="font-semibold text-white tabular-nums">
-          {(poolLoading ? 0 : expectedStats.combos).toLocaleString()} combos
-        </span>{' '}
-        from {(poolLoading ? 0 : expectedStats.trinketCount).toLocaleString()} trinkets
-      </p>
+      <TrinketMatrixCount
+        preview={preview}
+        loading={previewLoading}
+        targetIlevel={targetIlevel}
+      />
 
       <SimulationLaunchButton
         onSubmit={handleSubmit}

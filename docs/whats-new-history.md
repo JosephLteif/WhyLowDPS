@@ -6,7 +6,33 @@ Add new work under the `Unreleased` section. Stable bump and `promote-dev` relea
 
 ## Unreleased
 
-No unreleased changes yet.
+### Improvements
+
+#### The Trinket Matrix no longer skips trinkets
+
+The sim used to stop at 24 trinkets without telling you, so a trinket late in the alphabet was never tried.
+
+- Keep one of your trinkets, and every other trinket is simmed next to it.
+- With Every pair, up to 32 trinkets are all paired. With more, each one gets a quick test first and the best 32 are paired.
+- Trinkets that are left out are listed on the form and with the results.
+
+#### Mythic+ and Mythic 0 are separate
+
+Pick the trinkets from the Mythic+ rotation, from Mythic 0 dungeons, or both. Trinkets that only drop in Mythic 0 are simmed at the item level they can really reach.
+
+#### Faster Trinket Matrix sims
+
+Weak pairs are now dropped early, so only the best ones get the longest and most precise stage.
+
+### Bug fixes
+
+#### Delves and PvP in the Trinket Matrix
+
+Trinkets from Delves and PvP are now really simmed. They were counted on the form, but the sim never ran them.
+
+#### Trinket Matrix counts and results
+
+The number of combos on the form now matches the sim, and pairs no longer show up twice in the results. Editing an earlier sim keeps Crafted, Delves and PvP checked.
 
 ## v6.4.1 — 2027-01-01 — Release notes for v6.4.1
 

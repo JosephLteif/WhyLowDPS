@@ -10,6 +10,7 @@ use crate::models::{Job, JobStatus};
 use crate::result_parser;
 use crate::simc_runner;
 use crate::storage::{self, JobStorage};
+use crate::trinket_scout::ScoutPlan;
 use crate::types::ResolveGearResponse;
 
 fn is_staged_sim_type(sim_type: &str) -> bool {
@@ -481,7 +482,7 @@ fn inject_drop_pool(parsed: &mut Value, combo_meta: Option<&Value>) {
     }
 }
 
-fn gear_item_id(item: &str) -> Option<u64> {
+pub(super) fn gear_item_id(item: &str) -> Option<u64> {
     item.split(',')
         .find_map(|part| part.trim().strip_prefix("id="))
         .and_then(|id| id.parse().ok())
@@ -622,12 +623,17 @@ pub(super) fn spawn_staged_sim(
         let ignored_options = Arc::new(Mutex::new(BTreeSet::new()));
         let ignored_options_seen = ignored_options.clone();
         let prepared = expansion_traits::guard::prepare(&simc_input, &expansion_traits::current());
+        let scout = store
+            .get(&job_id)
+            .and_then(|job| serde_json::from_str(job.combo_metadata_json.as_deref()?).ok())
+            .and_then(|metadata: Value| ScoutPlan::from_metadata(&metadata));
         match simc_runner::run_simc_staged(
             &simc,
             &job_id,
             &prepared.input,
             &options,
             prepared.remaining_combos(combo_count),
+            scout.as_ref(),
             move |pct, stage, detail| {
                 store_progress.update_progress(&jid_progress, pct, stage, detail);
             },
@@ -655,12 +661,27 @@ pub(super) fn spawn_staged_sim(
                     .and_then(|j| j.combo_metadata_json.as_ref())
                     .and_then(|s| serde_json::from_str(s).ok());
 
-                let meta: Option<HashMap<String, Vec<Value>>> = combo_meta_val
+                let scouted = scout.as_ref().zip(output.scouted.as_ref());
+                let mut meta: Option<HashMap<String, Vec<Value>>> = combo_meta_val
                     .as_ref()
                     .and_then(|v| v.get("_combo_metadata").cloned())
                     .and_then(|v| serde_json::from_value(v).ok());
 
+                if let Some((plan, kept)) = scouted {
+                    meta.get_or_insert_default()
+                        .extend(plan.pair_metadata(kept));
+                }
+
                 let mut parsed = result_parser::parse_top_gear_result(&output.json, meta.as_ref());
+                if let Some((plan, kept)) = scouted {
+                    parsed["trinkets_not_paired"] = json!(plan.left_out(kept));
+                }
+                if let Some(above_target) = combo_meta_val
+                    .as_ref()
+                    .and_then(|meta| meta.get("trinkets_above_target"))
+                {
+                    parsed["trinkets_above_target"] = above_target.clone();
+                }
 
                 // Inject currencies if present in job metadata
                 if let Some(currencies) = combo_meta_val.as_ref().and_then(|v| v.get("currencies"))

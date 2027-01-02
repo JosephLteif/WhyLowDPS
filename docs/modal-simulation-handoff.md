@@ -29,15 +29,22 @@ Local presets count logical processors. On the benchmark PC with 8 physical core
 
 ### Keeping SimC the same on both sides
 
-SimC is not part of the deployed worker. The app reads the commit of this PC's SimC and asks the worker for the same one. The worker builds it once and keeps the three newest in a Modal volume, `whylowdps-simc`. So a SimC update needs no deploy and no Python on the PC.
+SimC is not part of the deployed worker. The app reads the commit of this PC's SimC and asks the worker for the same one. The worker gets it once and keeps the three newest in a Modal volume, `whylowdps-simc`. So a SimC update needs no deploy and no Python on the PC.
+
+1. **Download:** the app also names the [whylowdps-simc-runtime](https://github.com/JosephLteif/whylowdps-simc-runtime) release that its SimC came from. When the `simc_commit` in that release's manifest is the commit of this PC, the worker downloads the Linux file, checks its SHA-256 and the commit it reports, and keeps it.
+2. **Build:** otherwise the worker builds that commit from source. This happens for releases without `simc_commit`, for a SimC from elsewhere, and after a failed download.
+
+Releases before `simc_commit` are not used because their Linux file was built from the newest source, hours after the Windows one. In 45 releases up to 2027-01-02, about 3 had the same commit in both.
 
 - **When:** while an account is connected, opening a page with the run menu or the Modal settings starts a missing update in the background.
-- **Cost:** two builds on 16 cores took 145 s and about 90 s, $0.04 and $0.02. The app started the second one by itself. It counts toward the monthly limit, and sets aside its worst case of $0.22 first. Without room for that, it does not start.
-- **Meanwhile:** Modal alone keeps running its newest version. "Both" waits until the versions match. Before the first build, neither is offered.
-- **After a failure:** the worker tries a version once a day at most, and the app shows the reason in Settings.
+- **Cost:** a download uses one core for a few seconds, about $0.0002, so the app does not count it and also does it at the limit. Two builds on 16 cores took 145 s and about 90 s, $0.04 and $0.02. A build counts toward the monthly limit, and sets aside its worst case of $0.22 first. Without room for that, it does not start.
+- **Meanwhile:** Modal alone keeps running its newest version. "Both" waits until the versions match. Before the first version is there, neither is offered.
+- **After a failure:** the worker tries each way once a day at most, and the app shows the reason in Settings.
 - **Reading the commit:** SimC only prints it when it gets a character, so the app gives it one without gear.
 
 The worker itself still has to be deployed again when its own code changes. The app says so when the protocol number differs.
+
+Checked on 2027-01-02 on Ubuntu with the worker's own download code and the Linux file of `weekly-202612210927`, with the commit added to its manifest: one character at 4,000 iterations got 145,777 ± 142 DPS, and 145,645 ± 138 from the Windows file. Not yet run on Modal itself.
 
 ## Limiting spend
 

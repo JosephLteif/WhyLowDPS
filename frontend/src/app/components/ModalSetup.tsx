@@ -189,9 +189,9 @@ export function ModalConnectSteps({
           </p>
           <SetupSteps setup={settingUp || failed ? setup : null} />
           <p className="max-w-2xl text-xs text-zinc-300">
-            Connecting is free. Afterwards Modal builds SimC once, for about $0.05. WhyLowDps stops
-            using Modal at {formatUsd(status.monthly_cap_usd)} a month, and you can change that
-            limit {inWindow ? 'in Settings > Faster Sims' : 'here'}.
+            Connecting is free. Afterwards Modal gets SimC, which is usually free and otherwise
+            about $0.05. WhyLowDps stops using Modal at {formatUsd(status.monthly_cap_usd)} a month,
+            and you can change that limit {inWindow ? 'in Settings > Faster Sims' : 'here'}.
           </p>
         </>
       )}

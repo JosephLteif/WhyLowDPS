@@ -107,7 +107,7 @@ export default function ModalWindow({
         <p role="status" className="text-sm text-zinc-300">
           {simc?.usable === false
             ? simc.state === 'updating'
-              ? 'Modal is building SimC now, which takes a few minutes. After that you can choose Modal or Both in the menu next to the run button.'
+              ? 'Modal is getting SimC now, which can take a few minutes. After that you can choose Modal or Both in the menu next to the run button.'
               : 'Modal could not get SimC yet. Settings > Faster Sims shows why.'
             : 'Choose Modal or Both in the menu next to the run button to run this sim there.'}{' '}
           Sims run on this PC until you choose otherwise.

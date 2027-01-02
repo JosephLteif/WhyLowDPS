@@ -217,7 +217,7 @@ export default function CompareLaunchButton(props: CompareLaunchButtonProps) {
       ) : (
         <>
           {modal.simc.state === 'updating' &&
-            'Modal is getting the SimC version of this PC, which takes a few minutes. '}
+            'Modal is getting the SimC version of this PC, which can take a few minutes. '}
           {(modal.simc.state === 'failed' || modal.simc.state === 'limit') && (
             <>Modal does not have the SimC version of this PC. {link('See why', 'simc')}. </>
           )}

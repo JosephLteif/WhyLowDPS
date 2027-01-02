@@ -105,7 +105,7 @@ export function SimcVersion({ simc }: { simc: ModalSimc }) {
   const version = simc.pc ? ` (${simc.pc})` : '';
   const text = {
     ready: `Modal has the same SimC version as this PC${version}.`,
-    updating: `Modal is getting the SimC version of this PC${version}. This takes a few minutes.`,
+    updating: `Modal is getting the SimC version of this PC${version}. This can take a few minutes.`,
     limit: `Modal needs the SimC version of this PC${version}, but the monthly limit leaves no room for it.`,
     failed: `Modal could not get the SimC version of this PC${version}. ${simc.error ?? ''}`.trim(),
   }[simc.state];
@@ -121,8 +121,9 @@ export function SimcVersion({ simc }: { simc: ModalSimc }) {
         </p>
       )}
       <p className="text-zinc-400">
-        WhyLowDps updates SimC on Modal when the version on this PC changes. Each update costs about
-        $0.05 and counts toward your limit.
+        WhyLowDps updates SimC on Modal when the version on this PC changes. This is usually free.
+        For a version without a ready-made file, Modal builds SimC for about $0.05, which counts
+        toward your limit.
       </p>
     </div>
   );

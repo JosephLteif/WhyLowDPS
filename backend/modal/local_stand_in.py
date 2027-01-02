@@ -20,6 +20,7 @@ parser = argparse.ArgumentParser()
 parser.add_argument("simc")
 parser.add_argument("--port", type=int, default=8790)
 parser.add_argument("--build-seconds", type=float, default=0)
+parser.add_argument("--downloads", action="store_true", help="has SimC in every release")
 arguments = parser.parse_args()
 
 pool = ThreadPoolExecutor(max_workers=1)
@@ -68,15 +69,17 @@ def installed():
     return [revision for revision in reversed(builds) if is_built(revision)]
 
 
-def prepare(revision):
+def prepare(revision, release=None):
+    if release and not arguments.downloads:
+        return {"status": "no_download"}
     # A whole commit name, like the real worker gives.
     revision = revision.ljust(40, "0")
     if revision not in builds:
         builds[revision] = time.monotonic()
-        print("building", revision, flush=True)
+        print("downloading" if release else "building", revision, flush=True)
     if not is_built(revision):
-        return {"status": "building"}
-    return {"status": "ready", "revision": revision, "seconds": arguments.build_seconds}
+        return {"status": "working"}
+    return {"status": "ready", "revision": revision, "seconds": 0 if release else arguments.build_seconds}
 
 
 uvicorn.run(

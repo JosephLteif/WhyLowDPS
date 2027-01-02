@@ -1,32 +1,42 @@
 """WhyLowDps simulation worker for a user's own Modal account.
 
 Deploy with `modal deploy whylowdps_modal.py`. SimC is not part of the deployment. The app asks for
-the version its PC has, and the worker builds that once and keeps it in a volume.
+the version its PC has. The worker downloads it from the WhyLowDps release the PC uses, or builds it
+when that release has no matching file, and keeps it in a volume.
 
 The app sends batches over HTTPS:
   POST   /batches       start a batch, returns {"call_id": ...}
   GET    /batches/{id}  {"status": "pending" | "done" | "failed" | "lost", ...}
   DELETE /batches/{id}  stop a batch
   GET    /version       protocol and the SimC revisions that are ready, newest first
-  POST   /simc/{rev}    build a SimC revision if it is missing, returns
-                        {"status": "ready" | "building" | "failed", ...}
+  POST   /simc/{rev}    get a SimC revision if it is missing. ?release= downloads it from that
+                        release, and without it the worker builds it. Returns
+                        {"status": "ready" | "working" | "no_download" | "failed", ...}
 
 Every route needs a Modal proxy token, which Modal checks before a request gets here.
 """
 
+import hashlib
 import json
 import re
 import shutil
 import subprocess
 import tempfile
 import time
+import zipfile
 from datetime import datetime, timezone
 from pathlib import Path
+from typing import Optional
+from urllib.request import urlopen
 
 import modal
 
-PROTOCOL = 2
+PROTOCOL = 3
 SIMC_SOURCE = "https://github.com/simulationcraft/simc.git"
+# Where the app gets SimC too. Must match `DEFAULT_MANIFEST_BASE_URL` in
+# backend/core/src/simc_runtime.rs.
+SIMC_RELEASES = "https://github.com/JosephLteif/whylowdps-simc-runtime/releases/download"
+RELEASE = re.compile(r"(weekly|nightly)-[0-9]{12}")
 SIMC_FOLDER = Path("/simc")
 FULL_REVISION = re.compile(r"[0-9a-f]{40}")
 SHORT_REVISION = re.compile(r"[0-9a-f]{7,40}")
@@ -116,6 +126,40 @@ def run_batch(batch, simc):
     return result(report=report if batch.get("full_report") else slim(report), notes=notes)
 
 
+def has_revision(simc, full):
+    """Whether this SimC was built from the commit. It names only the start of it."""
+    # SimC names its commit only when it gets a character, and then stops because this one has no
+    # gear.
+    character = ["warrior=build", "level=80", "spec=arms", "iterations=1", "threads=1"]
+    command = [simc] if isinstance(simc, str) else list(simc)
+    process = subprocess.run(
+        [*command, *character], capture_output=True, text=True, errors="replace", timeout=60
+    )
+    built = re.search(r"git build \S+ ([0-9a-f]{7,40})", process.stdout)
+    return bool(built) and full.startswith(built[1])
+
+
+def fetch_simc(revision, release, folder, releases=SIMC_RELEASES):
+    """The Linux SimC of a WhyLowDps release and its whole commit, or None for another commit."""
+    with urlopen(f"{releases}/{release}/manifest.json", timeout=30) as answer:
+        manifest = json.load(answer)
+    # Older releases do not name it, and their Linux SimC can differ from the one for Windows.
+    full = str(manifest.get("simc_commit"))
+    if not FULL_REVISION.fullmatch(full) or not full.startswith(revision):
+        return None
+    assets = {asset["platform"]: asset for asset in manifest["assets"]}
+    archive = Path(folder) / "simc.zip"
+    with urlopen(f"{releases}/{release}/simc-linux-x64.zip", timeout=30) as answer:
+        with archive.open("wb") as file:
+            shutil.copyfileobj(answer, file)
+    if hashlib.sha256(archive.read_bytes()).hexdigest() != assets["linux-x64"]["sha256"]:
+        raise RuntimeError("The downloaded SimC is not the published file")
+    with zipfile.ZipFile(archive) as files:
+        binary = Path(files.extract("simc", folder))
+    binary.chmod(0o755)
+    return binary, full
+
+
 app = modal.App("whylowdps-sim")
 calls = modal.Dict.from_name("whylowdps-sim-calls", create_if_missing=True)
 versions = modal.Volume.from_name("whylowdps-simc", create_if_missing=True)
@@ -169,6 +213,43 @@ def fast(batch):
     return run_batch(batch, simc_for(batch["revision"]))
 
 
+def keep(binary, full):
+    """Put a SimC in the volume and remove the oldest ones."""
+    # Modal may save the volume at any moment, so the real name comes last.
+    unfinished = SIMC_FOLDER / f"{full}.part"
+    shutil.copyfile(binary, unfinished)
+    unfinished.rename(SIMC_FOLDER / full)
+    others = [file for file in SIMC_FOLDER.iterdir() if file.name != full]
+    others.sort(key=lambda file: file.stat().st_mtime, reverse=True)
+    for old in others[KEEP_REVISIONS - 1 :]:
+        old.unlink()
+    versions.commit()
+
+
+# One core for a few seconds costs about $0.0002, so the app does not count it.
+@app.function(
+    image=simc_image,
+    volumes={str(SIMC_FOLDER): versions},
+    cpu=(1, 1),
+    memory=512,
+    max_containers=1,
+    timeout=180,
+    scaledown_window=2,
+    retries=0,
+)
+def download(revision, release):
+    """Get one SimC revision from a WhyLowDps release and put it in the volume."""
+    with tempfile.TemporaryDirectory() as folder:
+        found = fetch_simc(revision, release, folder)
+        if found is None:
+            return {"revision": None}
+        binary, full = found
+        if not has_revision(str(binary), full):
+            raise RuntimeError("The downloaded SimC is from another commit than its release says")
+        keep(binary, full)
+    return {"revision": full, "seconds": 0}
+
+
 @app.function(
     image=build_image,
     volumes={str(SIMC_FOLDER): versions},
@@ -207,15 +288,7 @@ def build(revision):
     run("strip", binary)
     run(binary, "display_build=2")
 
-    # Modal may save the volume at any moment, so the real name comes last.
-    unfinished = SIMC_FOLDER / f"{full}.part"
-    shutil.copyfile(binary, unfinished)
-    unfinished.rename(SIMC_FOLDER / full)
-    others = [file for file in SIMC_FOLDER.iterdir() if file.name != full]
-    others.sort(key=lambda file: file.stat().st_mtime, reverse=True)
-    for old in others[KEEP_REVISIONS - 1 :]:
-        old.unlink()
-    versions.commit()
+    keep(binary, full)
     return {"revision": full, "seconds": time.monotonic() - started}
 
 
@@ -265,25 +338,39 @@ def installed(volume=versions):
     return [file.path.strip("/") for file in files]
 
 
-def prepare(revision, build=build, installed=installed, status=status, known=calls):
-    """Build a revision unless it is there. A failed build starts again on the next day at most."""
+def prepare(
+    revision,
+    release=None,
+    download=download,
+    build=build,
+    installed=installed,
+    status=status,
+    known=calls,
+):
+    """Download a revision, or build it without a release, unless it is there. Either one starts
+    again on the next day at most after it failed."""
     if not SHORT_REVISION.fullmatch(revision):
         raise ValueError("Not a SimC revision")
-    key = f"simc/{revision}/{datetime.now(timezone.utc):%Y-%m-%d}"
+    if release is not None and not RELEASE.fullmatch(release):
+        raise ValueError("Not a SimC release")
+    key = f"simc/{revision}/{release or 'build'}/{datetime.now(timezone.utc):%Y-%m-%d}"
     call_id = known.get(key)
     ready = next((name for name in installed() if name.startswith(revision)), None)
     if call_id is None:
         if ready:
             return {"status": "ready", "revision": ready}
-        call_id = build.spawn(revision).object_id
+        started = download.spawn(revision, release) if release else build.spawn(revision)
+        call_id = started.object_id
         known.put(key, call_id)
     call = status(call_id)
     if ready:
-        seconds = call["output"]["seconds"] if call["status"] == "done" else None
+        seconds = call["output"].get("seconds") if call["status"] == "done" else None
         return {"status": "ready", "revision": ready, "seconds": seconds}
     if call["status"] == "pending":
-        return {"status": "building"}
-    return {"status": "failed", "error": call.get("error", "The built SimC is gone")}
+        return {"status": "working"}
+    if call["status"] == "done" and call["output"]["revision"] is None:
+        return {"status": "no_download"}
+    return {"status": "failed", "error": call.get("error", "SimC is gone from the volume")}
 
 
 def routes(start=start, status=status, cancel=cancel, installed=installed, prepare=prepare):
@@ -297,8 +384,8 @@ def routes(start=start, status=status, cancel=cancel, installed=installed, prepa
         return {"protocol": PROTOCOL, "simc_revisions": installed()}
 
     @web.post("/simc/{revision}")
-    def post_simc(revision: str):
-        return refusing(lambda: prepare(revision))
+    def post_simc(revision: str, release: Optional[str] = None):
+        return refusing(lambda: prepare(revision, release))
 
     def refusing(action):
         try:

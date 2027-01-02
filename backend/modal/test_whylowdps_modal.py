@@ -1,9 +1,11 @@
 """Run with `python -m unittest` in this folder. Needs the `modal` package, but no Modal account."""
 
+import hashlib
 import json
 import sys
 import tempfile
 import unittest
+import zipfile
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -12,6 +14,7 @@ import modal
 import whylowdps_modal as worker
 
 FULL = "75d9aed5cea43212684dc3a05ee7f008ae2c40b7"
+RELEASE = "weekly-202612210927"
 REPORT = {
     "git_revision": "75d9aed",
     "sim": {
@@ -111,6 +114,7 @@ class Routes(unittest.TestCase):
             web.get("/version").json(), {"protocol": worker.PROTOCOL, "simc_revisions": [FULL]}
         )
         self.assertEqual(web.post("/simc/master").status_code, 422)
+        self.assertEqual(web.post("/simc/75d9aed?release=../evil").status_code, 422)
         self.assertEqual(web.post("/simc/..%2F..%2Fetc").status_code, 404)
 
 
@@ -123,34 +127,94 @@ class Versions(unittest.TestCase):
         volume = SimpleNamespace(listdir=lambda _: files)
         self.assertEqual(worker.installed(volume), ["b" * 40, "a" * 40])
 
-    def test_builds_a_missing_version_once(self):
+    def prepared(self, release):
         ready, known, started = [], {}, []
         call = {"status": "pending"}
 
-        def spawn(revision):
-            started.append(revision)
+        def spawn(*arguments):
+            started.append(arguments)
             return SimpleNamespace(object_id="fc-1")
 
         def prepare():
             return worker.prepare(
                 "75d9aed",
-                build=SimpleNamespace(spawn=spawn),
+                release,
+                download=SimpleNamespace(spawn=lambda *given: spawn("download", *given)),
+                build=SimpleNamespace(spawn=lambda *given: spawn("build", *given)),
                 installed=lambda: ready,
                 status=lambda _: call,
                 known=SimpleNamespace(get=known.get, put=known.__setitem__),
             )
 
-        self.assertEqual(prepare(), {"status": "building"})
-        self.assertEqual(prepare(), {"status": "building"})
+        return prepare, call, ready, known, started
+
+    def test_builds_a_missing_version_once(self):
+        prepare, call, ready, known, started = self.prepared(None)
+        self.assertEqual(prepare(), {"status": "working"})
+        self.assertEqual(prepare(), {"status": "working"})
         call.update(status="failed", error="no such commit")
         self.assertEqual(prepare(), {"status": "failed", "error": "no such commit"})
-        self.assertEqual(started, ["75d9aed"])
+        self.assertEqual(started, [("build", "75d9aed")])
         call.update(status="done", output={"revision": FULL, "seconds": 200})
         ready.append(FULL)
         self.assertEqual(prepare(), {"status": "ready", "revision": FULL, "seconds": 200})
         known.clear()
         self.assertEqual(prepare(), {"status": "ready", "revision": FULL})
         self.assertEqual(len(started), 1)
+
+    def test_a_release_is_only_downloaded(self):
+        prepare, call, ready, _, started = self.prepared(RELEASE)
+        self.assertEqual(prepare(), {"status": "working"})
+        call.update(status="done", output={"revision": None})
+        self.assertEqual(prepare(), {"status": "no_download"})
+        call.update(output={"revision": FULL, "seconds": 0})
+        ready.append(FULL)
+        self.assertEqual(prepare(), {"status": "ready", "revision": FULL, "seconds": 0})
+        self.assertEqual(started, [("download", "75d9aed", RELEASE)])
+
+
+class Download(unittest.TestCase):
+    def fetch(self, manifest={}, revision="75d9aed"):
+        """Downloads from a folder that looks like the releases."""
+        with tempfile.TemporaryDirectory() as folder:
+            release = Path(folder) / RELEASE
+            release.mkdir()
+            archive = release / "simc-linux-x64.zip"
+            with zipfile.ZipFile(archive, "w") as files:
+                files.writestr("simc", "the program")
+            digest = hashlib.sha256(archive.read_bytes()).hexdigest()
+            published = {
+                "simc_commit": FULL,
+                "assets": [
+                    {"platform": "win64", "sha256": "0"},
+                    {"platform": "linux-x64", "sha256": digest},
+                ],
+                **manifest,
+            }
+            (release / "manifest.json").write_text(json.dumps(published), encoding="utf-8")
+            target = Path(folder) / "target"
+            target.mkdir()
+            found = worker.fetch_simc(revision, RELEASE, target, Path(folder).as_uri())
+            return found and (found[0].read_text(encoding="utf-8"), found[1])
+
+    def test_gets_the_program_of_the_same_commit(self):
+        self.assertEqual(self.fetch(), ("the program", FULL))
+
+    def test_leaves_releases_of_another_or_unknown_commit(self):
+        self.assertIsNone(self.fetch(revision="0cf5cba"))
+        self.assertIsNone(self.fetch({"simc_commit": None}))
+
+    def test_refuses_a_changed_file(self):
+        with self.assertRaisesRegex(RuntimeError, "not the published file"):
+            self.fetch({"assets": [{"platform": "linux-x64", "sha256": "0" * 64}]})
+
+    def test_reads_the_commit_of_the_program(self):
+        def check(text):
+            return worker.has_revision([sys.executable, "-c", f"print({text!r})"], FULL)
+
+        self.assertTrue(check("(hotfix x, git build midnight 75d9aed)"))
+        self.assertFalse(check("(hotfix x, git build midnight 75d9aee)"))
+        self.assertFalse(check("SimulationCraft 1210-01"))
 
 
 if __name__ == "__main__":

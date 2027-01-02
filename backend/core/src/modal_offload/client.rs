@@ -6,16 +6,18 @@ use serde_json::Value;
 use std::time::Duration;
 
 /// Must match `PROTOCOL` in `backend/modal/whylowdps_modal.py`.
-const PROTOCOL: u64 = 2;
+const PROTOCOL: u64 = 3;
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum Preparing {
     Ready {
         revision: String,
-        /// How long the build took, if it was a recent one.
+        /// How long the build took, if it was a recent one. 0 for a download.
         seconds: Option<f64>,
     },
-    Building,
+    Working,
+    /// The release has no file for this revision, so Modal has to build it.
+    NoDownload,
     Failed(String),
 }
 
@@ -117,16 +119,26 @@ impl ModalClient {
             .map_err(|_| TransportError::Temporary("Modal sent an unreadable answer".into()))
     }
 
-    /// Has the worker build a SimC revision if it is missing. Asking again never builds twice.
-    pub async fn prepare(&self, revision: &str) -> Result<Preparing, TransportError> {
-        let answer = Self::send(self.request(Method::POST, &["simc", revision])).await?;
+    /// Has the worker get a SimC revision if it is missing: from a release, or without one by
+    /// building it. Asking again never does it twice.
+    pub async fn prepare(
+        &self,
+        revision: &str,
+        release: Option<&str>,
+    ) -> Result<Preparing, TransportError> {
+        let mut request = self.request(Method::POST, &["simc", revision]);
+        if let Some(release) = release {
+            request = request.query(&[("release", release)]);
+        }
+        let answer = Self::send(request).await?;
         let text = |key: &str| answer[key].as_str().unwrap_or_default().to_string();
         match answer["status"].as_str() {
             Some("ready") => Ok(Preparing::Ready {
                 revision: text("revision"),
                 seconds: answer["seconds"].as_f64(),
             }),
-            Some("building") => Ok(Preparing::Building),
+            Some("working") => Ok(Preparing::Working),
+            Some("no_download") => Ok(Preparing::NoDownload),
             Some("failed") if is_account_limit(&text("error")) => {
                 Err(TransportError::Permanent(ACCOUNT_LIMIT.into()))
             }

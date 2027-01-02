@@ -10,6 +10,7 @@ use std::time::{Duration, Instant};
 use tokio::io::AsyncWriteExt;
 use tokio::sync::Mutex;
 
+/// Must match `SIMC_RELEASES` in `backend/modal/whylowdps_modal.py`.
 const DEFAULT_MANIFEST_BASE_URL: &str =
     "https://github.com/JosephLteif/whylowdps-simc-runtime/releases/download";
 const MANIFEST_FILE: &str = "simc-metadata.json";
@@ -486,6 +487,11 @@ fn mark_executable(_path: &Path) -> Result<(), String> {
 pub fn read_cached_metadata(path: &Path) -> Option<SimcCachedMetadata> {
     let raw = fs::read_to_string(path).ok()?;
     serde_json::from_str(&raw).ok()
+}
+
+/// The release that this SimC was installed from, such as `weekly-202612210927`.
+pub fn installed_version(simc: &Path) -> Option<String> {
+    read_cached_metadata(&simc.with_file_name(MANIFEST_FILE)).map(|metadata| metadata.version)
 }
 
 pub async fn resolve_simc_runtime(

@@ -33,8 +33,12 @@ it('still clicks the button and ticks the checkbox around it, once', async () =>
   );
   await user.click(screen.getByText('Flask'));
   expect(onClick).toHaveBeenCalledOnce();
+  expect(screen.getByRole('button')).toHaveFocus();
   await user.click(screen.getByText('Skyfury'));
   expect(onChange.mock.calls).toEqual([[true]]);
+  expect(screen.getByRole('checkbox')).toHaveFocus();
+  await user.keyboard(' ');
+  expect(onChange).toHaveBeenLastCalledWith(false);
 });
 
 it('is plain text without an item', () => {

@@ -31,6 +31,8 @@ export interface TrinketPair {
   delta: number;
   /** Differences from the current gear below this can be chance. */
   margin: number | null;
+  /** Error of this pair's own average. Missing in older results. */
+  dpsError?: number;
   /** Both trinkets are the ones worn now, so any difference is chance. */
   isCurrent: boolean;
 }
@@ -95,7 +97,7 @@ function parseTrinket(item: Record<string, unknown>, equippedKeys: Set<string>):
 }
 
 /** The worn trinkets have no season of their own here. Older results have no season at all. */
-export function isCurrentSeasonResult(result: TrinketSimResult): boolean {
+function isCurrentSeasonResult(result: TrinketSimResult): boolean {
   return result.items
     .filter(isTrinketSlot)
     .every((item) => item.origin === 'equipped' || item.current_season !== false);
@@ -140,6 +142,7 @@ export function analyzeTrinketResults(
       dps: result.dps,
       delta: result.delta || 0,
       margin: calculateMeaningfulDifferenceThreshold(dpsError, result.dps_error),
+      dpsError: result.dps_error,
       isCurrent: trinkets.every((trinket) => trinket.equipped),
     });
   }
@@ -179,6 +182,22 @@ export function trinketOutcome(pair: TrinketPair): TrinketOutcome {
   return pair.delta > 0 ? 'upgrade' : 'downgrade';
 }
 
+/** Whether a worn trinket is part of a pair. */
+export function pairKeeps(pair: TrinketPair, worn: Trinket, locked: Trinket | null): boolean {
+  // The sim can report another item level for the locked trinket than for the worn one.
+  if (locked && locked.itemId > 0 && locked.itemId === worn.itemId) return true;
+  return pair.trinkets.some((trinket) => trinket.key === worn.key);
+}
+
+/** You wear this trinket at another item level, so its name alone does not say which one is meant. */
+export function isOtherVersionOfWorn(trinket: Trinket, equipped: Trinket[]): boolean {
+  return (
+    !trinket.equipped &&
+    trinket.itemId > 0 &&
+    equipped.some((worn) => worn.itemId === trinket.itemId && worn.ilevel !== trinket.ilevel)
+  );
+}
+
 /** Says whether to change trinkets, and to which. */
 export function getTrinketVerdict(
   { pairs, locked }: Pick<TrinketAnalysis, 'pairs' | 'locked'>,
@@ -186,7 +205,9 @@ export function getTrinketVerdict(
 ): TrinketVerdict {
   const formatDps = (value: number) =>
     `${Math.round(Math.abs(value)).toLocaleString()} ${dpsLabel}`;
-  const [best, ...others] = pairs.filter((pair) => !pair.isCurrent);
+  const candidates = pairs.filter((pair) => !pair.isCurrent);
+  // A pair from an early sim stage can lead by luck. A sure gain below it is the better answer.
+  const best = candidates.find((pair) => trinketOutcome(pair) === 'upgrade') || candidates[0];
   const noun = locked ? 'trinket' : 'pair';
   if (!best) {
     return {
@@ -222,11 +243,12 @@ export function getTrinketVerdict(
     best.margin == null
       ? 'This sim did not report a margin of error, so treat small gains with care.'
       : 'This gain is larger than the margin of error.';
-  const equals = others.filter(
-    (pair) =>
-      pair.delta > 0 &&
-      classifyDpsDifference(best.delta - pair.delta, best.margin) === 'within-noise'
-  ).length;
+  const equals = candidates.filter((pair) => {
+    if (pair === best || pair.delta <= 0) return false;
+    const margin =
+      calculateMeaningfulDifferenceThreshold(best.dpsError, pair.dpsError) ?? best.margin;
+    return classifyDpsDifference(best.delta - pair.delta, margin) === 'within-noise';
+  }).length;
   return {
     kind: 'upgrade',
     best,

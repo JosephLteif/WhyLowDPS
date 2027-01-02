@@ -1,6 +1,6 @@
 import type { ItemInfo } from '../../lib/useItemInfo';
 import type { Trinket, TrinketAnalysis } from '../../lib/trinket-results';
-import { getTrinketVerdict } from '../../lib/trinket-results';
+import { getTrinketVerdict, isOtherVersionOfWorn, pairKeeps } from '../../lib/trinket-results';
 import { calculateMeaningfulDifferenceThreshold } from '../../lib/result-insights';
 import { useDpsMetric } from '../DpsMetricContext';
 import ResultBanner, { buildSimStats } from '../ResultBanner';
@@ -39,7 +39,7 @@ export default function TrinketVerdictBanner({
   const gain = showsGain ? best.delta : 0;
   const newTrinkets = best ? best.trinkets.filter((trinket) => !trinket.equipped) : [];
   const stays = (worn: Trinket) =>
-    !showsGain || best.trinkets.some((trinket) => trinket.key === worn.key);
+    kind !== 'upgrade' || !best || pairKeeps(best, worn, analysis.locked);
 
   const stats = buildSimStats({
     dpsLabel,
@@ -78,7 +78,12 @@ export default function TrinketVerdictBanner({
           newTrinkets.map((trinket, index) => (
             <span key={trinket.key}>
               {index === 0 ? ': ' : ' and '}
-              <TrinketName trinket={trinket} info={itemInfo[trinket.itemId]} link />
+              <TrinketName
+                trinket={trinket}
+                info={itemInfo[trinket.itemId]}
+                link
+                showLevel={isOtherVersionOfWorn(trinket, analysis.equipped)}
+              />
             </span>
           ))}
       </h1>
@@ -95,6 +100,8 @@ export default function TrinketVerdictBanner({
               <span className="min-w-0 text-zinc-100">
                 <span className="text-zinc-400">{stays(trinket) ? 'Keep' : 'Replace'}</span>{' '}
                 {itemInfo[trinket.itemId]?.name || trinket.name}
+                {newTrinkets.some((other) => isOtherVersionOfWorn(other, [trinket])) &&
+                  ` (${trinket.ilevel})`}
               </span>
             </li>
           ))}

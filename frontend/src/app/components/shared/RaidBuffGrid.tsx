@@ -110,7 +110,7 @@ export default function RaidBuffGrid({ title, entries, onSelectAll, onClear }: R
             <WowheadHover
               kind="spell"
               id={entry.spellId}
-              className="inline-flex min-h-10 items-center gap-2"
+              className="inline-flex min-h-10 cursor-[inherit] items-center gap-2"
             >
               <img
                 src={`https://wow.zamimg.com/images/wow/icons/large/${spellIcons.get(entry.spellId) || entry.icon}.jpg`}

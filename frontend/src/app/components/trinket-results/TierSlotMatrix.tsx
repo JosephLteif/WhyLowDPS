@@ -68,7 +68,7 @@ export default function TierSlotMatrix({ results }: { results: TrinketSimResult[
 
   return (
     <div className="card p-5">
-      <h4 className="text-muted mb-3 text-xs font-medium">Tier Slot Impact Matrix</h4>
+      <h2 className="text-muted mb-3 text-xs font-medium">Tier Slot Impact Matrix</h2>
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_260px]">
         <div className="overflow-auto">
           <table className="min-w-[560px] border-collapse text-xs">
@@ -118,7 +118,7 @@ export default function TierSlotMatrix({ results }: { results: TrinketSimResult[
         </div>
 
         <div className="border-border bg-surface-2 rounded-md border p-3">
-          <h5 className="text-sm font-semibold text-zinc-200">Best tier slots</h5>
+          <h3 className="text-sm font-semibold text-zinc-200">Best tier slots</h3>
           <p className="mt-1 mb-2 text-xs text-zinc-400">
             Average {dpsLabel} change with a tier piece in each slot. Fill the top slots first.
           </p>

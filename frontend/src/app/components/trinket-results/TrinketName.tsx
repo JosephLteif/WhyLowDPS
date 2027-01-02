@@ -9,10 +9,13 @@ export default function TrinketName({
   trinket,
   info,
   link = false,
+  showLevel = false,
 }: {
   trinket: Trinket;
   info?: ItemInfo;
   link?: boolean;
+  /** Adds the item level, to tell it from the one you wear. */
+  showLevel?: boolean;
 }) {
   // Trinket sims do not store the quality, and nearly all of these trinkets are epic.
   const quality = info?.quality ?? (Number(trinket.raw.quality) || 4);
@@ -24,12 +27,18 @@ export default function TrinketName({
       name: trinket.name,
       quality,
     } as unknown as ResultItem;
-    return <ItemNameLink item={item} info={info} />;
+    return (
+      <>
+        <ItemNameLink item={item} info={info} />
+        {showLevel && ` (${trinket.ilevel})`}
+      </>
+    );
   }
   return (
     <WowheadHover id={trinket.itemId} data={getWowheadData(trinket.bonusIds, trinket.ilevel)}>
       <span style={{ color: QUALITY_COLORS[quality] || '#ffffff' }}>
         {info?.name || trinket.name}
+        {showLevel && ` (${trinket.ilevel})`}
       </span>
     </WowheadHover>
   );

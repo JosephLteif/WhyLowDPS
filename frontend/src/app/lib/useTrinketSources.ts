@@ -1,10 +1,10 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { DropItem, Instance } from '../drop-finder/types';
 import { API_URL, fetchJsonCached } from './api';
-import { CLASS_COLORS } from './types';
+import { classKeyFromLabel } from './class-label';
 import type { SourceNavigationItem } from './source-navigation';
 
-const SOURCE_TYPES = ['raid', 'dungeon', 'expansion-dungeon'] as const;
+const SOURCE_TYPES = ['raid', 'dungeon', 'expansion-dungeon', 'profession'] as const;
 
 export interface TrinketSources {
   sources: Record<number, SourceNavigationItem>;
@@ -14,19 +14,6 @@ export interface TrinketSources {
 type TrinketDrop = Pick<DropItem, 'item_id'> & SourceNavigationItem & { current_season?: boolean };
 
 const NO_SOURCES: TrinketSources = { sources: {}, instances: [] };
-
-/** "Windwalker Monk" and "death_knight" both name a class the drop lists know. */
-function classNameFromLabel(label: string): string {
-  const normalized = label
-    .trim()
-    .toLowerCase()
-    .replace(/[\s-]+/g, '_');
-  return (
-    Object.keys(CLASS_COLORS)
-      .sort((a, b) => b.length - a.length)
-      .find((name) => normalized === name || normalized.endsWith(`_${name}`)) || ''
-  );
-}
 
 /** An item can drop in an old raid and in a current dungeon. The current one is the useful answer. */
 export function indexTrinketSources(drops: TrinketDrop[]): Record<number, SourceNavigationItem> {
@@ -53,7 +40,7 @@ export function indexTrinketSources(drops: TrinketDrop[]): Record<number, Source
  */
 export function useTrinketSources(playerClass: string | undefined, enabled: boolean) {
   const [data, setData] = useState<TrinketSources>(NO_SOURCES);
-  const className = useMemo(() => classNameFromLabel(playerClass || ''), [playerClass]);
+  const className = classKeyFromLabel(playerClass);
 
   useEffect(() => {
     if (!enabled) return;

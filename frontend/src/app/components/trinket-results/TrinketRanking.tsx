@@ -1,11 +1,13 @@
 'use client';
 
 import { Search } from 'lucide-react';
-import { useState, useSyncExternalStore } from 'react';
+import { type ReactNode, useState, useSyncExternalStore } from 'react';
 import { isRaidSource, type SourceNavigationItem } from '../../lib/source-navigation';
+import { pluralize } from '../../lib/result-summary';
 import type { TrinketSources } from '../../lib/useTrinketSources';
 import {
   formatSignedNumber,
+  isOtherVersionOfWorn,
   type TrinketAnalysis,
   trinketOutcome,
   type TrinketPair,
@@ -54,6 +56,7 @@ interface TrinketRankingProps {
   sourceData: TrinketSources;
   isPairSaved: (pair: TrinketPair) => boolean;
   onToggleWishlist: (pair: TrinketPair) => void;
+  wishlistMessage: (pair: TrinketPair) => ReactNode;
 }
 
 /** Every trinket at the DPS of its best pair, with the details of the chosen one next to it. */
@@ -64,6 +67,7 @@ export default function TrinketRanking({
   sourceData,
   isPairSaved,
   onToggleWishlist,
+  wishlistMessage,
 }: TrinketRankingProps) {
   const { label: dpsLabel } = useDpsMetric();
   const isWide = useIsWide();
@@ -92,7 +96,7 @@ export default function TrinketRanking({
   const selected = chosen || (isWide ? visible[0] : undefined);
   const evenPair = visible
     .map((row) => row.partners[0].pair)
-    .find((pair) => trinketOutcome(pair) === 'even');
+    .find((pair) => !pair.isCurrent && trinketOutcome(pair) === 'even');
 
   const panel = selected && (
     <TrinketPanel
@@ -104,6 +108,7 @@ export default function TrinketRanking({
       instances={instances}
       isPairSaved={isPairSaved}
       onToggleWishlist={onToggleWishlist}
+      wishlistMessage={wishlistMessage}
     />
   );
 
@@ -160,6 +165,9 @@ export default function TrinketRanking({
           </div>
         </div>
 
+        <p aria-live="polite" className="sr-only">
+          {query.trim() && pluralize(matches.length, 'trinket found', 'trinkets found')}
+        </p>
         {visible.length === 0 ? (
           <p className="px-5 py-10 text-center text-sm text-zinc-400">
             {query.trim()
@@ -175,6 +183,7 @@ export default function TrinketRanking({
                   <RankingRow
                     row={row}
                     info={itemInfo[row.trinket.itemId]}
+                    showLevel={isOtherVersionOfWorn(row.trinket, analysis.equipped)}
                     source={sources[row.trinket.itemId]}
                     baseDps={baseDps}
                     scale={scale}
@@ -224,6 +233,7 @@ export default function TrinketRanking({
 function RankingRow({
   row,
   info,
+  showLevel,
   source,
   baseDps,
   scale,
@@ -233,6 +243,7 @@ function RankingRow({
 }: {
   row: TrinketRow;
   info?: ItemInfo;
+  showLevel: boolean;
   source?: SourceNavigationItem;
   baseDps: number;
   scale: BarScale;
@@ -267,7 +278,7 @@ function RankingRow({
       />
       <span className="min-w-0">
         <span className="block text-[0.9375rem] leading-snug font-semibold">
-          <TrinketName trinket={row.trinket} info={info} />
+          <TrinketName trinket={row.trinket} info={info} showLevel={showLevel} />
         </span>
         {(row.trinket.equipped || place) && (
           <span className="mt-1 flex">
@@ -295,6 +306,7 @@ function RankingRow({
         className={`text-right font-semibold whitespace-nowrap tabular-nums ${OUTCOME_TEXT[outcome]}`}
       >
         {formatSignedNumber(pair.delta)}
+        {outcome === 'even' && <span className="sr-only"> (about equal)</span>}
         {percent && (
           <span className="block text-xs font-normal @2xl:ml-1.5 @2xl:inline">
             {sign}

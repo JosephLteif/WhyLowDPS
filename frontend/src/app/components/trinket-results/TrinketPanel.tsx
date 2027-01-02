@@ -1,10 +1,12 @@
 'use client';
 
 import Link from 'next/link';
-import { useState } from 'react';
+import { type ReactNode, useState } from 'react';
 import type { Instance } from '../../drop-finder/types';
 import {
   formatSignedNumber,
+  isOtherVersionOfWorn,
+  pairKeeps,
   type Trinket,
   type TrinketAnalysis,
   trinketOutcome,
@@ -34,6 +36,8 @@ interface TrinketPanelProps {
   instances: Instance[];
   isPairSaved: (pair: TrinketPair) => boolean;
   onToggleWishlist: (pair: TrinketPair) => void;
+  /** What the last click on the wishlist button did for this pair. */
+  wishlistMessage: (pair: TrinketPair) => ReactNode;
 }
 
 /** What goes with a trinket, what it replaces and where it drops. Remount it for another trinket. */
@@ -45,6 +49,7 @@ export default function TrinketPanel({
   instances,
   isPairSaved,
   onToggleWishlist,
+  wishlistMessage,
 }: TrinketPanelProps) {
   const [partnerKey, setPartnerKey] = useState(row.partners[0].trinket.key);
   const [showAll, setShowAll] = useState(false);
@@ -63,7 +68,7 @@ export default function TrinketPanel({
   const count = toGet.length > 1 ? 'both ' : '';
   const visiblePartners = showAll ? partners : partners.slice(0, PARTNERS_SHOWN);
   const scale = buildBarScale(visiblePartners.map((partner) => partner.pair.delta));
-  const stays = (worn: Trinket) => pair.trinkets.some((item) => item.key === worn.key);
+  const stays = (worn: Trinket) => pairKeeps(pair, worn, locked);
 
   return (
     <div className="space-y-4">
@@ -92,6 +97,7 @@ export default function TrinketPanel({
                   <span className="min-w-0">
                     <span className="block text-zinc-100">
                       {itemInfo[worn.itemId]?.name || worn.name}
+                      {isOtherVersionOfWorn(trinket, [worn]) && ` (${worn.ilevel})`}
                     </span>
                     <span className="block text-xs text-zinc-400">
                       {stays(worn) ? 'Stays' : 'Would be replaced'}
@@ -128,9 +134,12 @@ export default function TrinketPanel({
                       <span className="flex justify-between gap-2">
                         <span className="truncate text-zinc-100">
                           {itemInfo[partner.trinket.itemId]?.name || partner.trinket.name}
+                          {isOtherVersionOfWorn(partner.trinket, equipped) &&
+                            ` (${partner.trinket.ilevel})`}
                         </span>
                         <span className={`font-semibold tabular-nums ${OUTCOME_TEXT[outcome]}`}>
                           {formatSignedNumber(partner.pair.delta)}
+                          {outcome === 'even' && <span className="sr-only"> (about equal)</span>}
                         </span>
                       </span>
                       <DpsChangeBar
@@ -165,13 +174,12 @@ export default function TrinketPanel({
           </h4>
           <ul className="mt-2.5 space-y-2">
             {drops.map(({ item, source }) => {
-              const instance = findSourceInstance(source, instances);
-              return (
-                <li key={item.key}>
-                  <Link
-                    href={sourceDetailsPath(source, instances)}
-                    className="group flex items-center gap-2.5 text-sm"
-                  >
+              // Raids and dungeons have a page in the app. A profession does not.
+              const hasPage = /raid|dungeon/i.test(source.source_type || '');
+              const instance = hasPage ? findSourceInstance(source, instances) : null;
+              const place = (
+                <>
+                  {hasPage && (
                     <span className="bg-surface-2 relative h-12 w-20 shrink-0 overflow-hidden rounded-md">
                       {instance && (
                         <InstanceImage
@@ -180,15 +188,29 @@ export default function TrinketPanel({
                         />
                       )}
                     </span>
-                    <span className="min-w-0">
-                      <span className="block font-semibold text-zinc-100 underline-offset-4 group-hover:underline">
-                        {source.encounter || source.instance_name}
-                      </span>
-                      {source.encounter && source.instance_name && (
-                        <span className="block text-zinc-300">{source.instance_name}</span>
-                      )}
+                  )}
+                  <span className="min-w-0">
+                    <span className="block font-semibold text-zinc-100 underline-offset-4 group-hover:underline">
+                      {source.encounter || source.instance_name}
                     </span>
-                  </Link>
+                    {source.encounter && source.instance_name && (
+                      <span className="block text-zinc-300">{source.instance_name}</span>
+                    )}
+                  </span>
+                </>
+              );
+              return (
+                <li key={item.key}>
+                  {hasPage ? (
+                    <Link
+                      href={sourceDetailsPath(source, instances)}
+                      className="group flex items-center gap-2.5 text-sm"
+                    >
+                      {place}
+                    </Link>
+                  ) : (
+                    <div className="flex items-center gap-2.5 text-sm">{place}</div>
+                  )}
                 </li>
               );
             })}
@@ -197,13 +219,19 @@ export default function TrinketPanel({
       )}
 
       {toGet.length > 0 && (
-        <button
-          type="button"
-          className="btn-sm-accent w-full py-2"
-          onClick={() => onToggleWishlist(pair)}
-        >
-          {saved ? `Remove ${count}from wishlist` : `Add ${count}to wishlist`}
-        </button>
+        <div>
+          <button
+            type="button"
+            className="btn-sm-accent w-full py-2"
+            onClick={() => onToggleWishlist(pair)}
+          >
+            {saved ? `Remove ${count}from wishlist` : `Add ${count}to wishlist`}
+          </button>
+          {/* Always here, so screen readers announce the text when it arrives. */}
+          <p role="status" className="text-sm text-zinc-300 not-empty:mt-2">
+            {wishlistMessage(pair)}
+          </p>
+        </div>
       )}
     </div>
   );

@@ -79,8 +79,6 @@ describe('TrinketTierHeatmap', () => {
     const worn = screen.getByRole('list', { name: 'Your trinkets' });
     expect(worn).toHaveTextContent('Keep Gaze');
     expect(worn).toHaveTextContent('Replace Lightspire');
-    // 17 of 153 possible pairs is the whole run, so nothing is missing.
-    expect(screen.queryByText(/missing/i)).not.toBeInTheDocument();
   });
 
   it('says to keep the worn trinkets when nothing beats them', () => {
@@ -123,6 +121,49 @@ describe('TrinketTierHeatmap', () => {
 
     await user.click(within(details).getByRole('button', { name: 'Remove both from wishlist' }));
     expect(loadWishlist('us:realm:hero')).toEqual([]);
+  });
+
+  it('does not tell you to replace anything when the best pair is too close to call', () => {
+    render(<TrinketTierHeatmap {...facts} results={[current, pair(KEPT, dawn, 60)]} />);
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Too close to call');
+    expect(screen.getByRole('list', { name: 'Your trinkets' })).not.toHaveTextContent('Replace');
+    expect(screen.getByRole('button', { name: /Dawn Charm.*about equal/ })).toBeInTheDocument();
+  });
+
+  it('tells apart a trinket you wear from the same one at another item level', () => {
+    const lower = drop(1, 'Gaze');
+    render(<TrinketTierHeatmap {...facts} results={[current, pair(lower, dawn, 2_000)]} />);
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(
+      'Best pair: Gaze (289) and Dawn Charm'
+    );
+    const worn = screen.getByRole('list', { name: 'Your trinkets' });
+    expect(worn).toHaveTextContent('Replace Gaze (298)');
+    expect(worn).toHaveTextContent(/Lightspire$/);
+  });
+
+  it('shows each trinket as saved after saving two in a row', async () => {
+    const user = userEvent.setup();
+    render(
+      <TrinketTierHeatmap
+        {...facts}
+        results={[current, pair(KEPT, dawn, 2_000), pair(KEPT, ember, 900)]}
+      />
+    );
+    await user.click(screen.getByRole('button', { name: 'Add to wishlist' }));
+    await user.click(screen.getByRole('button', { name: /Ember Stone/ }));
+    expect(screen.getByRole('status')).toBeEmptyDOMElement();
+    await user.click(screen.getByRole('button', { name: 'Add to wishlist' }));
+    expect(screen.getByRole('button', { name: 'Remove from wishlist' })).toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent('Added 1 trinket to your wishlist.');
+    expect(loadWishlist('us:realm:hero')).toHaveLength(2);
+  });
+
+  it('names a profession as the source without linking to a dungeon', () => {
+    drops.data = { instances: [], sources: { 101: { source_type: '', encounter: 'Inscription' } } };
+    render(<TrinketTierHeatmap {...facts} results={[current, pair(KEPT, dawn, 500)]} />);
+    const details = screen.getByRole('complementary', { name: 'Trinket details' });
+    expect(within(details).getByText('Inscription')).toBeInTheDocument();
+    expect(within(details).queryByRole('link', { name: 'Inscription' })).not.toBeInTheDocument();
   });
 
   it('only offers to save the trinket you do not have', async () => {

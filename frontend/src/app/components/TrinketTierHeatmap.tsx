@@ -22,6 +22,7 @@ import {
   removeFromWishlist,
 } from '../lib/wishlist';
 import { useDpsMetric } from './DpsMetricContext';
+import { formatElapsed } from './ResultBanner';
 import TierSlotMatrix from './trinket-results/TierSlotMatrix';
 import TrinketRanking from './trinket-results/TrinketRanking';
 import TrinketVerdictBanner, { type TrinketSimFacts } from './trinket-results/TrinketVerdictBanner';
@@ -75,7 +76,8 @@ export default function TrinketTierHeatmap({
   const { baseDps, dpsError, playerName, playerClass } = facts;
   const { label: dpsLabel } = useDpsMetric();
   const [includeOldSeasons, setIncludeOldSeasons] = useState(false);
-  const [feedback, setFeedback] = useState('');
+  // A new object each time, so saving a second trinket also updates the button.
+  const [feedback, setFeedback] = useState<{ pairKey: string; text: string } | null>(null);
   const owner = { name: playerName, realm: playerRealm, region: playerRegion };
   const ownerKey = buildWishlistOwnerKey(owner);
 
@@ -115,7 +117,7 @@ export default function TrinketTierHeatmap({
     const count = `${trinkets.length} trinket${trinkets.length === 1 ? '' : 's'}`;
     if (isPairSaved(pair)) {
       trinkets.forEach((trinket) => removeFromWishlist(trinket.itemId, ownerKey, trinket.ilevel));
-      setFeedback(`Removed ${count} from your wishlist.`);
+      setFeedback({ pairKey: pair.key, text: `Removed ${count} from your wishlist.` });
       return;
     }
     const { added, skipped } = addItemsToWishlist(
@@ -124,10 +126,21 @@ export default function TrinketTierHeatmap({
       ),
       ownerKey
     );
-    setFeedback(
-      `Added ${added} trinket${added === 1 ? '' : 's'} to your wishlist.${skipped > 0 ? ` ${skipped} was already there.` : ''}`
-    );
+    setFeedback({
+      pairKey: pair.key,
+      text: `Added ${added} trinket${added === 1 ? '' : 's'} to your wishlist.${skipped > 0 ? ` ${skipped} was already there.` : ''}`,
+    });
   };
+
+  const wishlistMessage = (pair: TrinketPair) =>
+    feedback?.pairKey === pair.key && (
+      <>
+        {feedback.text}{' '}
+        <Link href={buildWishlistHref(owner)} className="text-gold hover:underline">
+          Open wishlist
+        </Link>
+      </>
+    );
 
   return (
     <div className="space-y-6">
@@ -138,6 +151,7 @@ export default function TrinketTierHeatmap({
           <h2 className="section-title">{dpsLabel} change compared with your current gear</h2>
           <p className="mt-1 text-sm text-zinc-400">
             Current gear: {Math.round(baseDps).toLocaleString()} {dpsLabel}
+            {facts.elapsedSeconds ? `, simmed in ${formatElapsed(facts.elapsedSeconds)}` : ''}
           </p>
         </div>
       )}
@@ -169,26 +183,15 @@ export default function TrinketTierHeatmap({
       )}
 
       {analysis.pairs.length > 0 && (
-        <div className="space-y-3">
-          <TrinketRanking
-            analysis={analysis}
-            baseDps={baseDps}
-            itemInfo={itemInfo}
-            sourceData={sourceData}
-            isPairSaved={isPairSaved}
-            onToggleWishlist={toggleWishlist}
-          />
-          <p role="status" className="text-sm text-zinc-300 empty:hidden">
-            {feedback && (
-              <>
-                {feedback}{' '}
-                <Link href={buildWishlistHref(owner)} className="text-gold hover:underline">
-                  Open wishlist
-                </Link>
-              </>
-            )}
-          </p>
-        </div>
+        <TrinketRanking
+          analysis={analysis}
+          baseDps={baseDps}
+          itemInfo={itemInfo}
+          sourceData={sourceData}
+          isPairSaved={isPairSaved}
+          onToggleWishlist={toggleWishlist}
+          wishlistMessage={wishlistMessage}
+        />
       )}
 
       {tierResults.length > 0 && <TierSlotMatrix results={tierResults} />}

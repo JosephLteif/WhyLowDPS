@@ -3,6 +3,7 @@ import {
   analyzeTrinketResults,
   formatSignedNumber,
   getTrinketVerdict,
+  pairKeeps,
   trinketOutcome,
   type TrinketSimResult,
 } from './trinket-results';
@@ -126,6 +127,26 @@ describe('getTrinketVerdict', () => {
     const result = verdict(2_000, 1_900, 500);
     expect(result).toMatchObject({ kind: 'upgrade', title: 'Best trinket' });
     expect(result.detail).toContain('1 other trinket is about as good');
+  });
+
+  it('prefers a sure gain over a higher one that can be luck', () => {
+    const lucky = { ...pair(KEPT, item(3, 'Lucky'), 500), dps_error: 300 };
+    const sure = { ...pair(KEPT, item(4, 'Sure'), 450), dps_error: 50 };
+    const result = getTrinketVerdict(
+      analyzeTrinketResults([current, lucky, sure], { dpsError: 50 })
+    );
+    expect(result).toMatchObject({ kind: 'upgrade', best: { delta: 450 } });
+    expect(result.detail).toContain('1 other trinket is about as good');
+  });
+
+  it('keeps the locked trinket even when the sim reports it at another item level', () => {
+    const analysis = analyzeTrinketResults(
+      [current, pair({ ...KEPT, ilevel: 299 }, item(3, 'Heart'), 2_500)],
+      { dpsError }
+    );
+    const [gaze, lightspire] = analysis.equipped;
+    expect(pairKeeps(analysis.pairs[0], gaze, analysis.locked)).toBe(true);
+    expect(pairKeeps(analysis.pairs[0], lightspire, analysis.locked)).toBe(false);
   });
 
   it('does not call a gain inside the margin of error an upgrade', () => {

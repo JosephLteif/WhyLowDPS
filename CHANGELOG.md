@@ -9,7 +9,8 @@ The format is based on Keep a Changelog and this project uses semantic versionin
 ### Changed
 
 - Redesigned the Trinket Matrix results: the best trinket or pair comes first, followed by one ranked list with where
-  each trinket drops. Click a trinket to see its best partners and add it to your wishlist.
+  raid, dungeon and crafted trinkets come from. Click a trinket to see what it replaces or its best partners, and to
+  add it to your wishlist.
 - The Trinket Matrix now starts on the Champion track, then remembers the item level you chose last.
 
 ### Fixed

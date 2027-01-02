@@ -12,7 +12,7 @@ Add new work under the `Unreleased` section. Stable bump and `promote-dev` relea
 
 The results now start with what to equip, how much DPS you gain and which trinket it replaces. If nothing beats what you wear, it says so.
 
-- One ranked list shows every trinket with where it drops. Filter it by raids or dungeons, or search by name.
+- One ranked list shows each trinket in the sim once, with the raid, dungeon or profession it comes from. Filter it by raids or dungeons, or search by name.
 - Click a trinket to see where to get it and add it to your wishlist.
 - If you did not lock a trinket, you also see its best partners, and can add a pair to your wishlist.
 - Gains too small to be sure about are grey.

@@ -474,7 +474,8 @@ export default function UpgradeTrinketsPage() {
           nextDrops[source] = Array.isArray(data?.Trinket) ? (data.Trinket as DropItem[]) : [];
         }
         if (!cancelled) {
-          setUpgradeTracks(nextTracks);
+          // A failed request must not take away the tiers, and with them the chosen level.
+          if (tracksRes.ok) setUpgradeTracks(nextTracks);
           setDropsBySource(nextDrops);
         }
       } finally {

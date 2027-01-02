@@ -1,6 +1,7 @@
 import type { CSSProperties, ReactNode } from 'react';
 import { pluralize } from '../lib/result-summary';
 import { CLASS_COLORS } from '../lib/types';
+import { classKeyFromLabel } from '../lib/class-label';
 import { useDpsMetric } from './DpsMetricContext';
 
 export interface BannerStat {
@@ -16,7 +17,7 @@ function formatClock(seconds: number): string {
   return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`;
 }
 
-function formatElapsed(seconds: number): string {
+export function formatElapsed(seconds: number): string {
   return seconds < 60 ? `${seconds.toFixed(1)}s` : formatClock(seconds);
 }
 
@@ -76,15 +77,7 @@ export function buildSimStats({
 
 /** Class colour for a label such as "Frost Mage" or "death_knight". */
 export function classColorFromLabel(label: string | undefined): string | undefined {
-  const normalized = label?.trim().toLowerCase().replace(/[_-]+/g, ' ');
-  if (!normalized) return undefined;
-  // Longest name first, so "demon hunter" is not read as "hunter".
-  const match = Object.keys(CLASS_COLORS)
-    .sort((a, b) => b.length - a.length)
-    .find((key) => {
-      const name = key.replace(/_/g, ' ');
-      return normalized === name || normalized.endsWith(` ${name}`);
-    });
+  const match = classKeyFromLabel(label);
   return match && CLASS_COLORS[match];
 }
 

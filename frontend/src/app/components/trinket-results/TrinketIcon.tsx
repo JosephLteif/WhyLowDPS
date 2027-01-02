@@ -14,6 +14,8 @@ export default function TrinketIcon({
 }) {
   return (
     <WowheadHover
+      // The name is always next to it.
+      decorative
       id={trinket.itemId}
       data={getWowheadData(trinket.bonusIds, trinket.ilevel)}
       className="shrink-0"

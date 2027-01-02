@@ -6,7 +6,17 @@ The format is based on Keep a Changelog and this project uses semantic versionin
 
 ## [Unreleased]
 
-No unreleased changes yet.
+### Changed
+
+- Redesigned the Trinket Matrix results: the best trinket or pair comes first, followed by one ranked list with where
+  raid, dungeon and crafted trinkets come from. Click a trinket to see what it replaces or its best partners, and to
+  add it to your wishlist.
+- The Trinket Matrix now starts on the Champion track, then remembers the item level you chose last.
+
+### Fixed
+
+- Fixed the Trinket Matrix picking the wrong track when two tracks share an item level and you edit an earlier sim.
+- Fixed the Wowhead tooltip not showing when you hover a consumable to compare, a raid buff or a trinket to keep.
 
 ## [6.4.1] - 2027-01-01
 

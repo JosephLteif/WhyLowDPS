@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import WowheadHover from './WowheadHover';
 
 interface RaidBuffEntry {
   id: string;
@@ -43,7 +44,9 @@ function useSpellIcons(spellIds: number[]) {
     Promise.all(
       missing.map(async (id) => {
         try {
-          const res = await fetch(`https://nether.wowhead.com/tooltip/spell/${id}?dataEnv=1&locale=0`);
+          const res = await fetch(
+            `https://nether.wowhead.com/tooltip/spell/${id}?dataEnv=1&locale=0`
+          );
           if (!res.ok) return;
           const data = await res.json();
           if (data?.icon) SPELL_ICON_CACHE.set(id, data.icon);
@@ -72,11 +75,7 @@ export default function RaidBuffGrid({ title, entries, onSelectAll, onClear }: R
         <div className="flex items-center gap-2">
           {title && <p className="mr-2 text-base font-medium text-zinc-100">{title}</p>}
           {onSelectAll && (
-            <button
-              type="button"
-              onClick={onSelectAll}
-              className="btn-sm"
-            >
+            <button type="button" onClick={onSelectAll} className="btn-sm">
               All
             </button>
           )}
@@ -96,7 +95,6 @@ export default function RaidBuffGrid({ title, entries, onSelectAll, onClear }: R
         {entries.map((entry) => (
           <label
             key={entry.id}
-            data-wowhead={`spell=${entry.spellId}`}
             className={`has-focus-visible:ring-gold/60 inline-flex min-h-10 items-center gap-2 rounded-lg border px-2.5 text-sm font-medium transition-colors has-focus-visible:ring-2 ${
               entry.checked
                 ? 'border-gold/40 bg-gold/[0.08] text-gold'
@@ -109,22 +107,30 @@ export default function RaidBuffGrid({ title, entries, onSelectAll, onClear }: R
               onChange={(e) => entry.onChange(e.target.checked)}
               disabled={entry.disabled}
             />
-            <img
-              src={`https://wow.zamimg.com/images/wow/icons/large/${spellIcons.get(entry.spellId) || entry.icon}.jpg`}
-              onError={(e) => {
-                const img = e.currentTarget;
-                if (img.dataset.fallbackApplied === '1') return;
-                img.dataset.fallbackApplied = '1';
-                img.src = `https://wow.zamimg.com/images/wow/icons/large/${entry.icon}.jpg`;
-              }}
-              alt=""
-              className="h-[22px] w-[22px] shrink-0 rounded-[4px]"
-            />
-            {entry.label}
+            <WowheadHover
+              kind="spell"
+              id={entry.spellId}
+              className="inline-flex min-h-10 cursor-[inherit] items-center gap-2"
+            >
+              <img
+                src={`https://wow.zamimg.com/images/wow/icons/large/${spellIcons.get(entry.spellId) || entry.icon}.jpg`}
+                onError={(e) => {
+                  const img = e.currentTarget;
+                  if (img.dataset.fallbackApplied === '1') return;
+                  img.dataset.fallbackApplied = '1';
+                  img.src = `https://wow.zamimg.com/images/wow/icons/large/${entry.icon}.jpg`;
+                }}
+                alt=""
+                className="h-[22px] w-[22px] shrink-0 rounded-[4px]"
+              />
+              {entry.label}
+            </WowheadHover>
             {entry.sourceLabel && (
               <span
                 className="text-2xs text-zinc-300"
-                title={entry.sourceDescription || SOURCE_TOOLTIPS[entry.sourceLabel] || entry.sourceLabel}
+                title={
+                  entry.sourceDescription || SOURCE_TOOLTIPS[entry.sourceLabel] || entry.sourceLabel
+                }
               >
                 {entry.sourceLabel}
               </span>

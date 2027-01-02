@@ -126,3 +126,20 @@ it('uses the item level of an earlier sim over the remembered one', async () => 
   expect(tier()).toHaveValue('Hero');
   expect(level()).toHaveValue('305');
 });
+
+it('keeps the chosen level when loading the tiers again fails', async () => {
+  await renderPage(seasonOne);
+  fireEvent.change(level(), { target: { value: '292' } });
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string) =>
+      url.includes('/api/upgrade-tracks') ? new Response('', { status: 500 }) : new Response('[]')
+    )
+  );
+  fireEvent.click(screen.getByRole('radio', { name: 'Anyone' }));
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  });
+  expect(tier()).toHaveValue('Champion');
+  expect(level()).toHaveValue('292');
+});

@@ -30,6 +30,8 @@ const PARTNERS_SHOWN = 6;
 
 interface TrinketPanelProps {
   row: TrinketRow;
+  /** The pair to open on. Without it, or when it has another trinket, the best partner. */
+  startPair?: TrinketPair | null;
   analysis: Pick<TrinketAnalysis, 'equipped' | 'locked'>;
   itemInfo: Record<number, ItemInfo>;
   sources: Record<number, SourceNavigationItem>;
@@ -43,6 +45,7 @@ interface TrinketPanelProps {
 /** What goes with a trinket, what it replaces and where it drops. Remount it for another trinket. */
 export default function TrinketPanel({
   row,
+  startPair,
   analysis,
   itemInfo,
   sources,
@@ -51,7 +54,9 @@ export default function TrinketPanel({
   onToggleWishlist,
   wishlistMessage,
 }: TrinketPanelProps) {
-  const [partnerKey, setPartnerKey] = useState(row.partners[0].trinket.key);
+  const [partnerKey, setPartnerKey] = useState(
+    (row.partners.find(({ pair }) => pair.key === startPair?.key) || row.partners[0]).trinket.key
+  );
   const [showAll, setShowAll] = useState(false);
   const { trinket, partners } = row;
   const { equipped, locked } = analysis;

@@ -7,6 +7,7 @@ import { pluralize } from '../../lib/result-summary';
 import type { TrinketSources } from '../../lib/useTrinketSources';
 import {
   formatSignedNumber,
+  getTrinketVerdict,
   isOtherVersionOfWorn,
   type TrinketAnalysis,
   trinketOutcome,
@@ -93,7 +94,12 @@ export default function TrinketRanking({
   const scale = buildBarScale(visible.map((row) => row.partners[0].pair.delta));
   const chosen = visible.find((row) => row.trinket.key === selectedKey);
   // Next to the list there is room for details from the start. Below a row they would push it away.
-  const selected = chosen || (isWide ? visible[0] : undefined);
+  // They start on the pair the banner names, which is not always the one with the highest DPS.
+  const { best } = getTrinketVerdict(analysis);
+  const named = visible.find((row) =>
+    best?.trinkets.some((trinket) => !trinket.equipped && trinket.key === row.trinket.key)
+  );
+  const selected = chosen || (isWide ? named || visible[0] : undefined);
   const evenPair = visible
     .map((row) => row.partners[0].pair)
     .find((pair) => !pair.isCurrent && trinketOutcome(pair) === 'even');
@@ -102,6 +108,7 @@ export default function TrinketRanking({
     <TrinketPanel
       key={selected.trinket.key}
       row={selected}
+      startPair={chosen ? undefined : best}
       analysis={analysis}
       itemInfo={itemInfo}
       sources={sources}

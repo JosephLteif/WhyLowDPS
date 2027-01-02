@@ -141,6 +141,33 @@ describe('TrinketTierHeatmap', () => {
     expect(worn).toHaveTextContent(/Lightspire$/);
   });
 
+  it('opens the details on the pair the banner names, not on a lucky higher one', () => {
+    const noisy = { ...pair(dawn, ember, 500), dps_error: 300 };
+    const sure = { ...pair(dawn, lens, 450), dps_error: 50 };
+    const view = render(<TrinketTierHeatmap {...facts} results={[current, noisy, sure]} />);
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(
+      'Best pair: Dawn Charm and Twilight Lens'
+    );
+    const details = screen.getByRole('complementary', { name: 'Trinket details' });
+    expect(within(details).getByRole('button', { pressed: true })).toHaveTextContent(
+      'Twilight Lens'
+    );
+    view.unmount();
+
+    render(
+      <TrinketTierHeatmap
+        {...facts}
+        results={[
+          current,
+          { ...pair(KEPT, ember, 500), dps_error: 300 },
+          { ...pair(KEPT, lens, 450), dps_error: 50 },
+        ]}
+      />
+    );
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Twilight Lens');
+    expect(screen.getByRole('heading', { level: 3 })).toHaveTextContent('Twilight Lens');
+  });
+
   it('shows each trinket as saved after saving two in a row', async () => {
     const user = userEvent.setup();
     render(

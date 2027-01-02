@@ -1240,10 +1240,10 @@ export default function SettingsPage() {
         {[
           { id: 'health', label: 'Health' },
           { id: 'simulation', label: 'Simulation' },
+          ...(isHostedPrivate ? [] : [{ id: 'modal', label: 'Faster Sims' }]),
           { id: 'defaults', label: 'Defaults' },
           { id: 'application', label: 'Application' },
           { id: 'integrations', label: 'Integrations' },
-          ...(isHostedPrivate ? [] : [{ id: 'modal', label: 'Modal' }]),
           { id: 'data', label: 'Data Cache' },
           { id: 'updates', label: isHostedPrivate ? 'Docker Updates' : 'App Updates' },
           { id: 'about', label: 'About' },

@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { limitResetDate, SIMC_CHECK_MS, type ModalSimc } from '../../lib/modal-estimate';
 import { API_URL, fetchJson } from '../../lib/api';
 import ModalIcon from '../../components/shared/ModalIcon';
@@ -50,6 +50,28 @@ function MessageText({ message }: { message: Message }) {
     >
       {message.text}
     </p>
+  );
+}
+
+function ConnectionRow(props: {
+  title: string;
+  text: string;
+  button: string;
+  onClick: () => void;
+  disabled: boolean;
+  children?: ReactNode;
+}) {
+  return (
+    <div className="flex flex-wrap items-center gap-x-6 gap-y-2 py-3">
+      <div className="min-w-0 flex-1 basis-64">
+        <p className="text-sm text-zinc-100">{props.title}</p>
+        <p className="mt-0.5 text-xs text-zinc-400">{props.text}</p>
+        {props.children}
+      </div>
+      <button type="button" onClick={props.onClick} disabled={props.disabled} className="btn-sm">
+        {props.button}
+      </button>
+    </div>
   );
 }
 
@@ -139,8 +161,7 @@ function MonthlyLimit({
           <MessageText message={message} />
         </div>
         <p className="mt-2 max-w-xl text-xs text-zinc-400">
-          Costs are estimates at Modal&apos;s list price. Modal charges your card for anything above
-          the free credits in your account.
+          Costs are estimates at Modal&apos;s list price.
         </p>
       </form>
     </div>
@@ -260,7 +281,7 @@ export default function ModalSettingsSection() {
       <section className="border-border/70 bg-surface rounded-lg border px-4 py-4">
         <h2 className="flex items-center gap-2 text-sm font-semibold text-zinc-200">
           <ModalIcon className="h-5 w-5" />
-          Modal
+          Faster sims with Modal
         </h2>
         <p className="mt-1 text-xs text-zinc-400">
           Modal can only be set up on the PC that runs WhyLowDps.
@@ -271,25 +292,27 @@ export default function ModalSettingsSection() {
 
   const filledIn = status?.problems.length === 0;
   const failed = setup?.state === 'failed';
+  const connected = filledIn && !failed && !settingUp;
   return (
     <section className="border-border/70 bg-surface space-y-4 rounded-lg border px-4 py-4">
       <div>
         <h2 className="flex items-center gap-2 text-sm font-semibold text-zinc-200">
           <ModalIcon className="h-5 w-5" />
-          Modal
+          Faster sims with Modal
         </h2>
         <p className="mt-1 max-w-2xl text-xs text-zinc-400">
+          Run big sims on fast rented computers and keep your PC free.{' '}
           <a
-            href="https://modal.com"
+            href="https://modal.com/pricing"
             target="_blank"
             rel="noopener noreferrer"
             className="text-zinc-200 underline"
           >
             Modal
           </a>{' '}
-          is a separate service that rents out fast computers. Connect your own account to run big
-          sims there, such as Top Gear, Drop Finder and Trinket Matrix. Modal charges you for the
-          time they run. You choose where each sim runs when you start it.
+          currently includes $30 of computing each month on its free plan, enough for well over 100
+          big sims. You need to add a card on Modal&apos;s site, and Modal charges it for anything
+          above that. You choose where each sim runs when you start it.
         </p>
       </div>
 
@@ -313,53 +336,45 @@ export default function ModalSettingsSection() {
         </p>
       )}
 
-      <div className="flex flex-wrap items-center gap-3">
-        {settingUp ? (
-          <button
-            type="button"
-            onClick={() => void runSetup('setup/cancel')}
-            disabled={busy !== null}
-            className={SECONDARY_BUTTON}
-          >
-            Cancel
-          </button>
-        ) : (
-          <>
-            {(!filledIn || failed) && (
-              <button
-                type="button"
-                onClick={() => void runSetup('setup')}
-                disabled={!status || busy !== null}
-                className="btn-modal px-5 py-2.5 text-sm"
-              >
-                {!failed && <ModalIcon />}
-                {failed ? 'Try again' : 'Connect Modal'}
-              </button>
-            )}
-            {failed && (
-              <button
-                type="button"
-                onClick={() => void runSetup('setup/cancel')}
-                disabled={busy !== null}
-                className={SECONDARY_BUTTON}
-              >
-                Close
-              </button>
-            )}
-            {filledIn && !failed && (
-              <button
-                type="button"
-                onClick={() => void test()}
-                disabled={busy !== null}
-                className={SECONDARY_BUTTON}
-              >
-                {busy === 'test' ? 'Testing...' : 'Test connection'}
-              </button>
-            )}
-          </>
-        )}
-        <MessageText message={message} />
-      </div>
+      {!connected && (
+        <div className="flex flex-wrap items-center gap-3">
+          {settingUp ? (
+            <button
+              type="button"
+              onClick={() => void runSetup('setup/cancel')}
+              disabled={busy !== null}
+              className={SECONDARY_BUTTON}
+            >
+              Cancel
+            </button>
+          ) : (
+            <>
+              {(!filledIn || failed) && (
+                <button
+                  type="button"
+                  onClick={() => void runSetup('setup')}
+                  disabled={!status || busy !== null}
+                  className="btn-modal px-5 py-2.5 text-sm"
+                >
+                  {!failed && <ModalIcon />}
+                  {failed ? 'Try again' : 'Connect Modal'}
+                </button>
+              )}
+              {failed && (
+                <button
+                  type="button"
+                  onClick={() => void runSetup('setup/cancel')}
+                  disabled={busy !== null}
+                  className={SECONDARY_BUTTON}
+                >
+                  Close
+                </button>
+              )}
+            </>
+          )}
+          <MessageText message={message} />
+        </div>
+      )}
 
       {status && status.available && status.simc && !settingUp && (
         <SimcVersion simc={status.simc} />
@@ -368,29 +383,46 @@ export default function ModalSettingsSection() {
         <MonthlyLimit spent={status.spent_usd} cap={status.monthly_cap_usd} onSaved={setStatus} />
       )}
 
-      {status && !settingUp && (
+      {connected && status?.available && (
+        <div className="border-border/70 max-w-2xl border-t pt-4">
+          <h3 className="text-sm font-semibold text-zinc-200">Connection</h3>
+          <div className="divide-border/70 divide-y">
+            <ConnectionRow
+              title="Test the connection"
+              text="Checks that Modal accepts the key of this PC. No sim runs."
+              button={busy === 'test' ? 'Testing...' : 'Test connection'}
+              onClick={() => void test()}
+              disabled={busy !== null}
+            />
+            <ConnectionRow
+              title="Reconnect or switch account"
+              text="Sign in on Modal again to use another account, or when the connection stopped working."
+              button="Connect again"
+              onClick={() => void runSetup('setup')}
+              disabled={busy !== null}
+            />
+            <ConnectionRow
+              title="Connection file"
+              text="Holds the address and key of your Modal app. You normally never need to open it."
+              button="Open file"
+              onClick={() => void openFile()}
+              disabled={busy !== null}
+            >
+              {status.path && (
+                <p className="mt-1 font-mono text-xs break-all text-zinc-400">{status.path}</p>
+              )}
+            </ConnectionRow>
+          </div>
+          <MessageText message={message} />
+        </div>
+      )}
+
+      {status && !filledIn && !settingUp && (
         <details className="max-w-2xl text-xs text-zinc-300">
           <summary className="cursor-pointer text-zinc-400 hover:text-zinc-200">
-            {filledIn ? 'Change the connection' : 'Set it up by hand instead'}
+            Set it up by hand instead
           </summary>
           <div className="mt-3 space-y-3">
-            {filledIn && !failed && (
-              <div className="space-y-2">
-                <p>
-                  You only need this to use another Modal account, if you deleted the key on Modal,
-                  or when WhyLowDps asks for it after an update. You sign in on Modal&apos;s website
-                  once more.
-                </p>
-                <button
-                  type="button"
-                  onClick={() => void runSetup('setup')}
-                  disabled={busy !== null}
-                  className="btn-sm"
-                >
-                  Set up again
-                </button>
-              </div>
-            )}
             <p>
               The address of your worker and its key are in a private file on this PC. To fill it in
               yourself, deploy the worker with Python and create a token on Modal&apos;s{' '}

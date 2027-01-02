@@ -14,7 +14,7 @@ The format is based on Keep a Changelog and this project uses semantic versionin
 - The launch button now has a menu to run on this PC, on Modal, or on both together, at two Modal speeds.
 - The launch menu shows how long a sim should take and what it should cost. It learns from your finished sims, including
   the ones already in your history.
-- Settings > Modal connects an account step by step, keeps SimC on Modal at the version of this PC, and has a monthly
+- Settings > Faster Sims connects an account step by step, keeps SimC on Modal at the version of this PC, and has a monthly
   spending limit of $30 that you can change.
 - A sim that stops at the limit can continue after you raise it, without paying again for finished parts, or run on this
   PC instead.

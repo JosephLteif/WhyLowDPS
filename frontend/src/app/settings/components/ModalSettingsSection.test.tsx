@@ -133,6 +133,21 @@ describe('ModalSettingsSection', () => {
     );
   });
 
+  it('shows a connected account how to reconnect, without opening anything first', async () => {
+    answer({
+      '/api/modal': status(),
+      '/api/modal/setup': status({ setup: setup() }),
+    });
+    render(<ModalSettingsSection />);
+    const again = await screen.findByRole('button', { name: 'Connect again' });
+    expect(screen.getByText('/home/me/.whylowdps-modal.env')).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Open file' })).toBeVisible();
+    expect(screen.queryByText('Set it up by hand instead')).not.toBeInTheDocument();
+    fireEvent.click(again);
+    expect(await screen.findByRole('button', { name: 'Cancel' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Connect again' })).not.toBeInTheDocument();
+  });
+
   it('shows why Modal refused the token', async () => {
     answer({
       '/api/modal': status(),

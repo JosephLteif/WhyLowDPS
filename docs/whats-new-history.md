@@ -14,7 +14,8 @@ You can now connect your own account at Modal, a separate service that rents out
 
 - Open the menu on the right side of the launch button to choose This PC, Modal, or Both. With Both, your PC does part of the work for free.
 - It works in Top Gear, Drop Finder, Crest Upgrades, Trinket Matrix, Tier Slot Matrix and Consumable Matrix.
-- Modal charges you directly for the time your sims run. WhyLowDps never sees your password or card.
+- Connect your account in Settings > Faster Sims. Modal's free plan currently includes $30 of computing each month, enough for well over 100 big sims.
+- You need to add a card on Modal's site, and Modal charges it for anything above that. WhyLowDps never sees your password or card.
 
 #### See the time and cost before you start
 
@@ -22,7 +23,7 @@ The launch menu shows how long a sim should take and what it should cost. The ap
 
 #### A monthly limit you control
 
-WhyLowDps stops using Modal at $30 a month. You can change that in Settings > Modal. If a sim stops at the limit, you can raise it and continue without paying again for the finished parts, or run the sim on your PC.
+WhyLowDps stops using Modal at $30 a month. You can change that in Settings > Faster Sims. If a sim stops at the limit, you can raise it and continue without paying again for the finished parts, or run the sim on your PC.
 
 ### Bug fixes
 

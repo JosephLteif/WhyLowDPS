@@ -214,7 +214,7 @@ export default function CompareLaunchButton(props: CompareLaunchButtonProps) {
     note = (
       <>
         <ModalIcon className="mr-1.5 inline h-4 w-4" />
-        {link('Connect Modal')} to run big sims faster, on computers you rent there.
+        {link('Connect Modal')} to run big sims faster. Its free plan includes $30 a month.
       </>
     );
   }

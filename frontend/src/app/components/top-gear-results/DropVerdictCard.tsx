@@ -2,9 +2,8 @@
 
 import Link from 'next/link';
 import { getDropVerdict } from '../../lib/drop-verdict';
-import { pluralize } from '../../lib/result-summary';
 import { useDpsMetric } from '../DpsMetricContext';
-import ResultBanner, { type BannerStat } from '../ResultBanner';
+import ResultBanner, { buildSimStats } from '../ResultBanner';
 import ItemNameLink from '../shared/ItemNameLink';
 import type { TopGearResult } from '../../lib/types';
 import type { ItemInfo } from '../../lib/useItemInfo';
@@ -23,15 +22,6 @@ interface DropVerdictCardProps {
   stageTimings?: Array<{ name: string; elapsed: number }>;
   /** Names and qualities by item id, for results that only carry an id. */
   itemInfo?: Record<number, ItemInfo>;
-}
-
-function formatClock(seconds: number): string {
-  const total = Math.round(seconds);
-  return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`;
-}
-
-function formatElapsed(seconds: number): string {
-  return seconds < 60 ? `${seconds.toFixed(1)}s` : formatClock(seconds);
 }
 
 /** Opens a drop sim with the answer: is there an upgrade, or is the gear already good? */
@@ -53,34 +43,16 @@ export default function DropVerdictCard({
   const verdict = getDropVerdict({ results, baseDps, dpsError, dpsLabel });
   const { margin } = verdict;
   const showsGain = verdict.kind === 'upgrade' || verdict.kind === 'close';
-  const stats: BannerStat[] = [];
-  if (margin != null) {
-    stats.push({
-      label: 'Margin of error',
-      value: `± ${Math.round(margin).toLocaleString()} ${dpsLabel}`,
-      title: 'Smaller differences may just be chance.',
-    });
-  }
-  if (showsGain) {
-    stats.push({
-      label: 'Current gear',
-      value: `${Math.round(baseDps).toLocaleString()} ${dpsLabel}`,
-    });
-  }
-  if (fightLength) stats.push({ label: 'Fight length', value: formatClock(fightLength) });
-  if (desiredTargets) {
-    stats.push({ label: 'Targets', value: pluralize(desiredTargets, 'boss', 'bosses') });
-  }
-  if (iterations) stats.push({ label: 'Iterations', value: iterations.toLocaleString() });
-  if (elapsedTime != null) {
-    stats.push({
-      label: 'Sim time',
-      value: formatElapsed(elapsedTime),
-      title: stageTimings
-        ?.map((stage) => `${stage.name}: ${formatElapsed(stage.elapsed)}`)
-        .join('\n'),
-    });
-  }
+  const stats = buildSimStats({
+    dpsLabel,
+    margin,
+    currentDps: showsGain ? baseDps : undefined,
+    fightLength,
+    desiredTargets,
+    iterations,
+    elapsedTime,
+    stageTimings,
+  });
 
   return (
     <ResultBanner

@@ -2,14 +2,7 @@
 
 import Link from 'next/link';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
-import {
-  type MouseEvent,
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from 'react';
+import { type MouseEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { CircleAlert, Download, X } from 'lucide-react';
 import DpsHeroCard from '../../components/DpsHeroCard';
 import { DpsMetricProvider } from '../../components/DpsMetricContext';
@@ -505,11 +498,7 @@ export default function SimResultClient({ initialJob, shared = false }: SimResul
   const r = job?.result as any;
   const resultResourceId = activeScenarioId || job?.id || id;
   const handleResourceLinkClick = useCallback(
-    async (
-      event: MouseEvent<HTMLButtonElement>,
-      resourcePath: string,
-      shouldDownload = false
-    ) => {
+    async (event: MouseEvent<HTMLButtonElement>, resourcePath: string, shouldDownload = false) => {
       event.preventDefault();
 
       try {
@@ -1211,9 +1200,7 @@ export default function SimResultClient({ initialJob, shared = false }: SimResul
       {toolbarScenarios.length > 1 ? (
         <div className="border-border/70 bg-surface/90 w-full overflow-x-auto rounded-xl border p-3 shadow-lg backdrop-blur sm:w-auto">
           <div className="flex min-w-max items-center gap-2">
-            <span className="text-muted shrink-0 text-xs">
-              Scenarios
-            </span>
+            <span className="text-muted shrink-0 text-xs">Scenarios</span>
             <span className="bg-border h-4 w-px shrink-0" />
             {toolbarScenarios.map((s) => {
               const isCurrent = s.id === activeScenarioId;
@@ -1346,7 +1333,9 @@ export default function SimResultClient({ initialJob, shared = false }: SimResul
               setJob((previous) => (previous ? { ...previous, status } : previous))
             }
             resumeAvailable={
-              job.status === 'paused' ? job.resume_available !== false : job.pause_available !== false
+              job.status === 'paused'
+                ? job.resume_available !== false
+                : job.pause_available !== false
             }
             onRerun={handleRerunInput}
             rerunning={rerunning}
@@ -1463,7 +1452,13 @@ export default function SimResultClient({ initialJob, shared = false }: SimResul
       {isTopGear && isTrinketTierHeatmap ? (
         <TrinketTierHeatmap
           baseDps={(r.base_dps as number) || 0}
-          elapsedSeconds={(r.elapsed_time_seconds as number) || 0}
+          dpsError={r.dps_error as number | undefined}
+          fightLength={r.fight_length as number | undefined}
+          desiredTargets={r.desired_targets as number | undefined}
+          iterations={r.iterations as number | undefined}
+          elapsedSeconds={r.elapsed_time_seconds as number | undefined}
+          stageTimings={job.stage_timings}
+          playerClass={playerClass || undefined}
           allowLegacyToggle={job.options?.heatmap_include_legacy_trinkets === true}
           playerName={r.player_name as string | undefined}
           playerRealm={r.realm as string | undefined}
@@ -1574,9 +1569,7 @@ export default function SimResultClient({ initialJob, shared = false }: SimResul
             {info?.kind === 'dungeon' && (
               <div className="border-border mt-5 flex flex-wrap gap-x-8 gap-y-3 border-t pt-4">
                 <div>
-                  <p className="text-2xs font-semibold text-zinc-400">
-                    Route HP
-                  </p>
+                  <p className="text-2xs font-semibold text-zinc-400">Route HP</p>
                   <p className="mt-1 text-lg font-semibold text-zinc-100">
                     {(() => {
                       const hp = info.pulls.reduce((sum, p) => sum + (p.totalHealth || 0), 0);
@@ -1588,9 +1581,7 @@ export default function SimResultClient({ initialJob, shared = false }: SimResul
                   </p>
                 </div>
                 <div>
-                  <p className="text-2xs font-semibold text-zinc-400">
-                    Timer
-                  </p>
+                  <p className="text-2xs font-semibold text-zinc-400">Timer</p>
                   <p className="mt-1 text-lg font-semibold text-zinc-100">
                     {(() => {
                       const s = info.maxTime ? Number(info.maxTime) : 0;
@@ -1602,9 +1593,7 @@ export default function SimResultClient({ initialJob, shared = false }: SimResul
                   </p>
                 </div>
                 <div>
-                  <p className="text-2xs font-semibold text-zinc-400">
-                    Min. per DPS
-                  </p>
+                  <p className="text-2xs font-semibold text-zinc-400">Min. per DPS</p>
                   <p className="mt-1 text-lg font-semibold text-zinc-100">
                     {(() => {
                       const hp = info.pulls.reduce((sum, p) => sum + (p.totalHealth || 0), 0);
@@ -1675,9 +1664,7 @@ export default function SimResultClient({ initialJob, shared = false }: SimResul
 
                   return (
                     <div key={group.title}>
-                      <h3 className="mb-3 text-sm font-semibold text-zinc-200">
-                        {group.title}
-                      </h3>
+                      <h3 className="mb-3 text-sm font-semibold text-zinc-200">{group.title}</h3>
                       <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
                         {items.map((buff: any, idx) => {
                           const wowheadHref =
@@ -1747,7 +1734,7 @@ export default function SimResultClient({ initialJob, shared = false }: SimResul
                               </div>
                               <div className="min-w-0 flex-1">
                                 <div className="flex items-center gap-2">
-                                  <p className="truncate text-sm select-text leading-tight font-bold">
+                                  <p className="truncate text-sm leading-tight font-bold select-text">
                                     {(() => {
                                       const rawName = abilityDisplayName(buff.name);
                                       return rawName

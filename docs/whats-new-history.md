@@ -6,7 +6,30 @@ Add new work under the `Unreleased` section. Stable bump and `promote-dev` relea
 
 ## Unreleased
 
-No unreleased changes yet.
+### Improvements
+
+#### Trinket Matrix results that answer the question
+
+The results now start with what to equip, how much DPS you gain and which trinket it replaces. If nothing beats what you wear, it says so.
+
+- One ranked list shows every trinket with where it drops. Filter it by raids or dungeons, or search by name.
+- Click a trinket to see where to get it and add it to your wishlist.
+- If you did not lock a trinket, you also see its best partners, and can add a pair to your wishlist.
+- Gains too small to be sure about are grey.
+
+#### Trinket Matrix remembers your item level
+
+The form starts on the Champion track. After that it opens with the track and level you chose last, also after an update.
+
+### Bug fixes
+
+#### The right track when you edit a trinket sim
+
+Some item levels belong to two tracks, and editing an earlier sim could pick the wrong one. New sims now remember the track.
+
+#### Hover to see what an item does
+
+Consumables you can compare, raid buffs and the trinkets to keep in the Trinket Matrix now show their Wowhead tooltip on hover.
 
 ## v6.4.1 — 2027-01-01 — Release notes for v6.4.1
 

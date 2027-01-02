@@ -288,6 +288,18 @@ pub fn spec_weapon_profile(class_name: &str, spec: &str) -> Option<SpecDef> {
     })
 }
 
+/// The main stats a spec can use. Empty when the spec is unknown.
+pub fn spec_id_primary_stats(spec_id: u64) -> Vec<u64> {
+    CLASSES
+        .read()
+        .unwrap()
+        .iter()
+        .flat_map(|class| &class.specs)
+        .find(|spec| spec.id == spec_id)
+        .map(|spec| spec.primary_stats.clone())
+        .unwrap_or_default()
+}
+
 /// Union of all primary stats used by a class's specs.
 pub fn class_primary_stats(class_name: &str) -> Option<Vec<u64>> {
     let class = find_class(class_name)?;

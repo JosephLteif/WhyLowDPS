@@ -20,4 +20,5 @@ pub mod simc_runner;
 pub mod simc_runtime;
 pub mod storage;
 pub mod talent_normalize;
+pub mod trinket_scout;
 pub mod types;

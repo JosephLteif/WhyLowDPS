@@ -50,6 +50,7 @@ export interface SimEstimate {
 
 export interface EstimateRequest {
   setups: number;
+  quick_tests?: number;
   /** The settings of each sim that one press of the button starts. */
   runs: Record<string, unknown>[];
   /** The lines with the class and spec. */

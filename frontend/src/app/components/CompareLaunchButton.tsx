@@ -40,6 +40,8 @@ interface CompareLaunchButtonProps {
   dataTour?: string;
   /** How many setups the sim compares with the equipped gear, for the estimate. */
   setups: number;
+  /** How many trinkets this PC tests first, to pick the ones to pair. */
+  quickTests?: number;
 }
 
 const DEFAULT = 'default';
@@ -113,6 +115,7 @@ export default function CompareLaunchButton(props: CompareLaunchButtonProps) {
       ? null
       : {
           setups: props.setups,
+          ...(props.quickTests && { quick_tests: props.quickTests }),
           character: classAndSpecLines(simcInput),
           runs: fights.map((fight) => ({
             ...SIM_PRECISION,
@@ -216,6 +219,9 @@ export default function CompareLaunchButton(props: CompareLaunchButtonProps) {
         </>
       ) : (
         <>
+          {props.quickTests && current.value === 'modal'
+            ? `This PC tests the ${props.quickTests} trinkets first, which is free. `
+            : null}
           {modal.simc.state === 'updating' &&
             'Modal is getting the SimC version of this PC, which can take a few minutes. '}
           {(modal.simc.state === 'failed' || modal.simc.state === 'limit') && (

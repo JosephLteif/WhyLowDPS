@@ -296,6 +296,22 @@ impl SimSpeed {
         }
     }
 
+    /// The quick test that picks the trinkets to pair, which always runs on this PC.
+    pub fn quick_test(&self, setups: usize, options: &Value, cores: f64) -> Expected {
+        if setups == 0 {
+            return Expected::default();
+        }
+        let pc = self.pc();
+        let precision = crate::simc_runner::quick_test_precision(options);
+        let at =
+            |side: f64| coordinator::pc_seconds(setups, precision, options, cores, pc.factor(side));
+        Expected {
+            seconds: at(0.0),
+            seconds_range: [at(-1.0), at(1.0)],
+            ..Expected::default()
+        }
+    }
+
     /// Remembers how much slower than the formula a sim was on this PC.
     pub fn learn_pc(&self, store: &dyn JobStorage, rate: f64) {
         learn(store, &format!("pc|{}", self.kind), rate);

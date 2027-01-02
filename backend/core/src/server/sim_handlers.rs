@@ -22,6 +22,7 @@ mod matrix_handlers;
 mod top_gear;
 
 pub(super) use droptimizer::create_droptimizer_sim;
+pub(super) use heatmap::get_trinket_matrix_preview;
 use heatmap::*;
 use items::*;
 use matrix::*;
@@ -529,7 +530,7 @@ mod tests {
         );
         assert_eq!(
             selected_heatmap_source_types(""),
-            vec!["delve", "dungeon", "profession", "pvp", "raid"]
+            vec!["delve", "dungeon", "mythic0", "profession", "pvp", "raid"]
         );
         assert_eq!(
             normalized_locked_trinket_slot(" Trinket2 "),

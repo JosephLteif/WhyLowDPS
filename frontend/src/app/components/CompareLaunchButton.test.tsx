@@ -54,7 +54,7 @@ const estimateOf = (changes = {}) => ({
   ...changes,
 });
 
-const show = (estimate: unknown) => {
+const show = (estimate: unknown, quickTests?: number) => {
   mocks.fetchJson.mockImplementation(async (url: string) => {
     if (url === '/health') return { threads: 16 };
     if (estimate instanceof Error) throw estimate;
@@ -62,7 +62,13 @@ const show = (estimate: unknown) => {
   });
   const onSubmit = vi.fn();
   render(
-    <CompareLaunchButton onSubmit={onSubmit} disabled={false} submitting={false} setups={234}>
+    <CompareLaunchButton
+      onSubmit={onSubmit}
+      disabled={false}
+      submitting={false}
+      setups={234}
+      quickTests={quickTests}
+    >
       Find Upgrades
     </CompareLaunchButton>
   );
@@ -99,6 +105,16 @@ describe('CompareLaunchButton', () => {
     expect(onSubmit).toHaveBeenLastCalledWith({
       payload: { execution_mode: 'modal', modal_speed: 'fast' },
     });
+  });
+
+  it('says that this PC tests the trinkets before Modal', async () => {
+    show(estimateOf(), 40);
+    await openMenu(/Runs on This PC, 12–14 min/);
+    expect(screen.queryByText(/tests the 40 trinkets/)).toBeNull();
+    fireEvent.click(screen.getByRole('radio', { name: /Modal/ }));
+    expect(screen.getByText(/This PC tests the 40 trinkets first, which is free/)).toBeVisible();
+    const [, request] = mocks.fetchJson.mock.calls.find(([url]) => url.endsWith('/estimate'))!;
+    expect(JSON.parse(request.body)).toMatchObject({ setups: 234, quick_tests: 40 });
   });
 
   it('runs on both with the chosen part of the processor', async () => {

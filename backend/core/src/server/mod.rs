@@ -211,6 +211,7 @@ fn public_light_mode_request(req: &ServiceRequest) -> bool {
                 | "/api/top-gear/combo-count"
                 | "/api/top-gear/expansion-traits"
                 | "/api/top-gear/sim"
+                | "/api/trinket-matrix/preview"
                 | "/api/upgrade-compare/combo-count"
                 | "/api/upgrade-compare/prepare"
                 | "/api/upgrade-compare/sim"
@@ -1300,6 +1301,10 @@ pub async fn start_with_storage_bind_options_and_simc_runtime(
                 .route(
                     "/api/top-gear/sim",
                     web::post().to(sim_handlers::create_top_gear_sim),
+                )
+                .route(
+                    "/api/trinket-matrix/preview",
+                    web::post().to(sim_handlers::get_trinket_matrix_preview),
                 )
                 .route(
                     "/api/top-gear/combo-count",

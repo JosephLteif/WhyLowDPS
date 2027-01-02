@@ -1,4 +1,8 @@
 use super::*;
+use crate::trinket_scout::{
+    build_pairs, every_pair, pair_count, profileset_lines, PairTrinket, ScoutPlan,
+    MAX_PAIRED_TRINKETS,
+};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub(super) enum TrinketRolePool {
@@ -218,6 +222,7 @@ pub(super) fn selected_heatmap_source_types(scope: &str) -> Vec<&'static str> {
             "all" => {
                 picked.insert("raid");
                 picked.insert("dungeon");
+                picked.insert("mythic0");
                 picked.insert("delve");
                 picked.insert("pvp");
                 picked.insert("profession");
@@ -227,6 +232,9 @@ pub(super) fn selected_heatmap_source_types(scope: &str) -> Vec<&'static str> {
             }
             "dungeon" | "dungeons" => {
                 picked.insert("dungeon");
+            }
+            "mythic0" => {
+                picked.insert("mythic0");
             }
             "delve" | "delves" => {
                 picked.insert("delve");
@@ -243,6 +251,7 @@ pub(super) fn selected_heatmap_source_types(scope: &str) -> Vec<&'static str> {
     if picked.is_empty() {
         picked.insert("raid");
         picked.insert("dungeon");
+        picked.insert("mythic0");
         picked.insert("delve");
         picked.insert("pvp");
         picked.insert("profession");
@@ -250,6 +259,14 @@ pub(super) fn selected_heatmap_source_types(scope: &str) -> Vec<&'static str> {
     let mut out: Vec<&'static str> = picked.into_iter().collect();
     out.sort_unstable();
     out
+}
+
+fn normalized_target_ilevel(target_ilevel: i64) -> i64 {
+    if target_ilevel > 0 {
+        target_ilevel
+    } else {
+        289
+    }
 }
 
 pub(super) fn normalized_locked_trinket_slot(raw: &str) -> Option<&'static str> {
@@ -402,7 +419,7 @@ mod tests {
         );
         assert_eq!(
             selected_heatmap_source_types(""),
-            vec!["delve", "dungeon", "profession", "pvp", "raid"]
+            vec!["delve", "dungeon", "mythic0", "profession", "pvp", "raid"]
         );
         assert_eq!(
             normalized_locked_trinket_slot(" Trinket2 "),
@@ -590,7 +607,12 @@ mod tests {
             (8002_i64, vec![candidate_two]),
         ]));
 
-        let (generated_input, combo_count, combo_metadata) = build_heatmap_profileset_input(
+        let HeatmapBuild {
+            input: generated_input,
+            combo_count,
+            combo_metadata,
+            ..
+        } = build_heatmap_profileset_input(
             "warrior=\"Tester\"\nspec=fury\ntrinket1=id=9000,ilevel=619\ntrinket2=id=9003,ilevel=615\n",
             "warrior",
             true,
@@ -628,7 +650,11 @@ mod tests {
                 .all(|entry| entry.get("current_season").and_then(Value::as_bool) == Some(true))
         }));
 
-        let (_, legacy_combo_count, legacy_metadata) = build_heatmap_profileset_input(
+        let HeatmapBuild {
+            combo_count: legacy_combo_count,
+            combo_metadata: legacy_metadata,
+            ..
+        } = build_heatmap_profileset_input(
             "warrior=\"Tester\"\nspec=fury\ntrinket1=id=9000,ilevel=619\ntrinket2=id=9003,ilevel=615\n",
             "warrior",
             true,
@@ -646,6 +672,264 @@ mod tests {
 
         class_snapshot.restore();
         state_snapshot.restore();
+    }
+
+    const WARRIOR: &str =
+        "warrior=\"Tester\"\nspec=fury\ntrinket1=id=9000,ilevel=619\ntrinket2=id=9100,ilevel=619\n";
+
+    /// Runs with a worn trinket (9000) and the given instances, each with its own trinkets.
+    fn with_trinkets<T>(instances: Vec<(Value, Vec<u64>)>, run: impl FnOnce() -> T) -> T {
+        let _state_guard = state::TEST_STATE_LOCK
+            .lock()
+            .unwrap_or_else(|err| err.into_inner());
+        let _class_guard = class_data::TEST_CLASS_DATA_LOCK
+            .lock()
+            .unwrap_or_else(|err| err.into_inner());
+        let state_snapshot = StateSnapshot::capture();
+        let class_snapshot = ClassSnapshot::capture();
+        let game_context = state::GAME_CONTEXT.read().unwrap().clone();
+        install_warrior_fixture();
+
+        let mut items = HashMap::from([(9000, test_item(9000, Some(vec![72]), None))]);
+        let mut drops = HashMap::new();
+        let mut rows = Vec::new();
+        for (index, (mut instance, ids)) in instances.into_iter().enumerate() {
+            let encounter = 8001 + index as i64;
+            instance["name"] = json!(format!("Instance {index}"));
+            instance["encounters"] = json!([{ "id": encounter, "name": "Boss" }]);
+            let trinkets: Vec<GameItem> = ids
+                .into_iter()
+                .map(|id| {
+                    let source = ItemSource {
+                        encounter_id: Some(encounter),
+                        instance_id: instance["id"].as_i64(),
+                        very_rare: false,
+                    };
+                    let mut item = test_item(id, Some(vec![72]), Some(vec![source]));
+                    item.name = format!("Trinket {id}");
+                    item
+                })
+                .collect();
+            items.extend(trinkets.iter().map(|item| (item.id, item.clone())));
+            drops.insert(encounter, trinkets);
+            rows.push(instance);
+        }
+        *state::ITEMS.write().unwrap() = Arc::new(items);
+        *state::DROPS_BY_ENCOUNTER.write().unwrap() = Arc::new(drops);
+        *state::INSTANCES.write().unwrap() = rows;
+        *state::GAME_CONTEXT.write().unwrap() =
+            json!({ "pools": { "delves": -2, "pvp_conquest": -4 } });
+
+        let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(run));
+        *state::GAME_CONTEXT.write().unwrap() = game_context;
+        class_snapshot.restore();
+        state_snapshot.restore();
+        result.unwrap_or_else(|panic| std::panic::resume_unwind(panic))
+    }
+
+    /// Builds the sim and checks that the form's preview says the same.
+    fn build_matrix(locked_slot: &str) -> (HeatmapBuild, Value) {
+        build_matrix_for(WARRIOR, locked_slot)
+    }
+
+    fn build_matrix_for(simc_input: &str, locked_slot: &str) -> (HeatmapBuild, Value) {
+        let request: SimRequest = serde_json::from_value(json!({
+            "simc_input": "",
+            "heatmap_target_ilevel": 700,
+            "heatmap_trinket_sources": "raid",
+            "heatmap_lock_trinket_slot": locked_slot,
+        }))
+        .expect("request");
+        let build = build_heatmap_profileset_input(
+            simc_input,
+            "warrior",
+            true,
+            false,
+            700,
+            "raid",
+            locked_slot,
+            "auto",
+            false,
+            false,
+        )
+        .expect("matrix");
+        let preview = preview_trinket_matrix(simc_input, &request.options).expect("preview");
+        assert_eq!(preview["combo_count"], json!(build.combo_count));
+        assert_eq!(
+            preview["above_target"].as_array().unwrap().len(),
+            build.trinkets_above_target.len()
+        );
+        (build, preview)
+    }
+
+    fn raid(trinkets: u64) -> Vec<(Value, Vec<u64>)> {
+        vec![(
+            json!({"id": 7001, "type": "raid"}),
+            (9100..9100 + trinkets).collect(),
+        )]
+    }
+
+    #[test]
+    fn a_locked_slot_sims_every_trinket_however_many_there_are() {
+        with_trinkets(raid(60), || {
+            let (build, preview) = build_matrix("trinket1");
+            assert_eq!(build.combo_count, 60);
+            assert!(build.scout.is_none());
+            assert!(build.input.contains("trinket2=,id=9159,"));
+            assert_eq!(preview["needs_quick_test"], json!(false));
+            // The worn trinket is not compared with itself.
+            assert_eq!(build_matrix("trinket2").0.combo_count, 59);
+        });
+    }
+
+    #[test]
+    fn trinkets_with_the_wrong_main_stat_are_never_simmed() {
+        with_trinkets(raid(5), || {
+            let mut items = (**state::ITEMS.read().unwrap()).clone();
+            // Intellect, Agility or Intellect, Strength, Agility or Strength. The last has none.
+            for (id, stat) in [(9100, 5), (9101, 73), (9102, 4), (9103, 72)] {
+                items.get_mut(&id).unwrap().stats = Some(vec![crate::types::GameItemStat {
+                    id: stat,
+                    alloc: None,
+                }]);
+            }
+            *state::ITEMS.write().unwrap() = Arc::new(items);
+
+            // "AgEA" are talents for Fury, for an export without a spec line.
+            for (spec, talents, ignore_spec_restrictions) in
+                [("fury", "", false), ("fury", "", true), ("", "AgEA", true)]
+            {
+                let found = collect_trinket_candidates(
+                    "warrior",
+                    spec,
+                    talents,
+                    &TrinketQuery {
+                        target_ilevel: 700,
+                        sources: "raid",
+                        locked_slot: None,
+                        role_pools: "all",
+                        ignore_spec_restrictions,
+                        include_legacy: false,
+                    },
+                )
+                .expect("trinkets");
+                let mut ids: Vec<u64> = found.trinkets.iter().map(|t| t.item.item_id).collect();
+                ids.sort_unstable();
+                assert_eq!(ids, [9102, 9103, 9104]);
+            }
+        });
+    }
+
+    #[test]
+    fn the_worn_first_trinket_is_always_paired() {
+        with_trinkets(raid(33), || {
+            // Trinket 1 is part of the pool, so it cannot be simmed next to itself.
+            let input = WARRIOR.replace("trinket1=id=9000", "trinket1=id=9105");
+            let (build, _) =
+                build_matrix_for(&input.replace("trinket2=id=9100", "trinket2=id=9000"), "");
+            let plan = build.scout.expect("quick test");
+            let worn = plan.always_paired.clone().expect("worn trinket");
+            assert!(worn.starts_with("Heatmap Quick Test 9105 "), "{worn}");
+            assert!(!build.input.contains(&worn));
+            assert_eq!(build.input.matches("### Heatmap Quick Test ").count(), 32);
+            assert_eq!(plan.tested_names().len(), 32);
+            assert_eq!(build.combo_count, 496);
+
+            // A worn trinket from outside the pool takes no place.
+            assert!(build_matrix("")
+                .0
+                .scout
+                .expect("quick test")
+                .always_paired
+                .is_none());
+        });
+    }
+
+    #[test]
+    fn every_pair_is_simmed_up_to_the_limit() {
+        with_trinkets(raid(32), || {
+            let (build, _) = build_matrix("");
+            assert_eq!(build.combo_count, 496);
+            assert_eq!(build.combo_metadata.len(), 496);
+            assert!(build.scout.is_none());
+        });
+    }
+
+    #[test]
+    fn with_more_trinkets_each_one_is_tested_before_pairing() {
+        with_trinkets(raid(33), || {
+            let (build, preview) = build_matrix("");
+            assert_eq!(preview["trinket_count"], json!(33));
+            assert_eq!(preview["needs_quick_test"], json!(true));
+            assert_eq!(build.combo_count, 496);
+            assert_eq!(build.scout.expect("quick test").trinkets.len(), 33);
+            for id in 9100..9133 {
+                assert!(build.input.contains(&format!("+=trinket2=,id={id},")));
+            }
+            assert!(!build.input.contains("+=trinket1="));
+        });
+    }
+
+    #[test]
+    fn mythic0_trinkets_do_not_get_the_levels_of_other_sources() {
+        let mut trinket = json!({
+            "mplus_rotation": false,
+            "difficulty_info": { "mythic": { "ilvl": 318, "bonus_id": 1 } },
+            "dungeon_info": {
+                "mythic": { "ilvl": 292, "bonus_id": 2 },
+                "vault+10": { "ilvl": 318, "bonus_id": 1 }
+            }
+        });
+        limit_to_mythic0(&mut trinket);
+        assert_eq!(
+            trinket,
+            json!({ "dungeon_info": { "mythic": { "ilvl": 292, "bonus_id": 2 } } })
+        );
+    }
+
+    #[test]
+    fn delve_and_pvp_trinkets_of_the_current_season_are_simmed() {
+        let instances = vec![
+            (json!({"id": -1002, "type": "delve-old1"}), vec![9201, 9202]),
+            (json!({"id": -2, "type": "delve-new2"}), vec![9203, 9204]),
+            (json!({"id": -4, "type": "pvp-conquest"}), vec![9205, 9206]),
+        ];
+        with_trinkets(instances, || {
+            let ids = |source: &str, include_legacy: bool| {
+                let mut ids: Vec<u64> = source_trinkets(source, "warrior", include_legacy)
+                    .iter()
+                    .filter_map(|trinket| trinket.get("item_id")?.as_u64())
+                    .collect();
+                ids.sort_unstable();
+                ids
+            };
+            assert_eq!(ids("delve", false), vec![9203, 9204]);
+            assert_eq!(ids("pvp", false), vec![9205, 9206]);
+            assert_eq!(ids("delve", true), vec![9201, 9202, 9203, 9204]);
+        });
+    }
+
+    #[test]
+    fn trinkets_above_the_target_are_reported_instead_of_simmed() {
+        with_trinkets(raid(4), || {
+            let mut drops = state::DROPS_BY_ENCOUNTER.read().unwrap().as_ref().clone();
+            let mut items = state::ITEMS.read().unwrap().as_ref().clone();
+            for item in items.values_mut().chain(drops.values_mut().flatten()) {
+                if item.id == 9103 {
+                    item.base_ilevel = Some(720);
+                }
+            }
+            *state::ITEMS.write().unwrap() = Arc::new(items);
+            *state::DROPS_BY_ENCOUNTER.write().unwrap() = Arc::new(drops);
+
+            let (build, preview) = build_matrix("");
+            assert_eq!(build.combo_count, 3);
+            assert_eq!(build.trinkets_above_target[0]["item_id"], json!(9103));
+            assert_eq!(
+                preview["above_target"],
+                json!([{"item_id": 9103, "name": "Trinket 9103", "ilevel": 720}])
+            );
+        });
     }
 
     #[test]
@@ -703,7 +987,12 @@ mod tests {
             catalyst_currency_id: 0,
         });
 
-        let (generated_input, combo_count, combo_metadata) = build_heatmap_profileset_input(
+        let HeatmapBuild {
+            input: generated_input,
+            combo_count,
+            combo_metadata,
+            ..
+        } = build_heatmap_profileset_input(
             "warrior=\"Tester\"\nspec=fury\nhead=id=1001,ilevel=620\nchest=id=1002,ilevel=618\n",
             "warrior",
             false,
@@ -874,7 +1163,507 @@ fn append_fallback_trinkets_from_encounter_drops(
     }
 }
 
-#[allow(clippy::too_many_arguments)]
+fn pair_trinket(variant: &HeatmapTrinketVariant) -> PairTrinket {
+    PairTrinket {
+        scout_name: format!(
+            "Heatmap Quick Test {} | {}",
+            variant.item.item_id, variant.label
+        ),
+        label: variant.label.clone(),
+        simc_string: variant.item.simc_string.clone(),
+        meta: profileset_generator::writer::item_meta(&variant.item, ""),
+    }
+}
+
+/// The trinkets of a source. The data names seasonal sources after their season, such as
+/// `delve-mid2` or `pvp-conquest`.
+fn source_trinkets(source: &str, class_name: &str, include_legacy: bool) -> Vec<Value> {
+    let drops = match source {
+        "delve" => seasonal_drops(&["delve", "prey"], class_name, include_legacy),
+        "pvp" => seasonal_drops(&["pvp"], class_name, include_legacy),
+        "mythic0" => game_data::get_drops_by_type("expansion-dungeon", Some(class_name), None),
+        _ => game_data::get_drops_by_type(source, Some(class_name), None),
+    };
+    let mut trinkets = drops
+        .as_ref()
+        .and_then(|drops| drops.get("Trinket"))
+        .and_then(Value::as_array)
+        .cloned()
+        .unwrap_or_default();
+    if source == "mythic0" {
+        trinkets.iter_mut().for_each(limit_to_mythic0);
+    }
+    trinkets
+}
+
+fn seasonal_drops(
+    kinds: &[&str],
+    class_name: &str,
+    include_legacy: bool,
+) -> Option<serde_json::Map<String, Value>> {
+    let context = crate::item_db::game_context();
+    let current: HashSet<i64> = context
+        .get("pools")
+        .and_then(Value::as_object)
+        .map(|pools| pools.values().filter_map(Value::as_i64).collect())
+        .unwrap_or_default();
+    let ids: Vec<(i64, bool)> = crate::item_db::instances()
+        .iter()
+        .filter_map(|instance| {
+            let kind = instance.get("type")?.as_str()?.to_lowercase();
+            let id = instance.get("id")?.as_i64()?;
+            kinds
+                .iter()
+                .any(|prefix| kind.starts_with(prefix))
+                .then_some((id, current.contains(&id)))
+        })
+        .collect();
+    // Without season data it is better to sim too much than to leave everything out.
+    let use_all = include_legacy || !ids.iter().any(|(_, is_current)| *is_current);
+    let ids: Vec<i64> = ids
+        .into_iter()
+        .filter(|(_, is_current)| use_all || *is_current)
+        .map(|(id, _)| id)
+        .collect();
+    game_data::get_drops_by_instances(&ids, Some(class_name), None)
+}
+
+/// The data also lists levels for these drops that only Mythic+ and the vault give.
+fn limit_to_mythic0(trinket: &mut Value) {
+    let Some(mythic) = trinket.pointer("/dungeon_info/mythic").cloned() else {
+        return;
+    };
+    if let Some(trinket) = trinket.as_object_mut() {
+        trinket.remove("difficulty_info");
+        // Every one of these dungeons has a Mythic difficulty, in the rotation or not.
+        trinket.remove("mplus_rotation");
+        trinket.insert("dungeon_info".to_string(), json!({ "mythic": mythic }));
+    }
+}
+
+/// Which trinkets a Trinket Matrix compares. The form's count and the sim both use this.
+struct TrinketQuery<'a> {
+    target_ilevel: i64,
+    sources: &'a str,
+    locked_slot: Option<&'static str>,
+    role_pools: &'a str,
+    ignore_spec_restrictions: bool,
+    include_legacy: bool,
+}
+
+struct TrinketCandidates {
+    trinkets: Vec<HeatmapTrinketVariant>,
+    /// Trinkets that only exist above the target item level, which are not simmed.
+    above_target: Vec<HeatmapTrinketVariant>,
+    max_ilevels: HashMap<u64, i64>,
+}
+
+fn collect_trinket_candidates(
+    class_name: &str,
+    spec_name: &str,
+    talents: &str,
+    query: &TrinketQuery,
+) -> Result<TrinketCandidates, String> {
+    let target_ilevel = query.target_ilevel;
+    let mut trinket_variants: Vec<HeatmapTrinketVariant> = Vec::new();
+    let mut seen_variant = HashSet::new();
+
+    let mut merged_drop_trinkets: Vec<Value> = Vec::new();
+    let class_spec_ids = crate::types::class_data::class_spec_ids(class_name, None);
+    let spec_from_name = resolve_active_spec_id(class_name, spec_name);
+    let spec_from_talents =
+        crate::profileset_generator::parser::extract_spec_id_from_talent_string(talents)
+            .filter(|sid| class_spec_ids.contains(sid));
+    let active_spec_id = spec_from_name.or(spec_from_talents);
+    if active_spec_id.is_none() {
+        return Err(
+            "Could not resolve active spec ID from SimC input; cannot safely filter trinkets."
+                .to_string(),
+        );
+    }
+    let selected_role_pools = selected_heatmap_role_pools(query.role_pools, active_spec_id);
+
+    for source in selected_heatmap_source_types(query.sources) {
+        merged_drop_trinkets.extend(source_trinkets(source, class_name, query.include_legacy));
+    }
+    append_fallback_trinkets_from_encounter_drops(
+        &mut merged_drop_trinkets,
+        active_spec_id,
+        query.sources,
+        target_ilevel,
+        query.include_legacy,
+        query.ignore_spec_restrictions,
+        &selected_role_pools,
+    );
+
+    // Drops are listed per class, and many trinkets have no spec list. A main stat
+    // the active spec cannot use rules a trinket out, whoever it should be usable by.
+    let main_stats: HashSet<u64> = active_spec_id
+        .map(crate::types::class_data::spec_id_primary_stats)
+        .unwrap_or_default()
+        .into_iter()
+        .collect();
+    merged_drop_trinkets.retain(|trinket| {
+        trinket
+            .get("item_id")
+            .and_then(Value::as_u64)
+            .and_then(crate::item_db::get_raw_item)
+            .is_none_or(|item| game_data::item_matches_primary_stats(&item, &main_stats))
+    });
+
+    if !query.include_legacy {
+        merged_drop_trinkets.retain(|trinket| {
+            trinket
+                .get("current_season")
+                .and_then(|value| value.as_bool())
+                .unwrap_or(true)
+        });
+    }
+
+    let current_season_by_item: HashMap<u64, bool> = merged_drop_trinkets
+        .iter()
+        .filter_map(|trinket| {
+            let item_id = trinket.get("item_id").and_then(|value| value.as_u64())?;
+            let current_season = trinket
+                .get("current_season")
+                .and_then(|value| value.as_bool())?;
+            Some((item_id, current_season))
+        })
+        .fold(HashMap::new(), |mut seasons, (item_id, current_season)| {
+            seasons
+                .entry(item_id)
+                .and_modify(|known| *known |= current_season)
+                .or_insert(current_season);
+            seasons
+        });
+
+    let mut drop_specs_by_item: HashMap<u64, Vec<u64>> = HashMap::new();
+    for trinket in &merged_drop_trinkets {
+        let item_id = trinket.get("item_id").and_then(|v| v.as_u64()).unwrap_or(0);
+        if item_id == 0 {
+            continue;
+        }
+        let Some(specs_arr) = trinket.get("specs").and_then(|v| v.as_array()) else {
+            continue;
+        };
+        let parsed_specs: Vec<u64> = specs_arr.iter().filter_map(|v| v.as_u64()).collect();
+        if parsed_specs.len() != specs_arr.len() {
+            continue;
+        }
+        let entry = drop_specs_by_item.entry(item_id).or_default();
+        for spec_id in parsed_specs {
+            if !entry.contains(&spec_id) {
+                entry.push(spec_id);
+            }
+        }
+    }
+
+    if cfg!(debug_assertions) {
+        let eligible_drop_count = merged_drop_trinkets
+            .iter()
+            .filter(|t| {
+                trinket_json_matches_active_spec(
+                    t,
+                    active_spec_id,
+                    query.ignore_spec_restrictions,
+                    &selected_role_pools,
+                )
+            })
+            .count();
+        println!(
+            "[heatmap] class={} spec={} active_spec_id={:?} merged_drops={} eligible_drops={}",
+            class_name,
+            spec_name,
+            active_spec_id,
+            merged_drop_trinkets.len(),
+            eligible_drop_count
+        );
+    }
+
+    let mut add_variant = |item: crate::types::ResolvedItem| {
+        if item.item_id == 0 || item.ilevel <= 0 {
+            return;
+        }
+        if !item_id_matches_active_spec_with_lookup(
+            item.item_id,
+            active_spec_id,
+            &drop_specs_by_item,
+            query.ignore_spec_restrictions,
+            &selected_role_pools,
+        ) {
+            return;
+        }
+        let bonus_key = if item.bonus_ids.is_empty() {
+            "0".to_string()
+        } else {
+            item.bonus_ids
+                .iter()
+                .map(|b| b.to_string())
+                .collect::<Vec<_>>()
+                .join("-")
+        };
+        let key = format!("{}:{}:{}", item.item_id, item.ilevel, bonus_key);
+        if !seen_variant.insert(key) {
+            return;
+        }
+        trinket_variants.push(HeatmapTrinketVariant {
+            label: format!("{} ({})", item.name, item.ilevel),
+            item,
+        });
+    };
+
+    // Intentionally do NOT inject owned/equipped trinkets into this pool.
+    // Upgrade Trinkets should reflect the selected drop-source pool only.
+
+    for trinket in merged_drop_trinkets {
+        if !trinket_json_matches_active_spec(
+            &trinket,
+            active_spec_id,
+            query.ignore_spec_restrictions,
+            &selected_role_pools,
+        ) {
+            continue;
+        }
+        let item_id = trinket.get("item_id").and_then(|v| v.as_u64()).unwrap_or(0);
+        if item_id == 0 {
+            continue;
+        }
+        let item_name = trinket
+            .get("name")
+            .and_then(|v| v.as_str())
+            .unwrap_or("Unknown Trinket")
+            .to_string();
+        let item_icon = trinket
+            .get("icon")
+            .and_then(|v| v.as_str())
+            .unwrap_or("inv_misc_questionmark")
+            .to_string();
+        let source_type = trinket
+            .get("source_type")
+            .and_then(|v| v.as_str())
+            .unwrap_or("")
+            .to_lowercase();
+        let mut item_quality = trinket.get("quality").and_then(|v| v.as_i64()).unwrap_or(4);
+        if source_type.contains("profession") {
+            item_quality = 5;
+        }
+        let is_mplus_rotation = trinket
+            .get("mplus_rotation")
+            .and_then(|v| v.as_bool())
+            .unwrap_or(true);
+        if (source_type == "dungeon" || source_type == "expansion-dungeon") && !is_mplus_rotation {
+            continue;
+        }
+        let instance_name = trinket
+            .get("instance_name")
+            .and_then(|v| v.as_str())
+            .unwrap_or("")
+            .to_lowercase();
+        let is_world_boss_source = instance_name.contains("world boss")
+            || source_type == "world_boss"
+            || source_type == "world-boss";
+
+        let difficulty_info = trinket.get("difficulty_info").and_then(|v| v.as_object());
+        let dungeon_info = trinket.get("dungeon_info").and_then(|v| v.as_object());
+        let mut added_for_item = false;
+        let mut add_from_entry = |entry: &serde_json::Map<String, Value>| {
+            let ilvl = entry.get("ilvl").and_then(|v| v.as_i64()).unwrap_or(0);
+            let bonus_id = entry.get("bonus_id").and_then(|v| v.as_u64()).unwrap_or(0);
+            if ilvl <= 0 {
+                return;
+            }
+            let entry_quality = entry
+                .get("quality")
+                .and_then(|v| v.as_i64())
+                .unwrap_or(item_quality);
+            let mut item = make_resolved_item(
+                "trinket",
+                item_id,
+                ResolvedItemSeed {
+                    name: item_name.clone(),
+                    icon: item_icon.clone(),
+                    quality: entry_quality,
+                    ilevel: ilvl,
+                    bonus_ids: if bonus_id > 0 { vec![bonus_id] } else { vec![] },
+                },
+                crate::types::ItemOrigin::Bags,
+                12,
+            );
+            item.current_season = current_season_by_item
+                .get(&item_id)
+                .copied()
+                .or_else(|| trinket.get("current_season").and_then(|v| v.as_bool()));
+            add_variant(item);
+
+            // Also add a "max-upgraded" variant for this drop bonus when applicable.
+            // World boss drops are intentionally capped and should not be promoted.
+            if bonus_id > 0 && !is_world_boss_source {
+                let max_bonus = crate::item_db::upgrade_bonus_ids_to_max(&[bonus_id]);
+                if max_bonus.len() == 1 && max_bonus[0] != bonus_id {
+                    let max_ilvl = crate::item_db::get_item_info(item_id, Some(&max_bonus))
+                        .map(|i| i.ilevel)
+                        .unwrap_or(ilvl);
+                    let mut upgraded = make_resolved_item(
+                        "trinket",
+                        item_id,
+                        ResolvedItemSeed {
+                            name: item_name.clone(),
+                            icon: item_icon.clone(),
+                            quality: item_quality,
+                            ilevel: max_ilvl,
+                            bonus_ids: max_bonus,
+                        },
+                        crate::types::ItemOrigin::Bags,
+                        12,
+                    );
+                    upgraded.current_season = current_season_by_item
+                        .get(&item_id)
+                        .copied()
+                        .or_else(|| trinket.get("current_season").and_then(|v| v.as_bool()));
+                    add_variant(upgraded);
+                }
+            }
+            added_for_item = true;
+        };
+
+        if let Some(diff_obj) = difficulty_info {
+            for entry in difficulty_entries(diff_obj) {
+                add_from_entry(entry);
+            }
+        }
+        if let Some(dungeon_obj) = dungeon_info {
+            let mut entries: Vec<&serde_json::Map<String, Value>> =
+                dungeon_obj.values().filter_map(|v| v.as_object()).collect();
+            entries.sort_by_key(|entry| entry.get("ilvl").and_then(|v| v.as_i64()).unwrap_or(0));
+            for entry in entries {
+                add_from_entry(entry);
+            }
+        }
+
+        if !added_for_item {
+            let ilvl = trinket.get("ilevel").and_then(|v| v.as_i64()).unwrap_or(0);
+            if ilvl <= 0 {
+                continue;
+            }
+            let mut item = make_resolved_item(
+                "trinket",
+                item_id,
+                ResolvedItemSeed {
+                    name: item_name.clone(),
+                    icon: item_icon.clone(),
+                    quality: item_quality,
+                    ilevel: ilvl,
+                    bonus_ids: vec![],
+                },
+                crate::types::ItemOrigin::Bags,
+                12,
+            );
+            item.current_season = current_season_by_item
+                .get(&item_id)
+                .copied()
+                .or_else(|| trinket.get("current_season").and_then(|v| v.as_bool()));
+            add_variant(item);
+        }
+    }
+
+    // Hard safety pass: nothing reaches SimC unless it matches the active spec.
+    let pre_retain_count = trinket_variants.len();
+    trinket_variants.retain(|variant| {
+        item_id_matches_active_spec_with_lookup(
+            variant.item.item_id,
+            active_spec_id,
+            &drop_specs_by_item,
+            query.ignore_spec_restrictions,
+            &selected_role_pools,
+        )
+    });
+    if cfg!(debug_assertions) {
+        println!(
+            "[heatmap] variants_pre_retain={} variants_post_retain={}",
+            pre_retain_count,
+            trinket_variants.len()
+        );
+    }
+
+    // Keep one variant per item ID based on target ilvl.
+    // Rule: use exact target ilvl when available;
+    // else use highest available <= target;
+    // else use lowest available > target.
+    let mut max_ilevels: HashMap<u64, i64> = HashMap::new();
+    for variant in &trinket_variants {
+        let max = max_ilevels.entry(variant.item.item_id).or_default();
+        *max = (*max).max(variant.item.ilevel);
+    }
+    let mut best_by_item: HashMap<u64, HeatmapTrinketVariant> = HashMap::new();
+    for variant in trinket_variants.drain(..) {
+        let item_id = variant.item.item_id;
+        match best_by_item.get(&item_id) {
+            None => {
+                best_by_item.insert(item_id, variant);
+            }
+            Some(current) => {
+                let cand_ilvl = variant.item.ilevel;
+                let curr_ilvl = current.item.ilevel;
+
+                let cand_exact = cand_ilvl == target_ilevel;
+                let curr_exact = curr_ilvl == target_ilevel;
+                let cand_under = cand_ilvl <= target_ilevel;
+                let curr_under = curr_ilvl <= target_ilevel;
+
+                let pick_candidate = if cand_exact != curr_exact {
+                    cand_exact
+                } else if cand_under != curr_under {
+                    cand_under
+                } else if cand_under {
+                    // both <= target: prefer higher ilvl
+                    cand_ilvl > curr_ilvl
+                } else {
+                    // both > target: prefer lower ilvl
+                    cand_ilvl < curr_ilvl
+                };
+                if pick_candidate {
+                    best_by_item.insert(item_id, variant);
+                }
+            }
+        }
+    }
+    trinket_variants = best_by_item.into_values().collect();
+
+    // The target is an upper bound, unless that leaves too little to compare.
+    let min_trinkets = if query.locked_slot.is_some() { 1 } else { 2 };
+    let (within, above): (Vec<_>, Vec<_>) = trinket_variants
+        .iter()
+        .cloned()
+        .partition(|variant| variant.item.ilevel <= target_ilevel);
+    let mut above_target = Vec::new();
+    if within.len() >= 2 {
+        trinket_variants = within;
+        above_target = above;
+    }
+    if trinket_variants.len() < min_trinkets {
+        return Err(
+            "Not enough trinket variants were found for a heatmap with this character input."
+                .to_string(),
+        );
+    }
+
+    let by_ilevel_and_name = |a: &HeatmapTrinketVariant, b: &HeatmapTrinketVariant| {
+        b.item
+            .ilevel
+            .cmp(&a.item.ilevel)
+            .then_with(|| a.item.name.cmp(&b.item.name))
+            .then_with(|| a.item.item_id.cmp(&b.item.item_id))
+    };
+    trinket_variants.sort_by(by_ilevel_and_name);
+    above_target.sort_by(by_ilevel_and_name);
+
+    Ok(TrinketCandidates {
+        trinkets: trinket_variants,
+        above_target,
+        max_ilevels,
+    })
+}
+
 /// Every level a trinket can drop at. A fixed drop above the track hides the
 /// normal one, which is still the right pick for a lower target item level.
 fn difficulty_entries(
@@ -893,6 +1682,16 @@ fn difficulty_entries(
         .collect()
 }
 
+#[derive(Debug)]
+struct HeatmapBuild {
+    input: String,
+    combo_count: usize,
+    combo_metadata: ComboMetadata,
+    scout: Option<ScoutPlan>,
+    trinkets_above_target: Vec<Value>,
+}
+
+#[allow(clippy::too_many_arguments)]
 fn build_heatmap_profileset_input(
     simc_input: &str,
     class_name: &str,
@@ -904,7 +1703,7 @@ fn build_heatmap_profileset_input(
     heatmap_role_pools: &str,
     heatmap_ignore_spec_restrictions: bool,
     heatmap_include_legacy_trinkets: bool,
-) -> MatrixBuildResult {
+) -> Result<HeatmapBuild, String> {
     let parse_result = addon_parser::parse_simc_input(simc_input);
     let base_profile = parse_result.base_profile.clone();
     let resolved = gear_resolver::resolve_gear(&parse_result);
@@ -942,401 +1741,29 @@ fn build_heatmap_profileset_input(
     lines.push(String::new());
 
     let mut combo_index: usize = 2;
+    let mut scout = None;
+    let mut above_target = Vec::new();
 
-    let target_ilevel = if heatmap_target_ilevel > 0 {
-        heatmap_target_ilevel
-    } else {
-        289
+    let query = TrinketQuery {
+        target_ilevel: normalized_target_ilevel(heatmap_target_ilevel),
+        sources: heatmap_trinket_sources,
+        locked_slot: normalized_locked_trinket_slot(heatmap_lock_trinket_slot),
+        role_pools: heatmap_role_pools,
+        ignore_spec_restrictions: heatmap_ignore_spec_restrictions,
+        include_legacy: heatmap_include_legacy_trinkets,
     };
 
     // ---------- Trinket matrix ----------
     if include_trinket_matrix {
-        let mut trinket_variants: Vec<HeatmapTrinketVariant> = Vec::new();
-        let mut seen_variant = HashSet::new();
-
-        let mut merged_drop_trinkets: Vec<Value> = Vec::new();
-        let class_spec_ids = crate::types::class_data::class_spec_ids(class_name, None);
-        let spec_from_name = resolve_active_spec_id(class_name, &spec_name);
-        let spec_from_talents =
-            crate::profileset_generator::parser::extract_spec_id_from_talent_string(&talents)
-                .filter(|sid| class_spec_ids.contains(sid));
-        let active_spec_id = spec_from_name.or(spec_from_talents);
-        if active_spec_id.is_none() {
-            return Err(
-                "Could not resolve active spec ID from SimC input; cannot safely filter trinkets."
-                    .to_string(),
-            );
-        }
-        let selected_role_pools = selected_heatmap_role_pools(heatmap_role_pools, active_spec_id);
-
-        for source in selected_heatmap_source_types(heatmap_trinket_sources) {
-            if let Some(drops) = game_data::get_drops_by_type(source, Some(class_name), None) {
-                if let Some(arr) = drops.get("Trinket").and_then(|v| v.as_array()) {
-                    for v in arr {
-                        merged_drop_trinkets.push(v.clone());
-                    }
-                }
-            }
-        }
-        append_fallback_trinkets_from_encounter_drops(
-            &mut merged_drop_trinkets,
-            active_spec_id,
-            heatmap_trinket_sources,
-            target_ilevel,
-            heatmap_include_legacy_trinkets,
-            heatmap_ignore_spec_restrictions,
-            &selected_role_pools,
-        );
-
-        if !heatmap_include_legacy_trinkets {
-            merged_drop_trinkets.retain(|trinket| {
-                trinket
-                    .get("current_season")
-                    .and_then(|value| value.as_bool())
-                    .unwrap_or(true)
-            });
-        }
-
-        let current_season_by_item: HashMap<u64, bool> = merged_drop_trinkets
+        let candidates = collect_trinket_candidates(class_name, &spec_name, &talents, &query)?;
+        above_target = candidates
+            .above_target
             .iter()
-            .filter_map(|trinket| {
-                let item_id = trinket.get("item_id").and_then(|value| value.as_u64())?;
-                let current_season = trinket
-                    .get("current_season")
-                    .and_then(|value| value.as_bool())?;
-                Some((item_id, current_season))
-            })
-            .fold(HashMap::new(), |mut seasons, (item_id, current_season)| {
-                seasons
-                    .entry(item_id)
-                    .and_modify(|known| *known |= current_season)
-                    .or_insert(current_season);
-                seasons
-            });
+            .map(|variant| profileset_generator::writer::item_meta(&variant.item, ""))
+            .collect();
+        let trinkets: Vec<PairTrinket> = candidates.trinkets.iter().map(pair_trinket).collect();
 
-        let mut drop_specs_by_item: HashMap<u64, Vec<u64>> = HashMap::new();
-        for trinket in &merged_drop_trinkets {
-            let item_id = trinket.get("item_id").and_then(|v| v.as_u64()).unwrap_or(0);
-            if item_id == 0 {
-                continue;
-            }
-            let Some(specs_arr) = trinket.get("specs").and_then(|v| v.as_array()) else {
-                continue;
-            };
-            let parsed_specs: Vec<u64> = specs_arr.iter().filter_map(|v| v.as_u64()).collect();
-            if parsed_specs.len() != specs_arr.len() {
-                continue;
-            }
-            let entry = drop_specs_by_item.entry(item_id).or_default();
-            for spec_id in parsed_specs {
-                if !entry.contains(&spec_id) {
-                    entry.push(spec_id);
-                }
-            }
-        }
-
-        if cfg!(debug_assertions) {
-            let eligible_drop_count = merged_drop_trinkets
-                .iter()
-                .filter(|t| {
-                    trinket_json_matches_active_spec(
-                        t,
-                        active_spec_id,
-                        heatmap_ignore_spec_restrictions,
-                        &selected_role_pools,
-                    )
-                })
-                .count();
-            println!(
-                "[heatmap] class={} spec={} active_spec_id={:?} merged_drops={} eligible_drops={}",
-                class_name,
-                spec_name,
-                active_spec_id,
-                merged_drop_trinkets.len(),
-                eligible_drop_count
-            );
-        }
-
-        let mut add_variant = |item: crate::types::ResolvedItem| {
-            if item.item_id == 0 || item.ilevel <= 0 {
-                return;
-            }
-            if !item_id_matches_active_spec_with_lookup(
-                item.item_id,
-                active_spec_id,
-                &drop_specs_by_item,
-                heatmap_ignore_spec_restrictions,
-                &selected_role_pools,
-            ) {
-                return;
-            }
-            let bonus_key = if item.bonus_ids.is_empty() {
-                "0".to_string()
-            } else {
-                item.bonus_ids
-                    .iter()
-                    .map(|b| b.to_string())
-                    .collect::<Vec<_>>()
-                    .join("-")
-            };
-            let key = format!("{}:{}:{}", item.item_id, item.ilevel, bonus_key);
-            if !seen_variant.insert(key) {
-                return;
-            }
-            trinket_variants.push(HeatmapTrinketVariant {
-                label: format!("{} ({})", item.name, item.ilevel),
-                item,
-            });
-        };
-
-        // Intentionally do NOT inject owned/equipped trinkets into this pool.
-        // Upgrade Trinkets should reflect the selected drop-source pool only.
-
-        for trinket in merged_drop_trinkets {
-            if !trinket_json_matches_active_spec(
-                &trinket,
-                active_spec_id,
-                heatmap_ignore_spec_restrictions,
-                &selected_role_pools,
-            ) {
-                continue;
-            }
-            let item_id = trinket.get("item_id").and_then(|v| v.as_u64()).unwrap_or(0);
-            if item_id == 0 {
-                continue;
-            }
-            let item_name = trinket
-                .get("name")
-                .and_then(|v| v.as_str())
-                .unwrap_or("Unknown Trinket")
-                .to_string();
-            let item_icon = trinket
-                .get("icon")
-                .and_then(|v| v.as_str())
-                .unwrap_or("inv_misc_questionmark")
-                .to_string();
-            let source_type = trinket
-                .get("source_type")
-                .and_then(|v| v.as_str())
-                .unwrap_or("")
-                .to_lowercase();
-            let mut item_quality = trinket.get("quality").and_then(|v| v.as_i64()).unwrap_or(4);
-            if source_type.contains("profession") {
-                item_quality = 5;
-            }
-            let is_mplus_rotation = trinket
-                .get("mplus_rotation")
-                .and_then(|v| v.as_bool())
-                .unwrap_or(true);
-            if (source_type == "dungeon" || source_type == "expansion-dungeon")
-                && !is_mplus_rotation
-            {
-                continue;
-            }
-            let instance_name = trinket
-                .get("instance_name")
-                .and_then(|v| v.as_str())
-                .unwrap_or("")
-                .to_lowercase();
-            let is_world_boss_source = instance_name.contains("world boss")
-                || source_type == "world_boss"
-                || source_type == "world-boss";
-
-            let difficulty_info = trinket.get("difficulty_info").and_then(|v| v.as_object());
-            let dungeon_info = trinket.get("dungeon_info").and_then(|v| v.as_object());
-            let mut added_for_item = false;
-            let mut add_from_entry = |entry: &serde_json::Map<String, Value>| {
-                let ilvl = entry.get("ilvl").and_then(|v| v.as_i64()).unwrap_or(0);
-                let bonus_id = entry.get("bonus_id").and_then(|v| v.as_u64()).unwrap_or(0);
-                if ilvl <= 0 {
-                    return;
-                }
-                let entry_quality = entry
-                    .get("quality")
-                    .and_then(|v| v.as_i64())
-                    .unwrap_or(item_quality);
-                let mut item = make_resolved_item(
-                    "trinket",
-                    item_id,
-                    ResolvedItemSeed {
-                        name: item_name.clone(),
-                        icon: item_icon.clone(),
-                        quality: entry_quality,
-                        ilevel: ilvl,
-                        bonus_ids: if bonus_id > 0 { vec![bonus_id] } else { vec![] },
-                    },
-                    crate::types::ItemOrigin::Bags,
-                    12,
-                );
-                item.current_season = current_season_by_item
-                    .get(&item_id)
-                    .copied()
-                    .or_else(|| trinket.get("current_season").and_then(|v| v.as_bool()));
-                add_variant(item);
-
-                // Also add a "max-upgraded" variant for this drop bonus when applicable.
-                // World boss drops are intentionally capped and should not be promoted.
-                if bonus_id > 0 && !is_world_boss_source {
-                    let max_bonus = crate::item_db::upgrade_bonus_ids_to_max(&[bonus_id]);
-                    if max_bonus.len() == 1 && max_bonus[0] != bonus_id {
-                        let max_ilvl = crate::item_db::get_item_info(item_id, Some(&max_bonus))
-                            .map(|i| i.ilevel)
-                            .unwrap_or(ilvl);
-                        let mut upgraded = make_resolved_item(
-                            "trinket",
-                            item_id,
-                            ResolvedItemSeed {
-                                name: item_name.clone(),
-                                icon: item_icon.clone(),
-                                quality: item_quality,
-                                ilevel: max_ilvl,
-                                bonus_ids: max_bonus,
-                            },
-                            crate::types::ItemOrigin::Bags,
-                            12,
-                        );
-                        upgraded.current_season = current_season_by_item
-                            .get(&item_id)
-                            .copied()
-                            .or_else(|| trinket.get("current_season").and_then(|v| v.as_bool()));
-                        add_variant(upgraded);
-                    }
-                }
-                added_for_item = true;
-            };
-
-            if let Some(diff_obj) = difficulty_info {
-                for entry in difficulty_entries(diff_obj) {
-                    add_from_entry(entry);
-                }
-            }
-            if let Some(dungeon_obj) = dungeon_info {
-                let mut entries: Vec<&serde_json::Map<String, Value>> =
-                    dungeon_obj.values().filter_map(|v| v.as_object()).collect();
-                entries
-                    .sort_by_key(|entry| entry.get("ilvl").and_then(|v| v.as_i64()).unwrap_or(0));
-                for entry in entries {
-                    add_from_entry(entry);
-                }
-            }
-
-            if !added_for_item {
-                let ilvl = trinket.get("ilevel").and_then(|v| v.as_i64()).unwrap_or(0);
-                if ilvl <= 0 {
-                    continue;
-                }
-                let mut item = make_resolved_item(
-                    "trinket",
-                    item_id,
-                    ResolvedItemSeed {
-                        name: item_name.clone(),
-                        icon: item_icon.clone(),
-                        quality: item_quality,
-                        ilevel: ilvl,
-                        bonus_ids: vec![],
-                    },
-                    crate::types::ItemOrigin::Bags,
-                    12,
-                );
-                item.current_season = current_season_by_item
-                    .get(&item_id)
-                    .copied()
-                    .or_else(|| trinket.get("current_season").and_then(|v| v.as_bool()));
-                add_variant(item);
-            }
-        }
-
-        // Hard safety pass: nothing reaches SimC unless it matches the active spec.
-        let pre_retain_count = trinket_variants.len();
-        trinket_variants.retain(|variant| {
-            item_id_matches_active_spec_with_lookup(
-                variant.item.item_id,
-                active_spec_id,
-                &drop_specs_by_item,
-                heatmap_ignore_spec_restrictions,
-                &selected_role_pools,
-            )
-        });
-        if cfg!(debug_assertions) {
-            println!(
-                "[heatmap] variants_pre_retain={} variants_post_retain={}",
-                pre_retain_count,
-                trinket_variants.len()
-            );
-        }
-
-        // Keep one variant per item ID based on target ilvl.
-        // Rule: use exact target ilvl when available;
-        // else use highest available <= target;
-        // else use lowest available > target.
-        let mut best_by_item: HashMap<u64, HeatmapTrinketVariant> = HashMap::new();
-        for variant in trinket_variants.drain(..) {
-            let item_id = variant.item.item_id;
-            match best_by_item.get(&item_id) {
-                None => {
-                    best_by_item.insert(item_id, variant);
-                }
-                Some(current) => {
-                    let cand_ilvl = variant.item.ilevel;
-                    let curr_ilvl = current.item.ilevel;
-
-                    let cand_exact = cand_ilvl == target_ilevel;
-                    let curr_exact = curr_ilvl == target_ilevel;
-                    let cand_under = cand_ilvl <= target_ilevel;
-                    let curr_under = curr_ilvl <= target_ilevel;
-
-                    let pick_candidate = if cand_exact != curr_exact {
-                        cand_exact
-                    } else if cand_under != curr_under {
-                        cand_under
-                    } else if cand_under {
-                        // both <= target: prefer higher ilvl
-                        cand_ilvl > curr_ilvl
-                    } else {
-                        // both > target: prefer lower ilvl
-                        cand_ilvl < curr_ilvl
-                    };
-                    if pick_candidate {
-                        best_by_item.insert(item_id, variant);
-                    }
-                }
-            }
-        }
-        trinket_variants = best_by_item.into_values().collect();
-
-        // Respect the requested target ilvl as an upper bound whenever possible.
-        // If we can still build a valid matrix with capped variants, drop entries above target.
-        if target_ilevel > 0 {
-            let capped: Vec<HeatmapTrinketVariant> = trinket_variants
-                .iter()
-                .filter(|v| v.item.ilevel <= target_ilevel)
-                .cloned()
-                .collect();
-            if capped.len() >= 2 {
-                trinket_variants = capped;
-            }
-        }
-
-        let locked_slot = normalized_locked_trinket_slot(heatmap_lock_trinket_slot);
-
-        if (locked_slot.is_none() && trinket_variants.len() < 2)
-            || (locked_slot.is_some() && trinket_variants.is_empty())
-        {
-            return Err(
-                "Not enough trinket variants were found for a heatmap with this character input."
-                    .to_string(),
-            );
-        }
-
-        trinket_variants.sort_by(|a, b| {
-            b.item
-                .ilevel
-                .cmp(&a.item.ilevel)
-                .then_with(|| a.item.name.cmp(&b.item.name))
-        });
-        trinket_variants.truncate(24);
-
-        if let Some(slot) = locked_slot {
+        if let Some(slot) = query.locked_slot {
             let Some(fixed_item) = resolved
                 .slots
                 .get(slot)
@@ -1347,94 +1774,56 @@ fn build_heatmap_profileset_input(
                     slot
                 ));
             };
-            let fixed = HeatmapTrinketVariant {
+            let fixed_id = fixed_item.item_id;
+            let fixed = pair_trinket(&HeatmapTrinketVariant {
                 label: format!("{} ({})", fixed_item.name, fixed_item.ilevel),
                 item: fixed_item,
-            };
-
-            for cand in &trinket_variants {
-                if cand.item.item_id == fixed.item.item_id {
-                    continue;
-                }
-
-                let (t1, t2) = if slot == "trinket1" {
-                    (&fixed, cand)
-                } else {
-                    (cand, &fixed)
-                };
-
-                let combo_name = format!(
-                    "Heatmap Trinket {} | {} + {}",
-                    combo_index - 1,
-                    t1.label,
-                    t2.label
-                );
-                lines.push(format!("### {}", combo_name));
-                lines.push(format!(
-                    "profileset.\"{}\"+=trinket1={}",
-                    combo_name, t1.item.simc_string
-                ));
-                lines.push(format!(
-                    "profileset.\"{}\"+=trinket2={}",
-                    combo_name, t2.item.simc_string
-                ));
-                if !talents.is_empty() {
-                    lines.push(format!(
-                        "profileset.\"{}\"+=talents={}",
-                        combo_name, talents
+            });
+            let pairs = build_pairs(
+                trinkets
+                    .iter()
+                    .zip(&candidates.trinkets)
+                    .filter(|(_, variant)| variant.item.item_id != fixed_id)
+                    .map(|(trinket, _)| match slot {
+                        "trinket1" => (&fixed, trinket),
+                        _ => (trinket, &fixed),
+                    }),
+                &talents,
+            );
+            combo_index += pairs.metadata.len();
+            lines.extend(pairs.lines);
+            combo_metadata.extend(pairs.metadata);
+        } else if trinkets.len() > MAX_PAIRED_TRINKETS {
+            let worn_id = resolved
+                .slots
+                .get("trinket1")
+                .and_then(|slot| slot.equipped.as_ref())
+                .map(|item| item.item_id);
+            let always_paired = trinkets
+                .iter()
+                .zip(&candidates.trinkets)
+                .find(|(_, variant)| Some(variant.item.item_id) == worn_id)
+                .map(|(trinket, _)| trinket.scout_name.clone());
+            for trinket in &trinkets {
+                if Some(&trinket.scout_name) != always_paired.as_ref() {
+                    lines.extend(profileset_lines(
+                        &trinket.scout_name,
+                        &[("trinket2", trinket)],
+                        &talents,
                     ));
                 }
-                lines.push(String::new());
-
-                combo_metadata.insert(
-                    combo_name.clone(),
-                    vec![
-                        crate::profileset_generator::writer::item_meta(&t1.item, "trinket1"),
-                        crate::profileset_generator::writer::item_meta(&t2.item, "trinket2"),
-                        json!({"heatmap_kind":"trinket"}),
-                    ],
-                );
-                combo_index += 1;
             }
+            combo_index += pair_count(MAX_PAIRED_TRINKETS);
+            scout = Some(ScoutPlan {
+                talents: talents.clone(),
+                trinkets,
+                always_paired,
+            });
         } else {
-            for i in 0..trinket_variants.len() {
-                for j in (i + 1)..trinket_variants.len() {
-                    let t1 = &trinket_variants[i];
-                    let t2 = &trinket_variants[j];
-                    let combo_name = format!(
-                        "Heatmap Trinket {} | {} + {}",
-                        combo_index - 1,
-                        t1.label,
-                        t2.label
-                    );
-                    lines.push(format!("### {}", combo_name));
-                    lines.push(format!(
-                        "profileset.\"{}\"+=trinket1={}",
-                        combo_name, t1.item.simc_string
-                    ));
-                    lines.push(format!(
-                        "profileset.\"{}\"+=trinket2={}",
-                        combo_name, t2.item.simc_string
-                    ));
-                    if !talents.is_empty() {
-                        lines.push(format!(
-                            "profileset.\"{}\"+=talents={}",
-                            combo_name, talents
-                        ));
-                    }
-                    lines.push(String::new());
-
-                    combo_metadata.insert(
-                        combo_name.clone(),
-                        vec![
-                            crate::profileset_generator::writer::item_meta(&t1.item, "trinket1"),
-                            crate::profileset_generator::writer::item_meta(&t2.item, "trinket2"),
-                            json!({"heatmap_kind":"trinket"}),
-                        ],
-                    );
-                    combo_index += 1;
-                }
-            }
+            let pairs = build_pairs(every_pair(&trinkets.iter().collect::<Vec<_>>()), &talents);
+            combo_index += pairs.metadata.len();
+            lines.extend(pairs.lines);
+            combo_metadata.extend(pairs.metadata);
         }
     }
 
@@ -1516,7 +1905,96 @@ fn build_heatmap_profileset_input(
         return Err("No heatmap combinations could be generated for this character.".to_string());
     }
 
-    Ok((lines.join("\n"), combo_count, combo_metadata))
+    Ok(HeatmapBuild {
+        input: lines.join("\n"),
+        combo_count,
+        combo_metadata,
+        scout,
+        trinkets_above_target: above_target,
+    })
+}
+
+/// How many trinkets and pairs a Trinket Matrix sims, and what it leaves out.
+fn preview_trinket_matrix(simc_input: &str, options: &SimOptions) -> Result<Value, String> {
+    let class_name = crate::types::class_data::detect_class(simc_input)
+        .ok_or("Could not detect character class from SimC input.")?;
+    let parse_result = addon_parser::parse_simc_input(simc_input);
+    let (_, equipped, talents, _) =
+        profileset_generator::parser::parse_base_profile(&parse_result.base_profile);
+    let spec_name = parse_result
+        .character
+        .spec
+        .filter(|spec| !spec.is_empty())
+        .or_else(|| crate::types::class_data::detect_spec(simc_input))
+        .unwrap_or_default();
+    let query = TrinketQuery {
+        target_ilevel: normalized_target_ilevel(options.heatmap_target_ilevel),
+        sources: &options.heatmap_trinket_sources,
+        locked_slot: normalized_locked_trinket_slot(&options.heatmap_lock_trinket_slot),
+        role_pools: &options.heatmap_role_pools,
+        ignore_spec_restrictions: options.heatmap_ignore_spec_restrictions,
+        include_legacy: options.heatmap_include_legacy_trinkets,
+    };
+    let candidates = collect_trinket_candidates(&class_name, &spec_name, &talents, &query)?;
+
+    let count = candidates.trinkets.len();
+    let combos = match query.locked_slot {
+        Some(slot) => {
+            let worn = equipped.get(slot).and_then(|item| gear_item_id(item));
+            candidates
+                .trinkets
+                .iter()
+                .filter(|variant| Some(variant.item.item_id) != worn)
+                .count()
+        }
+        None => pair_count(count.min(MAX_PAIRED_TRINKETS)),
+    };
+    let describe = |variant: &HeatmapTrinketVariant, ilevel: i64| {
+        json!({
+            "item_id": variant.item.item_id,
+            "name": variant.item.name,
+            "ilevel": ilevel,
+        })
+    };
+    let below_target: Vec<Value> = candidates
+        .trinkets
+        .iter()
+        .filter_map(|variant| {
+            let max = *candidates.max_ilevels.get(&variant.item.item_id)?;
+            (max < query.target_ilevel).then(|| describe(variant, max))
+        })
+        .collect();
+    let above_target: Vec<Value> = candidates
+        .above_target
+        .iter()
+        .map(|variant| describe(variant, variant.item.ilevel))
+        .collect();
+    Ok(json!({
+        "trinket_count": count,
+        "combo_count": combos,
+        "max_paired": MAX_PAIRED_TRINKETS,
+        "needs_quick_test": query.locked_slot.is_none() && count > MAX_PAIRED_TRINKETS,
+        "below_target": below_target,
+        "above_target": above_target,
+    }))
+}
+
+pub(in crate::server) async fn get_trinket_matrix_preview(
+    req: web::Json<SimRequest>,
+) -> HttpResponse {
+    let preview = web::block(move || {
+        let input = apply_talent_override(&req.simc_input, &req.options.talents);
+        let input = apply_spec_override(&input, &req.options.spec_override);
+        preview_trinket_matrix(&input, &req.options)
+    })
+    .await;
+    match preview {
+        Ok(Ok(preview)) => HttpResponse::Ok().json(preview),
+        Ok(Err(detail)) => HttpResponse::BadRequest().json(json!({ "detail": detail })),
+        Err(error) => {
+            HttpResponse::InternalServerError().json(json!({ "detail": error.to_string() }))
+        }
+    }
 }
 
 pub(super) async fn create_trinket_tier_heatmap_sim(
@@ -1536,7 +2014,7 @@ pub(super) async fn create_trinket_tier_heatmap_sim(
             "detail": "Enable at least one matrix option (Trinkets or Tier Sets)."
         }));
     }
-    let (generated_input, combo_count, combo_metadata) = match build_heatmap_profileset_input(
+    let build = match build_heatmap_profileset_input(
         &simc_input,
         &class_name,
         include_trinket_matrix,
@@ -1552,7 +2030,7 @@ pub(super) async fn create_trinket_tier_heatmap_sim(
         Err(detail) => return HttpResponse::BadRequest().json(json!({ "detail": detail })),
     };
 
-    let mut generated_input = inject_expert_fields(&generated_input, options);
+    let mut generated_input = inject_expert_fields(&build.input, options);
     generated_input = apply_shared_simc_options(&generated_input, options, true);
 
     let resolved_threads = if options.threads == 0 {
@@ -1581,11 +2059,15 @@ pub(super) async fn create_trinket_tier_heatmap_sim(
     let job_id = job.id.clone();
     let created_at = job.created_at.clone();
 
-    let meta_json = serde_json::to_string(&json!({
-        "_combo_metadata": combo_metadata,
-        "_combo_count": combo_count,
-    }))
-    .unwrap_or_default();
+    let mut metadata = json!({
+        "_combo_metadata": build.combo_metadata,
+        "_combo_count": build.combo_count,
+        "trinkets_above_target": build.trinkets_above_target,
+    });
+    if let Some(scout) = build.scout {
+        metadata[ScoutPlan::METADATA_KEY] = json!(scout);
+    }
+    let meta_json = serde_json::to_string(&metadata).unwrap_or_default();
     job.combo_metadata_json = Some(meta_json);
     store.insert(job);
 
@@ -1601,7 +2083,7 @@ pub(super) async fn create_trinket_tier_heatmap_sim(
         launch.options,
         job_id.clone(),
         generated_input,
-        combo_count,
+        build.combo_count,
         log_buffer.get_ref().clone(),
     );
 

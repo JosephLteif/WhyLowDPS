@@ -14,6 +14,7 @@ You can now connect your own account at Modal, a separate service that rents out
 
 - Open the menu on the right side of the launch button to choose This PC, Modal, or Both. With Both, your PC does part of the work for free.
 - It works in Top Gear, Drop Finder, Crest Upgrades, Trinket Matrix, Tier Slot Matrix and Consumable Matrix.
+- If the Trinket Matrix needs a quick test to pick the best 32 trinkets, your PC does that part first.
 - Connect your account from the same menu, without losing what you picked for the sim, or in Settings > Faster Sims. Modal's free plan currently includes $30 of computing each month, enough for well over 100 big sims.
 - Modal uses the same SimC version as your PC. It usually downloads it, so your credit goes to your sims.
 - You need to add a card on Modal's site, and Modal charges it for anything above that. WhyLowDps never sees your password or card.
@@ -26,11 +27,62 @@ The launch menu shows how long a sim should take and what it should cost. The ap
 
 WhyLowDps stops using Modal at $30 a month. You can change that in Settings > Faster Sims. If a sim stops at the limit, you can raise it and continue without paying again for the finished parts, or run the sim on your PC.
 
+### Improvements
+
+#### The Trinket Matrix no longer skips trinkets
+
+The sim used to stop at 24 trinkets without telling you, so a trinket late in the alphabet was never tried.
+
+- Keep one of your trinkets, and every other trinket is simmed next to it.
+- With Every pair, up to 32 trinkets are all paired. With more, each one gets a quick test first and the best 32 are paired. If the trinket in your first slot is one of them, it is always paired.
+- Trinkets that are left out are listed on the form and with the results.
+
+#### Mythic+ and Mythic 0 are separate
+
+Pick the trinkets from the Mythic+ rotation, from Mythic 0 dungeons, or both. Trinkets that only drop in Mythic 0 are simmed at the item level they can really reach.
+
+#### Faster Trinket Matrix sims
+
+Weak pairs are now dropped early, so only the best ones get the longest and most precise stage.
+
+#### Trinket Matrix results that answer the question
+
+The results now start with what to equip, how much DPS you gain and which trinket it replaces. If nothing beats what you wear, it says so.
+
+- One ranked list shows each trinket in the sim once, with the raid, dungeon or profession it comes from. Filter it by raids or dungeons, or search by name.
+- Click a trinket to see where to get it and add it to your wishlist.
+- If you did not lock a trinket, you also see its best partners, and can add a pair to your wishlist.
+- Gains too small to be sure about are grey.
+
+#### Trinket Matrix remembers your item level
+
+The form starts on the Champion track. After that it opens with the track and level you chose last, also after an update.
+
 ### Bug fixes
 
-#### Faster matrix sims
+#### Faster Tier Slot and Consumable Matrix sims
 
-Trinket, Tier Slot and Consumable Matrix sims now drop weak setups early, as Top Gear already did. Before, they compared every setup to the end and could list one twice.
+These sims now drop weak setups early, as Top Gear already did. Before, they compared every setup to the end and could list one twice.
+
+#### Delves and PvP in the Trinket Matrix
+
+Trinkets from Delves and PvP are now really simmed. They were counted on the form, but the sim never ran them.
+
+#### No trinkets with the wrong main stat
+
+The Trinket Matrix no longer sims trinkets with a main stat your spec cannot use, such as an Intellect trinket for a Warrior. This also applies when you pick Anyone.
+
+#### Trinket Matrix counts and results
+
+The number of combos on the form now matches the sim, and pairs no longer show up twice in the results. Editing an earlier sim keeps Crafted, Delves and PvP checked.
+
+#### The right track when you edit a trinket sim
+
+Some item levels belong to two tracks, and editing an earlier sim could pick the wrong one. New sims now remember the track.
+
+#### Hover to see what an item does
+
+Consumables you can compare, raid buffs and the trinkets to keep in the Trinket Matrix now show their Wowhead tooltip on hover.
 
 ## v6.4.1 — 2027-01-01 — Release notes for v6.4.1
 

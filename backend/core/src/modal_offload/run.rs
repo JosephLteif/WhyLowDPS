@@ -11,9 +11,11 @@ use crate::error::{AppError, Result};
 use crate::models::{Job, JobStatus};
 use crate::simc_runner;
 use crate::storage::JobStorage;
+use crate::trinket_scout::ScoutPlan;
 use crate::types::simc::SimcOutput;
 use serde::Serialize;
 use serde_json::{json, Value};
+use std::collections::HashSet;
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
@@ -277,6 +279,77 @@ where
     }
 }
 
+/// The version on Modal that this run uses. Asking costs nothing.
+async fn revision_on_modal(
+    client: &ModalClient,
+    settings: &Settings,
+    store: &Arc<dyn JobStorage>,
+    simc: &Path,
+    shared: bool,
+) -> std::result::Result<String, String> {
+    let path = simc.to_path_buf();
+    let on_pc = tokio::task::spawn_blocking(move || simc_versions::on_this_pc(&path))
+        .await
+        .unwrap_or_default();
+    let revisions = client
+        .check()
+        .await
+        .map_err(|error| format!("Modal: {error}"))?;
+    simc_versions::remember(store.as_ref(), &settings.url, &revisions);
+    if simc_versions::find(&revisions, on_pc.as_deref()).is_none() {
+        simc_versions::sync(store, settings, simc);
+    }
+    version_for(&revisions, on_pc.as_deref(), shared)
+}
+
+/// Picks the trinkets to pair on this PC, which is free. Returns the ones that an earlier try of
+/// this run picked, because other pairs would not find the batches that were already paid for.
+#[allow(clippy::too_many_arguments)]
+async fn trinkets_to_pair(
+    store: &dyn JobStorage,
+    simc: &Path,
+    job_id: &str,
+    run: &str,
+    simc_input: &str,
+    options: &Value,
+    plan: &ScoutPlan,
+    on_progress: impl Fn(u8, &str, &str),
+    on_stage: impl Fn(&str),
+    on_line: impl Fn(&str),
+) -> Result<HashSet<String>> {
+    let key = format!("modal_trinkets_{run}");
+    let known = store
+        .get_cache(&key)
+        .and_then(|kept| serde_json::from_str::<HashSet<String>>(&kept).ok())
+        .filter(|kept| !kept.is_empty() && kept.is_subset(&plan.scout_names()));
+    if let Some(kept) = known {
+        on_stage(&simc_runner::quick_test_summary(kept.len()));
+        return Ok(kept);
+    }
+    // A run on both already has the slot for sims on this PC.
+    let _slot = if uses_pc(options) {
+        None
+    } else {
+        on_progress(1, simc_runner::QUICK_TEST, "Waiting for this PC");
+        let order = store.get(job_id).map_or(0, |job| job.queue_order);
+        let slot = simc_runner::acquire_simulation_slot(job_id, order).await;
+        Some(slot.map_err(AppError::SimcError)?)
+    };
+    let kept = simc_runner::run_quick_test(
+        simc,
+        job_id,
+        simc_input,
+        options,
+        plan,
+        on_progress,
+        on_stage,
+        on_line,
+    )
+    .await?;
+    store.set_cache(&key, json!(kept).to_string());
+    Ok(kept)
+}
+
 /// Like `run_simc_staged`, in the user's Modal account, and on this PC too if they chose both.
 #[allow(clippy::too_many_arguments)]
 pub async fn run_staged(
@@ -286,6 +359,7 @@ pub async fn run_staged(
     job_id: &str,
     simc_input: &str,
     options: &Value,
+    scout: Option<&ScoutPlan>,
     on_progress: impl Fn(u8, &str, &str) + Sync,
     on_stage: impl Fn(&str) + Sync,
     on_line: impl Fn(&str) + Sync,
@@ -297,7 +371,10 @@ pub async fn run_staged(
 
     let speed = speed_of(options);
     let continued = Continued::of(job_id, options);
-    let setups = candidates(simc_input).len();
+    let setups = match scout {
+        Some(plan) => plan.setups_after(simc_input),
+        None => candidates(simc_input).len(),
+    };
     // A continued run divides the first stage as before, or it could not find the paid batches.
     let rates_key = format!("modal_rates_{}", continued.run);
     let known = store
@@ -325,11 +402,53 @@ pub async fn run_staged(
     })
     .map_err(|error: BudgetError| failed(error.to_string()))?;
 
+    let nothing_spent = || {
+        with_ledger(store.as_ref(), |ledger| {
+            ledger.settle(&month(), job_id, 0.0)
+        })
+    };
+    // Before its turn on Modal, because a run that has its turn must not wait for this PC.
+    let (paired_input, scouted);
+    let simc_input = match scout {
+        Some(plan) => {
+            let picked = async {
+                // Minutes of testing would be for nothing without Modal.
+                revision_on_modal(&client, settings, store, simc, pc.is_some())
+                    .await
+                    .map_err(failed)?;
+                trinkets_to_pair(
+                    store.as_ref(),
+                    simc,
+                    job_id,
+                    &continued.run,
+                    simc_input,
+                    options,
+                    plan,
+                    &on_progress,
+                    &on_stage,
+                    &on_line,
+                )
+                .await
+            };
+            let kept = picked.await.inspect_err(|_| {
+                nothing_spent();
+                // Keeps what earlier tries of this run paid for.
+                let paid = continued.paid_usd.to_string();
+                store.set_cache(&paid_key(job_id), paid);
+            })?;
+            paired_input = plan.pair_input(simc_input, &kept).0;
+            scouted = Some(kept);
+            paired_input.as_str()
+        }
+        None => {
+            scouted = None;
+            simc_input
+        }
+    };
+
     let _turn = loop {
         if simc_runner::is_job_cancelled(job_id) {
-            with_ledger(store.as_ref(), |ledger| {
-                ledger.settle(&month(), job_id, 0.0)
-            });
+            nothing_spent();
             return Err(failed("Job cancelled".into()));
         }
         match tokio::time::timeout(Duration::from_millis(250), RUNNING.acquire()).await {
@@ -338,22 +457,8 @@ pub async fn run_staged(
         }
     };
 
-    // Costs nothing, so it comes before the first batch.
-    let path = simc.to_path_buf();
-    let on_pc = tokio::task::spawn_blocking(move || simc_versions::on_this_pc(&path))
-        .await
-        .unwrap_or_default();
-    let revision = match client.check().await {
-        Ok(revisions) => {
-            simc_versions::remember(store.as_ref(), &settings.url, &revisions);
-            let version = version_for(&revisions, on_pc.as_deref(), pc.is_some());
-            if simc_versions::find(&revisions, on_pc.as_deref()).is_none() {
-                simc_versions::sync(store, settings, simc);
-            }
-            version
-        }
-        Err(error) => Err(format!("Modal: {error}")),
-    };
+    // Comes before the first batch, so a run that cannot start costs nothing.
+    let revision = revision_on_modal(&client, settings, store, simc, pc.is_some()).await;
     let reserved = Mutex::new(reserve);
     let spent = Mutex::new(Spent {
         usd: -continued.paid_usd,
@@ -374,7 +479,7 @@ pub async fn run_staged(
             let (client, reserved, spent, measured) = (&client, &reserved, &spent, &measured);
             let (continued, pc, revision) = (&continued, &pc, revision.as_str());
             let (on_progress, on_stage, line) = (&on_progress, &on_stage, &on_line);
-            let ignored = &option_ignored;
+            let (ignored, scouted) = (&option_ignored, &scouted);
             simc_runner::with_expansion_trait_retries(
                 simc_input,
                 &option_ignored,
@@ -418,6 +523,7 @@ pub async fn run_staged(
                         html_report: None,
                         text_output: None,
                         expansion_trait_retry: None,
+                        scouted: scouted.clone(),
                     })
                 },
             )
@@ -547,6 +653,43 @@ mod tests {
         let mut late = json!({});
         continue_from(&store, &again, &mut late);
         assert_eq!(Continued::of("late", &late).run, "late");
+    }
+
+    #[tokio::test]
+    async fn another_try_pairs_the_trinkets_that_were_already_paid_for() {
+        let store = MemoryStorage::new();
+        let trinkets = ["A", "B", "C"].map(
+            |name| json!({ "scout_name": name, "label": name, "simc_string": "", "meta": {} }),
+        );
+        let plan = json!({ "talents": "", "trinkets": trinkets });
+        let plan: ScoutPlan = serde_json::from_value(plan).unwrap();
+        let pick = || async {
+            let stages = Mutex::new(Vec::new());
+            let options = json!({ "execution_mode": "modal" });
+            let kept = trinkets_to_pair(
+                &store,
+                Path::new("no-simc-here"),
+                "second",
+                "first",
+                "",
+                &options,
+                &plan,
+                |_, _, _| {},
+                |stage| stages.lock().unwrap().push(stage.to_string()),
+                |_| {},
+            )
+            .await;
+            (kept, stages.into_inner().unwrap())
+        };
+        let known = HashSet::from(["A".to_string(), "C".to_string()]);
+        store.set_cache("modal_trinkets_first", json!(known).to_string());
+        let (kept, stages) = pick().await;
+        assert_eq!(kept.unwrap(), known);
+        assert_eq!(stages, ["Quick test · kept 2"]);
+
+        // Names from another plan are no use, so it tries to test them again.
+        store.set_cache("modal_trinkets_first", json!(["X"]).to_string());
+        assert!(pick().await.0.is_err());
     }
 
     #[test]

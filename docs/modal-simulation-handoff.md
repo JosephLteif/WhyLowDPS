@@ -7,6 +7,7 @@ WhyLowDps keeps running simulations locally out of the box. Users who want a fas
 - **Each user connects their own Modal account.** Sign-up, payment method and billing stay on Modal. WhyLowDps ships no shared token and never sees a card.
 - **The cap is in dollars, $30 a month by default.** Minutes cost more at higher speeds, so the app shows minutes or runs left as an estimate only.
 - **There are two speeds.** Standard is 4 × 16 cores and Fast is 8 × 32 cores. 4 × 8 takes twice as long as Standard and saves 2%, so there is no slower option.
+- **The quick test of the Trinket Matrix runs on the PC.** With more than 32 trinkets, one SimC run first picks the 32 to pair. It is free there, and the forecast includes its time. The run does this after checking Modal and before its turn there. The picked trinkets are stored, so a restarted or continued run finds its paid batches again.
 - **Small jobs stay local by default.** Jobs under 10 candidates have no stages and gain little from Modal. They do work there.
 - **Local + Modal needs the same SimC build on both sides.** The app refuses to share a sim otherwise, because other builds give other DPS.
 - **This PC is selected on every visit,** so nobody spends money without choosing to.

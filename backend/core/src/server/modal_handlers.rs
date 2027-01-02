@@ -164,6 +164,9 @@ pub async fn set_limit(
 #[derive(Deserialize)]
 pub struct EstimateRequest {
     setups: usize,
+    /// How many trinkets this PC tests first, to pick the ones to pair.
+    #[serde(default)]
+    quick_tests: usize,
     /// The sim settings of each fight.
     runs: Vec<Value>,
     /// The lines with the class and spec.
@@ -181,6 +184,7 @@ pub async fn estimate(
     let all_storage = store.get_ref();
     let store = all_storage.as_ref();
     let setups = body.setups.min(100_000);
+    let quick_tests = body.quick_tests.min(1_000);
     let runs = &body.runs[..body.runs.len().min(100)];
     let sims: Vec<(&Value, f64, SimSpeed)> = runs
         .iter()
@@ -194,7 +198,9 @@ pub async fn estimate(
         .collect();
     let all = |one: &dyn Fn(&Value, f64, &SimSpeed) -> Expected| {
         sims.iter()
-            .map(|(options, cores, speed)| one(options, *cores, speed))
+            .map(|(options, cores, speed)| {
+                one(options, *cores, speed) + speed.quick_test(quick_tests, options, *cores)
+            })
             .fold(Expected::default(), |sum, sim| sum + sim)
     };
     let pc = all(&|options, cores, known| known.on_this_pc(setups, options, cores));

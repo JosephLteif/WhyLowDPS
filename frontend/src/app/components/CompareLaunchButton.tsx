@@ -1,8 +1,7 @@
 'use client';
 
-import Link from 'next/link';
 import { useEffect, useState, type ReactNode } from 'react';
-import ModalConnectWindow from './ModalConnectWindow';
+import ModalWindow, { type ModalView } from './ModalWindow';
 import ModalIcon from './shared/ModalIcon';
 import { useSimContext } from './SimContext';
 import SimRunButton, {
@@ -44,7 +43,6 @@ interface CompareLaunchButtonProps {
 }
 
 const DEFAULT = 'default';
-const SETTINGS = '/settings?tab=modal';
 
 /** Workers times cores, from `Speed` in `backend/core/src/modal_offload/budget.rs`. */
 const SPEED_LABEL: Record<ModalSpeed, string> = {
@@ -87,9 +85,10 @@ export default function CompareLaunchButton(props: CompareLaunchButtonProps) {
   const [speed, setSpeed] = useState<ModalSpeed>('standard');
   const [processorUse, setProcessorUse] = useState<string>(DEFAULT);
   const [maxThreads, setMaxThreads] = useState(0);
-  const [connecting, setConnecting] = useState<'no' | 'open' | 'closed'>('no');
+  const [view, setView] = useState<ModalView | 'closed' | null>(null);
   // Keeps following a setup after its window is closed, so the menu gets Modal when it is done.
-  const connection = useModalConnection(connecting !== 'no');
+  const connection = useModalConnection(view !== null);
+  const account = connection.status?.available ? connection.status : null;
 
   useEffect(() => {
     let current = true;
@@ -122,7 +121,7 @@ export default function CompareLaunchButton(props: CompareLaunchButtonProps) {
             threads,
           })),
         },
-    connection.connected
+    [connection.connected, account?.monthly_cap_usd, account?.simc?.state].join()
   );
   const modal = estimate?.modal;
   const offer = estimate?.offer;
@@ -194,46 +193,56 @@ export default function CompareLaunchButton(props: CompareLaunchButtonProps) {
   }
   const chosen = options.find((option) => option.value === target && !option.unavailable);
 
-  const link = (text: string) => (
-    <Link href={SETTINGS} className="text-gold underline">
-      {text}
-    </Link>
-  );
-  let note: ReactNode = null;
-  if (modal) {
-    const used = `$${modal.spent_usd.toFixed(2)} of $${modal.monthly_cap_usd.toFixed(2)} used`;
-    note = !modal.standard.fits ? (
-      <>
-        {used}. The limit starts over on {limitResetDate()}. {link('Change limit')}
-      </>
-    ) : (
-      <>
-        {modal.simc.state === 'updating' &&
-          'Modal is getting the SimC version of this PC, which takes a few minutes. '}
-        {(modal.simc.state === 'failed' || modal.simc.state === 'limit') && (
-          <>Modal does not have the SimC version of this PC. {link('See why')}. </>
-        )}
-        {modal.standard.seconds > estimate.pc.seconds * 0.8 &&
-          'Modal is hardly faster for a sim this small. '}
-        {used} on Modal this month.
-      </>
-    );
-  } else if (offer) {
-    note = `Modal rents out fast computers. Its free plan includes $30 a month, and this sim would use about ${formatUsd(Math.max(0.01, offer.usd))}.`;
-  }
-
   const current = chosen ?? options[0];
-  if (current.rough) {
-    note = (
-      <>
-        <span className="block">
-          This is a first guess, until a sim with this spec and fight style has finished on{' '}
-          {current.value === 'pc' ? 'this PC' : 'Modal'}.
-        </span>
-        {note && <span className="mt-1.5 block">{note}</span>}
-      </>
+  const noteFor = (leaveMenu: () => void): ReactNode => {
+    const link = (text: string, opens: ModalView) => (
+      <button
+        type="button"
+        onClick={() => {
+          leaveMenu();
+          setView(opens);
+        }}
+        className="text-gold underline"
+      >
+        {text}
+      </button>
     );
-  }
+    let note: ReactNode = null;
+    if (modal) {
+      const used = `$${modal.spent_usd.toFixed(2)} of $${modal.monthly_cap_usd.toFixed(2)} used`;
+      note = !modal.standard.fits ? (
+        <>
+          {used}. The limit starts over on {limitResetDate()}. {link('Change limit', 'limit')}
+        </>
+      ) : (
+        <>
+          {modal.simc.state === 'updating' &&
+            'Modal is getting the SimC version of this PC, which takes a few minutes. '}
+          {(modal.simc.state === 'failed' || modal.simc.state === 'limit') && (
+            <>Modal does not have the SimC version of this PC. {link('See why', 'simc')}. </>
+          )}
+          {modal.standard.seconds > estimate.pc.seconds * 0.8 &&
+            'Modal is hardly faster for a sim this small. '}
+          {used} on Modal this month.
+        </>
+      );
+    } else if (offer) {
+      note = `Modal rents out fast computers. Its free plan includes $30 a month, and this sim would use about ${formatUsd(Math.max(0.01, offer.usd))}.`;
+    }
+
+    if (current.rough) {
+      note = (
+        <>
+          <span className="block">
+            This is a first guess, until a sim with this spec and fight style has finished on{' '}
+            {current.value === 'pc' ? 'this PC' : 'Modal'}.
+          </span>
+          {note && <span className="mt-1.5 block">{note}</span>}
+        </>
+      );
+    }
+    return note;
+  };
 
   const onModal = (mode: 'modal' | 'both', forecasts?: Record<ModalSpeed, ModalForecast>) => ({
     execution_mode: mode,
@@ -262,16 +271,16 @@ export default function CompareLaunchButton(props: CompareLaunchButtonProps) {
                 icon: <ModalIcon />,
                 time: formatTimeRange(offer.seconds_range),
                 button: connection.settingUp ? 'Connecting…' : 'Connect',
-                onConnect: () => setConnecting('open'),
+                onConnect: () => setView('connect'),
               }
             : undefined
         }
-        note={note}
+        note={noteFor}
       >
         {props.children}
       </SimRunButton>
-      {connecting === 'open' && (
-        <ModalConnectWindow connection={connection} onClose={() => setConnecting('closed')} />
+      {view && view !== 'closed' && (
+        <ModalWindow view={view} connection={connection} onClose={() => setView('closed')} />
       )}
     </>
   );

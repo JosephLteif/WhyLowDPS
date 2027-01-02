@@ -1,3 +1,4 @@
+import type { FormEvent } from 'react';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import CompareLaunchButton from './CompareLaunchButton';
@@ -234,7 +235,76 @@ describe('CompareLaunchButton', () => {
     await openMenu(/Runs on This PC, 12–14 min/);
     expect(screen.getByRole('radio', { name: new RegExp(`Modal ?${label}`) })).toBeDisabled();
     expect(screen.getByText(/The limit starts over on/)).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Change limit' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Change limit' })).toBeInTheDocument();
+  });
+
+  describe('the other windows over the page', () => {
+    const open = async (link: string, simc: object, answers: Record<string, object>) => {
+      const none = forecast(240, 0.23, false);
+      let estimate = estimateOf({
+        modal: modal({ standard: none, fast: none, spent_usd: 30 }),
+      });
+      if (link === 'See why') estimate = estimateOf({ modal: modal({ simc }) });
+      let status: object = {
+        available: true,
+        problems: [],
+        monthly_cap_usd: 30,
+        spent_usd: 30,
+        simc,
+      };
+      mocks.fetchJson.mockImplementation(async (url: string) => {
+        if (url === '/health') return { threads: 16 };
+        if (url === '/api/modal') return status;
+        if (answers[url]) {
+          status = { ...status, ...answers[url] };
+          estimate = estimateOf();
+          return status;
+        }
+        return estimate;
+      });
+      const onPageSubmit = vi.fn((event: FormEvent) => event.preventDefault());
+      render(
+        <form onSubmit={onPageSubmit}>
+          <CompareLaunchButton onSubmit={vi.fn()} disabled={false} submitting={false} setups={234}>
+            Find Upgrades
+          </CompareLaunchButton>
+        </form>
+      );
+      await openMenu(/Runs on This PC, 12–14 min/);
+      fireEvent.click(screen.getByRole('button', { name: link }));
+      return onPageSubmit;
+    };
+    const ready = { state: 'ready', pc: '75d9aed', usable: true, error: null };
+
+    it('raises the limit without starting the sim of the page', async () => {
+      const onPageSubmit = await open('Change limit', ready, {
+        '/api/modal/limit': { monthly_cap_usd: 40 },
+      });
+      fireEvent.change(await screen.findByLabelText('Monthly limit in dollars'), {
+        target: { value: '40' },
+      });
+      fireEvent.click(screen.getByRole('button', { name: 'Save limit' }));
+      expect(await screen.findByText('$10.00 left')).toBeInTheDocument();
+      expect(onPageSubmit).not.toHaveBeenCalled();
+      fireEvent.click(screen.getByRole('button', { name: 'Back to your sim' }));
+      await openMenu(/^Runs on This PC/);
+      await waitFor(() => expect(screen.getByRole('radio', { name: /^Modal/ })).toBeEnabled());
+    });
+
+    it('says why SimC is missing on Modal, and can try again', async () => {
+      const failed = { ...ready, state: 'failed', error: 'no such commit' };
+      await open('See why', failed, { '/api/modal/test': { simc: ready } });
+      expect(await screen.findByText(/no such commit/)).toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+      expect(await screen.findByText(/same SimC version as this PC/)).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument();
+    });
+
+    it('shows the limit too when it is why SimC is missing', async () => {
+      await open('See why', { ...ready, state: 'limit' }, {});
+      expect(await screen.findByText(/leaves no room/)).toBeInTheDocument();
+      expect(screen.getByLabelText('Monthly limit in dollars')).toBeInTheDocument();
+    });
   });
 
   describe('connecting from the menu', () => {

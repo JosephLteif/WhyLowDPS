@@ -43,8 +43,8 @@ interface SimRunButtonProps {
   onTargetChange: (target: SimTarget) => void;
   /** A place that has to be set up before sims can run there. */
   offer?: { label: string; icon: ReactNode; time: string; button: string; onConnect: () => void };
-  /** One line at the end of the menu. */
-  note: ReactNode;
+  /** One line at the end of the menu. Its buttons call `leaveMenu` before they open a window. */
+  note: (leaveMenu: () => void) => ReactNode;
 }
 
 /** The launch button. Its right side says where the sim runs, and opens the menu to change it. */
@@ -54,6 +54,12 @@ export default function SimRunButton(props: SimRunButtonProps) {
   const rootRef = useRef<HTMLDivElement | null>(null);
   const toggleRef = useRef<HTMLButtonElement | null>(null);
   const id = useId();
+  /** Its buttons go away, and a window gives the focus back to where it was. */
+  const leaveMenu = () => {
+    toggleRef.current?.focus();
+    setOpen(false);
+  };
+  const note = open && props.note(leaveMenu);
   const off = props.disabled || props.submitting;
   const chosen = options.find((option) => option.value === target) ?? options[0];
   const time = chosen.shortTime ?? chosen.time;
@@ -179,9 +185,7 @@ export default function SimRunButton(props: SimRunButtonProps) {
                 type="button"
                 aria-label={`${props.offer.button} ${props.offer.label}`}
                 onClick={() => {
-                  // This button goes away, and the window gives the focus back when it closes.
-                  toggleRef.current?.focus();
-                  setOpen(false);
+                  leaveMenu();
                   props.offer?.onConnect();
                 }}
                 className="btn-sm"
@@ -190,9 +194,9 @@ export default function SimRunButton(props: SimRunButtonProps) {
               </button>
             </div>
           )}
-          {props.note && (
+          {note && (
             <p className="border-border mt-2 border-t px-3 pt-2.5 pb-1 text-xs text-zinc-300">
-              {props.note}
+              {note}
             </p>
           )}
         </div>

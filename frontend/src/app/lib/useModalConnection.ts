@@ -83,6 +83,21 @@ export function useModalConnection(active = true) {
     }
   };
 
+  /** Also lets a failed SimC update start again. */
+  const test = async () => {
+    setBusy('test');
+    setMessage(null);
+    try {
+      await postModal('test');
+      setMessage({ type: 'success', text: 'Connected. Modal accepted your token.' });
+    } catch (error) {
+      setMessage({ type: 'error', text: errorText(error, 'Modal could not be reached.') });
+    } finally {
+      setBusy(null);
+      void refresh();
+    }
+  };
+
   const filledIn = status?.available === true && status.problems.length === 0;
   const failed = setup?.state === 'failed';
   return {
@@ -94,6 +109,7 @@ export function useModalConnection(active = true) {
     setMessage,
     refresh,
     runSetup,
+    test,
     setup,
     settingUp,
     failed,

@@ -26,6 +26,7 @@ import DiscordWebhookSettings from './components/DiscordWebhookSettings';
 import LocalBackupSection from './components/LocalBackupSection';
 import IntegrationsSettingsSection from './components/IntegrationsSettingsSection';
 import CharacterIntegrationsSettingsSection from './components/CharacterIntegrationsSettingsSection';
+import ModalSettingsSection from './components/ModalSettingsSection';
 import UpdatesSettingsSection from './components/UpdatesSettingsSection';
 import ReadinessPanel from '../components/ReadinessPanel';
 import { APP_VERSION_WITH_PREFIX } from '../lib/version';
@@ -91,6 +92,7 @@ type SettingsTab =
   | 'defaults'
   | 'application'
   | 'integrations'
+  | 'modal'
   | 'data'
   | 'updates'
   | 'about';
@@ -486,6 +488,7 @@ export default function SettingsPage() {
         'defaults',
         'application',
         'integrations',
+        'modal',
         'data',
         'updates',
         'about',
@@ -1237,6 +1240,7 @@ export default function SettingsPage() {
         {[
           { id: 'health', label: 'Health' },
           { id: 'simulation', label: 'Simulation' },
+          ...(isHostedPrivate ? [] : [{ id: 'modal', label: 'Faster Sims' }]),
           { id: 'defaults', label: 'Defaults' },
           { id: 'application', label: 'Application' },
           { id: 'integrations', label: 'Integrations' },
@@ -1299,6 +1303,12 @@ export default function SettingsPage() {
       {activeTab === 'defaults' && (
         <div id="settings-panel-defaults">
           <DefaultOptionsSettingsCard />
+        </div>
+      )}
+
+      {activeTab === 'modal' && !isHostedPrivate && (
+        <div id="settings-panel-modal">
+          <ModalSettingsSection />
         </div>
       )}
 

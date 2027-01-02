@@ -380,6 +380,19 @@ impl JobStorage for MemoryStorage {
         jobs
     }
 
+    fn list_done_ids(&self, limit: usize) -> Vec<String> {
+        let jobs = self.jobs.lock().unwrap();
+        let mut done: Vec<&Job> = jobs
+            .values()
+            .filter(|job| job.status == JobStatus::Done)
+            .collect();
+        done.sort_by(|a, b| (&b.created_at, &b.id).cmp(&(&a.created_at, &a.id)));
+        done.into_iter()
+            .take(limit)
+            .map(|job| job.id.clone())
+            .collect()
+    }
+
     fn update_status(&self, id: &str, status: JobStatus) {
         if let Some(job) = self.jobs.lock().unwrap().get_mut(id) {
             let from = job.status.clone();

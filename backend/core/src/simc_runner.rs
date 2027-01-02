@@ -20,7 +20,7 @@ mod patterns {
     pub static PROGRESS_RE: Lazy<Regex> = Lazy::new(|| Regex::new(r"(\d+)/(\d+)").unwrap());
     /// Trinket Matrix pairs are named after their trinkets, so the whole line is the name.
     pub static HEADER_RE: Lazy<Regex> =
-        Lazy::new(|| Regex::new(r"^###\s+(Combo \d+|Heatmap .*\S)").unwrap());
+        Lazy::new(|| Regex::new(r"^###\s+(Combo \d+|.*\S)").unwrap());
 }
 
 /// Read `current/total` from a SimC output line. The version line is not progress, but holds a
@@ -552,6 +552,11 @@ pub fn set_job_cores(job_id: &str, cores: u32) -> std::result::Result<JobCoreSet
     control.set_cores(cores)
 }
 
+/// Whether the player cancelled this job.
+pub(crate) fn is_job_cancelled(job_id: &str) -> bool {
+    CANCELLED_JOBS.lock().unwrap().contains(job_id)
+}
+
 pub fn start_job_control(job_id: &str) -> bool {
     get_or_register_job_control(job_id).start_execution()
 }
@@ -589,6 +594,31 @@ pub fn resume_job(job_id: &str) -> std::result::Result<JobControlState, String> 
 pub fn cleanup_job_control(job_id: &str) {
     if let Some(control) = JOB_CONTROLS.lock().unwrap().remove(job_id) {
         control.finish();
+    }
+}
+
+/// After a local batch was dropped, which also ended its process.
+pub(crate) fn forget_process(job_id: &str) {
+    RUNNING_PROCESSES.lock().unwrap().remove(job_id);
+    if let Some(control) = JOB_CONTROLS.lock().unwrap().get(job_id) {
+        control.detach_process();
+    }
+}
+
+/// Clears the controls of a job that ran somewhere else when it ends.
+pub(crate) struct JobCleanup<'a> {
+    _control: JobControlGuard,
+    _cancellation: CancellationGuard<'a>,
+}
+
+impl<'a> JobCleanup<'a> {
+    pub(crate) fn new(job_id: &'a str) -> Self {
+        Self {
+            _control: JobControlGuard {
+                job_id: job_id.to_string(),
+            },
+            _cancellation: CancellationGuard::new(job_id),
+        }
     }
 }
 
@@ -939,7 +969,7 @@ pub async fn acquire_simulation_slot(
     }
 }
 
-fn resolve_threads(options: &Value) -> u32 {
+pub(crate) fn resolve_threads(options: &Value) -> u32 {
     let max = std::thread::available_parallelism()
         .map(|n| n.get() as u32)
         .unwrap_or(4);
@@ -972,7 +1002,7 @@ const SIM_OPTIONS: &[&str] = &[
     "scale_only=strength,intellect,agility,crit,mastery,vers,haste,weapon_dps,weapon_offhand_dps",
 ];
 
-const STAGES: &[Stage] = &[
+pub(crate) const STAGES: &[Stage] = &[
     Stage {
         name: "Low",
         target_error: 1.0,
@@ -993,11 +1023,96 @@ const STAGES: &[Stage] = &[
     },
 ];
 
-struct Stage {
-    name: &'static str,
+/// Below this many combos a sim runs once instead of in stages.
+pub(crate) const MIN_STAGED_COMBOS: usize = 10;
+
+/// The part of the progress bar each stage fills.
+pub(crate) const STAGE_RANGES: [(u8, u8); 3] = [(10, 40), (40, 70), (70, 95)];
+
+fn stage_iterations(user_iterations: u32) -> [u32; 3] {
+    [
+        std::cmp::max(100, user_iterations / 10),
+        std::cmp::max(500, user_iterations / 2),
+        user_iterations,
+    ]
+}
+
+/// What one SimC run of a job is asked to do.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) struct Precision {
+    pub iterations: u32,
+    pub target_error: f64,
+}
+
+/// The precision of a stage, or of the only run when `stage` is `None`.
+pub(crate) fn precision_of(options: &Value, stage: Option<usize>) -> Precision {
+    let iterations = option_u32(options, "iterations", 1000);
+    match stage {
+        Some(stage) => Precision {
+            iterations: stage_iterations(iterations)[stage],
+            target_error: STAGES[stage].target_error,
+        },
+        None => Precision {
+            iterations,
+            target_error: options
+                .get("target_error")
+                .and_then(Value::as_f64)
+                .unwrap_or(0.2),
+        },
+    }
+}
+
+fn option_u32(options: &Value, key: &str, default: u32) -> u32 {
+    options
+        .get(key)
+        .and_then(Value::as_u64)
+        .map_or(default, |value| value as u32)
+}
+
+/// The SimC settings a local run of this job would use, without the file paths.
+pub(crate) fn remote_sim_args(
+    simc_input: &str,
+    options: &Value,
+    precision: Precision,
+    threads: u32,
+) -> Vec<String> {
+    let text = |key: &str, default: &'static str| {
+        options
+            .get(key)
+            .and_then(Value::as_str)
+            .unwrap_or(default)
+            .to_string()
+    };
+    let flag =
+        |key: &str, default: bool| options.get(key).and_then(Value::as_bool).unwrap_or(default);
+    let args = build_simc_cli_args(
+        Path::new("input"),
+        Path::new("output"),
+        None,
+        &text("fight_style", "Patchwerk"),
+        precision.target_error,
+        precision.iterations,
+        threads,
+        option_u32(options, "desired_targets", 1),
+        option_u32(options, "max_time", 300),
+        false,
+        None,
+        flag("single_actor_batch", true),
+        should_apply_default_overrides(
+            &text("sim_type", "top_gear"),
+            flag("raid_buff_customized", false),
+        ),
+        is_dungeon_route_input(simc_input),
+    );
+    // The first two are the input file and the report file.
+    args.into_iter().skip(2).collect()
+}
+
+pub(crate) struct Stage {
+    pub name: &'static str,
     target_error: f64,
-    keep_top: f64,
-    min_keep: usize,
+    pub keep_top: f64,
+    pub min_keep: usize,
 }
 
 fn should_apply_default_overrides(sim_type: &str, raid_buff_customized: bool) -> bool {
@@ -1072,7 +1187,7 @@ fn build_simc_cli_args(
     args
 }
 
-fn stage_keep_count(total: usize, keep_top: f64, min_keep: usize) -> usize {
+pub(crate) fn stage_keep_count(total: usize, keep_top: f64, min_keep: usize) -> usize {
     std::cmp::max(min_keep, (total as f64 * keep_top) as usize)
 }
 
@@ -1094,7 +1209,7 @@ fn sort_profilesets_descending(results: &[Value]) -> Vec<Value> {
     sorted
 }
 
-fn compute_stage_keep_and_eliminated(
+pub(crate) fn compute_stage_keep_and_eliminated(
     profilesets: &[Value],
     keep_count: usize,
 ) -> (HashSet<String>, HashMap<String, Value>) {
@@ -1120,7 +1235,10 @@ fn compute_stage_keep_and_eliminated(
     (keep_set, eliminated)
 }
 
-fn merge_eliminated_profilesets(final_json: &mut Value, eliminated: HashMap<String, Value>) {
+pub(crate) fn merge_eliminated_profilesets(
+    final_json: &mut Value,
+    eliminated: HashMap<String, Value>,
+) {
     if eliminated.is_empty() {
         return;
     }
@@ -1219,7 +1337,9 @@ async fn run_simc_subprocess(
     cmd.args(args);
 
     cmd.stdout(std::process::Stdio::piped())
-        .stderr(std::process::Stdio::piped());
+        .stderr(std::process::Stdio::piped())
+        // A batch next to Modal is dropped when the run ends early.
+        .kill_on_drop(true);
 
     let mut child = cmd
         .spawn()
@@ -1438,7 +1558,7 @@ pub fn ignored_option(line: &str) -> Option<&str> {
     rest.trim_end().ends_with("ignoring").then_some(name)
 }
 
-fn format_simc_failure_message(message: String) -> String {
+pub(crate) fn format_simc_failure_message(message: String) -> String {
     // The notice below is harmless when SimC stopped for another reason, so lead with that one.
     if let Some(cause) = message
         .lines()
@@ -1456,7 +1576,7 @@ fn format_simc_failure_message(message: String) -> String {
     message
 }
 
-fn get_profileset_results(raw: &Value) -> Vec<Value> {
+pub(crate) fn get_profileset_results(raw: &Value) -> Vec<Value> {
     raw.get("sim")
         .and_then(|s| s.get("profilesets"))
         .and_then(|p| p.get("results"))
@@ -1495,7 +1615,7 @@ pub fn filter_simc_input(input: &str, keep: &HashSet<String>) -> String {
 }
 
 /// Runs a sim, and again when SimC could not use the expansion trait choices.
-async fn with_expansion_trait_retries<F, Fut>(
+pub(crate) async fn with_expansion_trait_retries<F, Fut>(
     simc_input: &str,
     option_ignored: &AtomicBool,
     on_l: impl Fn(&str),
@@ -1720,6 +1840,88 @@ impl<'a> From<&'a Value> for StagedOptions<'a> {
     }
 }
 
+/// Runs one part of a staged sim. Must match `remote_sim_args`.
+pub(crate) async fn run_batch(
+    simc_path: &Path,
+    job_id: &str,
+    simc_input: &str,
+    options: &Value,
+    precision: Precision,
+    on_l: impl Fn(&str),
+) -> Result<SimcOutput> {
+    let options = StagedOptions::from(options);
+    run_simc_subprocess(
+        simc_path,
+        job_id,
+        simc_input,
+        options.fight_style,
+        precision.target_error,
+        precision.iterations,
+        options.threads,
+        options.desired_targets,
+        options.max_time,
+        false,
+        None,
+        options.single_actor_batch,
+        options.apply_default_overrides,
+        "batch",
+        false,
+        options.timeouts,
+        |_, _| {},
+        on_l,
+    )
+    .await
+}
+
+pub(crate) const QUICK_TEST: &str = "Quick test";
+
+pub(crate) fn quick_test_summary(kept: usize) -> String {
+    format!("{QUICK_TEST} · kept {kept}")
+}
+
+/// How precisely the quick test sims each trinket.
+pub(crate) fn quick_test_precision(options: &Value) -> Precision {
+    precision_of(options, Some(1))
+}
+
+/// Only the quick test of a sim that continues somewhere else. Returns the trinkets to pair.
+#[allow(clippy::too_many_arguments)]
+pub(crate) async fn run_quick_test(
+    simc_path: &Path,
+    job_id: &str,
+    simc_input: &str,
+    options: &Value,
+    plan: &ScoutPlan,
+    on_p: impl Fn(u8, &str, &str),
+    on_sc: impl Fn(&str),
+    on_l: impl Fn(&str),
+) -> Result<HashSet<String>> {
+    let option_ignored = AtomicBool::new(false);
+    let on_line = |line: &str| {
+        if crate::expansion_traits::guard::is_ignored(line) {
+            option_ignored.store(true, Ordering::Relaxed);
+        }
+        on_l(line);
+    };
+    let (on_p, on_sc, on_line) = (&on_p, &on_sc, &on_line);
+    let output =
+        with_expansion_trait_retries(simc_input, &option_ignored, &on_l, |input, _| async move {
+            let (_, _, kept) = run_scout(
+                simc_path, job_id, &input, options, plan, on_p, on_sc, on_line,
+            )
+            .await?;
+            Ok(SimcOutput {
+                json: Value::Null,
+                html_report: None,
+                text_output: None,
+                expansion_trait_retry: None,
+                scouted: Some(kept),
+            })
+        })
+        .await?;
+    Ok(output.scouted.unwrap_or_default())
+}
+
 /// Sims every trinket once and returns the input with every pair of the best ones.
 #[allow(clippy::too_many_arguments)]
 async fn run_scout(
@@ -1732,18 +1934,18 @@ async fn run_scout(
     on_sc: impl Fn(&str),
     on_l: impl Fn(&str),
 ) -> Result<(String, usize, HashSet<String>)> {
-    const LABEL: &str = "Quick test";
+    const LABEL: &str = QUICK_TEST;
     let scouts = plan.tested_names();
     on_p(2, LABEL, &format!("{} trinkets", scouts.len()));
+    let precision = quick_test_precision(options);
     let options = StagedOptions::from(options);
-    let stage = &STAGES[1];
     let output = run_simc_subprocess(
         simc_path,
         job_id,
         &filter_simc_input(simc_input, &scouts),
         options.fight_style,
-        stage.target_error,
-        std::cmp::max(500, options.iterations / 2),
+        precision.target_error,
+        precision.iterations,
         options.threads,
         options.desired_targets,
         options.max_time,
@@ -1774,7 +1976,7 @@ async fn run_scout(
     let places = MAX_PAIRED_TRINKETS - usize::from(plan.always_paired.is_some());
     let (mut kept, _) = compute_stage_keep_and_eliminated(&results, places);
     kept.extend(plan.always_paired.clone());
-    on_sc(&format!("{LABEL} · kept {}", kept.len()));
+    on_sc(&quick_test_summary(kept.len()));
     let (input, combo_count) = plan.pair_input(simc_input, &kept);
     Ok((input, combo_count, kept))
 }
@@ -1859,7 +2061,7 @@ async fn run_simc_staged_once(
         apply_default_overrides,
     } = StagedOptions::from(options);
 
-    if combo_count < 10 {
+    if combo_count < MIN_STAGED_COMBOS {
         on_p(5, "Simulating", &format!("{} combos", combo_count));
         let error = options
             .get("target_error")
@@ -1899,15 +2101,10 @@ async fn run_simc_staged_once(
     let mut result = None;
     let mut eliminated = HashMap::new();
 
-    let stage_iters = [
-        std::cmp::max(100, user_iter / 10),
-        std::cmp::max(500, user_iter / 2),
-        user_iter,
-    ];
-    let stage_ranges = [(10, 40), (40, 70), (70, 95)];
+    let stage_iters = stage_iterations(user_iter);
 
     for (idx, stage) in STAGES.iter().enumerate() {
-        let (start, end) = stage_ranges[idx];
+        let (start, end) = STAGE_RANGES[idx];
         on_p(
             start,
             &format!("Stage {} of {}", idx + 1, STAGES.len()),
@@ -2640,6 +2837,26 @@ profileset."not attached to combo"+=bad=1
     }
 
     #[test]
+    fn filter_simc_input_knows_the_names_of_matrix_setups() {
+        let input = r#"
+mage="Tester"
+### Gear from Bags
+head=,id=1
+### Heatmap Tier 1 | 1p
+profileset."Heatmap Tier 1 | 1p"+=head=,id=2
+### Heatmap Tier 2 | 2p
+profileset."Heatmap Tier 2 | 2p"+=head=,id=3
+"#;
+
+        let keep = HashSet::from(["Heatmap Tier 2 | 2p".to_string()]);
+        let filtered = filter_simc_input(input, &keep);
+
+        assert!(filtered.contains("head=,id=1"));
+        assert!(!filtered.contains("Heatmap Tier 1 | 1p"));
+        assert!(filtered.contains("profileset.\"Heatmap Tier 2 | 2p\""));
+    }
+
+    #[test]
     fn filter_simc_input_with_empty_keep_removes_all_combo_blocks() {
         let input = r#"
 mage="Tester"
@@ -3060,6 +3277,19 @@ fight_style=Patchwerk
 
         let kept = output.scouted.expect("quick test");
         assert_eq!(kept.len(), 32);
+        let alone = run_quick_test(
+            &script,
+            "scout-job-alone",
+            &format!("warrior=\"Tester\"\n{}", input.join("\n")),
+            &json!({ "threads": 1 }),
+            &plan,
+            |_, _, _| {},
+            |_| {},
+            |_| {},
+        )
+        .await
+        .expect("quick test alone");
+        assert_eq!(alone, kept);
         assert_eq!(
             output.json["sim"]["profilesets"]["results"][0]["name"],
             "Pair"

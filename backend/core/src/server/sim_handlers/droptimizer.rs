@@ -50,6 +50,11 @@ pub(in crate::server) async fn create_droptimizer_sim(
         return resp;
     }
 
+    let launch = match launch_staged(&http_req, &req.options, "droptimizer", simc_path.get_ref()) {
+        Ok(launch) => launch,
+        Err(refused) => return refused,
+    };
+
     let mut job = Job::new(
         generated_input.clone(),
         "droptimizer".to_string(),
@@ -58,7 +63,7 @@ pub(in crate::server) async fn create_droptimizer_sim(
         req.options.target_error,
     );
     job.owner_id = owner_id;
-    job.options = Some(req.options.to_json_with_sim_type("droptimizer"));
+    job.options = Some(launch.options.clone());
     let job_id = job.id.clone();
     let created_at = job.created_at.clone();
 
@@ -75,7 +80,7 @@ pub(in crate::server) async fn create_droptimizer_sim(
     job.batch_id = req.options.batch_id.clone();
     store.insert(job);
 
-    let simc_binary = match resolve_simc_binary_for_request(simc_path.get_ref()) {
+    let simc_binary = match launch.simc {
         Ok(path) => path,
         Err(detail) => return HttpResponse::BadRequest().json(json!({ "detail": detail })),
     };
@@ -84,7 +89,7 @@ pub(in crate::server) async fn create_droptimizer_sim(
         store.get_ref().clone(),
         auth.get_ref().clone(),
         simc_binary,
-        req.options.to_json(),
+        launch.options,
         job_id.clone(),
         generated_input,
         combo_count,

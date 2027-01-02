@@ -36,6 +36,12 @@ pub struct SimOptions {
     pub spec_override: String,
     #[serde(default = "default_simc_channel")]
     pub simc_channel: String,
+    /// `modal` runs the sim in the user's Modal account. Anything else runs it here.
+    #[serde(default)]
+    pub execution_mode: String,
+    /// `standard` or `fast`.
+    #[serde(default)]
+    pub modal_speed: String,
     /// Custom APL and SimC expansion options (e.g., actions=..., midnight.*, use_blizzard_action_list).
     #[serde(default)]
     pub custom_apl: String,
@@ -205,6 +211,17 @@ impl SimOptions {
     pub(super) fn to_json_with_sim_type(&self, sim_type: &str) -> Value {
         let mut v = self.to_json();
         v["sim_type"] = json!(sim_type);
+        v
+    }
+
+    /// The only options that keep the choice to run on Modal. Only `launch_staged` uses them,
+    /// because it checks who may spend the owner's money.
+    pub(super) fn to_staged_json(&self, sim_type: &str) -> Value {
+        let mut v = self.to_json_with_sim_type(sim_type);
+        if crate::modal_offload::run::is_mode(&self.execution_mode) {
+            v["execution_mode"] = json!(self.execution_mode);
+            v["modal_speed"] = json!(self.modal_speed);
+        }
         v
     }
 }
@@ -492,6 +509,20 @@ mod tests {
             "simc_raid_actors": "priest=helper\noutput=/tmp/raid.simc"
         }));
         assert!(safe_actor.has_raid_actors());
+    }
+
+    #[test]
+    fn only_staged_options_keep_the_choice_to_run_on_modal() {
+        let options = sim_options(json!({ "execution_mode": "modal", "modal_speed": "fast" }));
+        let requested = crate::modal_offload::run::is_requested;
+        assert!(requested(&options.to_staged_json("top_gear")));
+        let both = sim_options(json!({ "execution_mode": "both" }));
+        assert!(requested(&both.to_staged_json("top_gear")));
+        assert!(!requested(&both.to_json()));
+        assert!(!requested(&options.to_json()));
+        for sim_type in ["top_gear", "droptimizer", "consumable_matrix"] {
+            assert!(!requested(&options.to_json_with_sim_type(sim_type)));
+        }
     }
 
     #[test]

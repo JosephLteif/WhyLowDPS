@@ -16,6 +16,11 @@ vi.mock('../components/SimContext', () => ({
   useSimContext: () => ({
     simcInput:
       'mage="Test"\nlevel=90\nspec=fire\nregion=eu\nserver=test\nhead=,id=1,crafted_stats=36/49\n',
+    scenarios: [],
+    fightStyle: 'Patchwerk',
+    targetCount: 1,
+    fightLength: 300,
+    threads: 0,
     maxCombinations: 500,
   }),
 }));

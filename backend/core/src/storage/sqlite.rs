@@ -717,6 +717,18 @@ impl JobStorage for SqliteStorage {
         ids.into_iter().filter_map(|id| self.get(&id)).collect()
     }
 
+    fn list_done_ids(&self, limit: usize) -> Vec<String> {
+        let conn = self.conn.lock().unwrap();
+        let Ok(mut stmt) = conn.prepare(
+            "SELECT id FROM jobs WHERE status = 'done' ORDER BY created_at DESC, id DESC LIMIT ?1",
+        ) else {
+            return Vec::new();
+        };
+        stmt.query_map(params![limit as i64], |row| row.get::<_, String>(0))
+            .map(|rows| rows.filter_map(Result::ok).collect())
+            .unwrap_or_default()
+    }
+
     fn update_status(&self, id: &str, status: JobStatus) {
         let Some(mut job) = self.get(id) else {
             return;
@@ -1764,6 +1776,24 @@ mod tests {
         let failed = storage.get("job-1").expect("job should exist");
         assert_eq!(failed.status, JobStatus::Failed);
         assert_eq!(failed.error_message.as_deref(), Some("sim crashed"));
+    }
+
+    #[test]
+    fn sqlite_lists_the_newest_finished_sims_first() {
+        let (_dir, storage) = create_storage();
+        for (id, day, status) in [
+            ("old", 1, JobStatus::Done),
+            ("newest", 4, JobStatus::Done),
+            ("middle", 2, JobStatus::Done),
+            ("failed", 3, JobStatus::Failed),
+        ] {
+            let created = format!("2026-02-0{day}T00:00:00Z");
+            let mut job = make_job(id, &created, "mage=\"A\"", None, false);
+            job.status = status;
+            storage.insert(job);
+        }
+        assert_eq!(storage.list_done_ids(10), ["newest", "middle", "old"]);
+        assert_eq!(storage.list_done_ids(1), ["newest"]);
     }
 
     #[test]

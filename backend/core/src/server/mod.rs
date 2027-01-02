@@ -26,6 +26,8 @@ mod job_handlers;
 #[cfg(feature = "web")]
 mod lan_access;
 #[cfg(feature = "web")]
+mod modal_handlers;
+#[cfg(feature = "web")]
 mod player_lines;
 #[cfg(feature = "web")]
 mod rotation;
@@ -1007,6 +1009,10 @@ pub async fn start_with_storage_bind_options_and_simc_runtime(
             simc_data.get_ref().clone(),
             log_data.get_ref().clone(),
         );
+        let saved_sims = store_data.get_ref().clone();
+        tokio::task::spawn_blocking(move || {
+            crate::modal_offload::history::learn_from_saved_sims(saved_sims.as_ref());
+        });
 
         let sync_state = web::Data::new(Arc::new(data_sync::DataSyncState::new()));
 
@@ -1561,6 +1567,31 @@ pub async fn start_with_storage_bind_options_and_simc_runtime(
                 .route(
                     "/api/queue/reorder",
                     web::post().to(job_handlers::reorder_queue),
+                )
+                .route("/api/modal", web::get().to(modal_handlers::get_status))
+                .route(
+                    "/api/modal/connect",
+                    web::post().to(modal_handlers::connect),
+                )
+                .route(
+                    "/api/modal/setup",
+                    web::post().to(modal_handlers::start_setup),
+                )
+                .route(
+                    "/api/modal/setup/cancel",
+                    web::post().to(modal_handlers::cancel_setup),
+                )
+                .route(
+                    "/api/modal/limit",
+                    web::post().to(modal_handlers::set_limit),
+                )
+                .route(
+                    "/api/modal/estimate",
+                    web::post().to(modal_handlers::estimate),
+                )
+                .route(
+                    "/api/modal/test",
+                    web::post().to(modal_handlers::test_connection),
                 )
                 .route("/api/config", web::get().to(get_config))
                 .route("/api/config", web::post().to(update_config))

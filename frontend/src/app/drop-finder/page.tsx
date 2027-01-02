@@ -4,7 +4,6 @@ import { memo, type ReactNode, useCallback, useEffect, useMemo, useRef, useState
 import { Loader2 } from 'lucide-react';
 import ComboSummary from '../components/ComboSummary';
 import ErrorAlert from '../components/ErrorAlert';
-import SimulationLaunchButton from '../components/SimulationLaunchButton';
 import { useSimContext } from '../components/SimContext';
 import SimReturnNotice from '../components/shared/SimReturnNotice';
 import CustomSelect from '../components/shared/CustomSelect';
@@ -55,6 +54,7 @@ import {
 } from './types';
 import { parseCharacterInfo } from '@/lib/simc-parser';
 import { buildWishlistOwnerKey, loadDropWishlist, toggleWishlistEntry } from '../lib/wishlist';
+import CompareLaunchButton from '../components/CompareLaunchButton';
 import { registerBottomBar } from '../components/shared/NotificationDock';
 
 type Category = 'raids' | string;
@@ -895,13 +895,6 @@ export default function DropFinderPage() {
     },
   });
 
-  const handleSubmit = useCallback(
-    (threadsOverride?: number) => {
-      void submit({ threadsOverride });
-    },
-    [submit]
-  );
-
   const submitLabel = !hasCharacter
     ? 'Paste SimC export to simulate'
     : selectedCount === 0
@@ -1333,9 +1326,10 @@ export default function DropFinderPage() {
 
           <div className="mobile-safe-bottom sticky bottom-0 z-50 -mx-4 bg-gradient-to-t from-[#111] via-[#111] to-transparent px-4 pt-6 pb-4 sm:-mx-6 sm:px-6">
             <div ref={registerBottomBar}>
-              <SimulationLaunchButton
-                onSubmit={handleSubmit}
+              <CompareLaunchButton
+                onSubmit={(choice) => void submit(choice)}
                 dataTour="drop-finder-submit"
+                setups={Math.max(0, estimatedComboCount - 1)}
                 submitting={submitting}
                 disabled={selectedCount === 0 || !hasCharacter || loadingDrops}
               >
@@ -1347,7 +1341,7 @@ export default function DropFinderPage() {
                 ) : (
                   submitLabel
                 )}
-              </SimulationLaunchButton>
+              </CompareLaunchButton>
             </div>
           </div>
         </>

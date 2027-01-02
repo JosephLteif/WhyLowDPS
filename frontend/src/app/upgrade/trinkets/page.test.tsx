@@ -9,7 +9,7 @@ const submit = vi.hoisted(() => ({
 vi.mock('../../components/SimContext', () => ({
   useSimContext: () => ({ simcInput: 'monk="A"\nspec=windwalker\n' }),
 }));
-vi.mock('../../components/SimulationLaunchButton', () => ({
+vi.mock('../../components/CompareLaunchButton', () => ({
   default: ({ children }: { children: React.ReactNode }) => <button>{children}</button>,
 }));
 vi.mock('../../lib/useGameContext', () => ({ useGameContext: () => null }));

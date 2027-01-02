@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import ErrorAlert from '../components/ErrorAlert';
+import CompareLaunchButton from '../components/CompareLaunchButton';
 import SimulationLaunchButton from '../components/SimulationLaunchButton';
 import { useSimContext } from '../components/SimContext';
 import SimReturnNotice from '../components/shared/SimReturnNotice';
@@ -21,6 +22,9 @@ const PLOT_STATS = [
   { value: 'agility', label: 'Agility' },
   { value: 'strength', label: 'Strength' },
 ];
+
+/** Every mix of the five tier slots. */
+const TIER_SLOT_SETUPS = 2 ** 5 - 1;
 
 const STAT_WEIGHTS_SIM_AGAIN_KEY = 'stat-weights';
 export type StatWeightsMode = 'stat_weights' | 'stat_plot' | 'consumable_matrix' | 'tier_heatmap';
@@ -271,9 +275,17 @@ export function StatWeightsPageContent({ forcedMode }: StatWeightsPageContentPro
     },
   });
 
-  const handleSubmit = useCallback((threadsOverride?: number) => {
-    void submit({ threadsOverride });
-  }, [submit]);
+  const launchLabel = submitting
+    ? 'Running...'
+    : buttonLabel(
+        mode === 'stat_plot'
+          ? 'Run Stat Plot Simulation'
+          : mode === 'tier_heatmap'
+            ? 'Run Tier Slot Matrix'
+            : mode === 'consumable_matrix'
+              ? 'Run Consumable Matrix'
+              : 'Run Stat Weights Simulation'
+      );
 
   return (
     <div className="flex flex-col gap-6">
@@ -289,7 +301,7 @@ export function StatWeightsPageContent({ forcedMode }: StatWeightsPageContentPro
       <form
         onSubmit={(e) => {
           e.preventDefault();
-          handleSubmit();
+          void submit();
         }}
         className="space-y-6"
       >
@@ -445,24 +457,26 @@ export function StatWeightsPageContent({ forcedMode }: StatWeightsPageContentPro
           </div>
         )}
 
-        <SimulationLaunchButton
-          onSubmit={handleSubmit}
-          dataTour="analysis-submit"
-          submitting={submitting}
-          disabled={simcInput.trim().length < 10}
-        >
-          {submitting
-            ? 'Running...'
-            : buttonLabel(
-                mode === 'stat_plot'
-                  ? 'Run Stat Plot Simulation'
-                  : mode === 'tier_heatmap'
-                    ? 'Run Tier Slot Matrix'
-                    : mode === 'consumable_matrix'
-                      ? 'Run Consumable Matrix'
-                    : 'Run Stat Weights Simulation'
-              )}
-        </SimulationLaunchButton>
+        {mode === 'consumable_matrix' || mode === 'tier_heatmap' ? (
+          <CompareLaunchButton
+            onSubmit={(choice) => void submit(choice)}
+            setups={mode === 'tier_heatmap' ? TIER_SLOT_SETUPS : consumableCount}
+            dataTour="analysis-submit"
+            submitting={submitting}
+            disabled={simcInput.trim().length < 10}
+          >
+            {launchLabel}
+          </CompareLaunchButton>
+        ) : (
+          <SimulationLaunchButton
+            onSubmit={(threadsOverride) => void submit({ threadsOverride })}
+            dataTour="analysis-submit"
+            submitting={submitting}
+            disabled={simcInput.trim().length < 10}
+          >
+            {launchLabel}
+          </SimulationLaunchButton>
+        )}
       </form>
     </div>
   );

@@ -1,3 +1,6 @@
+/** What every sim from a page asks for. */
+export const SIM_PRECISION = { iterations: 10000, target_error: 0.1 };
+
 export const SIMULATION_PERFORMANCE_PRESETS = [
   {
     label: 'Balanced',

@@ -33,6 +33,10 @@
   .btn-battlenet {
     @apply inline-flex items-center justify-center gap-2 rounded-lg bg-[#0074e0] font-semibold text-white transition-colors hover:bg-[#0067c7] active:scale-[0.98] disabled:pointer-events-none disabled:opacity-50;
   }
+  /* Connects the user's Modal account, in Modal's green. */
+  .btn-modal {
+    @apply inline-flex items-center justify-center gap-2 rounded-lg border border-[#7fee64]/40 bg-[#7fee64]/10 font-semibold text-white transition-colors hover:bg-[#7fee64]/20 active:scale-[0.98] disabled:pointer-events-none disabled:opacity-50;
+  }
   .btn-outline {
     @apply rounded-lg border border-border bg-transparent px-5 py-2.5 text-gray-300 transition-all duration-150 hover:border-zinc-500 hover:bg-white/[0.03] hover:text-white active:scale-[0.98] disabled:pointer-events-none disabled:opacity-40;
   }

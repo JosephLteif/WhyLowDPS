@@ -62,6 +62,11 @@ pub(super) async fn create_sim(
     simc_input = crate::talent_normalize::normalize_simc_talents(&simc_input);
 
     if req.sim_type == "trinket_tier_heatmap" {
+        let launch =
+            match launch_staged(&http_req, &req.options, &req.sim_type, simc_path.get_ref()) {
+                Ok(launch) => launch,
+                Err(refused) => return refused,
+            };
         return create_trinket_tier_heatmap_sim(
             owner_id,
             auth.get_ref().clone(),
@@ -73,33 +78,43 @@ pub(super) async fn create_sim(
             ),
             &req.options,
             store,
-            simc_path,
+            launch,
             log_buffer,
         )
         .await;
     }
 
     if req.sim_type == "external_buff_matrix" {
+        let launch =
+            match launch_staged(&http_req, &req.options, &req.sim_type, simc_path.get_ref()) {
+                Ok(launch) => launch,
+                Err(refused) => return refused,
+            };
         return create_external_buff_matrix_sim(
             owner_id,
             auth.get_ref().clone(),
             simc_input,
             &req.options,
             store,
-            simc_path,
+            launch,
             log_buffer,
         )
         .await;
     }
 
     if req.sim_type == "consumable_matrix" {
+        let launch =
+            match launch_staged(&http_req, &req.options, &req.sim_type, simc_path.get_ref()) {
+                Ok(launch) => launch,
+                Err(refused) => return refused,
+            };
         return create_consumable_matrix_sim(
             owner_id,
             auth.get_ref().clone(),
             simc_input,
             &req.options,
             store,
-            simc_path,
+            launch,
             log_buffer,
         )
         .await;
@@ -241,6 +256,37 @@ mod tests {
         web::Data::new(PathBuf::from("C:/nonexistent/simc.exe"))
     }
 
+    fn test_launch(options: &SimOptions) -> Launch {
+        launch_staged(
+            &test_request(),
+            options,
+            "consumable_matrix",
+            &test_simc_path(),
+        )
+        .unwrap_or_else(|_| panic!("a local sim is never refused"))
+    }
+
+    #[test]
+    fn modal_is_only_for_staged_sims_on_this_pc_with_an_account() {
+        let options = |mode: &str| -> SimOptions {
+            serde_json::from_value(json!({ "execution_mode": mode })).unwrap()
+        };
+        let launch = |peer: &str, mode: &str| {
+            let request = actix_web::test::TestRequest::default()
+                .peer_addr(peer.parse().unwrap())
+                .to_http_request();
+            launch_staged(&request, &options(mode), "top_gear", &test_simc_path())
+                .map(|launch| launch.options["sim_type"].clone())
+                .map_err(|refused| refused.status().as_u16())
+        };
+        for mode in ["modal", "both"] {
+            assert_eq!(launch("192.168.1.20:1", mode), Err(403), "{mode}");
+            // Tests never have a Modal account.
+            assert_eq!(launch("127.0.0.1:1", mode), Err(400), "{mode}");
+        }
+        assert_eq!(launch("192.168.1.20:1", ""), Ok(json!("top_gear")));
+    }
+
     fn parse_sim_req(value: Value) -> SimRequest {
         serde_json::from_value(value).expect("valid SimRequest")
     }
@@ -376,7 +422,7 @@ mod tests {
             "warrior=\"Tester\"\nspec=fury\n".to_string(),
             &options,
             test_store(),
-            test_simc_path(),
+            test_launch(&options),
             test_log_buffer(),
         )
         .await;
@@ -399,7 +445,7 @@ mod tests {
             "warrior=\"Tester\"\nspec=fury\n".to_string(),
             &options,
             test_store(),
-            test_simc_path(),
+            test_launch(&options),
             test_log_buffer(),
         )
         .await;
@@ -1237,7 +1283,7 @@ mod tests {
             "warrior=\"Tester\"\nspec=fury\n".to_string(),
             &options,
             test_store(),
-            test_simc_path(),
+            test_launch(&options),
             test_log_buffer(),
         )
         .await;
@@ -1265,7 +1311,7 @@ mod tests {
             "warrior=\"Tester\"\nspec=fury\n".to_string(),
             &options,
             store.clone(),
-            test_simc_path(),
+            test_launch(&options),
             test_log_buffer(),
         )
         .await;
@@ -1307,7 +1353,7 @@ mod tests {
             "warrior=\"Tester\"\nspec=fury\n".to_string(),
             &options,
             test_store(),
-            test_simc_path(),
+            test_launch(&options),
             test_log_buffer(),
         )
         .await;
@@ -1335,7 +1381,7 @@ mod tests {
             "warrior=\"Tester\"\nspec=fury\n".to_string(),
             &options,
             store.clone(),
-            test_simc_path(),
+            test_launch(&options),
             test_log_buffer(),
         )
         .await;
@@ -1393,7 +1439,7 @@ mod tests {
             "warrior=\"Tester\"\nspec=fury\n".to_string(),
             &options,
             store,
-            test_simc_path(),
+            test_launch(&options),
             test_log_buffer(),
         )
         .await;
@@ -1434,7 +1480,7 @@ mod tests {
             "warrior=\"Tester\"\nspec=fury\n".to_string(),
             &options,
             store,
-            test_simc_path(),
+            test_launch(&options),
             test_log_buffer(),
         )
         .await;

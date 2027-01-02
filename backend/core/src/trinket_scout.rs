@@ -131,6 +131,16 @@ impl ScoutPlan {
         names
     }
 
+    /// How many setups the sim compares after the quick test.
+    pub fn setups_after(&self, input: &str) -> usize {
+        let scouts = self.scout_names();
+        let others = crate::modal_offload::coordinator::candidates(input)
+            .iter()
+            .filter(|name| !scouts.contains(*name))
+            .count();
+        others + pair_count(self.trinkets.len().min(MAX_PAIRED_TRINKETS))
+    }
+
     /// Replace the quick test in a SimC input with every pair of the trinkets that were kept.
     pub fn pair_input(&self, input: &str, kept: &HashSet<String>) -> (String, usize) {
         let pairs = self.pairs(kept);
@@ -215,6 +225,8 @@ mod tests {
 
         let kept = HashSet::from([0, 2, 3].map(|index| format!("Heatmap Quick Test {index}")));
         let (pairs, combos) = plan.pair_input(&input.join("\n"), &kept);
+        // All four would be paired, because there are few enough.
+        assert_eq!(plan.setups_after(&input.join("\n")), 7);
 
         // Three pairs and the tier set that was already there.
         assert_eq!(combos, 4);

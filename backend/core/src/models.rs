@@ -275,7 +275,7 @@ pub struct ResultSummary {
 }
 
 /// Reads a label such as "Unholy Death Knight" from the first character in a SimC input.
-fn player_class_from_input(simc_input: &str) -> Option<String> {
+pub(crate) fn player_class_from_input(simc_input: &str) -> Option<String> {
     const CLASSES: &[(&str, &str)] = &[
         ("deathknight", "Death Knight"),
         ("demonhunter", "Demon Hunter"),

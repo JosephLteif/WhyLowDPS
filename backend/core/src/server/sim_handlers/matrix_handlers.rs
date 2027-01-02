@@ -6,7 +6,7 @@ pub(super) async fn create_external_buff_matrix_sim(
     simc_input: String,
     options: &SimOptions,
     store: web::Data<Arc<dyn JobStorage>>,
-    simc_path: web::Data<PathBuf>,
+    launch: Launch,
     log_buffer: web::Data<Arc<LogBuffer>>,
 ) -> HttpResponse {
     let (generated_input, combo_count, combo_metadata) =
@@ -38,7 +38,7 @@ pub(super) async fn create_external_buff_matrix_sim(
         options.target_error,
     );
     job.owner_id = owner_id;
-    job.options = Some(options.to_json_with_sim_type("external_buff_matrix"));
+    job.options = Some(launch.options.clone());
     job.batch_id = options.batch_id.clone();
     let job_id = job.id.clone();
     let created_at = job.created_at.clone();
@@ -51,7 +51,7 @@ pub(super) async fn create_external_buff_matrix_sim(
     job.combo_metadata_json = Some(meta_json);
     store.insert(job);
 
-    let simc_binary = match resolve_simc_binary_for_request(simc_path.get_ref()) {
+    let simc_binary = match launch.simc {
         Ok(path) => path,
         Err(detail) => return HttpResponse::BadRequest().json(json!({ "detail": detail })),
     };
@@ -60,7 +60,7 @@ pub(super) async fn create_external_buff_matrix_sim(
         store.get_ref().clone(),
         auth,
         simc_binary,
-        options.to_json_with_sim_type("external_buff_matrix"),
+        launch.options,
         job_id.clone(),
         generated_input,
         combo_count,
@@ -80,7 +80,7 @@ pub(super) async fn create_consumable_matrix_sim(
     simc_input: String,
     options: &SimOptions,
     store: web::Data<Arc<dyn JobStorage>>,
-    simc_path: web::Data<PathBuf>,
+    launch: Launch,
     log_buffer: web::Data<Arc<LogBuffer>>,
 ) -> HttpResponse {
     let (generated_input, combo_count, combo_metadata) =
@@ -111,7 +111,7 @@ pub(super) async fn create_consumable_matrix_sim(
         options.target_error,
     );
     job.owner_id = owner_id;
-    job.options = Some(options.to_json_with_sim_type("consumable_matrix"));
+    job.options = Some(launch.options.clone());
     job.batch_id = options.batch_id.clone();
     let job_id = job.id.clone();
     let created_at = job.created_at.clone();
@@ -124,7 +124,7 @@ pub(super) async fn create_consumable_matrix_sim(
     job.combo_metadata_json = Some(meta_json);
     store.insert(job);
 
-    let simc_binary = match resolve_simc_binary_for_request(simc_path.get_ref()) {
+    let simc_binary = match launch.simc {
         Ok(path) => path,
         Err(detail) => return HttpResponse::BadRequest().json(json!({ "detail": detail })),
     };
@@ -133,7 +133,7 @@ pub(super) async fn create_consumable_matrix_sim(
         store.get_ref().clone(),
         auth,
         simc_binary,
-        options.to_json_with_sim_type("consumable_matrix"),
+        launch.options,
         job_id.clone(),
         generated_input,
         combo_count,

@@ -8,6 +8,18 @@ The format is based on Keep a Changelog and this project uses semantic versionin
 
 ### Added
 
+- Sims that compare setups can now run in your own Modal account, which rents out fast computers. This works in Top Gear,
+  Drop Finder, Crest Upgrades, Trinket Matrix, Tier Slot Matrix and Consumable Matrix. Every sim still runs on this PC
+  unless you choose otherwise.
+- The launch button now has a menu to run on this PC, on Modal, or on both together, at two Modal speeds.
+- With more than 32 trinkets, the Trinket Matrix always does its quick test on this PC, and Modal sims the pairs.
+- The launch menu shows how long a sim should take and what it should cost. It learns from your finished sims, including
+  the ones already in your history.
+- The launch menu and Settings > Faster Sims connect an account step by step. Modal downloads the SimC version of this
+  PC, or builds it when there is no matching file. A monthly spending limit of $30 can be changed in the
+  settings.
+- A sim that stops at the limit can continue after you raise it, without paying again for finished parts, or run on this
+  PC instead.
 - The Trinket Matrix has separate Mythic+ and Mythic 0 sources. Mythic 0 includes dungeons outside the Mythic+ rotation,
   at the item levels they can really reach.
 - The Trinket Matrix form and results now list the trinkets that are left out or that cannot reach the chosen item level.
@@ -24,6 +36,8 @@ The format is based on Keep a Changelog and this project uses semantic versionin
 
 ### Fixed
 
+- Fixed the Tier Slot Matrix and Consumable Matrix never dropping weak setups between stages, which made them slower
+  and could list a setup twice.
 - Fixed the Trinket Matrix skipping every trinket after the first 24 without saying so.
 - Fixed the Trinket Matrix never simming trinkets from Delves and PvP.
 - Fixed the Trinket Matrix simming trinkets with a main stat your spec cannot use.

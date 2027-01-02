@@ -6,6 +6,7 @@ use std::sync::Arc;
 
 use super::types::*;
 use crate::log_buffer::LogBuffer;
+use crate::modal_offload::run::{continue_from, is_requested, stop_details, CONTINUES};
 use crate::models::{Job, JobStatus};
 use crate::simc_runner;
 use crate::storage::JobStorage;
@@ -56,6 +57,20 @@ fn configured_cpu_cores(simc_input: &str) -> u32 {
         .unwrap_or(default)
 }
 
+fn is_remote(job: &Job) -> bool {
+    job.options.as_ref().is_some_and(is_requested)
+}
+
+#[derive(Deserialize, Default)]
+pub(super) struct RerunQuery {
+    /// `pc` runs a sim from Modal here instead.
+    #[serde(default)]
+    run_on: String,
+    /// Use what a stopped sim on Modal already finished.
+    #[serde(default)]
+    resume: bool,
+}
+
 fn rerun_options(job: &Job) -> Value {
     let mut options = job
         .options
@@ -75,6 +90,7 @@ pub(super) async fn rerun_sim(
     req: HttpRequest,
     auth: web::Data<Arc<crate::server::auth_handlers::BlizzardAuthState>>,
     path: web::Path<String>,
+    query: web::Query<RerunQuery>,
     store: web::Data<Arc<dyn JobStorage>>,
     simc_path: web::Data<PathBuf>,
     log_buffer: web::Data<Arc<LogBuffer>>,
@@ -85,8 +101,23 @@ pub(super) async fn rerun_sim(
         return HttpResponse::NotFound().json(json!({ "detail": "Job not found" }));
     };
 
-    let options = rerun_options(&source);
-    let simc = match super::helpers::resolve_simc_binary_for_request(simc_path.get_ref()) {
+    let mut options = rerun_options(&source);
+    if let Some(options) = options.as_object_mut() {
+        options.remove(CONTINUES);
+        if query.run_on == "pc" {
+            options.remove("execution_mode");
+        }
+    }
+    if is_requested(&options) {
+        if !super::modal_handlers::is_this_pc(&req) {
+            return HttpResponse::Forbidden()
+                .json(json!({ "detail": super::modal_handlers::ONLY_HERE }));
+        }
+        if query.resume && source.status == JobStatus::Failed {
+            continue_from(store.get_ref().as_ref(), &source, &mut options);
+        }
+    }
+    let simc = match super::helpers::resolve_simc_for(&options, simc_path.get_ref()) {
         Ok(path) => path,
         Err(detail) => return HttpResponse::BadRequest().json(json!({ "detail": detail })),
     };
@@ -550,6 +581,7 @@ pub(super) async fn get_sim_status(
         "queue_position": queue_position,
         "result": parsed_result,
         "error": job.error_message,
+        "modal_stop": stop_details(&job),
         "iterations": job.iterations,
         "iterations_completed": iterations_completed,
         "fight_style": job.fight_style,
@@ -560,7 +592,7 @@ pub(super) async fn get_sim_status(
         "cpu_cores": cpu_cores,
         "max_cpu_cores": max_cpu_cores,
         "cores_available": cores_available,
-        "pause_available": control_available && matches!(job.status, JobStatus::Pending | JobStatus::Running),
+        "pause_available": control_available && !is_remote(&job) && matches!(job.status, JobStatus::Pending | JobStatus::Running),
         "resume_available": control_available && job.status == JobStatus::Paused,
         "linked_region": job.linked_region,
         "linked_realm": job.linked_realm,
@@ -581,6 +613,11 @@ pub(super) async fn pause_sim(
     };
     if !matches!(job.status, JobStatus::Pending | JobStatus::Running) {
         return HttpResponse::BadRequest().json(json!({"detail": "Job is not running"}));
+    }
+    if is_remote(&job) {
+        return HttpResponse::Conflict().json(json!({
+            "detail": "Sims on Modal cannot be paused. Cancel it to stop the cost."
+        }));
     }
     if simc_runner::control_status(&job_id).is_none() {
         return HttpResponse::Conflict().json(json!({
@@ -1113,6 +1150,7 @@ mod tests {
             test_request(),
             test_auth(),
             path,
+            web::Query(super::RerunQuery::default()),
             store,
             simc_path,
             log_buffer,
@@ -1337,10 +1375,13 @@ mod tests {
 
         let pending = make_job("pending", JobStatus::Pending, "2026-01-04T00:00:00Z");
         store.insert(pending);
-        let pending_resp = get_sim_status(web::Path::from("pending".to_string()), store.clone()).await;
+        let pending_resp =
+            get_sim_status(web::Path::from("pending".to_string()), store.clone()).await;
         let pending_payload = json_body(pending_resp).await;
         assert_eq!(
-            pending_payload.get("queue_position").and_then(Value::as_u64),
+            pending_payload
+                .get("queue_position")
+                .and_then(Value::as_u64),
             Some(1)
         );
 

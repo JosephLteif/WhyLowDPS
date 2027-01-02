@@ -52,6 +52,7 @@ import {
 import { simResultHref } from '../../lib/routes';
 import { simulationTypeRoute } from '../../lib/simulation-routes';
 import { buildCharacterBackgroundUrl } from '../../lib/profile-format';
+import ModalStopNotice, { type ModalStop } from '../../components/ModalStopNotice';
 import SkippedItemsWarning from '../../components/SkippedItemsWarning';
 import ExpansionTraitWarning from '../../components/ExpansionTraitWarning';
 import { hasTalents } from '../../lib/simc-input-utils';
@@ -67,7 +68,7 @@ import {
   type SharedResultJob,
 } from '../../lib/shared-result';
 
-type JobData = SharedResultJob;
+type JobData = SharedResultJob & { modal_stop?: ModalStop | null };
 
 interface TimelinePoint {
   t: number;
@@ -1053,32 +1054,37 @@ export default function SimResultClient({ initialJob, shared = false }: SimResul
     }
   }, [job, notify]);
 
-  const handleRerunInput = useCallback(async () => {
-    const sourceJobId = job?.id || activeScenarioId;
-    if (!sourceJobId || sourceJobId === '_' || !job?.simc_input || rerunning) return;
+  const handleRerunInput = useCallback(
+    async (how: { runOn?: 'pc'; resume?: boolean } = {}) => {
+      const sourceJobId = job?.id || activeScenarioId;
+      if (!sourceJobId || sourceJobId === '_' || !job?.simc_input || rerunning) return;
 
-    setRerunError('');
-    setRerunning(true);
-    try {
-      const response = await fetchJson<{ id?: string }>(
-        `${API_URL}/api/sim/${encodeURIComponent(sourceJobId)}/rerun`,
-        {
-          method: 'POST',
-        }
-      );
-      if (!response?.id) throw new Error('The simulation could not be started.');
-      trackSimulations([{ id: response.id, simType: job.sim_type }]);
-      setJob(null);
-      setActiveScenarioId(response.id);
-      router.push(simResultHref(response.id));
-    } catch (error: unknown) {
-      setRerunError(
-        error instanceof Error ? error.message : 'The simulation could not be started.'
-      );
-    } finally {
-      setRerunning(false);
-    }
-  }, [activeScenarioId, job, rerunning, router]);
+      setRerunError('');
+      setRerunning(true);
+      try {
+        const response = await fetchJson<{ id?: string }>(
+          `${API_URL}/api/sim/${encodeURIComponent(sourceJobId)}/rerun${
+            how.runOn ? `?run_on=${how.runOn}` : how.resume ? '?resume=true' : ''
+          }`,
+          {
+            method: 'POST',
+          }
+        );
+        if (!response?.id) throw new Error('The simulation could not be started.');
+        trackSimulations([{ id: response.id, simType: job.sim_type }]);
+        setJob(null);
+        setActiveScenarioId(response.id);
+        router.push(simResultHref(response.id));
+      } catch (error: unknown) {
+        setRerunError(
+          error instanceof Error ? error.message : 'The simulation could not be started.'
+        );
+      } finally {
+        setRerunning(false);
+      }
+    },
+    [activeScenarioId, job, rerunning, router]
+  );
 
   const handleCancelled = useCallback(() => {
     const currentSimId = getCurrentSimId();
@@ -1171,6 +1177,17 @@ export default function SimResultClient({ initialJob, shared = false }: SimResul
     );
   }
 
+  if (job.status === 'failed' && job.modal_stop && !shared) {
+    return (
+      <ModalStopNotice
+        stop={job.modal_stop}
+        onRerun={(how) => void handleRerunInput(how)}
+        rerunning={rerunning}
+        error={rerunError}
+      />
+    );
+  }
+
   if (job.status === 'failed') {
     return (
       <div className="card border-red-500/20 bg-red-500/[0.03] p-6">
@@ -1260,7 +1277,7 @@ export default function SimResultClient({ initialJob, shared = false }: SimResul
               </button>
               <button
                 type="button"
-                onClick={handleRerunInput}
+                onClick={() => void handleRerunInput()}
                 disabled={!job.simc_input || rerunning}
                 className="btn-sm min-h-11 flex-1 px-4 text-sm sm:flex-none"
               >

@@ -36,8 +36,6 @@ export interface SimEstimate {
     | (Record<ModalSpeed, ModalForecast> & {
         /** The PC and Modal together. Needs the same SimC version on both. */
         both: Record<ModalSpeed, ModalForecast>;
-        /** Whether sims like this ran on Modal before. Until then the ranges are wide. */
-        known: boolean;
         simc: ModalSimc;
         spent_usd: number;
         monthly_cap_usd: number;
@@ -102,6 +100,11 @@ export function formatTimeRange([low, high]: Range): string {
   if (from === to) return to;
   // "2–4 min", but "50 min–1 h 10 min".
   return high < 3570 ? `${from.replace(' min', '')}–${to}` : `${from}–${to}`;
+}
+
+/** Whether the range is too wide to help. One finished sim of the same kind is enough to narrow it. */
+export function isRough([low, high]: Range): boolean {
+  return high > low * 3;
 }
 
 export function formatUsdRange([low, high]: Range): string {

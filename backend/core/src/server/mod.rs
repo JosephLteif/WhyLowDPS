@@ -1008,6 +1008,10 @@ pub async fn start_with_storage_bind_options_and_simc_runtime(
             simc_data.get_ref().clone(),
             log_data.get_ref().clone(),
         );
+        let saved_sims = store_data.get_ref().clone();
+        tokio::task::spawn_blocking(move || {
+            crate::modal_offload::history::learn_from_saved_sims(saved_sims.as_ref());
+        });
 
         let sync_state = web::Data::new(Arc::new(data_sync::DataSyncState::new()));
 

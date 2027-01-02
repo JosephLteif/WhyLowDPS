@@ -523,7 +523,7 @@ impl Pc for FakePc {
             setups,
             precision,
             &json!({ "iterations": 10000, "fight_style": "DungeonSlice" }),
-            16,
+            16.0,
             self.rate,
         )
     }
@@ -641,11 +641,12 @@ fn rates(pc: f64) -> Rates {
 fn a_faster_pc_gets_a_larger_share() {
     let options = json!({ "iterations": 10000, "fight_style": "DungeonSlice" });
     let high = precision_of(&options, Some(2));
-    let share = |threads, rate| {
-        let pc = |setups| pc_seconds(setups, high, &options, threads, rate);
+    let share = |cores, rate| {
+        let pc = |setups| pc_seconds(setups, high, &options, cores, rate);
         share_of_pc(60, high, &options, Speed::Standard, 1.0, pc).on_pc
     };
-    let shares = [(4, 1.0), (16, 1.0), (32, 1.0), (32, 0.5)].map(|(t, rate)| share(t, rate));
+    let shares =
+        [(4.0, 1.0), (16.0, 1.0), (32.0, 1.0), (32.0, 0.5)].map(|(cores, rate)| share(cores, rate));
     assert!(
         shares[0] > 0 && shares.is_sorted_by(|a, b| a < b),
         "{shares:?}"
@@ -676,10 +677,15 @@ fn both_is_never_slower_or_more_expensive_than_modal_alone() {
     for speed in [Speed::Standard, Speed::Fast] {
         for candidates in [1, 7, 10, 36, 48, 73, 100, 150, 234, 400] {
             let modal = forecast(candidates, &options, speed, 1.0);
-            for (threads, rate) in [(4, 5.0), (14, 1.0), (16, 2.0), (28, 1.0), (32, 0.5)] {
-                let both = forecast_both(candidates, &options, speed, threads, rates(rate));
-                let context =
-                    format!("{speed:?} {candidates} {threads} x{rate}: {both:?} {modal:?}");
+            for (cores, rate) in [
+                (4.0, 5.0),
+                (14.0, 1.0),
+                (16.0, 2.0),
+                (28.0, 1.0),
+                (32.0, 0.5),
+            ] {
+                let both = forecast_both(candidates, &options, speed, cores, rates(rate));
+                let context = format!("{speed:?} {candidates} {cores} x{rate}: {both:?} {modal:?}");
                 assert!(both.usd <= modal.usd + 1e-9, "{context}");
                 assert!(both.seconds <= modal.seconds + 1e-9, "{context}");
             }
@@ -691,23 +697,23 @@ fn both_is_never_slower_or_more_expensive_than_modal_alone() {
 fn both_is_faster_and_cheaper_than_modal_alone() {
     let options = json!({ "iterations": 10000, "fight_style": "DungeonSlice" });
     let modal = forecast(234, &options, Speed::Standard, 1.0);
-    let both = forecast_both(234, &options, Speed::Standard, 16, rates(1.0));
+    let both = forecast_both(234, &options, Speed::Standard, 16.0, rates(1.0));
     assert!(both.usd < modal.usd * 0.9, "{both:?} {modal:?}");
     assert!(both.seconds < modal.seconds, "{both:?} {modal:?}");
     // A PC that is far too slow changes little.
-    let slow = forecast_both(234, &options, Speed::Standard, 1, rates(20.0));
+    let slow = forecast_both(234, &options, Speed::Standard, 1.0, rates(20.0));
     assert!((slow.usd / modal.usd - 1.0).abs() < 0.15, "{slow:?}");
 }
 
 #[test]
 fn the_estimate_is_near_a_real_run() {
     let options = json!({ "iterations": 10000, "fight_style": "DungeonSlice" });
-    // On 2027-01-01, 234 items cost about $0.23 and took 236 seconds, or 773 on a PC with 16
-    // threads.
+    // On 2027-01-01, 234 items cost about $0.23 and took 236 seconds, or 773 on a PC with 14
+    // threads on 8 cores.
     let big = forecast(234, &options, Speed::Standard, 1.0);
     assert!((0.20..0.26).contains(&big.usd), "{big:?}");
     assert!((200.0..275.0).contains(&big.seconds), "{big:?}");
-    let pc = local_seconds(234, &options, 16, 1.2);
+    let pc = local_seconds(234, &options, 9.5, 0.8);
     assert!((650.0..900.0).contains(&pc), "{pc}");
 }
 

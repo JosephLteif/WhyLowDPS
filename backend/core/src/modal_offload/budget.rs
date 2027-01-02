@@ -48,7 +48,14 @@ fn needs(options: &Value) -> Needs {
 }
 
 /// Starting SimC and loading its data on this PC.
-pub(crate) const BATCH_START_SECONDS: f64 = 5.0;
+const PC_START_SECONDS: f64 = 1.0;
+/// Preparing each setup. This shows in the first stage, which has many with few iterations.
+const PC_SETUP_SECONDS: f64 = 0.06;
+
+pub(crate) fn pc_start_seconds(setups: usize) -> f64 {
+    PC_START_SECONDS + PC_SETUP_SECONDS * setups as f64
+}
+
 /// Modal also bills a worker while it starts and idles. On 2027-01-01, 56 batches ran SimC for
 /// 1,023 seconds and were billed for 1,330 to 1,600, so 5 to 10 seconds more each.
 const BATCH_OVERHEAD_SECONDS: f64 = 11.0;

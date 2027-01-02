@@ -39,7 +39,6 @@ const modal = (changes = {}) => ({
     standard: forecast(190, 0.17),
     fast: forecast(60, 0.34),
   },
-  known: true,
   simc: { state: 'ready', pc: '75d9aed', usable: true, error: null },
   spent_usd: 0.5,
   monthly_cap_usd: 30,
@@ -190,14 +189,30 @@ describe('CompareLaunchButton', () => {
     expect(body().runs.map((run: { max_time: number }) => run.max_time)).toEqual([60, 120]);
   });
 
-  it('says when the estimate is rough', async () => {
+  it('shows one number on the button while the range is too wide to help', async () => {
     show(estimateOf());
     await openMenu(/Runs on This PC, 12–14 min/);
-    expect(screen.queryByText(/estimates are rough/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/first guess/)).not.toBeInTheDocument();
     cleanup();
-    show(estimateOf({ modal: modal({ known: false }) }));
-    await openMenu(/Runs on This PC, 12–14 min/);
-    expect(screen.getByText(/estimates are rough/)).toBeInTheDocument();
+    const standard = {
+      ...forecast(240, 0.23),
+      seconds_range: [110, 500],
+      usd_range: [0.1, 0.5],
+    };
+    show(
+      estimateOf({
+        pc: { seconds: 560, seconds_range: [240, 1380] },
+        modal: modal({ standard }),
+      })
+    );
+    await openMenu(/Runs on This PC, about 9 min\. Change/);
+    expect(screen.getByRole('radio', { name: /This PC ?4–23 min, free/ })).toBeChecked();
+    expect(screen.getByText(/first guess.* on this PC/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('radio', { name: /Modal ?2–8 min, \$0\.10–0\.50/ }));
+    expect(
+      screen.getByRole('button', { name: /Runs on Modal, about 4 min, about \$0\.23/ })
+    ).toBeVisible();
+    expect(screen.getByText(/first guess.* on Modal/)).toBeInTheDocument();
   });
 
   it('does not start a sim when Enter is pressed on a choice', async () => {

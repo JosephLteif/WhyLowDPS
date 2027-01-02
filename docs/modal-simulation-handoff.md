@@ -118,15 +118,15 @@ Checked on 2027-01-01 with SimC `75d9aed`, 10,000 iterations.
 
 - Each job ran once. The 150 candidates have not run on Modal alone, so the saving there is a forecast.
 - These runs used batches of equal size. Since then the PC gets a share that fits its speed, so its time forecast is never longer than Modal's alone.
-- The gain depends on the PC. Forecasts for 234 candidates, where a thread takes 1.2 × as long as a Modal core unless noted:
+- The gain depends on the PC. Forecasts for 234 candidates, where a PC core takes 0.8 × as long as a Modal core unless noted:
 
 | PC | Both, Standard | Both, Fast |
 | --- | ---: | ---: |
 | None (Modal alone) | 214 s, $0.22 | 119 s, $0.46 |
-| 14 threads | 188 s, $0.19 | 116 s, $0.38 |
-| 28 threads | 156 s, $0.14 | 103 s, $0.31 |
-| 32 threads | 150 s, $0.14 | 100 s, $0.30 |
-| 32 threads, twice as fast | 116 s, $0.10 | 90 s, $0.26 |
+| 4 cores, 8 threads | 200 s, $0.20 | 117 s, $0.45 |
+| 8 cores, 16 threads | 179 s, $0.17 | 116 s, $0.44 |
+| 8 cores, 16 threads, at 0.6 × | 168 s, $0.17 | 111 s, $0.37 |
+| 16 cores, 32 threads | 154 s, $0.15 | 105 s, $0.37 |
 
 - Continuing a stopped run reuses the paid batches of the first stage only. Later stages depend on what the PC found.
 - Cancelling ends SimC on the PC too. Checked with the stand-in.
@@ -154,18 +154,32 @@ The menu shows a range for the time and cost. About four out of five sims should
 
 - **Formula:** [`budget.rs`](../backend/core/src/modal_offload/budget.rs) has the work per iteration, the iterations needed and the start time of a batch. There is one set for dungeon fights and one for the rest, both from batches of one Windwalker Monk.
 - **Learning:** [`learned.rs`](../backend/core/src/modal_offload/learned.rs) keeps the last 10 finished sims for each spec and fight style, on each Modal speed and on this PC. It also keeps how much longer whole Modal runs took than expected. Stopped sims teach nothing, except how fast the PC was.
-- **Range:** it starts at about half to twice the middle value. It narrows with more sims, and stays wide when they differ a lot.
+- **Threads:** a second thread on a core counts as a quarter of a core. In 14 long Windwalker sims on the 8-core benchmark PC, 16 threads were about 1.2 times as fast as 10.
+- **Saved sims:** [`history.rs`](../backend/core/src/modal_offload/history.rs) reads the newest 100 once, when the server starts. The SimC report has the threads and the time of the last stage. Sims under 20 s, paused sims and sims on Modal are left out.
+- **PC and Modal:** sims on the PC also say how much work a spec is on Modal. Sims of other specs tell a slow PC from a slow spec.
+- **Range:** it starts at about 0.4 to 2.4 times the middle value on the PC. It narrows with more sims, and stays wide when they differ a lot. While the top is more than three times the bottom, the button shows "about 9 min" and only the menu shows the range.
 - **Limits:** money is still set aside and stopped as in [Limiting spend](#limiting-spend), from the middle value.
 
 | Real run | Time | Formula without learning |
 | --- | ---: | ---: |
 | 36 items, Modal, Standard | 53 to 68 s | 56 s |
-| 48 setups, Both, Standard | 52 s | 51 s |
-| 150 candidates, Both, Standard | 139 s, $0.134 | 135 s, $0.137 |
-| 234 candidates, Both, Standard | 199 s, $0.175 | 188 s, $0.193 |
-| 234 candidates, Both, Fast | More than 130 s | 116 s, range 72 to 183 s |
+| 48 setups, Both, Standard | 52 s | 49 s |
+| 150 candidates, Both, Standard | 139 s, $0.134 | 134 s, $0.136 |
+| 234 candidates, Both, Standard | 199 s, $0.175 | 184 s, $0.172 |
+| 234 candidates, Both, Fast | More than 130 s | 117 s, range 73 to 192 s |
 
 The formula was set from these same runs, so they do not show how well it does for other specs.
+
+Saved sims on the PC, each left out while the app learned from the others:
+
+| Sim on the PC | Time | Forecast |
+| --- | ---: | ---: |
+| Windwalker, Patchwerk, 207 setups, 14 threads | 203 s | 249 s, range 202 to 307 s |
+| Windwalker, Dungeon Slice, 234 setups, 14 threads | 773 s | 911 s, range 647 to 1,287 s |
+| Windwalker, Dungeon Slice, 1 setup, 10 threads | 28 s | 26 s, range 18 to 36 s |
+| Frost Mage, Patchwerk, 9 setups, 10 threads | 37 s | 30 s, range 14 to 69 s |
+
+The thread rule, the start time and the PC speed were set from this same history.
 
 ## Benchmark
 

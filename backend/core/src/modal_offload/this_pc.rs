@@ -4,6 +4,7 @@ use super::coordinator::{pc_seconds, Pc};
 use super::BatchOutput;
 use crate::error::AppError;
 use crate::simc_runner::{self, Precision};
+use once_cell::sync::Lazy;
 use serde_json::Value;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
@@ -12,6 +13,27 @@ use tokio::sync::oneshot;
 
 /// Shorter batches say more about starting SimC than about the speed of this PC.
 const MIN_MEASURED_SECONDS: f64 = 5.0;
+
+/// What the second thread of a core adds. In 14 sims on a PC with 8 cores, 16 threads were only
+/// about 1.2 times as fast as 10.
+const SECOND_THREAD: f64 = 0.25;
+
+static PHYSICAL_CORES: Lazy<usize> = Lazy::new(|| {
+    sysinfo::System::physical_core_count()
+        .ok()
+        .filter(|cores| *cores > 0)
+        .or_else(|| std::thread::available_parallelism().ok().map(usize::from))
+        .unwrap_or(4)
+});
+
+/// How many full cores the threads of a sim on this PC are worth.
+pub fn pc_cores(threads: u32) -> f64 {
+    worth(f64::from(threads.max(1)), *PHYSICAL_CORES as f64)
+}
+
+fn worth(threads: f64, cores: f64) -> f64 {
+    threads.min(cores) + (threads - cores).max(0.0) * SECOND_THREAD
+}
 
 struct Running {
     task: tokio::task::JoinHandle<()>,
@@ -24,7 +46,7 @@ pub(crate) struct ThisPc {
     simc: PathBuf,
     job_id: String,
     options: Value,
-    threads: u32,
+    cores: f64,
     rate: Mutex<f64>,
     measured: Mutex<bool>,
     running: Mutex<Option<Running>>,
@@ -36,7 +58,7 @@ impl ThisPc {
             simc,
             job_id: job_id.to_string(),
             options: options.clone(),
-            threads: simc_runner::resolve_threads(options),
+            cores: pc_cores(simc_runner::resolve_threads(options)),
             rate: Mutex::new(rate),
             measured: Mutex::new(false),
             running: Mutex::new(None),
@@ -55,12 +77,12 @@ impl ThisPc {
 impl Pc for ThisPc {
     fn seconds(&self, setups: usize, precision: Precision) -> f64 {
         let rate = *self.rate.lock().unwrap();
-        pc_seconds(setups, precision, &self.options, self.threads, rate)
+        pc_seconds(setups, precision, &self.options, self.cores, rate)
     }
 
     fn start(&self, input: String, precision: Precision) {
         let setups = super::coordinator::candidates(&input).len() + 1;
-        let expected = pc_seconds(setups, precision, &self.options, self.threads, 1.0);
+        let expected = pc_seconds(setups, precision, &self.options, self.cores, 1.0);
         let (simc, job_id, options) =
             (self.simc.clone(), self.job_id.clone(), self.options.clone());
         let (sender, output) = oneshot::channel();
@@ -130,5 +152,18 @@ impl Pc for ThisPc {
 impl Drop for ThisPc {
     fn drop(&mut self) {
         self.stop();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::worth;
+
+    #[test]
+    fn more_threads_than_cores_add_less() {
+        assert_eq!(
+            [4.0, 8.0, 10.0, 16.0].map(|threads| worth(threads, 8.0)),
+            [4.0, 8.0, 8.5, 10.0]
+        );
     }
 }

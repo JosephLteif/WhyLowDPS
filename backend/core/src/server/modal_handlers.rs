@@ -4,6 +4,7 @@
 use crate::modal_offload::budget::{reserve_for, Speed};
 use crate::modal_offload::client::ModalClient;
 use crate::modal_offload::learned::{Expected, SimSpeed};
+use crate::modal_offload::this_pc::pc_cores;
 use crate::modal_offload::{connection, run, setup, simc_versions};
 use crate::storage::JobStorage;
 use actix_web::{web, HttpRequest, HttpResponse};
@@ -181,23 +182,22 @@ pub async fn estimate(
     let store = all_storage.as_ref();
     let setups = body.setups.min(100_000);
     let runs = &body.runs[..body.runs.len().min(100)];
-    let sims: Vec<(&Value, u32, SimSpeed)> = runs
+    let sims: Vec<(&Value, f64, SimSpeed)> = runs
         .iter()
         .map(|options| {
-            let threads = crate::simc_runner::resolve_threads(options);
             (
                 options,
-                threads,
+                pc_cores(crate::simc_runner::resolve_threads(options)),
                 SimSpeed::of(store, &body.character, options),
             )
         })
         .collect();
-    let all = |one: &dyn Fn(&Value, u32, &SimSpeed) -> Expected| {
+    let all = |one: &dyn Fn(&Value, f64, &SimSpeed) -> Expected| {
         sims.iter()
-            .map(|(options, threads, speed)| one(options, *threads, speed))
+            .map(|(options, cores, speed)| one(options, *cores, speed))
             .fold(Expected::default(), |sum, sim| sum + sim)
     };
-    let pc = all(&|options, threads, known| known.on_this_pc(setups, options, threads));
+    let pc = all(&|options, cores, known| known.on_this_pc(setups, options, cores));
     let this_pc = is_this_pc(&req);
     let modal = connection::settings().filter(|_| this_pc).map(|settings| {
         let left = run::left_this_month(store, settings.monthly_cap_usd);
@@ -212,8 +212,8 @@ pub async fn estimate(
             }))
         };
         let on_both = |speed: Speed| {
-            with_room(all(&|options, threads, known| {
-                known.on_modal(setups, options, speed, Some(threads))
+            with_room(all(&|options, cores, known| {
+                known.on_modal(setups, options, speed, Some(cores))
             }))
         };
         json!({
@@ -223,7 +223,6 @@ pub async fn estimate(
                 "standard": on_both(Speed::Standard),
                 "fast": on_both(Speed::Fast),
             },
-            "known": sims.iter().all(|(_, _, known)| known.is_known()),
             "simc": simc_versions::sync(all_storage, &settings, simc_path.get_ref()),
             "spent_usd": run::spent_this_month(store),
             "monthly_cap_usd": settings.monthly_cap_usd,

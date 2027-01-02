@@ -212,6 +212,13 @@ fn stage_count(candidates: usize) -> usize {
     }
 }
 
+/// How many candidates are left in the last stage.
+pub(crate) fn last_stage_setups(candidates: usize) -> usize {
+    stages_of(candidates, &Value::Null)
+        .last()
+        .map_or(0, |(count, _)| *count)
+}
+
 /// How many candidates each stage compares, and how precisely.
 fn stages_of(candidates: usize, options: &Value) -> Vec<(usize, Precision)> {
     let stages = stage_count(candidates);
@@ -233,7 +240,7 @@ fn stages_of(candidates: usize, options: &Value) -> Vec<(usize, Precision)> {
 pub struct Rates {
     /// On Modal.
     pub work: f64,
-    /// On this PC, for each of its threads.
+    /// On this PC, for each of its cores.
     pub pc: f64,
 }
 
@@ -264,7 +271,7 @@ pub fn forecast_both(
     candidates: usize,
     options: &Value,
     speed: Speed,
-    threads: u32,
+    cores: f64,
     rates: Rates,
 ) -> Forecast {
     let mut total = Forecast {
@@ -272,7 +279,7 @@ pub fn forecast_both(
         usd: 0.0,
     };
     for (count, precision) in stages_of(candidates, options) {
-        let pc = |setups| pc_seconds(setups, precision, options, threads, rates.pc);
+        let pc = |setups| pc_seconds(setups, precision, options, cores, rates.pc);
         let stage = share_of_pc(count, precision, options, speed, rates.work, pc);
         total.seconds += stage.seconds;
         total.usd += stage.usd;
@@ -284,18 +291,19 @@ pub(crate) fn pc_seconds(
     setups: usize,
     precision: Precision,
     options: &Value,
-    threads: u32,
+    cores: f64,
     rate: f64,
 ) -> f64 {
-    budget::BATCH_START_SECONDS
-        + budget::core_seconds(setups, precision, options) * rate / f64::from(threads)
+    budget::pc_start_seconds(setups)
+        + budget::core_seconds(setups, precision, options) * rate / cores
 }
 
-/// How long this PC should take. `rate` is how much slower it is than a Modal core per thread.
-pub fn local_seconds(candidates: usize, options: &Value, threads: u32, rate: f64) -> f64 {
+/// How long this PC should take. `cores` comes from `this_pc::pc_cores`, and `rate` is how much
+/// slower each is than one on Modal.
+pub fn local_seconds(candidates: usize, options: &Value, cores: f64, rate: f64) -> f64 {
     stages_of(candidates, options)
         .into_iter()
-        .map(|(count, precision)| pc_seconds(count + 1, precision, options, threads, rate))
+        .map(|(count, precision)| pc_seconds(count + 1, precision, options, cores, rate))
         .sum()
 }
 

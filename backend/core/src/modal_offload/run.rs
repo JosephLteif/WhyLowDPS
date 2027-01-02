@@ -6,7 +6,7 @@ use super::connection::Settings;
 use super::coordinator::{self, candidates, run_stages, Observer, Pc, Rates, RunSpec, Spent};
 use super::learned::{self, SimSpeed};
 use super::simc_versions;
-use super::this_pc::ThisPc;
+use super::this_pc::{pc_cores, ThisPc};
 use crate::error::{AppError, Result};
 use crate::models::{Job, JobStatus};
 use crate::simc_runner;
@@ -101,22 +101,6 @@ pub fn spent_this_month(store: &dyn JobStorage) -> f64 {
 
 pub fn left_this_month(store: &dyn JobStorage, cap_usd: f64) -> f64 {
     with_ledger(store, |ledger| ledger.left(&month(), cap_usd))
-}
-
-/// Remembers how long a finished sim took here, for the next estimate.
-pub fn learn_pc_rate(
-    store: &dyn JobStorage,
-    simc_input: &str,
-    options: &Value,
-    combos: usize,
-    seconds: f64,
-) {
-    let threads = simc_runner::resolve_threads(options);
-    let expected = coordinator::local_seconds(combos, options, threads, 1.0);
-    // Short sims say more about starting SimC than about the speed of this PC.
-    if seconds >= 20.0 && expected > 0.0 {
-        SimSpeed::of(store, simc_input, options).learn_pc(store, seconds / expected);
-    }
 }
 
 /// Why a remote run ended without results, when the player can do something about it.
@@ -325,10 +309,12 @@ pub async fn run_staged(
         store.set_cache(&rates_key, json!(rates).to_string());
     }
     let pc = uses_pc(options).then(|| ThisPc::new(simc.to_path_buf(), job_id, options, rates.pc));
-    let threads = pc.as_ref().map(|_| simc_runner::resolve_threads(options));
+    let cores = pc
+        .as_ref()
+        .map(|_| pc_cores(simc_runner::resolve_threads(options)));
     let modal_alone = coordinator::forecast(setups, options, speed, rates.work).usd;
-    let estimate = match threads {
-        Some(threads) => coordinator::forecast_both(setups, options, speed, threads, rates).usd,
+    let estimate = match cores {
+        Some(cores) => coordinator::forecast_both(setups, options, speed, cores, rates).usd,
         None => modal_alone,
     };
     // Even a run that finds everything paid has to look, and may run a batch again.
@@ -449,15 +435,7 @@ pub async fn run_staged(
         if continued.times == 0 {
             let pc = pc_rate.unwrap_or(rates.pc);
             let real = Rates { work, pc };
-            learned::learn_wait(
-                store.as_ref(),
-                setups,
-                options,
-                speed,
-                threads,
-                real,
-                seconds,
-            );
+            learned::learn_wait(store.as_ref(), setups, options, speed, cores, real, seconds);
         }
     }
     let Spent {
@@ -608,27 +586,5 @@ mod tests {
         // Modal alone works without it.
         assert_eq!(version_for(&both, Some("ccccccc"), false), Ok(new));
         assert!(version_for(&[], Some("aaaaaaa"), false).is_err());
-    }
-
-    #[test]
-    fn learns_how_fast_this_pc_is() {
-        let store = MemoryStorage::new();
-        let options = json!({ "iterations": 10000, "threads": 1 });
-        let (monk, mage) = ("monk=\"A\"\nspec=windwalker", "mage=\"A\"\nspec=frost");
-        let rate = |input| {
-            SimSpeed::of(&store, input, &options)
-                .rates(Speed::Standard)
-                .pc
-        };
-        let expected = coordinator::local_seconds(100, &options, 1, 1.0);
-        let before = rate(monk);
-        learn_pc_rate(&store, monk, &options, 100, 1.0);
-        assert_eq!(rate(monk), before);
-        for _ in 0..5 {
-            learn_pc_rate(&store, monk, &options, 100, expected * 3.0);
-        }
-        assert!((2.7..3.0).contains(&rate(monk)), "{}", rate(monk));
-        // A slow PC is slow for other specs too.
-        assert!(rate(mage) > before * 1.5, "{}", rate(mage));
     }
 }

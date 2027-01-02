@@ -818,14 +818,12 @@ pub(super) fn spawn_staged_sim(
                 let raw_str = serde_json::to_string(&output.json).ok();
                 store.set_result(&job_id, result_str, raw_str);
                 store.set_report_files(&job_id, output.html_report, output.text_output);
-                if let Some(job) = store.get(&job_id).filter(|_| !remote) {
-                    let seconds = job.stage_timings.iter().map(|stage| stage.elapsed).sum();
-                    modal_offload::run::learn_pc_rate(
+                if !remote {
+                    modal_offload::history::learn(
                         store.as_ref(),
                         &simc_input,
                         &options,
-                        combo_count,
-                        seconds,
+                        &output.json,
                     );
                 }
                 super::discord_webhook::spawn_sim_completion_notification(

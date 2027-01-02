@@ -21,6 +21,11 @@ export interface SimTargetOption {
   /** Unknown until the estimate arrives. */
   time?: string;
   cost: string;
+  /** For the button, when it should say less than the menu. */
+  shortTime?: string;
+  shortCost?: string;
+  /** Whether the time is only a first guess. */
+  rough?: boolean;
   /** Why it cannot be used now. */
   unavailable?: string;
   /** Shown under the option while it is chosen. */
@@ -48,6 +53,8 @@ export default function SimRunButton(props: SimRunButtonProps) {
   const id = useId();
   const off = props.disabled || props.submitting;
   const chosen = options.find((option) => option.value === target) ?? options[0];
+  const time = chosen.shortTime ?? chosen.time;
+  const cost = chosen.shortCost ?? chosen.cost;
   useDismissOnOutside(rootRef, open, () => setOpen(false));
 
   return (
@@ -66,7 +73,7 @@ export default function SimRunButton(props: SimRunButtonProps) {
       </button>
       <button
         type="button"
-        aria-label={`Runs on ${[chosen.label, chosen.time, target !== 'pc' && chosen.cost]
+        aria-label={`Runs on ${[chosen.label, time, target !== 'pc' && cost]
           .filter(Boolean)
           .join(', ')}. Change`}
         aria-expanded={open}
@@ -78,8 +85,8 @@ export default function SimRunButton(props: SimRunButtonProps) {
         {!off && (
           <span className="tabular-nums">
             {chosen.label}
-            {chosen.time && <span className="hidden font-medium sm:inline">, {chosen.time}</span>}
-            {target !== 'pc' && <span className="font-medium">, {chosen.cost}</span>}
+            {time && <span className="hidden font-medium sm:inline">, {time}</span>}
+            {target !== 'pc' && <span className="font-medium">, {cost}</span>}
           </span>
         )}
         <ChevronDown

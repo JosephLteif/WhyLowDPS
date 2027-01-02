@@ -13,8 +13,11 @@ import { API_URL, fetchJson } from '../lib/api';
 import { buildFightStylePayload } from '../lib/fight-style';
 import {
   classAndSpecLines,
+  formatSimTime,
   formatTimeRange,
+  formatUsd,
   formatUsdRange,
+  isRough,
   limitResetDate,
   useSimEstimate,
   type ModalForecast,
@@ -52,6 +55,19 @@ const SIMC_LABEL: Record<Exclude<ModalSimc['state'], 'ready'>, string> = {
   limit: 'SimC is out of date',
   failed: 'SimC is out of date',
 };
+
+/** The menu shows the whole range. The button shows one number while that range is too wide to help. */
+function expected(forecast: { seconds: number; seconds_range: [number, number] }) {
+  const time = formatTimeRange(forecast.seconds_range);
+  const rough = isRough(forecast.seconds_range);
+  return { time, rough, shortTime: rough ? `about ${formatSimTime(forecast.seconds)}` : time };
+}
+
+function expectedCost(forecast: ModalForecast) {
+  const cost = formatUsdRange(forecast.usd_range);
+  const short = isRough(forecast.usd_range) && forecast.usd >= 0.01;
+  return { cost, shortCost: short ? `about ${formatUsd(forecast.usd)}` : cost };
+}
 
 /** Starts a sim that compares setups, here or in the user's Modal account. Always back to this PC on a new visit, so
  * nobody spends money without choosing to. */
@@ -124,7 +140,7 @@ export default function CompareLaunchButton(props: CompareLaunchButtonProps) {
     {
       value: 'pc',
       label: 'This PC',
-      time: estimate ? formatTimeRange(estimate.pc.seconds_range) : undefined,
+      ...(estimate && expected(estimate.pc)),
       cost: 'free',
       settings: processorSettings,
     },
@@ -154,16 +170,16 @@ export default function CompareLaunchButton(props: CompareLaunchButtonProps) {
       value: 'modal',
       label: 'Modal',
       icon: <ModalIcon />,
-      time: formatTimeRange(alone.seconds_range),
-      cost: formatUsdRange(alone.usd_range),
+      ...expected(alone),
+      ...expectedCost(alone),
       unavailable: !alone.fits ? noRoom : modal.simc.usable ? undefined : simcLabel,
       settings: [speedSetting('Speed', modal)],
     });
     options.push({
       value: 'both',
       label: 'Both',
-      time: formatTimeRange(both.seconds_range),
-      cost: formatUsdRange(both.usd_range),
+      ...expected(both),
+      ...expectedCost(both),
       unavailable: both.fits ? simcLabel : noRoom,
       settings: [speedSetting('Modal speed', modal.both), ...processorSettings],
     });
@@ -191,8 +207,6 @@ export default function CompareLaunchButton(props: CompareLaunchButtonProps) {
         )}
         {modal.standard.seconds > estimate.pc.seconds * 0.8 &&
           'Modal is hardly faster for a sim this small. '}
-        {!modal.known &&
-          'These estimates are rough until a sim with this spec and fight style has run on Modal. '}
         {used} on Modal this month.
       </>
     );
@@ -201,6 +215,19 @@ export default function CompareLaunchButton(props: CompareLaunchButtonProps) {
       <>
         <ModalIcon className="mr-1.5 inline h-4 w-4" />
         {link('Connect Modal')} to run big sims faster, on computers you rent there.
+      </>
+    );
+  }
+
+  const current = chosen ?? options[0];
+  if (current.rough) {
+    note = (
+      <>
+        <span className="block">
+          This is a first guess, until a sim with this spec and fight style has finished on{' '}
+          {current.value === 'pc' ? 'this PC' : 'Modal'}.
+        </span>
+        {note && <span className="mt-1.5 block">{note}</span>}
       </>
     );
   }

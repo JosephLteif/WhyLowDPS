@@ -30,6 +30,10 @@ Weak pairs are now dropped early, so only the best ones get the longest and most
 
 Trinkets from Delves and PvP are now really simmed. They were counted on the form, but the sim never ran them.
 
+#### No trinkets with the wrong main stat
+
+The Trinket Matrix no longer sims trinkets with a main stat your spec cannot use, such as an Intellect trinket for a Warrior. This also applies when you pick Anyone.
+
 #### Trinket Matrix counts and results
 
 The number of combos on the form now matches the sim, and pairs no longer show up twice in the results. Editing an earlier sim keeps Crafted, Delves and PvP checked.

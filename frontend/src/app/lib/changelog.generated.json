@@ -1,5 +1,5 @@
 {
-  "contentRevision": "Unreleased-4e8fb8e09caa",
+  "contentRevision": "Unreleased-d22e58f6370a",
   "releases": [
     {
       "version": "Unreleased",
@@ -30,6 +30,11 @@
           "category": "fix",
           "title": "Delves and PvP in the Trinket Matrix",
           "summary": "Trinkets from Delves and PvP are now really simmed. They were counted on the form, but the sim never ran them."
+        },
+        {
+          "category": "fix",
+          "title": "No trinkets with the wrong main stat",
+          "summary": "The Trinket Matrix no longer sims trinkets with a main stat your spec cannot use, such as an Intellect trinket for a Warrior. This also applies when you pick Anyone."
         },
         {
           "category": "fix",

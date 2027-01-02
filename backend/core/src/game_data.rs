@@ -6,6 +6,7 @@ mod drops;
 pub(crate) mod instance_drops;
 
 pub use drop_queries::{get_drops_by_instances, get_drops_by_type};
+pub(crate) use drops::item_matches_primary_stats;
 pub use instance_drops::{get_instance_drops, get_instances};
 
 // ---- Re-exports from item_db ----

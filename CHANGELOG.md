@@ -22,6 +22,7 @@ The format is based on Keep a Changelog and this project uses semantic versionin
 
 - Fixed the Trinket Matrix skipping every trinket after the first 24 without saying so.
 - Fixed the Trinket Matrix never simming trinkets from Delves and PvP.
+- Fixed the Trinket Matrix simming trinkets with a main stat your spec cannot use.
 - Fixed the number of combos on the Trinket Matrix form not matching the sim.
 - Fixed pairs showing up twice in Trinket Matrix results.
 - Fixed Crafted, Delves and PvP being unchecked when you edit an earlier Trinket Matrix sim.

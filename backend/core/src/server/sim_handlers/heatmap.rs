@@ -779,6 +779,41 @@ mod tests {
     }
 
     #[test]
+    fn trinkets_with_the_wrong_main_stat_are_never_simmed() {
+        with_trinkets(raid(5), || {
+            let mut items = (**state::ITEMS.read().unwrap()).clone();
+            // Intellect, Agility or Intellect, Strength, Agility or Strength. The last has none.
+            for (id, stat) in [(9100, 5), (9101, 73), (9102, 4), (9103, 72)] {
+                items.get_mut(&id).unwrap().stats = Some(vec![crate::types::GameItemStat {
+                    id: stat,
+                    alloc: None,
+                }]);
+            }
+            *state::ITEMS.write().unwrap() = Arc::new(items);
+
+            for ignore_spec_restrictions in [false, true] {
+                let found = collect_trinket_candidates(
+                    "warrior",
+                    "fury",
+                    "",
+                    &TrinketQuery {
+                        target_ilevel: 700,
+                        sources: "raid",
+                        locked_slot: None,
+                        role_pools: "all",
+                        ignore_spec_restrictions,
+                        include_legacy: false,
+                    },
+                )
+                .expect("trinkets");
+                let mut ids: Vec<u64> = found.trinkets.iter().map(|t| t.item.item_id).collect();
+                ids.sort_unstable();
+                assert_eq!(ids, [9102, 9103, 9104]);
+            }
+        });
+    }
+
+    #[test]
     fn every_pair_is_simmed_up_to_the_limit() {
         with_trinkets(raid(32), || {
             let (build, _) = build_matrix("");
@@ -1228,6 +1263,20 @@ fn collect_trinket_candidates(
         query.ignore_spec_restrictions,
         &selected_role_pools,
     );
+
+    // Drops are listed per class, and many trinkets have no spec list. A main stat
+    // the active spec cannot use rules a trinket out, whoever it should be usable by.
+    let main_stats: HashSet<u64> =
+        crate::types::class_data::spec_weapon_profile(class_name, spec_name)
+            .map(|profile| profile.primary_stats.into_iter().collect())
+            .unwrap_or_default();
+    merged_drop_trinkets.retain(|trinket| {
+        trinket
+            .get("item_id")
+            .and_then(Value::as_u64)
+            .and_then(crate::item_db::get_raw_item)
+            .is_none_or(|item| game_data::item_matches_primary_stats(&item, &main_stats))
+    });
 
     if !query.include_legacy {
         merged_drop_trinkets.retain(|trinket| {

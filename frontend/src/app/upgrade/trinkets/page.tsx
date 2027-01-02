@@ -1,10 +1,11 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import ErrorAlert from '../../components/ErrorAlert';
 import ChoiceChips from '../../components/shared/ChoiceChips';
 import SimulationLaunchButton from '../../components/SimulationLaunchButton';
 import TrinketMatrixCount from '../../components/TrinketMatrixCount';
+import WowheadHover from '../../components/shared/WowheadHover';
 import SimReturnNotice from '../../components/shared/SimReturnNotice';
 import { useSimContext } from '../../components/SimContext';
 import { API_URL } from '../../lib/api';
@@ -13,8 +14,13 @@ import { useSimSubmit } from '../../lib/useSimSubmit';
 import { useTrinketMatrixPreview } from '../../lib/useTrinketMatrixPreview';
 import { useGameContext } from '../../lib/useGameContext';
 import { useWowheadTooltips } from '../../lib/useWowheadTooltips';
-import { consumeSimAgainState, consumeSimReturnNotice, type SimReturnNotice as SimReturnNoticeType } from '../../lib/sim-return';
+import {
+  consumeSimAgainState,
+  consumeSimReturnNotice,
+  type SimReturnNotice as SimReturnNoticeType,
+} from '../../lib/sim-return';
 import { RolePool, specToRole } from '../../lib/spec-role';
+import { rememberItemLevel, startingItemLevel } from '../../lib/trinket-item-level';
 
 type TrinketSimMode = 'matrix' | 'lock_trinket1' | 'lock_trinket2';
 /** 'spec' is what your own spec can use, 'any' is every trinket. */
@@ -71,6 +77,7 @@ const DEFAULT_SOURCE_TYPES: SourceKey[] = ['raid', 'dungeon', 'delve', 'pvp', 'p
 const UPGRADE_TRINKETS_SIM_AGAIN_KEY = 'upgrade-trinkets';
 
 interface UpgradeTrinketsSimAgainState {
+  tier?: string;
   targetIlevel?: number;
   includeRaid?: boolean;
   /** Mythic+. Older sims had one box for all dungeons. */
@@ -214,7 +221,7 @@ function itemSpecsMatchActiveSpec(
   specs: number[] | undefined,
   activeSpecId: number,
   ignoreSpec: boolean,
-  specToClassId: Map<number, number> = SPEC_TO_CLASS_ID,
+  specToClassId: Map<number, number> = SPEC_TO_CLASS_ID
 ) {
   if (ignoreSpec) return true;
   if (!specs || specs.length === 0) return true;
@@ -290,7 +297,7 @@ export default function UpgradeTrinketsPage() {
   const activeSpecId = useMemo(() => {
     if (!className || !specName) return 0;
     const runtimeClass = gameContext?.classes?.find(
-      (entry) => entry.name === className || entry.aliases?.includes(className),
+      (entry) => entry.name === className || entry.aliases?.includes(className)
     );
     const runtimeSpec = runtimeClass?.specs?.find((spec) => normalizeSpec(spec.name) === specName);
     if (runtimeSpec?.id) return runtimeSpec.id;
@@ -308,6 +315,8 @@ export default function UpgradeTrinketsPage() {
 
   const [targetIlevel, setTargetIlevel] = useState(289);
   const [selectedTier, setSelectedTier] = useState<string>('all');
+  /** Set when editing an earlier sim, which then wins over the remembered item level. */
+  const isItemLevelRestored = useRef(false);
   const [includeRaid, setIncludeRaid] = useState(true);
   const [includeDungeon, setIncludeDungeon] = useState(true);
   const [includeMythicZero, setIncludeMythicZero] = useState(false);
@@ -332,6 +341,9 @@ export default function UpgradeTrinketsPage() {
     if (!restored) return;
     if (typeof restored.targetIlevel === 'number' && Number.isFinite(restored.targetIlevel)) {
       setTargetIlevel(Math.max(1, Math.floor(restored.targetIlevel)));
+      isItemLevelRestored.current = true;
+      // Tracks overlap, so the item level alone does not tell which one it was.
+      if (restored.tier) setSelectedTier(restored.tier);
     }
     if (typeof restored.includeRaid === 'boolean') setIncludeRaid(restored.includeRaid);
     if (typeof restored.includeDungeon === 'boolean') setIncludeDungeon(restored.includeDungeon);
@@ -472,7 +484,8 @@ export default function UpgradeTrinketsPage() {
         nextDrops[source] = Array.isArray(data?.Trinket) ? (data.Trinket as DropItem[]) : [];
       }
       if (!cancelled) {
-        setUpgradeTracks(nextTracks);
+        // A failed request must not take away the tiers, and with them the chosen level.
+        if (tracksRes.ok) setUpgradeTracks(nextTracks);
         setDropsBySource(nextDrops);
       }
     };
@@ -499,7 +512,7 @@ export default function UpgradeTrinketsPage() {
   );
   const selectedRoles = useMemo(
     () => selectedRoleSet(usableBy, activeSpecId),
-    [usableBy, activeSpecId],
+    [usableBy, activeSpecId]
   );
 
   const filteredPool = useMemo(() => {
@@ -509,7 +522,10 @@ export default function UpgradeTrinketsPage() {
         if (!item?.item_id) continue;
         if (source === 'dungeon' && item.mplus_rotation === false) continue;
         if (!includeLegacyTrinkets && item.current_season === false) continue;
-        if (!itemSpecsMatchActiveSpec(item.specs, activeSpecId, ignoreSpecRestrictions, specToClassId)) continue;
+        if (
+          !itemSpecsMatchActiveSpec(item.specs, activeSpecId, ignoreSpecRestrictions, specToClassId)
+        )
+          continue;
         if (!itemSpecsMatchRole(item.specs, selectedRoles)) continue;
         if (!byItem.has(item.item_id)) byItem.set(item.item_id, item);
       }
@@ -649,27 +665,45 @@ export default function UpgradeTrinketsPage() {
   }, [selectedTierOption, ilevelOptions]);
 
   useEffect(() => {
-    if (tierOptions.length === 0) {
-      setSelectedTier('all');
-      return;
-    }
+    if (tierOptions.length === 0) return;
 
     // Keep user selection when still valid.
     if (tierOptions.some((tier) => tier.key === selectedTier)) return;
 
-    // Try to infer a tier from currently selected ilvl first.
+    const starting = isItemLevelRestored.current ? null : startingItemLevel(upgradeTracks);
+    if (starting) {
+      setSelectedTier(starting.track);
+      setTargetIlevel(starting.itemLevel);
+      return;
+    }
+
+    // Older sims did not keep the tier, so infer it from their item level.
     const inferred = tierOptions.find((tier) =>
       tier.ilevelOptions.some((opt) => opt.ilevel === targetIlevel)
     );
     setSelectedTier((inferred ?? tierOptions[0]).key);
-  }, [tierOptions, selectedTier, targetIlevel]);
+  }, [tierOptions, selectedTier, targetIlevel, upgradeTracks]);
+
+  const chooseItemLevel = (track: string, itemLevel: number) => {
+    setSelectedTier(track);
+    setTargetIlevel(itemLevel);
+    rememberItemLevel(upgradeTracks, { track, itemLevel });
+  };
+
+  const chooseTier = (track: string) => {
+    const levels = tierOptions.find((tier) => tier.key === track)?.ilevelOptions || [];
+    const keepsLevel = levels.some((option) => option.ilevel === targetIlevel);
+    chooseItemLevel(track, keepsLevel ? targetIlevel : (levels[0]?.ilevel ?? targetIlevel));
+  };
 
   useEffect(() => {
     if (targetIlevelOptions.length === 0) return;
+    // The tier is chosen first, and it brings its own item level.
+    if (tierOptions.length > 0 && !selectedTierOption) return;
     if (!targetIlevelOptions.some((o) => o.ilevel === targetIlevel)) {
       setTargetIlevel(targetIlevelOptions[0].ilevel);
     }
-  }, [targetIlevelOptions, targetIlevel]);
+  }, [targetIlevelOptions, targetIlevel, tierOptions, selectedTierOption]);
 
   const buildPayload = useCallback(
     () => ({
@@ -682,8 +716,7 @@ export default function UpgradeTrinketsPage() {
       heatmap_lock_trinket_slot:
         simMode === 'lock_trinket1' ? 'trinket1' : simMode === 'lock_trinket2' ? 'trinket2' : '',
       // 'auto' would limit the sim to your spec's role.
-      heatmap_role_pools:
-        usableBy === 'spec' ? 'auto' : usableBy === 'any' ? 'all' : usableBy,
+      heatmap_role_pools: usableBy === 'spec' ? 'auto' : usableBy === 'any' ? 'all' : usableBy,
       heatmap_ignore_spec_restrictions: ignoreSpecRestrictions,
       heatmap_include_legacy_trinkets: includeLegacyTrinkets,
     }),
@@ -709,13 +742,7 @@ export default function UpgradeTrinketsPage() {
       return 'Could not detect your equipped Trinket 2 from the SimC export.';
     }
     return null;
-  }, [
-    simcInput,
-    sourceScope,
-    simMode,
-    equippedTrinket1.itemId,
-    equippedTrinket2.itemId,
-  ]);
+  }, [simcInput, sourceScope, simMode, equippedTrinket1.itemId, equippedTrinket2.itemId]);
 
   const isCountable = simcInput.trim().length >= 10 && sourceScope !== '';
   const {
@@ -731,6 +758,7 @@ export default function UpgradeTrinketsPage() {
     simAgain: {
       pageKey: UPGRADE_TRINKETS_SIM_AGAIN_KEY,
       captureState: () => ({
+        tier: selectedTier,
         targetIlevel,
         includeRaid,
         includeDungeon,
@@ -745,30 +773,30 @@ export default function UpgradeTrinketsPage() {
     },
   });
 
-  const handleSubmit = useCallback((threadsOverride?: number) => {
-    void submit({ threadsOverride });
-  }, [submit]);
+  const handleSubmit = useCallback(
+    (threadsOverride?: number) => {
+      void submit({ threadsOverride });
+    },
+    [submit]
+  );
 
   const lockLabel = useCallback(
     (t: ParsedTrinket, fallback: string) => {
       const info = itemInfo[t.itemId];
       const itemName = info?.name || fallback;
       const icon = getIconUrl(info?.icon || 'inv_misc_questionmark');
-      const wowheadData =
-        t.itemId > 0
-          ? `item=${t.itemId}${(() => {
-              const extra = getWowheadData(t.bonusIds, t.ilevel || info?.ilevel || 0);
-              return extra ? `&${extra}` : '';
-            })()}`
-          : undefined;
       return (
-        <span className="inline-flex min-w-0 items-center gap-2">
+        <WowheadHover
+          id={t.itemId}
+          data={getWowheadData(t.bonusIds, t.ilevel || info?.ilevel || 0)}
+          className="inline-flex min-h-10 min-w-0 items-center gap-2"
+        >
           <span
             className="h-5 w-5 shrink-0 rounded border border-white/10 bg-cover bg-center"
             style={{ backgroundImage: `url(${icon})` }}
           />
-          <span data-wowhead={wowheadData}>Keep {itemName}</span>
-        </span>
+          Keep {itemName}
+        </WowheadHover>
       );
     },
     [itemInfo]
@@ -777,7 +805,7 @@ export default function UpgradeTrinketsPage() {
   const hasCharacter = simcInput.trim().length >= 10;
   if (!hasCharacter) {
     return (
-      <p className="py-6 text-center text-sm text-muted">
+      <p className="text-muted py-6 text-center text-sm">
         Paste your SimC export above to use Upgrade Trinkets.
       </p>
     );
@@ -799,7 +827,9 @@ export default function UpgradeTrinketsPage() {
         />
       ) : null}
 
-      <p className="text-sm text-zinc-400">Sim trinket pair upgrades by source and target item level.</p>
+      <p className="text-sm text-zinc-400">
+        Sim trinket pair upgrades by source and target item level.
+      </p>
 
       <ErrorAlert message={error} />
 
@@ -810,7 +840,7 @@ export default function UpgradeTrinketsPage() {
             <select
               aria-label="Tier"
               value={selectedTier}
-              onChange={(e) => setSelectedTier(e.target.value)}
+              onChange={(e) => chooseTier(e.target.value)}
               disabled={tierOptions.length === 0}
               className="input-field !w-auto min-w-40"
             >
@@ -827,7 +857,9 @@ export default function UpgradeTrinketsPage() {
             <select
               aria-label="Target item level"
               value={targetIlevel}
-              onChange={(e) => setTargetIlevel(Number(e.target.value) || targetIlevel)}
+              onChange={(e) =>
+                chooseItemLevel(selectedTier, Number(e.target.value) || targetIlevel)
+              }
               className="input-field !w-auto min-w-52"
             >
               {(targetIlevelOptions.length > 0
@@ -871,7 +903,12 @@ export default function UpgradeTrinketsPage() {
               checked: includeMythicZero,
               onChange: setIncludeMythicZero,
             },
-            { key: 'crafted', label: 'Crafted', checked: includeCrafted, onChange: setIncludeCrafted },
+            {
+              key: 'crafted',
+              label: 'Crafted',
+              checked: includeCrafted,
+              onChange: setIncludeCrafted,
+            },
             { key: 'delves', label: 'Delves', checked: includeDelves, onChange: setIncludeDelves },
             { key: 'pvp', label: 'PvP', checked: includePvp, onChange: setIncludePvp },
           ]}

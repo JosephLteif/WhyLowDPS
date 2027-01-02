@@ -13,7 +13,8 @@ export default function TrinketMatrixNotes({ result }: { result: Record<string, 
   if (notPaired.length === 0 && aboveTarget.length === 0) return null;
 
   return (
-    <div className="border-border bg-surface-2 space-y-1 rounded-lg border px-4 py-3 text-sm text-zinc-300">
+    <section aria-label="Left out of this sim" className="card space-y-2 p-5 text-sm text-zinc-300">
+      <h2 className="section-title">Left out of this sim</h2>
       {notPaired.length > 0 && (
         <p>
           <span className="font-semibold text-zinc-100">
@@ -32,6 +33,6 @@ export default function TrinketMatrixNotes({ result }: { result: Record<string, 
           {aboveTarget.map(label).join(', ')}.
         </p>
       )}
-    </div>
+    </section>
   );
 }

@@ -24,6 +24,19 @@ Pick the trinkets from the Mythic+ rotation, from Mythic 0 dungeons, or both. Tr
 
 Weak pairs are now dropped early, so only the best ones get the longest and most precise stage.
 
+#### Trinket Matrix results that answer the question
+
+The results now start with what to equip, how much DPS you gain and which trinket it replaces. If nothing beats what you wear, it says so.
+
+- One ranked list shows each trinket in the sim once, with the raid, dungeon or profession it comes from. Filter it by raids or dungeons, or search by name.
+- Click a trinket to see where to get it and add it to your wishlist.
+- If you did not lock a trinket, you also see its best partners, and can add a pair to your wishlist.
+- Gains too small to be sure about are grey.
+
+#### Trinket Matrix remembers your item level
+
+The form starts on the Champion track. After that it opens with the track and level you chose last, also after an update.
+
 ### Bug fixes
 
 #### Delves and PvP in the Trinket Matrix
@@ -37,6 +50,14 @@ The Trinket Matrix no longer sims trinkets with a main stat your spec cannot use
 #### Trinket Matrix counts and results
 
 The number of combos on the form now matches the sim, and pairs no longer show up twice in the results. Editing an earlier sim keeps Crafted, Delves and PvP checked.
+
+#### The right track when you edit a trinket sim
+
+Some item levels belong to two tracks, and editing an earlier sim could pick the wrong one. New sims now remember the track.
+
+#### Hover to see what an item does
+
+Consumables you can compare, raid buffs and the trinkets to keep in the Trinket Matrix now show their Wowhead tooltip on hover.
 
 ## v6.4.1 — 2027-01-01 — Release notes for v6.4.1
 

@@ -3,6 +3,7 @@
 import { useId, useState } from 'react';
 import type { OptionEntry } from '../../lib/sim-options-catalog';
 import { useItemIcons } from '../../lib/useWowheadIcons';
+import WowheadHover from './WowheadHover';
 import { optionQualityFamily, optionSelectLabel, remapQuality } from './ConsumableSelect';
 
 const QUALITIES = [
@@ -154,19 +155,23 @@ function GroupSection({
                 type="button"
                 aria-pressed={chosen}
                 onClick={() => toggleItem(item)}
-                data-wowhead={item.itemId ? `item=${item.itemId}` : undefined}
-                className={`focus-visible:ring-gold/60 flex min-h-10 min-w-0 flex-1 items-center gap-2 rounded-lg px-2.5 text-left text-sm font-medium focus-visible:ring-2 focus-visible:outline-none ${
+                className={`focus-visible:ring-gold/60 flex min-h-10 min-w-0 flex-1 items-center rounded-lg px-2.5 text-left text-sm font-medium focus-visible:ring-2 focus-visible:outline-none ${
                   chosen ? 'text-gold' : 'text-zinc-200 hover:text-white'
                 }`}
               >
-                <img
-                  src={`https://wow.zamimg.com/images/wow/icons/large/${
-                    (item.itemId && icons.get(item.itemId)) || item.icon
-                  }.jpg`}
-                  alt=""
-                  className="h-[22px] w-[22px] shrink-0 rounded-[4px]"
-                />
-                <span className="min-w-0 break-words">{item.label}</span>
+                <WowheadHover
+                  id={item.itemId}
+                  className="flex min-h-10 min-w-0 flex-1 items-center gap-2"
+                >
+                  <img
+                    src={`https://wow.zamimg.com/images/wow/icons/large/${
+                      (item.itemId && icons.get(item.itemId)) || item.icon
+                    }.jpg`}
+                    alt=""
+                    className="h-[22px] w-[22px] shrink-0 rounded-[4px]"
+                  />
+                  <span className="min-w-0 break-words">{item.label}</span>
+                </WowheadHover>
               </button>
               {chosen &&
                 item.versions.length > 1 &&

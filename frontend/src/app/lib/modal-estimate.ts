@@ -6,11 +6,14 @@ export type ModalSpeed = 'standard' | 'fast';
 /** The lowest and highest value to expect, for about four out of five sims. */
 type Range = [low: number, high: number];
 
-export interface ModalForecast {
+export interface Forecast {
   seconds: number;
   seconds_range: Range;
   usd: number;
   usd_range: Range;
+}
+
+export interface ModalForecast extends Forecast {
   /** Whether the sim can start within this month's limit. */
   fits: boolean;
 }
@@ -31,6 +34,8 @@ export interface SimEstimate {
   /** False on other devices, where Modal cannot be used. */
   this_pc: boolean;
   pc: { seconds: number; seconds_range: Range };
+  /** What Modal at Standard speed would take. Only until the user connects an account. */
+  offer: Forecast | null;
   /** Null until the user connects an account. */
   modal:
     | (Record<ModalSpeed, ModalForecast> & {

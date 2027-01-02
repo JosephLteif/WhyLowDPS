@@ -48,6 +48,7 @@ const modal = (changes = {}) => ({
 const estimateOf = (changes = {}) => ({
   this_pc: true,
   pc: { seconds: 780, seconds_range: [700, 860] },
+  offer: null,
   modal: modal(),
   ...changes,
 });
@@ -236,10 +237,16 @@ describe('CompareLaunchButton', () => {
     expect(screen.getByRole('link', { name: 'Change limit' })).toBeInTheDocument();
   });
 
-  it('points to the settings before an account is connected, but not on other devices', async () => {
-    show(estimateOf({ modal: null }));
+  it('shows what Modal would bring before it is connected, but not on other devices', async () => {
+    show(estimateOf({ modal: null, offer: forecast(240, 0.23) }));
     await openMenu(/Runs on This PC, 12–14 min/);
-    expect(screen.getByRole('link', { name: 'Connect Modal' })).toBeInTheDocument();
+    expect(screen.getByText('3–5 min')).toBeInTheDocument();
+    expect(screen.getByText(/\$30 a month, and this sim would use about \$0\.23/)).toBeVisible();
+    expect(screen.getByRole('link', { name: 'Connect Modal' })).toHaveAttribute(
+      'href',
+      '/settings?tab=modal'
+    );
+    expect(screen.getAllByRole('radio')).toHaveLength(1);
     cleanup();
     show(estimateOf({ modal: null, this_pc: false }));
     await openMenu(/Runs on This PC, 12–14 min/);

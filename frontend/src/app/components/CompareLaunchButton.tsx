@@ -42,6 +42,7 @@ interface CompareLaunchButtonProps {
 }
 
 const DEFAULT = 'default';
+const SETTINGS = '/settings?tab=modal';
 
 /** Workers times cores, from `Speed` in `backend/core/src/modal_offload/budget.rs`. */
 const SPEED_LABEL: Record<ModalSpeed, string> = {
@@ -118,6 +119,7 @@ export default function CompareLaunchButton(props: CompareLaunchButtonProps) {
         }
   );
   const modal = estimate?.modal;
+  const offer = estimate?.offer;
 
   const processorSettings: SimTargetSetting[] =
     maxThreads > 0
@@ -187,7 +189,7 @@ export default function CompareLaunchButton(props: CompareLaunchButtonProps) {
   const chosen = options.find((option) => option.value === target && !option.unavailable);
 
   const link = (text: string) => (
-    <Link href="/settings?tab=modal" className="text-gold underline">
+    <Link href={SETTINGS} className="text-gold underline">
       {text}
     </Link>
   );
@@ -210,13 +212,8 @@ export default function CompareLaunchButton(props: CompareLaunchButtonProps) {
         {used} on Modal this month.
       </>
     );
-  } else if (estimate?.this_pc) {
-    note = (
-      <>
-        <ModalIcon className="mr-1.5 inline h-4 w-4" />
-        {link('Connect Modal')} to run big sims faster. Its free plan includes $30 a month.
-      </>
-    );
+  } else if (offer) {
+    note = `Modal rents out fast computers. Its free plan includes $30 a month, and this sim would use about ${formatUsd(Math.max(0.01, offer.usd))}.`;
   }
 
   const current = chosen ?? options[0];
@@ -251,6 +248,16 @@ export default function CompareLaunchButton(props: CompareLaunchButtonProps) {
       target={chosen?.value ?? 'pc'}
       options={options}
       onTargetChange={setTarget}
+      offer={
+        offer
+          ? {
+              label: 'Modal',
+              icon: <ModalIcon />,
+              time: formatTimeRange(offer.seconds_range),
+              href: SETTINGS,
+            }
+          : undefined
+      }
       note={note}
     >
       {props.children}

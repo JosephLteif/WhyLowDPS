@@ -228,9 +228,13 @@ pub async fn estimate(
             "monthly_cap_usd": settings.monthly_cap_usd,
         })
     });
+    // Shows what connecting an account would bring.
+    let offer = (this_pc && modal.is_none())
+        .then(|| all(&|options, _, known| known.on_modal(setups, options, Speed::Standard, None)));
     HttpResponse::Ok().json(json!({
         "this_pc": this_pc,
         "pc": { "seconds": pc.seconds, "seconds_range": pc.seconds_range },
+        "offer": offer,
         "modal": modal,
     }))
 }

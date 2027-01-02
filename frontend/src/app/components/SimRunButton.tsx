@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useId, useRef, useState, type ReactNode } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { useDismissOnOutside } from '../lib/useDismissOnOutside';
@@ -41,6 +42,8 @@ interface SimRunButtonProps {
   target: SimTarget;
   options: SimTargetOption[];
   onTargetChange: (target: SimTarget) => void;
+  /** A place that has to be set up before sims can run there. */
+  offer?: { label: string; icon: ReactNode; time: string; href: string };
   /** One line at the end of the menu. */
   note: ReactNode;
 }
@@ -164,6 +167,22 @@ export default function SimRunButton(props: SimRunButtonProps) {
               );
             })}
           </fieldset>
+          {props.offer && (
+            <div className="flex min-h-11 items-center gap-3 px-3 text-sm">
+              {/* As wide as a radio button, so the names line up. */}
+              <span className="w-4.5 shrink-0" aria-hidden />
+              {props.offer.icon}
+              <span className="font-semibold text-zinc-100">{props.offer.label}</span>
+              <span className="ml-auto text-zinc-300 tabular-nums">{props.offer.time}</span>
+              <Link
+                href={props.offer.href}
+                aria-label={`Connect ${props.offer.label}`}
+                className="btn-sm"
+              >
+                Connect
+              </Link>
+            </div>
+          )}
           {props.note && (
             <p className="border-border mt-2 border-t px-3 pt-2.5 pb-1 text-xs text-zinc-300">
               {props.note}

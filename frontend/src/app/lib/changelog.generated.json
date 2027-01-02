@@ -1,10 +1,10 @@
 {
-  "contentRevision": "Unreleased-ca9a4640965d",
+  "contentRevision": "v6.4.1-b7ace3d3cdf5",
   "releases": [
     {
-      "version": "Unreleased",
-      "date": "",
-      "title": "Upcoming changes",
+      "version": "v6.4.1",
+      "date": "2027-01-01",
+      "title": "Release notes for v6.4.1",
       "entries": [
         {
           "category": "improvement",

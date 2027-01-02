@@ -17,21 +17,37 @@ function groupByItemLevel(list: PreviewTrinket[]): [number, PreviewTrinket[]][] 
 export default function TrinketMatrixCount({
   preview,
   loading,
+  error,
   targetIlevel,
 }: {
   preview: TrinketMatrixPreview | null;
   loading: boolean;
+  error: string | null;
   targetIlevel: number;
 }) {
-  if (!preview) {
-    return (
-      <p className="!mb-2 text-sm text-zinc-300" role="status">
-        {loading ? 'Counting trinkets...' : 'No trinkets to compare with these settings.'}
-      </p>
-    );
-  }
+  // One wrapper for every state, so screen readers announce each change.
   return (
     <div className="!mb-2 space-y-1 text-sm text-zinc-300" role="status">
+      {preview ? (
+        <PreviewDetails preview={preview} targetIlevel={targetIlevel} />
+      ) : error ? (
+        <p className="text-red-400">{error}</p>
+      ) : (
+        <p>{loading ? 'Counting trinkets...' : 'No trinkets to compare with these settings.'}</p>
+      )}
+    </div>
+  );
+}
+
+function PreviewDetails({
+  preview,
+  targetIlevel,
+}: {
+  preview: TrinketMatrixPreview;
+  targetIlevel: number;
+}) {
+  return (
+    <>
       <p>
         <span className="font-semibold text-white tabular-nums">
           {preview.combo_count.toLocaleString()} combos
@@ -40,8 +56,8 @@ export default function TrinketMatrixCount({
       </p>
       {preview.needs_quick_test && (
         <p>
-          With more than {preview.max_paired} trinkets, each one gets a quick test first. Then every
-          pair of the best {preview.max_paired} is simmed. The results list the others.
+          With more than {preview.max_paired} trinkets, a quick test picks {preview.max_paired} of
+          them first. Then every pair of those is simmed. The results list the others.
         </p>
       )}
       {groupByItemLevel(preview.below_target).map(([ilevel, list]) => (
@@ -56,6 +72,6 @@ export default function TrinketMatrixCount({
           {names(preview.above_target)}
         </p>
       )}
-    </div>
+    </>
   );
 }

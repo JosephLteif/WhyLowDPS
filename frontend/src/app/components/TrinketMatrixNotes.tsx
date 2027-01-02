@@ -17,10 +17,11 @@ export default function TrinketMatrixNotes({ result }: { result: Record<string, 
       {notPaired.length > 0 && (
         <p>
           <span className="font-semibold text-zinc-100">
-            {notPaired.length} trinkets were not paired.
+            {notPaired.length}{' '}
+            {notPaired.length === 1 ? 'trinket was not paired.' : 'trinkets were not paired.'}
           </span>{' '}
-          They gave the least DPS in the quick test, where each trinket was simmed once next to one
-          you wear: {notPaired.map(label).join(', ')}.
+          In a quick test next to the trinket in your first slot, these gave less DPS than the ones
+          that were paired: {notPaired.map(label).join(', ')}.
         </p>
       )}
       {aboveTarget.length > 0 && (

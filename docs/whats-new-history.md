@@ -13,7 +13,7 @@ Add new work under the `Unreleased` section. Stable bump and `promote-dev` relea
 The sim used to stop at 24 trinkets without telling you, so a trinket late in the alphabet was never tried.
 
 - Keep one of your trinkets, and every other trinket is simmed next to it.
-- With Every pair, up to 32 trinkets are all paired. With more, each one gets a quick test first and the best 32 are paired.
+- With Every pair, up to 32 trinkets are all paired. With more, each one gets a quick test first and the best 32 are paired. If the trinket in your first slot is one of them, it is always paired.
 - Trinkets that are left out are listed on the form and with the results.
 
 #### Mythic+ and Mythic 0 are separate

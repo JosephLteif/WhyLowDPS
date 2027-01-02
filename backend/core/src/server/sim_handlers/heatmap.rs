@@ -729,6 +729,10 @@ mod tests {
 
     /// Builds the sim and checks that the form's preview says the same.
     fn build_matrix(locked_slot: &str) -> (HeatmapBuild, Value) {
+        build_matrix_for(WARRIOR, locked_slot)
+    }
+
+    fn build_matrix_for(simc_input: &str, locked_slot: &str) -> (HeatmapBuild, Value) {
         let request: SimRequest = serde_json::from_value(json!({
             "simc_input": "",
             "heatmap_target_ilevel": 700,
@@ -737,7 +741,7 @@ mod tests {
         }))
         .expect("request");
         let build = build_heatmap_profileset_input(
-            WARRIOR,
+            simc_input,
             "warrior",
             true,
             false,
@@ -749,7 +753,7 @@ mod tests {
             false,
         )
         .expect("matrix");
-        let preview = preview_trinket_matrix(WARRIOR, &request.options).expect("preview");
+        let preview = preview_trinket_matrix(simc_input, &request.options).expect("preview");
         assert_eq!(preview["combo_count"], json!(build.combo_count));
         assert_eq!(
             preview["above_target"].as_array().unwrap().len(),
@@ -791,11 +795,14 @@ mod tests {
             }
             *state::ITEMS.write().unwrap() = Arc::new(items);
 
-            for ignore_spec_restrictions in [false, true] {
+            // "AgEA" are talents for Fury, for an export without a spec line.
+            for (spec, talents, ignore_spec_restrictions) in
+                [("fury", "", false), ("fury", "", true), ("", "AgEA", true)]
+            {
                 let found = collect_trinket_candidates(
                     "warrior",
-                    "fury",
-                    "",
+                    spec,
+                    talents,
                     &TrinketQuery {
                         target_ilevel: 700,
                         sources: "raid",
@@ -810,6 +817,31 @@ mod tests {
                 ids.sort_unstable();
                 assert_eq!(ids, [9102, 9103, 9104]);
             }
+        });
+    }
+
+    #[test]
+    fn the_worn_first_trinket_is_always_paired() {
+        with_trinkets(raid(33), || {
+            // Trinket 1 is part of the pool, so it cannot be simmed next to itself.
+            let input = WARRIOR.replace("trinket1=id=9000", "trinket1=id=9105");
+            let (build, _) =
+                build_matrix_for(&input.replace("trinket2=id=9100", "trinket2=id=9000"), "");
+            let plan = build.scout.expect("quick test");
+            let worn = plan.always_paired.clone().expect("worn trinket");
+            assert!(worn.starts_with("Heatmap Quick Test 9105 "), "{worn}");
+            assert!(!build.input.contains(&worn));
+            assert_eq!(build.input.matches("### Heatmap Quick Test ").count(), 32);
+            assert_eq!(plan.tested_names().len(), 32);
+            assert_eq!(build.combo_count, 496);
+
+            // A worn trinket from outside the pool takes no place.
+            assert!(build_matrix("")
+                .0
+                .scout
+                .expect("quick test")
+                .always_paired
+                .is_none());
         });
     }
 
@@ -1266,10 +1298,11 @@ fn collect_trinket_candidates(
 
     // Drops are listed per class, and many trinkets have no spec list. A main stat
     // the active spec cannot use rules a trinket out, whoever it should be usable by.
-    let main_stats: HashSet<u64> =
-        crate::types::class_data::spec_weapon_profile(class_name, spec_name)
-            .map(|profile| profile.primary_stats.into_iter().collect())
-            .unwrap_or_default();
+    let main_stats: HashSet<u64> = active_spec_id
+        .map(crate::types::class_data::spec_id_primary_stats)
+        .unwrap_or_default()
+        .into_iter()
+        .collect();
     merged_drop_trinkets.retain(|trinket| {
         trinket
             .get("item_id")
@@ -1761,27 +1794,30 @@ fn build_heatmap_profileset_input(
             lines.extend(pairs.lines);
             combo_metadata.extend(pairs.metadata);
         } else if trinkets.len() > MAX_PAIRED_TRINKETS {
-            let worn_id = |slot: &str| {
-                let item = resolved.slots.get(slot)?.equipped.as_ref()?;
-                Some(item.item_id)
-            };
-            for (trinket, variant) in trinkets.iter().zip(&candidates.trinkets) {
-                // The same trinket cannot be worn twice.
-                let slot = if worn_id("trinket1") == Some(variant.item.item_id) {
-                    "trinket1"
-                } else {
-                    "trinket2"
-                };
-                lines.extend(profileset_lines(
-                    &trinket.scout_name,
-                    &[(slot, trinket)],
-                    &talents,
-                ));
+            let worn_id = resolved
+                .slots
+                .get("trinket1")
+                .and_then(|slot| slot.equipped.as_ref())
+                .map(|item| item.item_id);
+            let always_paired = trinkets
+                .iter()
+                .zip(&candidates.trinkets)
+                .find(|(_, variant)| Some(variant.item.item_id) == worn_id)
+                .map(|(trinket, _)| trinket.scout_name.clone());
+            for trinket in &trinkets {
+                if Some(&trinket.scout_name) != always_paired.as_ref() {
+                    lines.extend(profileset_lines(
+                        &trinket.scout_name,
+                        &[("trinket2", trinket)],
+                        &talents,
+                    ));
+                }
             }
             combo_index += pair_count(MAX_PAIRED_TRINKETS);
             scout = Some(ScoutPlan {
                 talents: talents.clone(),
                 trinkets,
+                always_paired,
             });
         } else {
             let pairs = build_pairs(every_pair(&trinkets.iter().collect::<Vec<_>>()), &talents);

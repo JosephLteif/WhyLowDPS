@@ -20,6 +20,8 @@ export interface TrinketMatrixPreview {
   above_target: PreviewTrinket[];
 }
 
+const COUNT_FAILED = 'Could not count the trinkets. You can still run the sim.';
+
 const DEBOUNCE_MS = 250;
 
 /** `payload` is the sim request, or null while there is nothing to count. */
@@ -28,6 +30,7 @@ export function useTrinketMatrixPreview(payload: Record<string, unknown> | null)
   const [answer, setAnswer] = useState<{
     body: string;
     preview: TrinketMatrixPreview | null;
+    error: string | null;
   } | null>(null);
 
   useEffect(() => {
@@ -42,10 +45,12 @@ export function useTrinketMatrixPreview(payload: Record<string, unknown> | null)
           body,
           signal: controller.signal,
         });
-        const preview = res.ok ? ((await res.json()) as TrinketMatrixPreview) : null;
-        if (!controller.signal.aborted) setAnswer({ body, preview });
+        const data = await res.json().catch(() => null);
+        if (controller.signal.aborted) return;
+        if (res.ok && data) setAnswer({ body, preview: data, error: null });
+        else setAnswer({ body, preview: null, error: data?.detail || COUNT_FAILED });
       } catch {
-        if (!controller.signal.aborted) setAnswer({ body, preview: null });
+        if (!controller.signal.aborted) setAnswer({ body, preview: null, error: COUNT_FAILED });
       }
     }, DEBOUNCE_MS);
     return () => {
@@ -55,5 +60,9 @@ export function useTrinketMatrixPreview(payload: Record<string, unknown> | null)
   }, [body]);
 
   const isCurrent = body !== null && answer?.body === body;
-  return { preview: isCurrent ? answer.preview : null, loading: body !== null && !isCurrent };
+  return {
+    preview: isCurrent ? answer.preview : null,
+    error: isCurrent ? answer.error : null,
+    loading: body !== null && !isCurrent,
+  };
 }

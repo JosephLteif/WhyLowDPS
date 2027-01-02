@@ -26,3 +26,12 @@ it('lists the trinkets that were left out and why', () => {
   );
   expect(screen.getByText(/Darkmoon Dominion: Hunt \(292\)/)).toBeInTheDocument();
 });
+
+it('speaks of a single trinket', () => {
+  render(
+    <TrinketMatrixNotes
+      result={{ trinkets_not_paired: [{ item_id: 1, name: 'Cosmic Bell', ilevel: 321 }] }}
+    />
+  );
+  expect(screen.getByText('1 trinket was not paired.')).toBeInTheDocument();
+});

@@ -718,9 +718,11 @@ export default function UpgradeTrinketsPage() {
   ]);
 
   const isCountable = simcInput.trim().length >= 10 && sourceScope !== '';
-  const { preview, loading: previewLoading } = useTrinketMatrixPreview(
-    isCountable ? buildPayload() : null
-  );
+  const {
+    preview,
+    loading: previewLoading,
+    error: previewError,
+  } = useTrinketMatrixPreview(isCountable ? buildPayload() : null);
 
   const { submit, submitting, error, buttonLabel } = useSimSubmit({
     endpoint: '/api/sim',
@@ -901,6 +903,7 @@ export default function UpgradeTrinketsPage() {
       <TrinketMatrixCount
         preview={preview}
         loading={previewLoading}
+        error={previewError}
         targetIlevel={targetIlevel}
       />
 

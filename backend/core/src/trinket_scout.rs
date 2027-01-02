@@ -102,6 +102,10 @@ pub fn every_pair<'a>(
 pub struct ScoutPlan {
     pub talents: String,
     pub trinkets: Vec<PairTrinket>,
+    /// The scout name of the worn trinket that the others are simmed next to, if it is one of them.
+    /// It cannot be simmed next to itself, so it skips the quick test and is always paired.
+    #[serde(default)]
+    pub always_paired: Option<String>,
 }
 
 impl ScoutPlan {
@@ -116,6 +120,15 @@ impl ScoutPlan {
             .iter()
             .map(|trinket| trinket.scout_name.clone())
             .collect()
+    }
+
+    /// The trinkets that the quick test sims.
+    pub fn tested_names(&self) -> HashSet<String> {
+        let mut names = self.scout_names();
+        if let Some(worn) = &self.always_paired {
+            names.remove(worn);
+        }
+        names
     }
 
     /// Replace the quick test in a SimC input with every pair of the trinkets that were kept.
@@ -172,6 +185,7 @@ mod tests {
     fn plan(count: usize) -> ScoutPlan {
         ScoutPlan {
             talents: "ABC".to_string(),
+            always_paired: None,
             trinkets: (0..count)
                 .map(|index| PairTrinket {
                     scout_name: format!("Heatmap Quick Test {index}"),

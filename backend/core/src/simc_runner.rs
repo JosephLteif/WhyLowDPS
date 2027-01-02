@@ -1733,7 +1733,7 @@ async fn run_scout(
     on_l: impl Fn(&str),
 ) -> Result<(String, usize, HashSet<String>)> {
     const LABEL: &str = "Quick test";
-    let scouts = plan.scout_names();
+    let scouts = plan.tested_names();
     on_p(2, LABEL, &format!("{} trinkets", scouts.len()));
     let options = StagedOptions::from(options);
     let stage = &STAGES[1];
@@ -1771,7 +1771,9 @@ async fn run_scout(
             "SimC returned no results for the quick test of the trinkets".into(),
         ));
     }
-    let (kept, _) = compute_stage_keep_and_eliminated(&results, MAX_PAIRED_TRINKETS);
+    let places = MAX_PAIRED_TRINKETS - usize::from(plan.always_paired.is_some());
+    let (mut kept, _) = compute_stage_keep_and_eliminated(&results, places);
+    kept.extend(plan.always_paired.clone());
     on_sc(&format!("{LABEL} · kept {}", kept.len()));
     let (input, combo_count) = plan.pair_input(simc_input, &kept);
     Ok((input, combo_count, kept))
@@ -3002,8 +3004,8 @@ fight_style=Patchwerk
             .any(|line| line.contains("2 combos")));
     }
 
-    #[tokio::test]
-    async fn only_the_best_trinkets_of_the_quick_test_are_paired() {
+    /// Runs a quick test of 34 trinkets, from the worst to the best.
+    async fn run_fake_quick_test(always_paired: Option<&str>) -> (Vec<Value>, Vec<String>) {
         let script = fake_simc_script("scout", "scout");
         let trinkets: Vec<_> = (0..34)
             .map(|index| crate::trinket_scout::PairTrinket {
@@ -3013,10 +3015,10 @@ fight_style=Patchwerk
                 meta: json!({ "item_id": index }),
             })
             .collect();
-        // The first two trinkets are the worst ones.
         let results: Vec<Value> = trinkets
             .iter()
             .enumerate()
+            .filter(|(_, trinket)| Some(trinket.scout_name.as_str()) != always_paired)
             .map(|(index, trinket)| json!({"name": trinket.scout_name, "mean": 100 + index}))
             .collect();
         let write = |file: &str, results: Value| {
@@ -3039,6 +3041,7 @@ fight_style=Patchwerk
         let plan = ScoutPlan {
             talents: String::new(),
             trinkets,
+            always_paired: always_paired.map(str::to_string),
         };
         let stages = Mutex::new(Vec::new());
         let output = run_simc_staged(
@@ -3058,16 +3061,26 @@ fight_style=Patchwerk
         let kept = output.scouted.expect("quick test");
         assert_eq!(kept.len(), 32);
         assert_eq!(
-            plan.left_out(&kept),
-            vec![json!({"item_id": 0}), json!({"item_id": 1})]
-        );
-        let stages = stages.into_inner().unwrap();
-        assert_eq!(stages[0], "Quick test: 34 trinkets");
-        assert!(stages.contains(&"Stage 1 of 3: 496 combos · Low".to_string()));
-        assert_eq!(
             output.json["sim"]["profilesets"]["results"][0]["name"],
             "Pair"
         );
+        (plan.left_out(&kept), stages.into_inner().unwrap())
+    }
+
+    #[tokio::test]
+    async fn only_the_best_trinkets_of_the_quick_test_are_paired() {
+        let (left_out, stages) = run_fake_quick_test(None).await;
+        assert_eq!(left_out, [json!({"item_id": 0}), json!({"item_id": 1})]);
+        assert_eq!(stages[0], "Quick test: 34 trinkets");
+        assert!(stages.contains(&"Stage 1 of 3: 496 combos · Low".to_string()));
+    }
+
+    #[tokio::test]
+    async fn the_worn_trinket_is_paired_without_a_quick_test() {
+        let (left_out, stages) = run_fake_quick_test(Some("Heatmap Quick Test 0")).await;
+        assert_eq!(left_out, [json!({"item_id": 1}), json!({"item_id": 2})]);
+        assert_eq!(stages[0], "Quick test: 33 trinkets");
+        assert!(stages.contains(&"Stage 1 of 3: 496 combos · Low".to_string()));
     }
 
     const TRAIT_INPUT: &str = "warrior=\"Tester\"\nomnium_talents=1:1\n";

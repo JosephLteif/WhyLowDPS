@@ -39,6 +39,7 @@ const PREVIEW = {
 };
 
 const previewRequests: Record<string, unknown>[] = [];
+let previewResponse: () => Response;
 
 async function renderPage() {
   render(<UpgradeTrinketsPage />);
@@ -50,12 +51,13 @@ async function renderPage() {
 beforeEach(async () => {
   sessionStorage.clear();
   previewRequests.length = 0;
+  previewResponse = () => new Response(JSON.stringify(PREVIEW));
   vi.stubGlobal(
     'fetch',
     vi.fn(async (url: string, init?: RequestInit) => {
       if (!url.endsWith('/api/trinket-matrix/preview')) return new Response('[]');
       previewRequests.push(JSON.parse(String(init?.body)));
-      return new Response(JSON.stringify(PREVIEW));
+      return previewResponse();
     })
   );
   await renderPage();
@@ -86,7 +88,7 @@ it('shows the count of the backend and every trinket that is left out', async ()
   expect(await screen.findByText('496 combos')).toBeInTheDocument();
   const status = screen.getByRole('status');
   expect(status).toHaveTextContent('496 combos from 40 trinkets');
-  expect(status).toHaveTextContent('every pair of the best 32 is simmed');
+  expect(status).toHaveTextContent('a quick test picks 32 of them first');
   expect(status).toHaveTextContent(
     '2 trinkets only go up to 308: Heart of Wind, Emberwing Feather'
   );
@@ -100,4 +102,21 @@ it('counts nothing without a source', async () => {
   fireEvent.click(screen.getByRole('checkbox', { name: 'Raid' }));
   fireEvent.click(screen.getByRole('checkbox', { name: 'Mythic+' }));
   expect(await screen.findByText(/No trinkets to compare/)).toBeInTheDocument();
+});
+
+it.each([
+  [
+    'the reason of the backend',
+    '{"detail":"Could not detect character class."}',
+    /character class/,
+  ],
+  ['a plain message without one', 'Bad gateway', /Could not count the trinkets/],
+])('shows %s when counting fails', async (_, body, message) => {
+  const status = screen.getByRole('status');
+  previewResponse = () => new Response(body, { status: 502 });
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Mythic 0' }));
+  expect(await screen.findByText(message)).toBeInTheDocument();
+  expect(screen.queryByText(/No trinkets to compare/)).not.toBeInTheDocument();
+  // The same element stays, so screen readers announce the change.
+  expect(screen.getByRole('status')).toBe(status);
 });

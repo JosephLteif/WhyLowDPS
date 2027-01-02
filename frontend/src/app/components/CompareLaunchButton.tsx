@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { useEffect, useState, type ReactNode } from 'react';
+import ModalConnectWindow from './ModalConnectWindow';
 import ModalIcon from './shared/ModalIcon';
 import { useSimContext } from './SimContext';
 import SimRunButton, {
@@ -29,6 +30,7 @@ import {
   SIM_PRECISION,
   SIMULATION_PERFORMANCE_PRESETS,
 } from '../lib/sim-performance';
+import { useModalConnection } from '../lib/useModalConnection';
 import type { SimSubmitOptions } from '../lib/useSimSubmit';
 
 interface CompareLaunchButtonProps {
@@ -85,6 +87,9 @@ export default function CompareLaunchButton(props: CompareLaunchButtonProps) {
   const [speed, setSpeed] = useState<ModalSpeed>('standard');
   const [processorUse, setProcessorUse] = useState<string>(DEFAULT);
   const [maxThreads, setMaxThreads] = useState(0);
+  const [connecting, setConnecting] = useState<'no' | 'open' | 'closed'>('no');
+  // Keeps following a setup after its window is closed, so the menu gets Modal when it is done.
+  const connection = useModalConnection(connecting !== 'no');
 
   useEffect(() => {
     let current = true;
@@ -116,7 +121,8 @@ export default function CompareLaunchButton(props: CompareLaunchButtonProps) {
             ...buildFightStylePayload(fight.fightStyle, fight.targetCount, fight.fightLength),
             threads,
           })),
-        }
+        },
+    connection.connected
   );
   const modal = estimate?.modal;
   const offer = estimate?.offer;
@@ -240,27 +246,33 @@ export default function CompareLaunchButton(props: CompareLaunchButtonProps) {
   };
 
   return (
-    <SimRunButton
-      onSubmit={() => props.onSubmit(choices[chosen?.value ?? 'pc'])}
-      disabled={props.disabled}
-      submitting={props.submitting}
-      dataTour={props.dataTour}
-      target={chosen?.value ?? 'pc'}
-      options={options}
-      onTargetChange={setTarget}
-      offer={
-        offer
-          ? {
-              label: 'Modal',
-              icon: <ModalIcon />,
-              time: formatTimeRange(offer.seconds_range),
-              href: SETTINGS,
-            }
-          : undefined
-      }
-      note={note}
-    >
-      {props.children}
-    </SimRunButton>
+    <>
+      <SimRunButton
+        onSubmit={() => props.onSubmit(choices[chosen?.value ?? 'pc'])}
+        disabled={props.disabled}
+        submitting={props.submitting}
+        dataTour={props.dataTour}
+        target={chosen?.value ?? 'pc'}
+        options={options}
+        onTargetChange={setTarget}
+        offer={
+          offer
+            ? {
+                label: 'Modal',
+                icon: <ModalIcon />,
+                time: formatTimeRange(offer.seconds_range),
+                button: connection.settingUp ? 'Connecting…' : 'Connect',
+                onConnect: () => setConnecting('open'),
+              }
+            : undefined
+        }
+        note={note}
+      >
+        {props.children}
+      </SimRunButton>
+      {connecting === 'open' && (
+        <ModalConnectWindow connection={connection} onClose={() => setConnecting('closed')} />
+      )}
+    </>
   );
 }

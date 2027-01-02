@@ -1,6 +1,5 @@
 'use client';
 
-import Link from 'next/link';
 import { useId, useRef, useState, type ReactNode } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { useDismissOnOutside } from '../lib/useDismissOnOutside';
@@ -43,7 +42,7 @@ interface SimRunButtonProps {
   options: SimTargetOption[];
   onTargetChange: (target: SimTarget) => void;
   /** A place that has to be set up before sims can run there. */
-  offer?: { label: string; icon: ReactNode; time: string; href: string };
+  offer?: { label: string; icon: ReactNode; time: string; button: string; onConnect: () => void };
   /** One line at the end of the menu. */
   note: ReactNode;
 }
@@ -53,6 +52,7 @@ export default function SimRunButton(props: SimRunButtonProps) {
   const { options, target } = props;
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement | null>(null);
+  const toggleRef = useRef<HTMLButtonElement | null>(null);
   const id = useId();
   const off = props.disabled || props.submitting;
   const chosen = options.find((option) => option.value === target) ?? options[0];
@@ -75,6 +75,7 @@ export default function SimRunButton(props: SimRunButtonProps) {
         {props.children}
       </button>
       <button
+        ref={toggleRef}
         type="button"
         aria-label={`Runs on ${[chosen.label, time, target !== 'pc' && cost]
           .filter(Boolean)
@@ -174,13 +175,19 @@ export default function SimRunButton(props: SimRunButtonProps) {
               {props.offer.icon}
               <span className="font-semibold text-zinc-100">{props.offer.label}</span>
               <span className="ml-auto text-zinc-300 tabular-nums">{props.offer.time}</span>
-              <Link
-                href={props.offer.href}
-                aria-label={`Connect ${props.offer.label}`}
+              <button
+                type="button"
+                aria-label={`${props.offer.button} ${props.offer.label}`}
+                onClick={() => {
+                  // This button goes away, and the window gives the focus back when it closes.
+                  toggleRef.current?.focus();
+                  setOpen(false);
+                  props.offer?.onConnect();
+                }}
                 className="btn-sm"
               >
-                Connect
-              </Link>
+                {props.offer.button}
+              </button>
             </div>
           )}
           {props.note && (

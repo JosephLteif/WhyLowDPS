@@ -61,8 +61,12 @@ export function classAndSpecLines(simcInput: string): string {
   return (simcInput.match(/^\s*(?:[a-z_]+="[^"\n]*"|spec=\w+)/gim) ?? []).slice(0, 2).join('\n');
 }
 
-/** What the next sim would take. Null while unknown, and the button works without it. */
-export function useSimEstimate(request: EstimateRequest | null): SimEstimate | null {
+/** What the next sim would take. Null while unknown, and the button works without it. Asks again when an account gets
+ * connected. */
+export function useSimEstimate(
+  request: EstimateRequest | null,
+  connected = false
+): SimEstimate | null {
   const [estimate, setEstimate] = useState<SimEstimate | null>(null);
   const body = request && request.setups > 0 ? JSON.stringify(request) : null;
   const updating = estimate?.modal?.simc.state === 'updating';
@@ -89,7 +93,7 @@ export function useSimEstimate(request: EstimateRequest | null): SimEstimate | n
       current = false;
       clearTimeout(timer);
     };
-  }, [body, check]);
+  }, [body, check, connected]);
   return estimate;
 }
 

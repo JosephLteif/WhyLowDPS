@@ -1,16 +1,8 @@
-import { formatUsd } from '../../lib/modal-estimate';
+import { formatUsd } from '../lib/modal-estimate';
+import type { ModalConnection, ModalMessage, ModalSetupProgress } from '../lib/useModalConnection';
+import ModalIcon from './shared/ModalIcon';
 
 const STEPS = ['tools', 'sign_in', 'worker', 'key', 'check'] as const;
-
-export interface ModalSetupProgress {
-  state: 'running' | 'done' | 'failed';
-  /** The step that runs, or that failed. */
-  step: (typeof STEPS)[number];
-  detail: string | null;
-  sign_in_url: string | null;
-  sign_in_code: string | null;
-  error: string | null;
-}
 
 type Look = 'waiting' | 'running' | 'done' | 'failed';
 
@@ -81,7 +73,7 @@ function SignIn({ url, code }: { url: string; code: string | null }) {
 }
 
 /** What connecting does, step by step: before it starts, while it runs, and where it failed. */
-export function ModalSetupSteps({ setup }: { setup: ModalSetupProgress | null }) {
+function SetupSteps({ setup }: { setup: ModalSetupProgress | null }) {
   const at = setup ? STEPS.indexOf(setup.step) : -1;
   return (
     <ol className="max-w-2xl space-y-3" aria-label="Steps to connect Modal">
@@ -132,11 +124,101 @@ export function ModalSetupSteps({ setup }: { setup: ModalSetupProgress | null })
   );
 }
 
-export function ModalCosts({ cap }: { cap: number }) {
+const MESSAGE_COLOR = {
+  success: 'text-emerald-300',
+  error: 'text-red-300',
+  info: 'text-zinc-300',
+};
+
+export function ModalMessageText({ message }: { message: ModalMessage }) {
+  if (!message) return null;
   return (
-    <p className="max-w-2xl text-xs text-zinc-300">
-      Connecting is free. Afterwards Modal builds SimC once, for about $0.05. WhyLowDps stops using
-      Modal at {formatUsd(cap)} a month, and you can change that limit here.
+    <p
+      role={message.type === 'error' ? 'alert' : 'status'}
+      className={`text-xs ${MESSAGE_COLOR[message.type]}`}
+    >
+      {message.text}
     </p>
+  );
+}
+
+export function ModalIntro() {
+  return (
+    <p className="mt-1 max-w-2xl text-xs text-zinc-400">
+      Run big sims on fast rented computers and keep your PC free.{' '}
+      <a
+        href="https://modal.com/pricing"
+        target="_blank"
+        rel="noopener noreferrer"
+        className="text-zinc-200 underline"
+      >
+        Modal
+      </a>{' '}
+      currently includes $30 of computing each month on its free plan, enough for well over 100 big
+      sims. You need to add a card on Modal&apos;s site, and Modal charges it for anything above
+      that. You choose where each sim runs when you start it.
+    </p>
+  );
+}
+
+const SECONDARY_BUTTON =
+  'rounded-lg border border-white/10 bg-white/5 px-5 py-2.5 text-sm font-semibold text-zinc-100 transition-colors hover:bg-white/10 disabled:opacity-50';
+
+/** Connects an account: what will happen, how far it is, and the buttons. For the settings and the sim pages. */
+export function ModalConnectSteps({
+  connection,
+  inWindow = false,
+  onClose,
+}: {
+  connection: ModalConnection;
+  inWindow?: boolean;
+  /** After the user closes a failed setup. */
+  onClose?: () => void;
+}) {
+  const { status, setup, settingUp, failed, busy, message, runSetup } = connection;
+  return (
+    <>
+      {status?.available && (
+        <>
+          <p role="status" className="text-sm text-zinc-100">
+            {settingUp
+              ? `Connecting your Modal account. You can ${inWindow ? 'close this window' : 'leave this page'}, it continues.`
+              : failed
+                ? 'Connecting stopped. Nothing on this PC changed.'
+                : 'What happens when you connect:'}
+          </p>
+          <SetupSteps setup={settingUp || failed ? setup : null} />
+          <p className="max-w-2xl text-xs text-zinc-300">
+            Connecting is free. Afterwards Modal builds SimC once, for about $0.05. WhyLowDps stops
+            using Modal at {formatUsd(status.monthly_cap_usd)} a month, and you can change that
+            limit {inWindow ? 'in Settings > Faster Sims' : 'here'}.
+          </p>
+        </>
+      )}
+      <div className="flex flex-wrap items-center gap-3">
+        {!settingUp && (
+          <button
+            type="button"
+            onClick={() => void runSetup('setup')}
+            disabled={!status || busy !== null}
+            className="btn-modal px-5 py-2.5 text-sm"
+          >
+            {!failed && <ModalIcon />}
+            {failed ? 'Try again' : 'Connect Modal'}
+          </button>
+        )}
+        {(settingUp || failed) && (
+          <button
+            type="button"
+            onClick={() => void runSetup('setup/cancel').then(() => failed && onClose?.())}
+            disabled={busy !== null}
+            className={SECONDARY_BUTTON}
+          >
+            {failed ? 'Close' : 'Cancel'}
+          </button>
+        )}
+        <ModalMessageText message={message} />
+      </div>
+    </>
   );
 }

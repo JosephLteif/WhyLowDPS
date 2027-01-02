@@ -237,15 +237,78 @@ describe('CompareLaunchButton', () => {
     expect(screen.getByRole('link', { name: 'Change limit' })).toBeInTheDocument();
   });
 
+  describe('connecting from the menu', () => {
+    const setup = { state: 'running', step: 'tools', detail: null, sign_in_url: null };
+    const account = (changes = {}) => ({
+      available: true,
+      path: null,
+      file_exists: false,
+      problems: ['The address is missing.'],
+      monthly_cap_usd: 30,
+      spent_usd: 0,
+      simc: null,
+      ...changes,
+    });
+    let status: object;
+    const open = async () => {
+      let estimate = estimateOf({ modal: null, offer: forecast(240, 0.23) });
+      status = account();
+      const onSubmit = show(null);
+      mocks.fetchJson.mockImplementation(async (url: string) => {
+        if (url === '/health') return { threads: 16 };
+        if (url === '/api/modal') return status;
+        if (url === '/api/modal/setup') return (status = account({ setup }));
+        return estimate;
+      });
+      await openMenu(/Runs on This PC, 12–14 min/);
+      expect(mocks.fetchJson).not.toHaveBeenCalledWith('/api/modal');
+      fireEvent.click(screen.getByRole('button', { name: 'Connect Modal' }));
+      fireEvent.click(await screen.findByRole('button', { name: 'Connect Modal' }));
+      await screen.findByText(/You can close this window, it continues/);
+      const finish = () => {
+        estimate = estimateOf();
+        status = account({
+          problems: [],
+          simc: { state: 'ready', pc: '75d9aed', usable: true, error: null },
+          setup: { ...setup, state: 'done', step: 'check' },
+        });
+      };
+      return { finish, onSubmit };
+    };
+
+    it('stays on the page, and offers Modal in the menu when it is done', async () => {
+      const { finish, onSubmit } = await open();
+      finish();
+      fireEvent.click(
+        await screen.findByRole('button', { name: 'Back to your sim' }, { timeout: 3000 })
+      );
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      const toggle = screen.getByRole('button', { name: /^Runs on This PC/ });
+      expect(toggle).toHaveFocus();
+      fireEvent.click(toggle);
+      expect(await screen.findByRole('radio', { name: /^Modal/ })).not.toBeChecked();
+      expect(onSubmit).not.toHaveBeenCalled();
+    });
+
+    it('goes on after the window is closed', async () => {
+      const { finish } = await open();
+      fireEvent.keyDown(document, { key: 'Escape' });
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      await openMenu(/^Runs on This PC/);
+      expect(screen.getByRole('button', { name: 'Connecting… Modal' })).toBeInTheDocument();
+      finish();
+      expect(
+        await screen.findByRole('radio', { name: /^Modal/ }, { timeout: 3000 })
+      ).toBeInTheDocument();
+    });
+  });
+
   it('shows what Modal would bring before it is connected, but not on other devices', async () => {
     show(estimateOf({ modal: null, offer: forecast(240, 0.23) }));
     await openMenu(/Runs on This PC, 12–14 min/);
     expect(screen.getByText('3–5 min')).toBeInTheDocument();
     expect(screen.getByText(/\$30 a month, and this sim would use about \$0\.23/)).toBeVisible();
-    expect(screen.getByRole('link', { name: 'Connect Modal' })).toHaveAttribute(
-      'href',
-      '/settings?tab=modal'
-    );
+    expect(screen.getByRole('button', { name: 'Connect Modal' })).toBeInTheDocument();
     expect(screen.getAllByRole('radio')).toHaveLength(1);
     cleanup();
     show(estimateOf({ modal: null, this_pc: false }));

@@ -1,57 +1,16 @@
 'use client';
 
-import { useCallback, useEffect, useState, type ReactNode } from 'react';
-import { limitResetDate, SIMC_CHECK_MS, type ModalSimc } from '../../lib/modal-estimate';
-import { API_URL, fetchJson } from '../../lib/api';
+import { useState, type ReactNode } from 'react';
+import { ModalConnectSteps, ModalIntro, ModalMessageText } from '../../components/ModalSetup';
 import ModalIcon from '../../components/shared/ModalIcon';
-import { ModalCosts, ModalSetupSteps, type ModalSetupProgress } from './ModalSetup';
-
-const SETUP_CHECK_MS = 1000;
-
-type ModalStatus =
-  | { available: false }
-  | {
-      available: true;
-      path: string | null;
-      file_exists: boolean;
-      problems: string[];
-      monthly_cap_usd: number;
-      spent_usd: number;
-      /** Null until an account is connected. */
-      simc: ModalSimc | null;
-      /** The guided setup that runs, or the last one. */
-      setup?: ModalSetupProgress | null;
-      opened?: boolean;
-    };
-
-type Message = { type: 'success' | 'error' | 'info'; text: string } | null;
-
-const post = <T,>(path: string, body: object = {}) =>
-  fetchJson<T>(`${API_URL}/api/modal/${path}`, { method: 'POST', body: JSON.stringify(body) });
-
-const errorText = (error: unknown, fallback: string) =>
-  error instanceof Error && error.message ? error.message : fallback;
-
-const SECONDARY_BUTTON =
-  'rounded-lg border border-white/10 bg-white/5 px-5 py-2.5 text-sm font-semibold text-zinc-100 transition-colors hover:bg-white/10 disabled:opacity-50';
-
-const MESSAGE_COLOR = {
-  success: 'text-emerald-300',
-  error: 'text-red-300',
-  info: 'text-zinc-300',
-};
-
-function MessageText({ message }: { message: Message }) {
-  if (!message) return null;
-  return (
-    <p
-      role={message.type === 'error' ? 'alert' : 'status'}
-      className={`text-xs ${MESSAGE_COLOR[message.type]}`}
-    >
-      {message.text}
-    </p>
-  );
-}
+import { limitResetDate, type ModalSimc } from '../../lib/modal-estimate';
+import {
+  errorText,
+  postModal,
+  useModalConnection,
+  type ModalMessage,
+  type ModalStatus,
+} from '../../lib/useModalConnection';
 
 function ConnectionRow(props: {
   title: string;
@@ -87,7 +46,7 @@ function MonthlyLimit({
   // Null until the user types, so a change in the file still shows up.
   const [draft, setDraft] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
-  const [message, setMessage] = useState<Message>(null);
+  const [message, setMessage] = useState<ModalMessage>(null);
   const left = cap - spent;
 
   const save = async () => {
@@ -99,7 +58,7 @@ function MonthlyLimit({
     }
     setSaving(true);
     try {
-      onSaved(await post<ModalStatus>('limit', { monthly_cap_usd: amount }));
+      onSaved(await postModal<ModalStatus>('limit', { monthly_cap_usd: amount }));
       setDraft(null);
       setMessage({
         type: 'success',
@@ -158,7 +117,7 @@ function MonthlyLimit({
           <button type="submit" disabled={saving} className="btn-sm">
             {saving ? 'Saving…' : 'Save limit'}
           </button>
-          <MessageText message={message} />
+          <ModalMessageText message={message} />
         </div>
         <p className="mt-2 max-w-xl text-xs text-zinc-400">
           Costs are estimates at Modal&apos;s list price.
@@ -196,61 +155,15 @@ function SimcVersion({ simc }: { simc: ModalSimc }) {
 }
 
 export default function ModalSettingsSection() {
-  const [status, setStatus] = useState<ModalStatus | null>(null);
-  const [busy, setBusy] = useState<'setup' | 'file' | 'test' | null>(null);
-  const [message, setMessage] = useState<Message>(null);
-
-  const refresh = useCallback(async () => {
-    try {
-      setStatus(await fetchJson<ModalStatus>(`${API_URL}/api/modal`));
-    } catch (error) {
-      setMessage({
-        type: 'error',
-        text: errorText(error, 'Could not load the Modal settings.'),
-      });
-    }
-  }, []);
-
-  useEffect(() => {
-    void refresh();
-    // The user fills in the file in another window, then comes back here.
-    const onFocus = () => void refresh();
-    window.addEventListener('focus', onFocus);
-    return () => window.removeEventListener('focus', onFocus);
-  }, [refresh]);
-
-  const updating = status?.available && status.simc?.state === 'updating';
-  useEffect(() => {
-    if (!updating) return;
-    const timer = setInterval(() => void refresh(), SIMC_CHECK_MS);
-    return () => clearInterval(timer);
-  }, [updating, refresh]);
-
-  const setup = (status?.available && status.setup) || null;
-  const settingUp = setup?.state === 'running';
-  useEffect(() => {
-    if (!settingUp) return;
-    const timer = setInterval(() => void refresh(), SETUP_CHECK_MS);
-    return () => clearInterval(timer);
-  }, [settingUp, refresh]);
-
-  const runSetup = async (path: 'setup' | 'setup/cancel') => {
-    setBusy('setup');
-    setMessage(null);
-    try {
-      setStatus(await post<ModalStatus>(path));
-    } catch (error) {
-      setMessage({ type: 'error', text: errorText(error, 'Could not start the setup.') });
-    } finally {
-      setBusy(null);
-    }
-  };
+  const connection = useModalConnection();
+  const { status, setStatus, busy, setBusy, message, setMessage, refresh, runSetup } = connection;
+  const { setup, settingUp, filledIn, connected } = connection;
 
   const openFile = async () => {
     setBusy('file');
     setMessage(null);
     try {
-      const next = await post<ModalStatus>('connect');
+      const next = await postModal<ModalStatus>('connect');
       setStatus(next);
       if (next.available && !next.opened) {
         setMessage({ type: 'info', text: `Open this file yourself to fill it in: ${next.path}` });
@@ -266,7 +179,7 @@ export default function ModalSettingsSection() {
     setBusy('test');
     setMessage(null);
     try {
-      await post('test');
+      await postModal('test');
       setMessage({ type: 'success', text: 'Connected. Modal accepted your token.' });
     } catch (error) {
       setMessage({ type: 'error', text: errorText(error, 'Modal could not be reached.') });
@@ -290,9 +203,6 @@ export default function ModalSettingsSection() {
     );
   }
 
-  const filledIn = status?.problems.length === 0;
-  const failed = setup?.state === 'failed';
-  const connected = filledIn && !failed && !settingUp;
   return (
     <section className="border-border/70 bg-surface space-y-4 rounded-lg border px-4 py-4">
       <div>
@@ -300,80 +210,15 @@ export default function ModalSettingsSection() {
           <ModalIcon className="h-5 w-5" />
           Faster sims with Modal
         </h2>
-        <p className="mt-1 max-w-2xl text-xs text-zinc-400">
-          Run big sims on fast rented computers and keep your PC free.{' '}
-          <a
-            href="https://modal.com/pricing"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="text-zinc-200 underline"
-          >
-            Modal
-          </a>{' '}
-          currently includes $30 of computing each month on its free plan, enough for well over 100
-          big sims. You need to add a card on Modal&apos;s site, and Modal charges it for anything
-          above that. You choose where each sim runs when you start it.
-        </p>
+        <ModalIntro />
       </div>
 
-      {status && (!filledIn || settingUp || failed) && (
-        <>
-          <p role="status" className="text-sm text-zinc-100">
-            {settingUp
-              ? 'Connecting your Modal account. You can leave this page, it continues.'
-              : failed
-                ? 'Connecting stopped. Nothing on this PC changed.'
-                : 'What happens when you connect:'}
-          </p>
-          <ModalSetupSteps setup={settingUp || failed ? setup : null} />
-          <ModalCosts cap={status.monthly_cap_usd} />
-        </>
-      )}
+      {!connected && <ModalConnectSteps connection={connection} />}
       {setup?.state === 'done' && filledIn && (
         <p role="status" className="max-w-2xl text-xs text-emerald-300">
           Your Modal account is connected. The temporary tools were deleted, and WhyLowDps gave up
           its access to the rest of your account.
         </p>
-      )}
-
-      {!connected && (
-        <div className="flex flex-wrap items-center gap-3">
-          {settingUp ? (
-            <button
-              type="button"
-              onClick={() => void runSetup('setup/cancel')}
-              disabled={busy !== null}
-              className={SECONDARY_BUTTON}
-            >
-              Cancel
-            </button>
-          ) : (
-            <>
-              {(!filledIn || failed) && (
-                <button
-                  type="button"
-                  onClick={() => void runSetup('setup')}
-                  disabled={!status || busy !== null}
-                  className="btn-modal px-5 py-2.5 text-sm"
-                >
-                  {!failed && <ModalIcon />}
-                  {failed ? 'Try again' : 'Connect Modal'}
-                </button>
-              )}
-              {failed && (
-                <button
-                  type="button"
-                  onClick={() => void runSetup('setup/cancel')}
-                  disabled={busy !== null}
-                  className={SECONDARY_BUTTON}
-                >
-                  Close
-                </button>
-              )}
-            </>
-          )}
-          <MessageText message={message} />
-        </div>
       )}
 
       {status && status.available && status.simc && !settingUp && (
@@ -413,7 +258,7 @@ export default function ModalSettingsSection() {
               )}
             </ConnectionRow>
           </div>
-          <MessageText message={message} />
+          <ModalMessageText message={message} />
         </div>
       )}
 

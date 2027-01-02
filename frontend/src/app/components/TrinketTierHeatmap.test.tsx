@@ -185,12 +185,16 @@ describe('TrinketTierHeatmap', () => {
     expect(loadWishlist('us:realm:hero')).toHaveLength(2);
   });
 
-  it('names a profession as the source without linking to a dungeon', () => {
-    drops.data = { instances: [], sources: { 101: { source_type: '', encounter: 'Inscription' } } };
+  it.each([
+    ['a profession', 'Inscription'],
+    ['a Delve season', 'Delves Season 2'],
+    ['a PvP season', 'PVP Season 2 (Conquest)'],
+  ])('names %s as the source without linking to a dungeon', (_, encounter) => {
+    drops.data = { instances: [], sources: { 101: { source_type: '', encounter } } };
     render(<TrinketTierHeatmap {...facts} results={[current, pair(KEPT, dawn, 500)]} />);
     const details = screen.getByRole('complementary', { name: 'Trinket details' });
-    expect(within(details).getByText('Inscription')).toBeInTheDocument();
-    expect(within(details).queryByRole('link', { name: 'Inscription' })).not.toBeInTheDocument();
+    expect(within(details).getByText(encounter)).toBeInTheDocument();
+    expect(within(details).queryByRole('link', { name: encounter })).not.toBeInTheDocument();
   });
 
   it('only offers to save the trinket you do not have', async () => {
@@ -208,6 +212,8 @@ describe('TrinketTierHeatmap', () => {
       sources: {
         200: { source_type: 'raid', encounter: 'Vashnik', instance_name: 'The Venomous Abyss' },
         201: { source_type: 'dungeon', encounter: 'Ziekket', instance_name: 'The Blinding Vale' },
+        202: { source_type: '', encounter: 'Delves Season 2' },
+        203: { source_type: '', encounter: 'PVP Season 2 (Conquest)' },
       },
     };
     render(
@@ -220,6 +226,9 @@ describe('TrinketTierHeatmap', () => {
     await user.click(screen.getByRole('button', { name: 'Show 2 more trinkets' }));
     expect(ranking()).toHaveLength(10);
 
+    // Delves and PvP are neither a raid nor a dungeon.
+    await user.click(screen.getByRole('button', { name: 'Raids' }));
+    expect(ranking()).toHaveLength(1);
     await user.click(screen.getByRole('button', { name: 'Dungeons' }));
     expect(ranking()).toHaveLength(1);
     // The rank stays the one among all trinkets.

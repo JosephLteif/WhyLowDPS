@@ -22,7 +22,7 @@ pub(super) fn restrictions_match_active_specs(
     allowed_class_id.is_some_and(|cid| item_restrictions.contains(&cid))
 }
 
-pub(super) fn item_matches_primary_stats(
+pub(crate) fn item_matches_primary_stats(
     item: &crate::types::GameItem,
     allowed_primary: &HashSet<u64>,
 ) -> bool {

@@ -164,7 +164,7 @@ export default function TrinketTierHeatmap({
                 Include old-season and Turbulent trinkets
               </span>
               <span className="mt-0.5 block text-xs text-zinc-400">
-                Off shows only trinkets from the raids and dungeons of this season.
+                Off shows only trinkets from this season.
               </span>
             </span>
             <input

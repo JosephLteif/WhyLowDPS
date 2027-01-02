@@ -18,6 +18,7 @@ import SimStatus from '../../components/SimStatus';
 import StatPlotChart from '../../components/StatPlotChart';
 import StatWeightsTable from '../../components/StatWeightsTable';
 import TopGearResults from '../../components/TopGearResults';
+import TrinketMatrixNotes from '../../components/TrinketMatrixNotes';
 import TrinketTierHeatmap from '../../components/TrinketTierHeatmap';
 import ExternalBuffMatrixChart from '../../components/ExternalBuffMatrixChart';
 import ConsumableMatrixChart from '../../components/ConsumableMatrixChart';
@@ -1450,23 +1451,26 @@ export default function SimResultClient({ initialJob, shared = false }: SimResul
       <ExpansionTraitWarning warning={r.expansion_trait_warning} />
 
       {isTopGear && isTrinketTierHeatmap ? (
-        <TrinketTierHeatmap
-          baseDps={(r.base_dps as number) || 0}
-          dpsError={r.dps_error as number | undefined}
-          fightLength={r.fight_length as number | undefined}
-          desiredTargets={r.desired_targets as number | undefined}
-          iterations={r.iterations as number | undefined}
-          elapsedSeconds={r.elapsed_time_seconds as number | undefined}
-          stageTimings={job.stage_timings}
-          playerClass={playerClass || undefined}
-          allowLegacyToggle={job.options?.heatmap_include_legacy_trinkets === true}
-          playerName={r.player_name as string | undefined}
-          playerRealm={r.realm as string | undefined}
-          playerRegion={r.region as string | undefined}
-          results={
-            (r.results as Array<{ name: string; dps: number; delta: number; items: any[] }>) || []
-          }
-        />
+        <>
+          <TrinketTierHeatmap
+            baseDps={(r.base_dps as number) || 0}
+            dpsError={r.dps_error as number | undefined}
+            fightLength={r.fight_length as number | undefined}
+            desiredTargets={r.desired_targets as number | undefined}
+            iterations={r.iterations as number | undefined}
+            elapsedSeconds={r.elapsed_time_seconds as number | undefined}
+            stageTimings={job.stage_timings}
+            playerClass={playerClass || undefined}
+            allowLegacyToggle={job.options?.heatmap_include_legacy_trinkets === true}
+            playerName={r.player_name as string | undefined}
+            playerRealm={r.realm as string | undefined}
+            playerRegion={r.region as string | undefined}
+            results={
+              (r.results as Array<{ name: string; dps: number; delta: number; items: any[] }>) || []
+            }
+          />
+          <TrinketMatrixNotes result={r} />
+        </>
       ) : isTopGear && isExternalBuffMatrix ? (
         <ExternalBuffMatrixChart
           baseDps={(r.base_dps as number) || 0}

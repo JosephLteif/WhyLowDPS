@@ -12,12 +12,15 @@ use tokio::io::AsyncReadExt;
 use tokio::process::Command;
 
 use crate::error::{AppError, Result};
+use crate::trinket_scout::{ScoutPlan, MAX_PAIRED_TRINKETS};
 use crate::types::simc::SimcOutput;
 
 mod patterns {
     use super::*;
     pub static PROGRESS_RE: Lazy<Regex> = Lazy::new(|| Regex::new(r"(\d+)/(\d+)").unwrap());
-    pub static HEADER_RE: Lazy<Regex> = Lazy::new(|| Regex::new(r"^###\s+(Combo \d+)").unwrap());
+    /// Trinket Matrix pairs are named after their trinkets, so the whole line is the name.
+    pub static HEADER_RE: Lazy<Regex> =
+        Lazy::new(|| Regex::new(r"^###\s+(Combo \d+|Heatmap .*\S)").unwrap());
 }
 
 /// Read `current/total` from a SimC output line. The version line is not progress, but holds a
@@ -1383,6 +1386,7 @@ async fn run_simc_subprocess(
             Some(out_collected.join("\n"))
         },
         expansion_trait_retry: None,
+        scouted: None,
     })
 }
 
@@ -1658,6 +1662,123 @@ async fn run_simc_once(
     .await
 }
 
+struct StagedOptions<'a> {
+    fight_style: &'a str,
+    iterations: u32,
+    threads: u32,
+    timeouts: SimTimeouts,
+    desired_targets: u32,
+    max_time: u32,
+    single_actor_batch: bool,
+    apply_default_overrides: bool,
+}
+
+impl<'a> From<&'a Value> for StagedOptions<'a> {
+    fn from(options: &'a Value) -> Self {
+        let f = options
+            .get("fight_style")
+            .and_then(|v| v.as_str())
+            .unwrap_or("Patchwerk");
+        let user_iter = options
+            .get("iterations")
+            .and_then(|v| v.as_u64())
+            .unwrap_or(1000) as u32;
+        let threads = resolve_threads(options);
+        let timeouts = resolve_sim_timeouts(options);
+        let desired = options
+            .get("desired_targets")
+            .and_then(|v| v.as_u64())
+            .unwrap_or(1) as u32;
+        let max_t = options
+            .get("max_time")
+            .and_then(|v| v.as_u64())
+            .unwrap_or(300) as u32;
+        let batch = options
+            .get("single_actor_batch")
+            .and_then(|v| v.as_bool())
+            .unwrap_or(true);
+        let sim_type = options
+            .get("sim_type")
+            .and_then(|v| v.as_str())
+            .unwrap_or("top_gear");
+        let raid_buff_customized = options
+            .get("raid_buff_customized")
+            .and_then(|v| v.as_bool())
+            .unwrap_or(false);
+        let apply_default_overrides =
+            should_apply_default_overrides(sim_type, raid_buff_customized);
+        Self {
+            fight_style: f,
+            iterations: user_iter,
+            threads,
+            timeouts,
+            desired_targets: desired,
+            max_time: max_t,
+            single_actor_batch: batch,
+            apply_default_overrides,
+        }
+    }
+}
+
+/// Sims every trinket once and returns the input with every pair of the best ones.
+#[allow(clippy::too_many_arguments)]
+async fn run_scout(
+    simc_path: &Path,
+    job_id: &str,
+    simc_input: &str,
+    options: &Value,
+    plan: &ScoutPlan,
+    on_p: impl Fn(u8, &str, &str),
+    on_sc: impl Fn(&str),
+    on_l: impl Fn(&str),
+) -> Result<(String, usize, HashSet<String>)> {
+    const LABEL: &str = "Quick test";
+    let scouts = plan.tested_names();
+    on_p(2, LABEL, &format!("{} trinkets", scouts.len()));
+    let options = StagedOptions::from(options);
+    let stage = &STAGES[1];
+    let output = run_simc_subprocess(
+        simc_path,
+        job_id,
+        &filter_simc_input(simc_input, &scouts),
+        options.fight_style,
+        stage.target_error,
+        std::cmp::max(500, options.iterations / 2),
+        options.threads,
+        options.desired_targets,
+        options.max_time,
+        false,
+        None,
+        options.single_actor_batch,
+        options.apply_default_overrides,
+        "scout",
+        false,
+        options.timeouts,
+        |done, total| {
+            on_p(
+                2 + ((done as f64 / total as f64) * 8.0) as u8,
+                LABEL,
+                &format!("{done}/{total} trinkets"),
+            );
+        },
+        on_l,
+    )
+    .await?;
+
+    let results = get_profileset_results(&output.json);
+    if results.len() < 2 {
+        return Err(AppError::SimcError(
+            "SimC returned no results for the quick test of the trinkets".into(),
+        ));
+    }
+    let places = MAX_PAIRED_TRINKETS - usize::from(plan.always_paired.is_some());
+    let (mut kept, _) = compute_stage_keep_and_eliminated(&results, places);
+    kept.extend(plan.always_paired.clone());
+    on_sc(&format!("{LABEL} · kept {}", kept.len()));
+    let (input, combo_count) = plan.pair_input(simc_input, &kept);
+    Ok((input, combo_count, kept))
+}
+
 #[allow(clippy::too_many_arguments)]
 pub async fn run_simc_staged(
     simc_path: &Path,
@@ -1665,6 +1786,7 @@ pub async fn run_simc_staged(
     simc_input: &str,
     options: &Value,
     combo_count: usize,
+    scout: Option<&ScoutPlan>,
     on_p: impl Fn(u8, &str, &str),
     on_sc: impl Fn(&str),
     on_l: impl Fn(&str) + Clone,
@@ -1687,17 +1809,29 @@ pub async fn run_simc_staged(
         &option_ignored,
         &on_l,
         |input, skipped| async move {
-            run_simc_staged_once(
+            let (input, combo_count, scouted) = match scout {
+                Some(plan) => {
+                    let (input, combo_count, kept) = run_scout(
+                        simc_path, job_id, &input, options, plan, on_p, on_sc, on_line,
+                    )
+                    .await?;
+                    (input, combo_count, Some(kept))
+                }
+                None => (input, combo_count.saturating_sub(skipped), None),
+            };
+            let mut output = run_simc_staged_once(
                 simc_path,
                 job_id,
                 &input,
                 options,
-                combo_count.saturating_sub(skipped),
+                combo_count,
                 on_p,
                 on_sc,
                 on_line,
             )
-            .await
+            .await?;
+            output.scouted = scouted;
+            Ok(output)
         },
     )
     .await
@@ -1714,37 +1848,16 @@ async fn run_simc_staged_once(
     on_sc: impl Fn(&str),
     on_l: impl Fn(&str) + Clone,
 ) -> Result<SimcOutput> {
-    let f = options
-        .get("fight_style")
-        .and_then(|v| v.as_str())
-        .unwrap_or("Patchwerk");
-    let user_iter = options
-        .get("iterations")
-        .and_then(|v| v.as_u64())
-        .unwrap_or(1000) as u32;
-    let threads = resolve_threads(options);
-    let timeouts = resolve_sim_timeouts(options);
-    let desired = options
-        .get("desired_targets")
-        .and_then(|v| v.as_u64())
-        .unwrap_or(1) as u32;
-    let max_t = options
-        .get("max_time")
-        .and_then(|v| v.as_u64())
-        .unwrap_or(300) as u32;
-    let batch = options
-        .get("single_actor_batch")
-        .and_then(|v| v.as_bool())
-        .unwrap_or(true);
-    let sim_type = options
-        .get("sim_type")
-        .and_then(|v| v.as_str())
-        .unwrap_or("top_gear");
-    let raid_buff_customized = options
-        .get("raid_buff_customized")
-        .and_then(|v| v.as_bool())
-        .unwrap_or(false);
-    let apply_default_overrides = should_apply_default_overrides(sim_type, raid_buff_customized);
+    let StagedOptions {
+        fight_style: f,
+        iterations: user_iter,
+        threads,
+        timeouts,
+        desired_targets: desired,
+        max_time: max_t,
+        single_actor_batch: batch,
+        apply_default_overrides,
+    } = StagedOptions::from(options);
 
     if combo_count < 10 {
         on_p(5, "Simulating", &format!("{} combos", combo_count));
@@ -2213,6 +2326,7 @@ mod tests {
                         html_report: None,
                         text_output: None,
                         expansion_trait_retry: None,
+                        scouted: None,
                     })
                 },
             )
@@ -2488,6 +2602,19 @@ fight_style=Patchwerk
         assert!(!filtered.contains("profileset.\"Combo 2\""));
         assert!(!filtered.contains("# drop comment"));
         assert!(filtered.contains("fight_style=Patchwerk"));
+    }
+
+    #[test]
+    fn filter_simc_input_drops_eliminated_trinket_pairs() {
+        let pair = |name: &str| format!("### {name}\nprofileset.\"{name}\"+=trinket1=,id=1\n\n");
+        let (kept, dropped) = ("Heatmap Trinket 1 | A (1) + B (2)", "Heatmap Trinket 2 | C");
+        let input = format!("monk=\"A\"\n{}{}threads=8", pair(kept), pair(dropped));
+
+        let filtered = filter_simc_input(&input, &HashSet::from([kept.to_string()]));
+
+        assert!(filtered.contains(kept));
+        assert!(!filtered.contains(dropped));
+        assert!(filtered.ends_with("threads=8"));
     }
 
     #[test]
@@ -2856,6 +2983,7 @@ fight_style=Patchwerk
                 "threads": 1
             }),
             2,
+            None,
             move |_, phase, detail| {
                 p.lock().unwrap().push(format!("{phase}:{detail}"));
             },
@@ -2874,6 +3002,85 @@ fight_style=Patchwerk
             .unwrap()
             .iter()
             .any(|line| line.contains("2 combos")));
+    }
+
+    /// Runs a quick test of 34 trinkets, from the worst to the best.
+    async fn run_fake_quick_test(always_paired: Option<&str>) -> (Vec<Value>, Vec<String>) {
+        let script = fake_simc_script("scout", "scout");
+        let trinkets: Vec<_> = (0..34)
+            .map(|index| crate::trinket_scout::PairTrinket {
+                scout_name: format!("Heatmap Quick Test {index}"),
+                label: format!("Trinket {index}"),
+                simc_string: format!(",id={index}"),
+                meta: json!({ "item_id": index }),
+            })
+            .collect();
+        let results: Vec<Value> = trinkets
+            .iter()
+            .enumerate()
+            .filter(|(_, trinket)| Some(trinket.scout_name.as_str()) != always_paired)
+            .map(|(index, trinket)| json!({"name": trinket.scout_name, "mean": 100 + index}))
+            .collect();
+        let write = |file: &str, results: Value| {
+            let output = json!({"sim": {"profilesets": {"results": results}}});
+            std::fs::write(script.with_file_name(file), output.to_string()).expect("results");
+        };
+        write("scouts.json", json!(results));
+        write("pairs.json", json!([{"name": "Pair", "mean": 1.0}]));
+
+        let input: Vec<String> = trinkets
+            .iter()
+            .flat_map(|trinket| {
+                crate::trinket_scout::profileset_lines(
+                    &trinket.scout_name,
+                    &[("trinket2", trinket)],
+                    "",
+                )
+            })
+            .collect();
+        let plan = ScoutPlan {
+            talents: String::new(),
+            trinkets,
+            always_paired: always_paired.map(str::to_string),
+        };
+        let stages = Mutex::new(Vec::new());
+        let output = run_simc_staged(
+            &script,
+            "scout-job",
+            &format!("warrior=\"Tester\"\n{}", input.join("\n")),
+            &json!({ "threads": 1 }),
+            496,
+            Some(&plan),
+            |_, stage, detail| stages.lock().unwrap().push(format!("{stage}: {detail}")),
+            |_| {},
+            |_| {},
+        )
+        .await
+        .expect("scouted sim");
+
+        let kept = output.scouted.expect("quick test");
+        assert_eq!(kept.len(), 32);
+        assert_eq!(
+            output.json["sim"]["profilesets"]["results"][0]["name"],
+            "Pair"
+        );
+        (plan.left_out(&kept), stages.into_inner().unwrap())
+    }
+
+    #[tokio::test]
+    async fn only_the_best_trinkets_of_the_quick_test_are_paired() {
+        let (left_out, stages) = run_fake_quick_test(None).await;
+        assert_eq!(left_out, [json!({"item_id": 0}), json!({"item_id": 1})]);
+        assert_eq!(stages[0], "Quick test: 34 trinkets");
+        assert!(stages.contains(&"Stage 1 of 3: 496 combos · Low".to_string()));
+    }
+
+    #[tokio::test]
+    async fn the_worn_trinket_is_paired_without_a_quick_test() {
+        let (left_out, stages) = run_fake_quick_test(Some("Heatmap Quick Test 0")).await;
+        assert_eq!(left_out, [json!({"item_id": 1}), json!({"item_id": 2})]);
+        assert_eq!(stages[0], "Quick test: 33 trinkets");
+        assert!(stages.contains(&"Stage 1 of 3: 496 combos · Low".to_string()));
     }
 
     const TRAIT_INPUT: &str = "warrior=\"Tester\"\nomnium_talents=1:1\n";
@@ -2913,6 +3120,7 @@ fight_style=Patchwerk
             &format!("{TRAIT_INPUT}profileset.\"Combo 2\"+=omnium_talents=2:1\n"),
             &json!({ "threads": 1 }),
             2,
+            None,
             |_, _, _| {},
             |_| {},
             count_run,
@@ -3060,6 +3268,18 @@ fight_style=Patchwerk
                 exit 0
                 "#
                 }
+                "scout" => {
+                    r#"#!/usr/bin/env bash
+                results="$(dirname "$0")/pairs.json"
+                if grep -q "Quick Test" "$1"; then results="$(dirname "$0")/scouts.json"; fi
+                for arg in "$@"; do
+                  case "$arg" in
+                    json2=*) cp "$results" "${arg#json2=}" ;;
+                  esac
+                done
+                exit 0
+                "#
+                }
                 "staged-direct" => {
                     r#"#!/usr/bin/env bash
                 for arg in "$@"; do
@@ -3192,6 +3412,23 @@ fight_style=Patchwerk
                 :refuse
                 echo Error: Initialization error: Player 'Tester': Unable to find expansion talent '1'. 1>&2
                 exit /b 80
+                "#
+                }
+                "scout" => {
+                    r#"@echo off
+                set "results=%~dp0scouts.json"
+                findstr /c:"Quick Test" "%~1" >nul
+                if errorlevel 1 set "results=%~dp0pairs.json"
+                set "out="
+                :loop
+                if "%~1"=="" goto done
+                set "arg=%~1"
+                if "%arg:~0,6%"=="json2=" set "out=%arg:~6%"
+                shift
+                goto loop
+                :done
+                copy /y "%results%" "%out%" >nul
+                exit /b 0
                 "#
                 }
                 "staged-direct" => {

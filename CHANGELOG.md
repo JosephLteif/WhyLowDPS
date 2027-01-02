@@ -6,15 +6,30 @@ The format is based on Keep a Changelog and this project uses semantic versionin
 
 ## [Unreleased]
 
+### Added
+
+- The Trinket Matrix has separate Mythic+ and Mythic 0 sources. Mythic 0 includes dungeons outside the Mythic+ rotation,
+  at the item levels they can really reach.
+- The Trinket Matrix form and results now list the trinkets that are left out or that cannot reach the chosen item level.
+
 ### Changed
 
 - Redesigned the Trinket Matrix results: the best trinket or pair comes first, followed by one ranked list with where
   raid, dungeon and crafted trinkets come from. Click a trinket to see what it replaces or its best partners, and to
   add it to your wishlist.
 - The Trinket Matrix now starts on the Champion track, then remembers the item level you chose last.
+- The Trinket Matrix sims every trinket when you keep one of your own. Every pair works with up to 32 trinkets. With
+  more, each one gets a quick test first and the best 32 are paired.
+- The Trinket Matrix drops weak pairs after the first two stages, as Top Gear does, so it finishes much sooner.
 
 ### Fixed
 
+- Fixed the Trinket Matrix skipping every trinket after the first 24 without saying so.
+- Fixed the Trinket Matrix never simming trinkets from Delves and PvP.
+- Fixed the Trinket Matrix simming trinkets with a main stat your spec cannot use.
+- Fixed the number of combos on the Trinket Matrix form not matching the sim.
+- Fixed pairs showing up twice in Trinket Matrix results.
+- Fixed Crafted, Delves and PvP being unchecked when you edit an earlier Trinket Matrix sim.
 - Fixed the Trinket Matrix picking the wrong track when two tracks share an item level and you edit an earlier sim.
 - Fixed the Wowhead tooltip not showing when you hover a consumable to compare, a raid buff or a trinket to keep.
 
